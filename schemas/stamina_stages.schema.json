@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasp.local/schemas/stamina_stages.schema.json",
+  "title": "SilverPalace Stamina Trials (历练) Stage Catalog & Arena UI Layout",
+  "description": "Externalized bilingual catalog of all 24 SilverPalace 历练 combat stamina stages, category tabs, entry routes, stamina costs, drop tags, and 1280x720 UI layout/arena OCR anchors.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "coordinate_space",
+    "ui_layout",
+    "categories",
+    "stages"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "coordinate_space": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "const": 1280 },
+        "height": { "type": "integer", "const": 720 }
+      }
+    },
+    "ui_layout": {
+      "$ref": "#/$defs/StaminaUiLayout"
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/CategoryEntry"
+      }
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/StageEntry"
+      }
+    }
+  },
+  "$defs": {
+    "Rect": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 0, "maximum": 1280 },
+        { "type": "integer", "minimum": 0, "maximum": 720 },
+        { "type": "integer", "minimum": 1, "maximum": 1280 },
+        { "type": "integer", "minimum": 1, "maximum": 720 }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "Point": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 0, "maximum": 1280 },
+        { "type": "integer", "minimum": 0, "maximum": 720 }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "LocalizedStringMap": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "properties": {
+        "en_us": { "type": "string", "minLength": 1 },
+        "zh_cn": { "type": "string", "minLength": 1 }
+      }
+    },
+    "LocalizedOptionalTextMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "en_us": { "type": "string" },
+        "zh_cn": { "type": "string" }
+      }
+    },
+    "EntryRoute": {
+      "type": "string",
+      "enum": [
+        "world_map_fast_travel",
+        "direct_difficulty_select"
+      ]
+    },
+    "LayoutMode": {
+      "type": "string",
+      "enum": [
+        "grid_3col",
+        "vertical_cards"
+      ]
+    },
+    "ArenaUiLayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rois", "click_points", "ocr_keywords"],
+      "properties": {
+        "rois": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/Rect" },
+          "required": [
+            "banner",
+            "settlement_actions",
+            "refill_modal",
+            "interact_prompt",
+            "loading",
+            "world_hud",
+            "combat_hud",
+            "stamina_counter"
+          ]
+        },
+        "click_points": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/Point" },
+          "required": [
+            "retry",
+            "exit",
+            "claim_rewards",
+            "neutral_dismiss",
+            "home_exit"
+          ]
+        },
+        "ocr_keywords": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "required": [
+            "refill_guard",
+            "claim_rewards",
+            "victory",
+            "defeat",
+            "retry",
+            "exit",
+            "loading",
+            "interact_start",
+            "world_idle",
+            "combat_active"
+          ]
+        }
+      }
+    },
+    "StaminaUiLayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rois", "click_points", "arena_ui"],
+      "properties": {
+        "rois": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/Rect" },
+          "required": [
+            "todo_header",
+            "trials_tab",
+            "stamina_counter",
+            "sidebar",
+            "stage_area",
+            "map_stage_title",
+            "map_stamina_cost",
+            "map_fast_travel",
+            "weekly_attempts",
+            "weekly_stamina_cost",
+            "weekly_enter_trial"
+          ]
+        },
+        "click_points": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/Point" },
+          "required": [
+            "trials_tab",
+            "map_fast_travel",
+            "weekly_enter_trial",
+            "home_exit",
+            "scroll_vertical_anchor",
+            "scroll_horizontal_anchor"
+          ]
+        },
+        "arena_ui": {
+          "$ref": "#/$defs/ArenaUiLayout"
+        }
+      }
+    },
+    "CategoryEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "names",
+        "tab_roi",
+        "tab_click_xy",
+        "layout_mode",
+        "entry_route",
+        "default_stamina_cost"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedStringMap"
+        },
+        "subtitles": {
+          "$ref": "#/$defs/LocalizedOptionalTextMap"
+        },
+        "aliases": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "tab_roi": { "$ref": "#/$defs/Rect" },
+        "tab_click_xy": { "$ref": "#/$defs/Point" },
+        "layout_mode": { "$ref": "#/$defs/LayoutMode" },
+        "entry_route": { "$ref": "#/$defs/EntryRoute" },
+        "default_stamina_cost": {
+          "type": "integer",
+          "enum": [30, 60]
+        },
+        "weekly_reward_limit": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "scroll_required": {
+          "type": "boolean",
+          "default": false
+        },
+        "verified": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "StageEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "category_id",
+        "names",
+        "stamina_cost",
+        "drop_tags",
+        "entry_route",
+        "card_roi",
+        "goto_click_xy"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "category_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedStringMap"
+        },
+        "descriptions": {
+          "$ref": "#/$defs/LocalizedOptionalTextMap"
+        },
+        "aliases": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "patterns": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "stamina_cost": {
+          "type": "integer",
+          "enum": [30, 60]
+        },
+        "drop_tags": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "uniqueItems": true
+        },
+        "entry_route": { "$ref": "#/$defs/EntryRoute" },
+        "weekly_reward_limit": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "card_roi": { "$ref": "#/$defs/Rect" },
+        "goto_click_xy": { "$ref": "#/$defs/Point" },
+        "scroll_steps": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        },
+        "map_location": {
+          "$ref": "#/$defs/LocalizedOptionalTextMap"
+        },
+        "verified": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    }
+  }
+}

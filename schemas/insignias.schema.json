@@ -1,0 +1,276 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasp.local/schemas/insignias.schema.json",
+  "title": "Scarlet Gambit Card Insignias and Editions Catalog",
+  "description": "Bilingual (en_us / zh_cn) declarative definitions for all card Insignia enhancements and Card/Informant Editions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "insignias",
+    "editions"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "insignias": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/InsigniaEntry"
+      }
+    },
+    "editions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/EditionEntry"
+      }
+    }
+  },
+  "$defs": {
+    "InsigniaId": {
+      "type": "string",
+      "enum": [
+        "seize",
+        "bellow",
+        "chaos",
+        "opportune_chance",
+        "morph",
+        "sacrifice",
+        "lurk",
+        "bind"
+      ]
+    },
+    "EditionId": {
+      "type": "string",
+      "enum": [
+        "fear",
+        "cunning",
+        "delight"
+      ]
+    },
+    "LocalizedStringMap": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "properties": {
+        "en_us": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zh_cn": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "LocalizedOptionalTextMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "en_us": {
+          "type": "string"
+        },
+        "zh_cn": {
+          "type": "string"
+        }
+      }
+    },
+    "RngEffect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "probability"
+      ],
+      "properties": {
+        "probability": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "chips": {
+          "type": "number"
+        },
+        "integrity": {
+          "type": "number"
+        },
+        "x_integrity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "insider_info": {
+          "type": "number"
+        },
+        "destroy_self": {
+          "type": "boolean"
+        }
+      }
+    },
+    "InsigniaEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "names"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/InsigniaId"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedStringMap"
+        },
+        "descriptions": {
+          "$ref": "#/$defs/LocalizedOptionalTextMap"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "trigger": {
+          "type": "string",
+          "enum": [
+            "on_scored_card",
+            "on_held_card",
+            "on_round_end",
+            "passive"
+          ],
+          "default": "on_scored_card"
+        },
+        "chips": {
+          "type": "number",
+          "default": 0
+        },
+        "integrity": {
+          "type": "number",
+          "default": 0
+        },
+        "x_integrity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        },
+        "always_scores": {
+          "type": "boolean",
+          "default": false
+        },
+        "wild_suit": {
+          "type": "boolean",
+          "default": false
+        },
+        "no_rank_no_suit": {
+          "type": "boolean",
+          "default": false
+        },
+        "rng_effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RngEffect"
+          }
+        },
+        "verified": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "EditionEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "names",
+        "applies_to"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/EditionId"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedStringMap"
+        },
+        "descriptions": {
+          "$ref": "#/$defs/LocalizedOptionalTextMap"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "applies_to": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "card",
+              "informant"
+            ]
+          }
+        },
+        "chips": {
+          "type": "number",
+          "default": 0
+        },
+        "integrity": {
+          "type": "number",
+          "default": 0
+        },
+        "x_integrity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        },
+        "shop_bonus_power": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shop_synergy_bonus_power": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

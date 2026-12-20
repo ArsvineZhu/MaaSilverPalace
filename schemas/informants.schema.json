@@ -1,0 +1,406 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasp.local/schemas/informants.schema.json",
+  "title": "Scarlet Gambit Informants Catalog",
+  "description": "Bilingual (en_us / zh_cn) declarative catalog of Informants (Joker-style passives) with structured effect specs so adding a newly discovered shop item requires only editing JSON.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "informants"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "informants": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/InformantEntry"
+      }
+    }
+  },
+  "$defs": {
+    "HandTypeId": {
+      "type": "string",
+      "enum": [
+        "straight_flush",
+        "four_of_a_kind",
+        "full_house",
+        "flush",
+        "straight",
+        "three_of_a_kind",
+        "two_pair",
+        "one_pair",
+        "high_card"
+      ]
+    },
+    "SuitId": {
+      "type": "string",
+      "enum": [
+        "moon",
+        "rose",
+        "snowflake",
+        "feather"
+      ]
+    },
+    "RankFilterToken": {
+      "type": "string",
+      "enum": [
+        "A",
+        "K",
+        "Q",
+        "J",
+        "10",
+        "9",
+        "8",
+        "7",
+        "6",
+        "5",
+        "4",
+        "3",
+        "2",
+        "face",
+        "number",
+        "even",
+        "odd"
+      ]
+    },
+    "InsigniaId": {
+      "type": "string",
+      "enum": [
+        "seize",
+        "bellow",
+        "chaos",
+        "opportune_chance",
+        "morph",
+        "sacrifice",
+        "lurk",
+        "bind"
+      ]
+    },
+    "EditionId": {
+      "type": "string",
+      "enum": [
+        "none",
+        "fear",
+        "cunning",
+        "delight"
+      ]
+    },
+    "Rarity": {
+      "type": "string",
+      "enum": [
+        "common",
+        "rare",
+        "epic",
+        "legendary",
+        "unknown"
+      ]
+    },
+    "LocalizedStringMap": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "properties": {
+        "en_us": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zh_cn": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "LocalizedOptionalTextMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "en_us": {
+          "type": "string"
+        },
+        "zh_cn": {
+          "type": "string"
+        }
+      }
+    },
+    "HandCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "hand_types"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "includes",
+            "exact"
+          ]
+        },
+        "hand_types": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/HandTypeId"
+          }
+        }
+      }
+    },
+    "ScalingSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stat",
+        "delta"
+      ],
+      "properties": {
+        "stat": {
+          "type": "string",
+          "enum": [
+            "chips",
+            "integrity",
+            "x_integrity"
+          ]
+        },
+        "delta": {
+          "type": "number"
+        },
+        "initial": {
+          "type": "number",
+          "default": 0
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "run",
+            "round"
+          ],
+          "default": "run"
+        },
+        "reset_on": {
+          "type": "string",
+          "enum": [
+            "never",
+            "round_end",
+            "condition_fail"
+          ],
+          "default": "never"
+        }
+      }
+    },
+    "InformantEffectSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trigger"
+      ],
+      "properties": {
+        "trigger": {
+          "type": "string",
+          "enum": [
+            "on_scored_card",
+            "on_held_card",
+            "on_hand_played",
+            "per_non_scoring_card",
+            "per_remaining_discard",
+            "per_remaining_play",
+            "per_played_card",
+            "on_discard",
+            "on_round_end",
+            "passive"
+          ]
+        },
+        "hand_condition": {
+          "$ref": "#/$defs/HandCondition"
+        },
+        "suit_filter": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/SuitId"
+          }
+        },
+        "rank_filter": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/RankFilterToken"
+          }
+        },
+        "insignia_filter": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/InsigniaId"
+          }
+        },
+        "edition_filter": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/EditionId"
+          }
+        },
+        "min_distinct_ranks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "min_played_cards": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "max_played_cards": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "min_scoring_cards": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "max_scoring_cards": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "probability": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "chips": {
+          "type": "number"
+        },
+        "integrity": {
+          "type": "number"
+        },
+        "x_integrity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "insider_info": {
+          "type": "number"
+        },
+        "scaling": {
+          "$ref": "#/$defs/ScalingSpec"
+        },
+        "max_hand_size_delta": {
+          "type": "integer"
+        },
+        "extra_discards": {
+          "type": "integer"
+        },
+        "extra_plays": {
+          "type": "integer"
+        },
+        "adds_random_insignia": {
+          "type": "boolean"
+        },
+        "retriggers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "InformantEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "names",
+        "rarity",
+        "effects"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedStringMap"
+        },
+        "descriptions": {
+          "$ref": "#/$defs/LocalizedOptionalTextMap"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "rarity": {
+          "$ref": "#/$defs/Rarity"
+        },
+        "base_cost": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "shop_base_power": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "verified": {
+          "type": "boolean",
+          "default": true
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InformantEffectSpec"
+          }
+        }
+      }
+    }
+  }
+}

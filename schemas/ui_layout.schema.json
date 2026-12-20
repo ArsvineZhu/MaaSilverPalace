@@ -1,0 +1,622 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasp.local/schemas/ui_layout.schema.json",
+  "title": "Scarlet Gambit Declarative UI Layout, ROIs, and Bilingual OCR Anchor Map",
+  "description": "Externalizes all 1280x720 pixel ROIs ([x, y, w, h]), click points ([x, y]), card geometry, shop slots, suit RGB prototypes, and bilingual (en_us / zh_cn) OCR anchor tables. Supports both full base layouts and layered resource/{en_us,zh_cn} overlay files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "overlay": {
+      "description": "When true, marks a partial locale/platform overlay file (e.g., resource/zh_cn/data/ui_layout.json) merged on top of base ui_layout.json.",
+      "type": "boolean",
+      "default": false
+    },
+    "coordinate_space": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "height",
+        "roi_format"
+      ],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "const": 1280
+        },
+        "height": {
+          "type": "integer",
+          "const": 720
+        },
+        "roi_format": {
+          "type": "string",
+          "const": "xywh"
+        }
+      }
+    },
+    "states": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/GameStateId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/StateLayout"
+      }
+    },
+    "ocr_anchors": {
+      "description": "Locale-keyed OCR anchor tables (en_us, zh_cn, ...) so zero UI strings or keyword tables live in Python.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "$ref": "#/$defs/LocaleOcrTable"
+        }
+      },
+      "properties": {
+        "en_us": {
+          "$ref": "#/$defs/LocaleOcrTable"
+        },
+        "zh_cn": {
+          "$ref": "#/$defs/LocaleOcrTable"
+        }
+      }
+    },
+    "buttons": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Point"
+      }
+    },
+    "rois": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Rect"
+      }
+    },
+    "hand_geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unselected_card_w",
+        "unselected_card_h",
+        "unselected_card_y1",
+        "selected_card_w",
+        "selected_card_h",
+        "selected_card_y1",
+        "hand_center_x",
+        "scan_band_roi",
+        "lift_y_range",
+        "white_rgb_threshold",
+        "rank_crop_roi",
+        "mini_suit_roi",
+        "center_suit_roi",
+        "suit_rgb_prototypes"
+      ],
+      "properties": {
+        "unselected_card_w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unselected_card_h": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "unselected_card_y1": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "selected_card_w": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "selected_card_h": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "selected_card_y1": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hand_center_x": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "click_y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 720
+        },
+        "max_hand_cards": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16,
+          "default": 8
+        },
+        "scan_band_roi": {
+          "$ref": "#/$defs/Rect"
+        },
+        "lift_y_range": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 720
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 720
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "white_rgb_threshold": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "rank_crop_roi": {
+          "$ref": "#/$defs/LocalRect"
+        },
+        "mini_suit_roi": {
+          "$ref": "#/$defs/LocalRect"
+        },
+        "center_suit_roi": {
+          "$ref": "#/$defs/LocalRect"
+        },
+        "suit_rgb_prototypes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "moon",
+            "rose",
+            "snowflake",
+            "feather"
+          ],
+          "properties": {
+            "moon": {
+              "$ref": "#/$defs/RgbColor"
+            },
+            "rose": {
+              "$ref": "#/$defs/RgbColor"
+            },
+            "snowflake": {
+              "$ref": "#/$defs/RgbColor"
+            },
+            "feather": {
+              "$ref": "#/$defs/RgbColor"
+            }
+          }
+        }
+      }
+    },
+    "shop_slots": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/$defs/ShopSlotLayout"
+      }
+    },
+    "informant_slots": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "board",
+        "shop"
+      ],
+      "properties": {
+        "board": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "shop": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        }
+      }
+    },
+    "wax_seal_slots": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "board"
+      ],
+      "properties": {
+        "board": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "popup_sell": {
+          "$ref": "#/$defs/Point"
+        },
+        "popup_use": {
+          "$ref": "#/$defs/Point"
+        }
+      }
+    },
+    "difficulty_buttons": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_x",
+        "base_y",
+        "stride_y",
+        "count"
+      ],
+      "properties": {
+        "base_x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1280
+        },
+        "base_y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 720
+        },
+        "stride_y": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "explicit_points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        }
+      }
+    },
+    "timings_ms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  },
+  "if": {
+    "not": {
+      "properties": {
+        "overlay": {
+          "const": true
+        }
+      },
+      "required": [
+        "overlay"
+      ]
+    }
+  },
+  "then": {
+    "required": [
+      "coordinate_space",
+      "states",
+      "ocr_anchors",
+      "buttons",
+      "rois",
+      "hand_geometry",
+      "shop_slots",
+      "informant_slots",
+      "wax_seal_slots",
+      "difficulty_buttons"
+    ]
+  },
+  "$defs": {
+    "Point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1280
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 720
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "Rect": {
+      "description": "Screen-space [x, y, w, h] ROI in 1280x720 coordinates.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1280
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 720
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1280
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 720
+        }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "LocalRect": {
+      "description": "Card-local [x, y, w, h] crop ROI relative to normalized card top-left.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "RgbColor": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 255
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 255
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 255
+        }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "GameStateId": {
+      "type": "string",
+      "enum": [
+        "lobby",
+        "rules_modal",
+        "level_select",
+        "loading",
+        "round_start",
+        "match_board",
+        "hand_types_overlay",
+        "deck_view_popup",
+        "wax_seal_target",
+        "round_success",
+        "scarlet_finale_prompt",
+        "table_service_shop",
+        "paused_modal",
+        "tutorial_modal",
+        "victory_summary",
+        "reward_claim",
+        "defeat_summary",
+        "defeat_actions",
+        "unknown"
+      ]
+    },
+    "StateAnchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "keywords"
+      ],
+      "properties": {
+        "roi_ref": {
+          "description": "Named ROI key in top-level `rois` (preferred over duplicating raw coordinates).",
+          "type": "string",
+          "minLength": 1
+        },
+        "roi": {
+          "$ref": "#/$defs/Rect"
+        },
+        "keywords": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "patterns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "match_mode": {
+          "type": "string",
+          "enum": [
+            "any",
+            "all"
+          ],
+          "default": "any"
+        },
+        "min_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.45
+        }
+      }
+    },
+    "LocaleOcrTable": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "states": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/GameStateId"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/StateAnchor"
+            }
+          }
+        },
+        "keywords": {
+          "description": "Localized UI keywords (e.g., purchase, sold_out, reroll, next_round, play, discard, difficulty).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "patterns": {
+          "description": "Localized regex patterns for OCR parsing (e.g., purchase_price, difficulty_header, hand_level).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "rarities": {
+          "description": "Localized rarity labels mapped to canonical rarity id (common, rare, epic, legendary).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "common",
+              "rare",
+              "epic",
+              "legendary"
+            ]
+          }
+        },
+        "suits": {
+          "description": "Localized suit tokens mapped to canonical suit id (moon, rose, snowflake, feather).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "moon",
+              "rose",
+              "snowflake",
+              "feather"
+            ]
+          }
+        }
+      }
+    },
+    "StateLayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hit_box"
+      ],
+      "properties": {
+        "hit_box": {
+          "$ref": "#/$defs/Rect"
+        },
+        "click_points": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "rois": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Rect"
+          }
+        }
+      }
+    },
+    "ShopSlotLayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "slot_index",
+        "default_kind",
+        "full_box",
+        "text_roi",
+        "price_roi",
+        "purchase_point"
+      ],
+      "properties": {
+        "slot_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "default_kind": {
+          "type": "string",
+          "enum": [
+            "informant",
+            "drink",
+            "wax_seal"
+          ]
+        },
+        "full_box": {
+          "$ref": "#/$defs/Rect"
+        },
+        "text_roi": {
+          "$ref": "#/$defs/Rect"
+        },
+        "price_roi": {
+          "$ref": "#/$defs/Rect"
+        },
+        "purchase_point": {
+          "$ref": "#/$defs/Point"
+        }
+      }
+    }
+  }
+}

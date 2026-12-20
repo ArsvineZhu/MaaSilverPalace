@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasp.local/schemas/characters.schema.json",
+  "title": "Scarlet Gambit Characters / Decks Catalog",
+  "description": "Bilingual (en_us / zh_cn) declarative catalog of playable Scarlet Gambit decks/characters and their starting passives.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "characters"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "characters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/CharacterEntry"
+      }
+    }
+  },
+  "$defs": {
+    "LocalizedStringMap": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "properties": {
+        "en_us": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zh_cn": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "LocalizedOptionalTextMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "en_us": {
+          "type": "string"
+        },
+        "zh_cn": {
+          "type": "string"
+        }
+      }
+    },
+    "CharacterEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "deck_number",
+        "names"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "deck_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedStringMap"
+        },
+        "descriptions": {
+          "$ref": "#/$defs/LocalizedOptionalTextMap"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "starting_insider_info_bonus": {
+          "type": "integer",
+          "default": 0
+        },
+        "starting_plays_delta": {
+          "type": "integer",
+          "default": 0
+        },
+        "starting_discards_delta": {
+          "type": "integer",
+          "default": 0
+        },
+        "starting_hand_size_delta": {
+          "type": "integer",
+          "default": 0
+        },
+        "max_informants_delta": {
+          "type": "integer",
+          "default": 0
+        },
+        "max_wax_seals_delta": {
+          "type": "integer",
+          "default": 0
+        },
+        "starting_informant_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          }
+        },
+        "starting_wax_seal_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          }
+        },
+        "verified": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    }
+  }
+}

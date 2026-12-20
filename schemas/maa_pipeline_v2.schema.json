@@ -1,0 +1,664 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasp.local/schemas/maa_pipeline_v2.schema.json",
+  "title": "MaaFramework 6.0 Pipeline Protocol v2 Schema",
+  "description": "Strict structural schema for MaaFramework 6.0 Pipeline v2 JSON files (derived directly from maafw==6.0.0 maa.pipeline dataclasses). Pair with scripts/check.py --schemas for cross-node dangling reference checks.",
+  "type": "object",
+  "minProperties": 1,
+  "additionalProperties": {
+    "$ref": "#/$defs/PipelineNode"
+  },
+  "$defs": {
+    "Rect": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer" },
+        { "type": "integer" },
+        { "type": "integer" },
+        { "type": "integer" }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "Target": {
+      "oneOf": [
+        { "type": "boolean" },
+        { "type": "string", "minLength": 1 },
+        { "$ref": "#/$defs/Rect" }
+      ]
+    },
+    "PointMethod": {
+      "type": "string",
+      "enum": [
+        "Gaussian",
+        "Uniform",
+        "UniformInset",
+        "Center"
+      ]
+    },
+    "OrderBy": {
+      "type": "string",
+      "enum": [
+        "Horizontal",
+        "Vertical",
+        "Score",
+        "Area",
+        "Length",
+        "Random",
+        "Expected"
+      ]
+    },
+    "NodeRef": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "jump_back": {
+              "type": "boolean"
+            },
+            "anchor": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "NodeRefList": {
+      "oneOf": [
+        { "$ref": "#/$defs/NodeRef" },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NodeRef"
+          }
+        }
+      ]
+    },
+    "WaitFreezes": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "time": { "type": "integer", "minimum": 0 },
+            "target": { "$ref": "#/$defs/Target" },
+            "target_offset": { "$ref": "#/$defs/Rect" },
+            "threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+            "method": { "type": "integer" },
+            "rate_limit": { "type": "integer", "minimum": 0 },
+            "timeout": { "type": "integer", "minimum": 0 }
+          }
+        }
+      ]
+    },
+    "RecognitionType": {
+      "type": "string",
+      "enum": [
+        "DirectHit",
+        "TemplateMatch",
+        "FeatureMatch",
+        "ColorMatch",
+        "OCR",
+        "NeuralNetworkClassify",
+        "NeuralNetworkDetect",
+        "And",
+        "Or",
+        "Custom"
+      ]
+    },
+    "DirectHitParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roi": { "$ref": "#/$defs/Target" },
+        "roi_offset": { "$ref": "#/$defs/Rect" }
+      }
+    },
+    "TemplateMatchParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template"],
+      "properties": {
+        "template": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+          ]
+        },
+        "roi": { "$ref": "#/$defs/Target" },
+        "roi_offset": { "$ref": "#/$defs/Rect" },
+        "threshold": {
+          "oneOf": [
+            { "type": "number", "minimum": 0, "maximum": 1 },
+            { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0, "maximum": 1 } }
+          ]
+        },
+        "order_by": { "$ref": "#/$defs/OrderBy" },
+        "index": { "type": "integer" },
+        "method": { "type": "integer", "enum": [1, 3, 5] },
+        "green_mask": { "type": "boolean" }
+      }
+    },
+    "FeatureMatchParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template"],
+      "properties": {
+        "template": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+          ]
+        },
+        "roi": { "$ref": "#/$defs/Target" },
+        "roi_offset": { "$ref": "#/$defs/Rect" },
+        "detector": { "type": "string", "enum": ["SIFT", "KAZE", "AKAZE", "BRISK", "ORB"] },
+        "order_by": { "$ref": "#/$defs/OrderBy" },
+        "count": { "type": "integer", "minimum": 1 },
+        "index": { "type": "integer" },
+        "green_mask": { "type": "boolean" },
+        "ratio": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
+    "ColorMatchParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lower", "upper"],
+      "properties": {
+        "lower": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "type": "integer", "minimum": 0, "maximum": 255 },
+              { "type": "array", "minItems": 1, "maxItems": 3, "items": { "type": "integer", "minimum": 0, "maximum": 255 } }
+            ]
+          }
+        },
+        "upper": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "type": "integer", "minimum": 0, "maximum": 255 },
+              { "type": "array", "minItems": 1, "maxItems": 3, "items": { "type": "integer", "minimum": 0, "maximum": 255 } }
+            ]
+          }
+        },
+        "roi": { "$ref": "#/$defs/Target" },
+        "roi_offset": { "$ref": "#/$defs/Rect" },
+        "order_by": { "$ref": "#/$defs/OrderBy" },
+        "method": { "type": "integer", "enum": [4, 40, 6] },
+        "count": { "type": "integer", "minimum": 1 },
+        "index": { "type": "integer" },
+        "connected": { "type": "boolean" }
+      }
+    },
+    "OCRParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expected": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" } }
+          ]
+        },
+        "roi": { "$ref": "#/$defs/Target" },
+        "roi_offset": { "$ref": "#/$defs/Rect" },
+        "threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+        "replace": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [{ "type": "string" }, { "type": "string" }],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "order_by": { "$ref": "#/$defs/OrderBy" },
+        "index": { "type": "integer" },
+        "only_rec": { "type": "boolean" },
+        "engine": { "type": "string" },
+        "model": { "type": "string" },
+        "color_filter": { "type": "string" },
+        "condition": { "type": "string" }
+      }
+    },
+    "NeuralNetworkClassifyParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model"],
+      "properties": {
+        "model": { "type": "string", "minLength": 1 },
+        "expected": {
+          "oneOf": [
+            { "type": "integer" },
+            { "type": "string" },
+            { "type": "array", "items": { "type": ["integer", "string"] } }
+          ]
+        },
+        "roi": { "$ref": "#/$defs/Target" },
+        "roi_offset": { "$ref": "#/$defs/Rect" },
+        "labels": { "type": "array", "items": { "type": "string" } },
+        "order_by": { "$ref": "#/$defs/OrderBy" },
+        "index": { "type": "integer" }
+      }
+    },
+    "NeuralNetworkDetectParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model"],
+      "properties": {
+        "model": { "type": "string", "minLength": 1 },
+        "expected": {
+          "oneOf": [
+            { "type": "integer" },
+            { "type": "string" },
+            { "type": "array", "items": { "type": ["integer", "string"] } }
+          ]
+        },
+        "roi": { "$ref": "#/$defs/Target" },
+        "roi_offset": { "$ref": "#/$defs/Rect" },
+        "labels": { "type": "array", "items": { "type": "string" } },
+        "threshold": {
+          "oneOf": [
+            { "type": "number", "minimum": 0, "maximum": 1 },
+            { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 } }
+          ]
+        },
+        "order_by": { "$ref": "#/$defs/OrderBy" },
+        "index": { "type": "integer" }
+      }
+    },
+    "CustomRecognitionParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["custom_recognition"],
+      "properties": {
+        "custom_recognition": { "type": "string", "minLength": 1 },
+        "roi": { "$ref": "#/$defs/Target" },
+        "roi_offset": { "$ref": "#/$defs/Rect" },
+        "custom_recognition_param": {},
+        "index": { "type": "integer" }
+      }
+    },
+    "SubRecognitionItem": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "properties": {
+            "sub_name": { "type": "string" },
+            "recognition": { "$ref": "#/$defs/RecognitionSpec" }
+          }
+        },
+        { "$ref": "#/$defs/RecognitionSpec" }
+      ]
+    },
+    "AndParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["all_of"],
+      "properties": {
+        "all_of": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/SubRecognitionItem" }
+        },
+        "box_index": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "OrParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["any_of"],
+      "properties": {
+        "any_of": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/SubRecognitionItem" }
+        }
+      }
+    },
+    "RecognitionSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "$ref": "#/$defs/RecognitionType" },
+        "param": { "type": "object" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "DirectHit" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/DirectHitParam" } } } },
+        { "if": { "properties": { "type": { "const": "TemplateMatch" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/TemplateMatchParam" } } } },
+        { "if": { "properties": { "type": { "const": "FeatureMatch" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/FeatureMatchParam" } } } },
+        { "if": { "properties": { "type": { "const": "ColorMatch" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/ColorMatchParam" } } } },
+        { "if": { "properties": { "type": { "const": "OCR" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/OCRParam" } } } },
+        { "if": { "properties": { "type": { "const": "NeuralNetworkClassify" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/NeuralNetworkClassifyParam" } } } },
+        { "if": { "properties": { "type": { "const": "NeuralNetworkDetect" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/NeuralNetworkDetectParam" } } } },
+        { "if": { "properties": { "type": { "const": "And" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/AndParam" } } } },
+        { "if": { "properties": { "type": { "const": "Or" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/OrParam" } } } },
+        { "if": { "properties": { "type": { "const": "Custom" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/CustomRecognitionParam" } } } }
+      ]
+    },
+    "ActionType": {
+      "type": "string",
+      "enum": [
+        "DoNothing",
+        "Click",
+        "LongPress",
+        "Swipe",
+        "MultiSwipe",
+        "TouchDown",
+        "TouchMove",
+        "TouchUp",
+        "ClickKey",
+        "LongPressKey",
+        "KeyDown",
+        "KeyUp",
+        "InputText",
+        "BindTarget",
+        "StartApp",
+        "StopApp",
+        "StopTask",
+        "Scroll",
+        "Command",
+        "Shell",
+        "Screencap",
+        "Custom"
+      ]
+    },
+    "EmptyParam": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "ClickParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "target": { "$ref": "#/$defs/Target" },
+        "target_offset": { "$ref": "#/$defs/Rect" },
+        "contact": { "type": "integer", "minimum": 0 },
+        "pressure": { "type": "integer", "minimum": 0 },
+        "target_method": { "$ref": "#/$defs/PointMethod" }
+      }
+    },
+    "LongPressParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "target": { "$ref": "#/$defs/Target" },
+        "target_offset": { "$ref": "#/$defs/Rect" },
+        "duration": { "type": "integer", "minimum": 0 },
+        "contact": { "type": "integer", "minimum": 0 },
+        "pressure": { "type": "integer", "minimum": 0 },
+        "target_method": { "$ref": "#/$defs/PointMethod" }
+      }
+    },
+    "SwipeParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "starting": { "type": "integer", "minimum": 0 },
+        "begin": { "$ref": "#/$defs/Target" },
+        "begin_offset": { "$ref": "#/$defs/Rect" },
+        "end": {
+          "oneOf": [
+            { "$ref": "#/$defs/Target" },
+            { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Target" } }
+          ]
+        },
+        "end_offset": {
+          "oneOf": [
+            { "$ref": "#/$defs/Rect" },
+            { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Rect" } }
+          ]
+        },
+        "end_hold": {
+          "oneOf": [
+            { "type": "integer", "minimum": 0 },
+            { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+          ]
+        },
+        "duration": {
+          "oneOf": [
+            { "type": "integer", "minimum": 0 },
+            { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+          ]
+        },
+        "only_hover": { "type": "boolean" },
+        "contact": { "type": "integer", "minimum": 0 },
+        "pressure": { "type": "integer", "minimum": 0 },
+        "begin_method": { "$ref": "#/$defs/PointMethod" },
+        "end_method": { "$ref": "#/$defs/PointMethod" }
+      }
+    },
+    "MultiSwipeParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["swipes"],
+      "properties": {
+        "swipes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/SwipeParam" }
+        }
+      }
+    },
+    "TouchParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contact": { "type": "integer", "minimum": 0 },
+        "target": { "$ref": "#/$defs/Target" },
+        "target_offset": { "$ref": "#/$defs/Rect" },
+        "pressure": { "type": "integer", "minimum": 0 },
+        "auto_up": { "type": "boolean" },
+        "target_method": { "$ref": "#/$defs/PointMethod" }
+      }
+    },
+    "TouchUpParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contact": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "ClickKeyParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key"],
+      "properties": {
+        "key": {
+          "oneOf": [
+            { "type": "integer" },
+            { "type": "array", "minItems": 1, "items": { "type": "integer" } }
+          ]
+        }
+      }
+    },
+    "LongPressKeyParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key"],
+      "properties": {
+        "key": {
+          "oneOf": [
+            { "type": "integer" },
+            { "type": "array", "minItems": 1, "items": { "type": "integer" } }
+          ]
+        },
+        "duration": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "KeyParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key"],
+      "properties": {
+        "key": { "type": "integer" },
+        "auto_up": { "type": "boolean" }
+      }
+    },
+    "InputTextParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input_text"],
+      "properties": {
+        "input_text": { "type": "string" }
+      }
+    },
+    "BindTargetParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "win32": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "bind_timeout": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "AppParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["package"],
+      "properties": {
+        "package": { "type": "string", "minLength": 1 }
+      }
+    },
+    "ScrollParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "target": { "$ref": "#/$defs/Target" },
+        "target_offset": { "$ref": "#/$defs/Rect" },
+        "dx": { "type": "integer" },
+        "dy": { "type": "integer" },
+        "target_method": { "$ref": "#/$defs/PointMethod" }
+      }
+    },
+    "CommandParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exec"],
+      "properties": {
+        "exec": { "type": "string", "minLength": 1 },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "detach": { "type": "boolean" }
+      }
+    },
+    "ShellParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cmd"],
+      "properties": {
+        "cmd": { "type": "string", "minLength": 1 },
+        "shell_timeout": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "ScreencapParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "filename": { "type": "string" },
+        "format": { "type": "string", "enum": ["png", "jpg", "jpeg", "webp"] },
+        "quality": { "type": "integer", "minimum": 1, "maximum": 100 }
+      }
+    },
+    "CustomActionParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["custom_action"],
+      "properties": {
+        "custom_action": { "type": "string", "minLength": 1 },
+        "target": { "$ref": "#/$defs/Target" },
+        "target_offset": { "$ref": "#/$defs/Rect" },
+        "custom_action_param": {}
+      }
+    },
+    "ActionSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "$ref": "#/$defs/ActionType" },
+        "param": { "type": "object" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "DoNothing" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/EmptyParam" } } } },
+        { "if": { "properties": { "type": { "const": "StopTask" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/EmptyParam" } } } },
+        { "if": { "properties": { "type": { "const": "Click" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/ClickParam" } } } },
+        { "if": { "properties": { "type": { "const": "LongPress" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/LongPressParam" } } } },
+        { "if": { "properties": { "type": { "const": "Swipe" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/SwipeParam" } } } },
+        { "if": { "properties": { "type": { "const": "MultiSwipe" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/MultiSwipeParam" } } } },
+        { "if": { "properties": { "type": { "const": "TouchDown" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/TouchParam" } } } },
+        { "if": { "properties": { "type": { "const": "TouchMove" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/TouchParam" } } } },
+        { "if": { "properties": { "type": { "const": "TouchUp" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/TouchUpParam" } } } },
+        { "if": { "properties": { "type": { "const": "ClickKey" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/ClickKeyParam" } } } },
+        { "if": { "properties": { "type": { "const": "LongPressKey" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/LongPressKeyParam" } } } },
+        { "if": { "properties": { "type": { "const": "KeyDown" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/KeyParam" } } } },
+        { "if": { "properties": { "type": { "const": "KeyUp" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/KeyParam" } } } },
+        { "if": { "properties": { "type": { "const": "InputText" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/InputTextParam" } } } },
+        { "if": { "properties": { "type": { "const": "BindTarget" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/BindTargetParam" } } } },
+        { "if": { "properties": { "type": { "const": "StartApp" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/AppParam" } } } },
+        { "if": { "properties": { "type": { "const": "StopApp" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/AppParam" } } } },
+        { "if": { "properties": { "type": { "const": "Scroll" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/ScrollParam" } } } },
+        { "if": { "properties": { "type": { "const": "Command" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/CommandParam" } } } },
+        { "if": { "properties": { "type": { "const": "Shell" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/ShellParam" } } } },
+        { "if": { "properties": { "type": { "const": "Screencap" } } }, "then": { "properties": { "param": { "$ref": "#/$defs/ScreencapParam" } } } },
+        { "if": { "properties": { "type": { "const": "Custom" } } }, "then": { "required": ["param"], "properties": { "param": { "$ref": "#/$defs/CustomActionParam" } } } }
+      ]
+    },
+    "PipelineNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "recognition": { "$ref": "#/$defs/RecognitionSpec" },
+        "action": { "$ref": "#/$defs/ActionSpec" },
+        "next": { "$ref": "#/$defs/NodeRefList" },
+        "interrupt": { "$ref": "#/$defs/NodeRefList" },
+        "on_error": { "$ref": "#/$defs/NodeRefList" },
+        "anchor": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            { "type": "object", "additionalProperties": { "type": "string" } }
+          ]
+        },
+        "rate_limit": { "type": "integer", "minimum": 0 },
+        "timeout": { "type": "integer", "minimum": 0 },
+        "inverse": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "pre_delay": { "type": "integer", "minimum": 0 },
+        "post_delay": { "type": "integer", "minimum": 0 },
+        "pre_wait_freezes": { "$ref": "#/$defs/WaitFreezes" },
+        "post_wait_freezes": { "$ref": "#/$defs/WaitFreezes" },
+        "repeat": { "type": "integer", "minimum": 1 },
+        "repeat_delay": { "type": "integer", "minimum": 0 },
+        "repeat_wait_freezes": { "$ref": "#/$defs/WaitFreezes" },
+        "max_hit": { "type": "integer", "minimum": 1 },
+        "focus": {},
+        "attach": { "type": "object" },
+        "doc": { "type": "string" }
+      }
+    }
+  }
+}

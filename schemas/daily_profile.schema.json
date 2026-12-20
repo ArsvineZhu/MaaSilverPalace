@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasp.local/schemas/daily_profile.schema.json",
+  "title": "MaaSilverPalace (MaaSP) Reorderable Daily Profile",
+  "description": "Declarative MAA/MaaZZZ-style user daily routine profile supporting arbitrary task reordering, per-task ON/OFF toggles, and granular sub-options mapped directly to assets/interface.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "tasks"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional relative or URI reference to this JSON Schema."
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Daily profile schema version."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable profile name."
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional profile description."
+    },
+    "return_world": {
+      "type": "boolean",
+      "default": false,
+      "description": "If true, append SP_EnsureMainWorld (/world/idle) after enabled tasks when not already ending with ReturnMainWorld or CloseGame."
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Ordered list of daily tasks. Enabled tasks execute in exact array order.",
+      "items": {
+        "$ref": "#/$defs/DailyProfileTask"
+      }
+    }
+  },
+  "$defs": {
+    "OptionValue": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      ]
+    },
+    "DailyProfileTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task name from assets/interface.json (e.g. StartGame, ClaimMail, ClaimEstate, ScarletGambit, ClaimTodo, ClaimPass, ClaimEvents, CloseGame, ReturnMainWorld) or daily shorthand key."
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Toggle this task ON or OFF without removing it from the profile."
+        },
+        "options": {
+          "type": "object",
+          "description": "Granular per-task sub-options matching assets/interface.json option definitions (string for select, string[] for checkbox).",
+          "additionalProperties": {
+            "$ref": "#/$defs/OptionValue"
+          }
+        },
+        "pipeline_override": {
+          "type": "object",
+          "description": "Optional advanced MaaFramework pipeline_override dict merged after task options.",
+          "additionalProperties": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

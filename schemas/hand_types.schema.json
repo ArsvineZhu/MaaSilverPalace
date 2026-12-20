@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasp.local/schemas/hand_types.schema.json",
+  "title": "Scarlet Gambit Hand Types Catalog",
+  "description": "Bilingual (en_us / zh_cn) declarative scoring rules and per-level upgrade curves for all Scarlet Gambit poker hand types.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "hand_types"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "hand_types": {
+      "type": "array",
+      "minItems": 9,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/HandTypeEntry"
+      }
+    }
+  },
+  "$defs": {
+    "HandTypeId": {
+      "type": "string",
+      "enum": [
+        "straight_flush",
+        "four_of_a_kind",
+        "full_house",
+        "flush",
+        "straight",
+        "three_of_a_kind",
+        "two_pair",
+        "one_pair",
+        "high_card"
+      ]
+    },
+    "LocalizedStringMap": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "properties": {
+        "en_us": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zh_cn": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "HandTypeEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "names",
+        "strength_rank",
+        "base_chips",
+        "base_integrity",
+        "chips_per_level",
+        "integrity_per_level"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/HandTypeId"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedStringMap"
+        },
+        "descriptions": {
+          "$ref": "#/$defs/LocalizedStringMap"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "strength_rank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "base_chips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "base_integrity": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "chips_per_level": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "integrity_per_level": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "drink_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "shop_drink_base_power": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasp.local/schemas/drinks.schema.json",
+  "title": "Scarlet Gambit Table Service Drinks Catalog",
+  "description": "Bilingual (en_us / zh_cn) declarative catalog of Table Service Drinks that upgrade Hand Type levels.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "drinks"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "drinks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DrinkEntry"
+      }
+    }
+  },
+  "$defs": {
+    "HandTypeId": {
+      "type": "string",
+      "enum": [
+        "straight_flush",
+        "four_of_a_kind",
+        "full_house",
+        "flush",
+        "straight",
+        "three_of_a_kind",
+        "two_pair",
+        "one_pair",
+        "high_card"
+      ]
+    },
+    "LocalizedStringMap": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "properties": {
+        "en_us": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zh_cn": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "LocalizedOptionalTextMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "en_us": {
+          "type": "string"
+        },
+        "zh_cn": {
+          "type": "string"
+        }
+      }
+    },
+    "DrinkEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "names",
+        "target_hand_type",
+        "chips_delta",
+        "integrity_delta",
+        "base_cost"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedStringMap"
+        },
+        "descriptions": {
+          "$ref": "#/$defs/LocalizedOptionalTextMap"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "target_hand_type": {
+          "$ref": "#/$defs/HandTypeId"
+        },
+        "chips_delta": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "integrity_delta": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "base_cost": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shop_base_power": {
+          "type": "number",
+          "minimum": 0
+        },
+        "verified": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    }
+  }
+}

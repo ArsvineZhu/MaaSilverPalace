@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasp.local/schemas/wax_seals.schema.json",
+  "title": "Scarlet Gambit Wax Seals Catalog",
+  "description": "Bilingual (en_us / zh_cn) declarative catalog of consumable Wax Seals sold in the Table Service shop.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "wax_seals"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "wax_seals": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/WaxSealEntry"
+      }
+    }
+  },
+  "$defs": {
+    "SuitId": {
+      "type": "string",
+      "enum": [
+        "moon",
+        "rose",
+        "snowflake",
+        "feather"
+      ]
+    },
+    "InsigniaId": {
+      "type": "string",
+      "enum": [
+        "seize",
+        "bellow",
+        "chaos",
+        "opportune_chance",
+        "morph",
+        "sacrifice",
+        "lurk",
+        "bind"
+      ]
+    },
+    "EditionId": {
+      "type": "string",
+      "enum": [
+        "fear",
+        "cunning",
+        "delight"
+      ]
+    },
+    "LocalizedStringMap": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "properties": {
+        "en_us": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zh_cn": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "LocalizedOptionalTextMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]{2}_[a-z]{2}$": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "en_us": {
+          "type": "string"
+        },
+        "zh_cn": {
+          "type": "string"
+        }
+      }
+    },
+    "WaxSealEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "names",
+        "effect_kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedStringMap"
+        },
+        "descriptions": {
+          "$ref": "#/$defs/LocalizedOptionalTextMap"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "base_cost": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "effect_kind": {
+          "type": "string",
+          "enum": [
+            "apply_insignia",
+            "apply_edition",
+            "change_suit",
+            "change_rank",
+            "destroy_cards",
+            "duplicate_card",
+            "gain_insider_info",
+            "upgrade_hand",
+            "utility"
+          ]
+        },
+        "target_cards_min": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "default": 0
+        },
+        "target_cards_max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "default": 0
+        },
+        "applies_insignia": {
+          "$ref": "#/$defs/InsigniaId"
+        },
+        "applies_edition": {
+          "$ref": "#/$defs/EditionId"
+        },
+        "target_suit": {
+          "$ref": "#/$defs/SuitId"
+        },
+        "rank_delta": {
+          "type": "integer"
+        },
+        "insider_info_gain": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shop_base_power": {
+          "type": "number",
+          "minimum": 0
+        },
+        "synergy_tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "verified": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    }
+  }
+}
