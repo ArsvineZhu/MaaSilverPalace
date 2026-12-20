@@ -1,0 +1,2352 @@
+{
+  "interface_version": 2,
+  "name": "MaaSilverPalace (MaaSP)",
+  "version": "0.2.0",
+  "license": "MIT",
+  "description": "MaaFramework 6.0 bilingual automation assistant for Silver Palace (《白银之城》). Zero-stamina & free-only by default.",
+  "controller": [
+    {
+      "name": "Win32-Background",
+      "label": "Win32 Background (FramePool + SendMessageWithCursorPos)",
+      "description": "Non-intrusive background capture and input; does not steal foreground window focus (recommended default).",
+      "type": "Win32",
+      "display_short_side": 720,
+      "permission_required": true,
+      "win32": {
+        "class_regex": "^UnrealWindow$",
+        "window_regex": "^SilverPalace\\s*$",
+        "screencap": "FramePool",
+        "mouse": "SendMessageWithCursorPos",
+        "keyboard": "SendMessageWithCursorPos"
+      }
+    },
+    {
+      "name": "Win32-Front",
+      "label": "Win32 Foreground (FramePool + Seize)",
+      "description": "Foreground input mode required only for drag/scroll operations (e.g. Informant reordering).",
+      "type": "Win32",
+      "display_short_side": 720,
+      "permission_required": true,
+      "win32": {
+        "class_regex": "^UnrealWindow$",
+        "window_regex": "^SilverPalace\\s*$",
+        "screencap": "FramePool",
+        "mouse": "Seize",
+        "keyboard": "Seize"
+      }
+    }
+  ],
+  "resource": [
+    {
+      "name": "CN",
+      "label": "CN / 简中",
+      "path": [
+        "{PROJECT_DIR}/../resource",
+        "{PROJECT_DIR}/resource/base",
+        "{PROJECT_DIR}/resource/zh_cn"
+      ]
+    },
+    {
+      "name": "Global-EN",
+      "label": "Global / EN",
+      "path": [
+        "{PROJECT_DIR}/../resource",
+        "{PROJECT_DIR}/resource/base"
+      ]
+    }
+  ],
+  "agent": {
+    "child_exec": "python",
+    "child_args": [
+      "{PROJECT_DIR}/../agent/main.py"
+    ]
+  },
+  "group": [
+    {
+      "name": "daily",
+      "label": "日常一条龙 / Daily Routine",
+      "description": "按玩家真实日常顺序编排：启动进游 -> 基础收取 -> 空闲行程小游戏 -> 漫游活跃与通行证收尾 -> 可选关游。默认零精力、零空闲行程消耗。 / Ordered by player daily workflow: Start -> Base Claims -> Minigame -> Todo & Pass Wrap-up -> Optional Close. 0-stamina by default.",
+      "default_expand": true
+    },
+    {
+      "name": "events",
+      "label": "版本活动 / Limited Events",
+      "description": "版本与开服限定签到入口。因活动页签随周期频繁变动，默认折叠且不包含在默认日常预设中，按需手动勾选。 / Limited-time event check-ins. Collapsed and opt-in because event tabs rotate frequently.",
+      "default_expand": false
+    },
+    {
+      "name": "tools",
+      "label": "复位与工具 / Tools",
+      "description": "一键复位至大世界等实用工具。 / One-click reset and utility tasks.",
+      "default_expand": false
+    }
+  ],
+  "task": [
+    {
+      "name": "StartGame",
+      "label": "启动与进游 / Start Game",
+      "description": "从标题页自动进入大世界 (/world/idle)，支持接管已开窗口或按需启动客户端/启动器，并可开关每日首登「新月的特许」月卡弹窗处理。不消耗精力或空闲行程。 / Enter Main World from title screen with configurable launch mode and daily monthly card toggle (0 stamina).",
+      "group": [
+        "daily"
+      ],
+      "entry": "SP_StartGame",
+      "default_check": true,
+      "resource": [
+        "CN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "pipeline_override": {
+        "SP_StartGame_ClickMonthlyCard": {
+          "enabled": false
+        },
+        "SP_Boot_MonthlyCardInterrupt": {
+          "enabled": false
+        },
+        "SP_Launch_TryDirectClient": {
+          "enabled": false
+        },
+        "SP_Launch_TryLauncher": {
+          "enabled": false
+        }
+      },
+      "option": [
+        "StartGame_LaunchMode",
+        "StartGame_MonthlyCard"
+      ]
+    },
+    {
+      "name": "ClaimMail",
+      "label": "领取邮件 / Claim Mail",
+      "description": "经 ESC 菜单打开邮箱并按选项领取附件。不消耗精力或空闲行程。 / Open Mail via ESC menu and claim unread attachments according to selected actions (0 stamina).",
+      "group": [
+        "daily"
+      ],
+      "entry": "SP_ClaimMail",
+      "default_check": true,
+      "resource": [
+        "CN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "pipeline_override": {
+        "SP_Mail_ClaimAll_Entry": {
+          "enabled": false
+        }
+      },
+      "option": [
+        "Mail_Actions"
+      ]
+    },
+    {
+      "name": "ClaimEstate",
+      "label": "领取产业收益 / Claim Estate",
+      "description": "进入城市地产按勾选执行普通日常收益收取及可选实验性协助派遣/计划阶段领奖，不消耗精力或付费货币。 / Collect daily Estate income and optional experimental actions (0 stamina, free-only).",
+      "group": [
+        "daily"
+      ],
+      "entry": "SP_ClaimEstate",
+      "default_check": true,
+      "resource": [
+        "CN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "pipeline_override": {
+        "SP_Estate_NormalIncome_Entry": {
+          "enabled": false
+        },
+        "SP_Estate_AssistDispatch_Entry": {
+          "enabled": false
+        },
+        "SP_Estate_StagePlan_Entry": {
+          "enabled": false
+        }
+      },
+      "option": [
+        "Estate_Actions"
+      ]
+    },
+    {
+      "name": "ScarletGambit",
+      "label": "红藤秘弈 / Scarlet Gambit",
+      "description": "自包含单任务：默认自动从大世界/ESC 前往红藤秘弈（若已在红藤大厅或局内则直接接管），打完目标局数后自动退出返回大世界。默认「跳过领奖」（零空闲行程消耗）；仅当显式开启领奖时消耗空闲行程。 / Self-contained task: auto-enters Scarlet Gambit, completes target runs, and exits back to Main World. Defaults to Skip & Exit (0 Free Time).",
+      "group": [
+        "daily"
+      ],
+      "entry": "SP_Run_ScarletGambit",
+      "default_check": false,
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "option": [
+        "SG_AutoNavigate",
+        "SG_Difficulty",
+        "SG_Character",
+        "SG_Runs",
+        "SG_FinaleMode",
+        "SG_ClaimRewards",
+        "SG_ReorderInformants"
+      ]
+    },
+    {
+      "name": "Coffeehouse",
+      "label": "咖啡工坊 / Coffeehouse",
+      "description": "自包含单任务：默认自动前往咖啡工坊柜台并进入大厅，使用零 OCR 高速视觉（<2ms）完成日常营业目标局数后自动退出返回大世界。默认「跳过领奖」（零空闲行程消耗）；仅当显式开启领奖时消耗空闲行程。 / Self-contained zero-OCR Coffeehouse task: auto-enters lobby, serves orders (<2ms OpenCV), and exits back to /world/idle. Defaults to Skip & Exit (0 Free Time).",
+      "group": [
+        "daily"
+      ],
+      "entry": "SP_Run_Coffeehouse",
+      "default_check": false,
+      "resource": [
+        "CN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "option": [
+        "Coffee_AutoNavigate",
+        "Coffee_Stage",
+        "Coffee_Runs",
+        "Coffee_ClaimRewards"
+      ]
+    },
+    {
+      "name": "CombatStamina",
+      "label": "历练清体力（精力） / Combat Stamina (Trials)",
+      "description": "可选有界 3D 简化战斗清体力任务（默认不勾选且默认零消耗干跑保护）：经 F2 -> 历练 -> 分类/副本进入 24 座精力副本，通过 SettingsGuard 自动切换「简化模式」与「锁定方向」并在退出时确定性还原用户原设置，严禁触发或确认补体弹窗。 / Opt-in bounded-arena 3D combat stamina task (unchecked and 0-stamina guarded by default): selects any of 24 Trials stages, uses SettingsGuard (Simplified Mode + North-up Minimap, auto-restored on exit), and strictly aborts on refill prompts.",
+      "group": [
+        "daily"
+      ],
+      "entry": "SP_ClaimStamina",
+      "default_check": false,
+      "resource": [
+        "CN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "pipeline_override": {
+        "SP_Stamina_Cat_DailyPrep": {
+          "enabled": false
+        },
+        "SP_Stamina_Cat_PotentialExplore": {
+          "enabled": false
+        },
+        "SP_Stamina_Cat_EquipmentPrep": {
+          "enabled": false
+        },
+        "SP_Stamina_Cat_SkillAccum": {
+          "enabled": false
+        },
+        "SP_Stamina_Cat_MajorCaseReview": {
+          "enabled": false
+        },
+        "SP_Stamina_CombatRun": {
+          "attach": {
+            "enabled": false,
+            "dry_run": true
+          }
+        }
+      },
+      "option": [
+        "Stamina_SpendGuard",
+        "Stamina_Category",
+        "Stamina_Stage",
+        "Stamina_MaxRuns",
+        "Stamina_MinReserve",
+        "Stamina_SettingsGuard"
+      ]
+    },
+    {
+      "name": "ClaimTodo",
+      "label": "城中漫游与待办 / Claim Todo",
+      "description": "排在红藤秘弈与体力任务之后，按 F2 打开待办事项「城中漫游」，按选项独立控制领取已完成活跃任务与 20/40/60/80/100 档位奖励（绝不点击「前往」）。零体力消耗。 / Run after activity tasks with separate toggles for completed Roam tasks and 20-100 milestones (0 stamina).",
+      "group": [
+        "daily"
+      ],
+      "entry": "SP_ClaimTodo",
+      "default_check": true,
+      "resource": [
+        "CN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "pipeline_override": {
+        "SP_Todo_Tasks_Entry": {
+          "enabled": false
+        },
+        "SP_Todo_Milestones_Entry": {
+          "enabled": false
+        }
+      },
+      "option": [
+        "Todo_Actions"
+      ]
+    },
+    {
+      "name": "ClaimPass",
+      "label": "侦探行令（安全收取） / Claim Pass",
+      "description": "按选项独立开关当日/本周/本期纪事经验与行录免费档位奖励；识别 ROI 严格避开右侧付费解锁与购买等级按钮。零体力、零付费消耗。 / Claim free Detective Pass chronicles and level rewards with per-scope toggles; strictly guards against paid unlock buttons (0 stamina).",
+      "group": [
+        "daily"
+      ],
+      "entry": "SP_ClaimPass",
+      "default_check": true,
+      "resource": [
+        "CN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "pipeline_override": {
+        "SP_Pass_Chronicles_Entry": {
+          "enabled": false
+        },
+        "SP_Pass_Daily_Entry": {
+          "enabled": false
+        },
+        "SP_Pass_Weekly_Entry": {
+          "enabled": false
+        },
+        "SP_Pass_Season_Entry": {
+          "enabled": false
+        },
+        "SP_Pass_Rewards_Entry": {
+          "enabled": false
+        }
+      },
+      "option": [
+        "Pass_Scopes"
+      ]
+    },
+    {
+      "name": "CloseGame",
+      "label": "关闭游戏 / Close Game",
+      "description": "日常全部结束后向《白银之城》窗口发送 WM_CLOSE 安全关闭客户端（默认不勾选）。可选同时关闭官方启动器。 / Gracefully close SilverPalace client via WM_CLOSE when finished (unchecked by default).",
+      "group": [
+        "daily"
+      ],
+      "entry": "SP_CloseGame",
+      "default_check": false,
+      "resource": [
+        "CN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "option": [
+        "CloseGameCloseLauncher"
+      ]
+    },
+    {
+      "name": "ClaimEvents",
+      "label": "版本活动签到 / Claim Events",
+      "description": "按选项独立检查「城中大事」十四日推演与开幕签到可领奖励（不误点明日可领或已领取）。因限定活动页签变动频繁，默认不勾选且不含在默认日常预设中。零体力消耗。 / Opt-in limited event check-ins with per-tab toggles (14-Day & Opening). Excluded from default presets (0 stamina).",
+      "group": [
+        "events"
+      ],
+      "entry": "SP_ClaimEvents",
+      "default_check": false,
+      "resource": [
+        "CN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "pipeline_override": {
+        "SP_Events_14Day_Entry": {
+          "enabled": false
+        },
+        "SP_Events_Opening_Entry": {
+          "enabled": false
+        }
+      },
+      "option": [
+        "Event_Tabs"
+      ]
+    },
+    {
+      "name": "ReturnMainWorld",
+      "label": "一键复位至主世界 / Return to Main World",
+      "description": "从任意深层菜单、弹窗或子界面通过通用主页图标或逐层 ESC 复位至大世界 (/world/idle)。 / Reset from any menu or popup back to Main World (/world/idle).",
+      "group": [
+        "tools"
+      ],
+      "entry": "SP_EnsureMainWorld",
+      "default_check": false,
+      "resource": [
+        "CN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ]
+    }
+  ],
+  "option": {
+    "StartGame_LaunchMode": {
+      "type": "select",
+      "label": "客户端启动方式 / Client Launch Mode",
+      "description": "选择仅接管已打开的《白银之城》窗口，或在未检测到运行中画面时尝试直接拉起客户端或官方启动器。 / Choose to attach to an existing game window (default) or launch the client/launcher if not running.",
+      "default_case": "attach_existing",
+      "cases": [
+        {
+          "name": "attach_existing",
+          "label": "接管已开窗口（默认） / Attach Existing Window (Default)",
+          "pipeline_override": {
+            "SP_Launch_TryDirectClient": {
+              "enabled": false
+            },
+            "SP_Launch_TryLauncher": {
+              "enabled": false
+            }
+          }
+        },
+        {
+          "name": "launch_client",
+          "label": "启动游戏客户端 / Launch Game Client",
+          "pipeline_override": {
+            "SP_Launch_TryDirectClient": {
+              "enabled": true
+            },
+            "SP_Launch_TryLauncher": {
+              "enabled": false
+            }
+          }
+        },
+        {
+          "name": "launch_launcher",
+          "label": "启动官方启动器 / Launch Official Launcher",
+          "pipeline_override": {
+            "SP_Launch_TryDirectClient": {
+              "enabled": false
+            },
+            "SP_Launch_TryLauncher": {
+              "enabled": true
+            }
+          }
+        }
+      ]
+    },
+    "StartGame_MonthlyCard": {
+      "type": "checkbox",
+      "label": "首登月卡弹窗处理 / Daily Monthly Card Popup",
+      "description": "默认开启：进入大世界前自动处理每日首登「新月的特许」小月卡领取与继续弹窗。 / Enabled by default: auto-claim and dismiss the daily monthly card popup before entering Main World.",
+      "default_case": [
+        "auto_claim_monthly_card"
+      ],
+      "cases": [
+        {
+          "name": "auto_claim_monthly_card",
+          "label": "自动领取「新月的特许」月卡弹窗 / Auto-Claim Daily Monthly Card",
+          "pipeline_override": {
+            "SP_StartGame_ClickMonthlyCard": {
+              "enabled": true
+            },
+            "SP_Boot_MonthlyCardInterrupt": {
+              "enabled": true
+            }
+          }
+        }
+      ]
+    },
+    "Mail_Actions": {
+      "type": "checkbox",
+      "label": "邮箱操作项 / Mail Actions",
+      "description": "控制打开邮箱后要执行的动作（绝不触碰删除已读或删除按钮）。 / Select actions to run inside Mail (never clicks Delete Read or Delete).",
+      "default_case": [
+        "claim_all"
+      ],
+      "cases": [
+        {
+          "name": "claim_all",
+          "label": "一键领取全部附件 / Claim All Attachments",
+          "pipeline_override": {
+            "SP_Mail_ClaimAll_Entry": {
+              "enabled": true
+            }
+          }
+        }
+      ]
+    },
+    "Estate_Actions": {
+      "type": "checkbox",
+      "label": "城市地产操作项 / Estate Actions",
+      "description": "按需独立勾选每一项产业收取与派遣操作（均消耗 0 精力、0 付费货币）。 / Individually toggle each Estate claim or experimental dispatch action (0 stamina, free-only).",
+      "default_case": [
+        "normal_income"
+      ],
+      "cases": [
+        {
+          "name": "normal_income",
+          "label": "领取普通产业收益（默认） / Claim Normal Income (Default)",
+          "pipeline_override": {
+            "SP_Estate_NormalIncome_Entry": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "name": "assist_dispatch",
+          "label": "协助一键派遣（实验性） / Assist Dispatch (Experimental)",
+          "pipeline_override": {
+            "SP_Estate_AssistDispatch_Entry": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "name": "stage_plan",
+          "label": "计划阶段领奖（实验性） / Stage Plan Rewards (Experimental)",
+          "pipeline_override": {
+            "SP_Estate_StagePlan_Entry": {
+              "enabled": true
+            }
+          }
+        }
+      ]
+    },
+    "Todo_Actions": {
+      "type": "checkbox",
+      "label": "城中漫游领取项 / Roam Todo Actions",
+      "description": "独立开关活跃任务领取（仅点「领取」，绝不点「前往」）与 20/40/60/80/100 档位奖励。 / Independently toggle completed task claiming and 20-100 activity milestone claiming.",
+      "default_case": [
+        "claim_tasks",
+        "claim_milestones"
+      ],
+      "cases": [
+        {
+          "name": "claim_tasks",
+          "label": "领取已完成活跃任务 / Claim Completed Tasks",
+          "pipeline_override": {
+            "SP_Todo_Tasks_Entry": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "name": "claim_milestones",
+          "label": "领取 20/40/60/80/100 档位奖励 / Claim Activity Milestones",
+          "pipeline_override": {
+            "SP_Todo_Milestones_Entry": {
+              "enabled": true
+            }
+          }
+        }
+      ]
+    },
+    "Pass_Scopes": {
+      "type": "checkbox",
+      "label": "侦探行令收取范围 / Detective Pass Scopes",
+      "description": "独立开关当日/本周/本期纪事经验与行录免费档位奖励（全部默认开启；ROI 严格隔离右侧付费解锁按钮）。 / Toggle each chronicles tab and free level rewards independently (strictly avoids paid unlock buttons).",
+      "default_case": [
+        "daily_chronicles",
+        "weekly_chronicles",
+        "season_chronicles",
+        "level_rewards"
+      ],
+      "cases": [
+        {
+          "name": "daily_chronicles",
+          "label": "当日纪事经验 / Daily Chronicles EXP",
+          "pipeline_override": {
+            "SP_Pass_Chronicles_Entry": {
+              "enabled": true
+            },
+            "SP_Pass_Daily_Entry": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "name": "weekly_chronicles",
+          "label": "本周纪事经验 / Weekly Chronicles EXP",
+          "pipeline_override": {
+            "SP_Pass_Chronicles_Entry": {
+              "enabled": true
+            },
+            "SP_Pass_Weekly_Entry": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "name": "season_chronicles",
+          "label": "本期纪事经验 / Season Chronicles EXP",
+          "pipeline_override": {
+            "SP_Pass_Chronicles_Entry": {
+              "enabled": true
+            },
+            "SP_Pass_Season_Entry": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "name": "level_rewards",
+          "label": "行录免费档位奖励 / Free Level Rewards",
+          "pipeline_override": {
+            "SP_Pass_Rewards_Entry": {
+              "enabled": true
+            }
+          }
+        }
+      ]
+    },
+    "Event_Tabs": {
+      "type": "checkbox",
+      "label": "活动签到页签 / Event Check-in Tabs",
+      "description": "按需独立勾选「城中大事」中要检查的活动签到页签（绝不误点明日可领或已领取）。 / Toggle individual event check-in tabs inside Limited Events.",
+      "default_case": [
+        "14day_deduction",
+        "opening_signin"
+      ],
+      "cases": [
+        {
+          "name": "14day_deduction",
+          "label": "十四日推演签到 / 14-Day Deduction Check-in",
+          "pipeline_override": {
+            "SP_Events_14Day_Entry": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "name": "opening_signin",
+          "label": "开幕签到 / Opening Sign-in",
+          "pipeline_override": {
+            "SP_Events_Opening_Entry": {
+              "enabled": true
+            }
+          }
+        }
+      ]
+    },
+    "SG_AutoNavigate": {
+      "type": "select",
+      "label": "自动进退导航 / Auto Navigation",
+      "description": "控制是否在开局前自动从大世界/ESC 导航进入红藤秘弈（已在红藤大厅或局内时自动跳过），以及完成局数后是否自动退出返回大世界 (/world/idle)。 / Auto-enter Scarlet Gambit from Main World / ESC menu and optionally exit back to /world/idle after finishing.",
+      "default_case": "auto_enter_exit",
+      "cases": [
+        {
+          "name": "auto_enter_exit",
+          "label": "自动进入并退出返回大世界（推荐） / Auto Enter & Exit to World",
+          "pipeline_override": {
+            "SP_RunSG_AutoEnter": {
+              "enabled": true
+            },
+            "SP_RunSG_PostExit": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "name": "auto_enter_stay",
+          "label": "自动进入，完成后留在红藤大厅 / Auto Enter & Stay in Lobby",
+          "pipeline_override": {
+            "SP_RunSG_AutoEnter": {
+              "enabled": true
+            },
+            "SP_RunSG_PostExit": {
+              "enabled": false
+            }
+          }
+        },
+        {
+          "name": "lobby_only",
+          "label": "仅在红藤大厅/局内直接开局（手动导航） / Manual (Already in SG)",
+          "pipeline_override": {
+            "SP_RunSG_AutoEnter": {
+              "enabled": false
+            },
+            "SP_RunSG_PostExit": {
+              "enabled": false
+            }
+          }
+        }
+      ]
+    },
+    "SG_Difficulty": {
+      "type": "select",
+      "label": "挑战难度 / Difficulty",
+      "description": "选择红藤秘弈难度 I–VIII。零体力刷漫游活跃度推荐难度 I（6 回合最快）；消耗空闲行程领奖可按练度选择高难度。 / Select Difficulty I-VIII. Difficulty I (6 rounds) is fastest for 0-Free-Time roaming tasks.",
+      "default_case": "1",
+      "cases": [
+        {
+          "name": "1",
+          "label": "I 门外人大厅 / Outsiders' Hall (6 回合)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "2",
+          "label": "II 公共休息室 / Public Parlour (8 回合)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "3",
+          "label": "III 静默廊道 / Silent Corridor (10 回合)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 3
+              }
+            }
+          }
+        },
+        {
+          "name": "4",
+          "label": "IV 竞秘者沙龙 / Contender Lounge (12 回合)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 4
+              }
+            }
+          }
+        },
+        {
+          "name": "5",
+          "label": "V 圆桌小厅 / Round Table Hall (12 回合)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 5
+              }
+            }
+          }
+        },
+        {
+          "name": "6",
+          "label": "VI 丝绒耳室 / Difficulty VI (12 回合)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 6
+              }
+            }
+          }
+        },
+        {
+          "name": "7",
+          "label": "VII 烛照之台 / Difficulty VII (14 回合)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 7
+              }
+            }
+          }
+        },
+        {
+          "name": "8",
+          "label": "VIII 红藤深处 / Difficulty VIII (14 回合)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 8
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SG_Character": {
+      "type": "select",
+      "label": "角色卡组 / Character Deck",
+      "description": "默认沿用大厅当前选中角色；选择指定角色时会自动在大厅切换卡组。 / Use active lobby deck or auto-cycle to a specific character deck.",
+      "default_case": "auto",
+      "cases": [
+        {
+          "name": "auto",
+          "label": "沿用当前大厅角色（自动） / Current Lobby Character (Auto)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "character": "auto"
+              }
+            }
+          }
+        },
+        {
+          "name": "01_red_rose",
+          "label": "01 红蔷薇 / Red Rose (+10 开局秘密线索)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "character": "01_red_rose"
+              }
+            }
+          }
+        },
+        {
+          "name": "02_alf",
+          "label": "02 阿芙 / Alf (知情者上限+1，出牌-1)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "character": "02_alf"
+              }
+            }
+          }
+        },
+        {
+          "name": "03_lorin",
+          "label": "03 劳伦 / Lorin (无人物传闻，40张牌)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "character": "03_lorin"
+              }
+            }
+          }
+        },
+        {
+          "name": "04_bentham",
+          "label": "04 边沁 / Bentham (剩余出弃牌转线索，无额外线索)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "character": "04_bentham"
+              }
+            }
+          }
+        },
+        {
+          "name": "05_argos",
+          "label": "05 尔阁 / Argos (手牌上限+2，知情者上限-1)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "character": "05_argos"
+              }
+            }
+          }
+        },
+        {
+          "name": "06_gratia",
+          "label": "06 库拉蒂 / Gratia (26张月亮 + 26张羽毛)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "character": "06_gratia"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SG_Runs": {
+      "type": "select",
+      "label": "对局次数 / Target Runs",
+      "description": "连续完成的红藤秘弈完整局数。 / Number of complete Scarlet Gambit runs to play.",
+      "default_case": "1",
+      "cases": [
+        {
+          "name": "1",
+          "label": "1 局 / 1 Run",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "runs": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "2",
+          "label": "2 局 / 2 Runs",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "runs": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "3",
+          "label": "3 局 / 3 Runs",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "runs": 3
+              }
+            }
+          }
+        },
+        {
+          "name": "5",
+          "label": "5 局 / 5 Runs",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "runs": 5
+              }
+            }
+          }
+        },
+        {
+          "name": "10",
+          "label": "10 局 / 10 Runs",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "runs": 10
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SG_FinaleMode": {
+      "type": "select",
+      "label": "终局策略（红藤之末） / Scarlet Finale Policy",
+      "description": "高难度通关常规回合后选择立即结算还是进入「红藤之末」附加回合。自动模式在开启领奖时进入终局，跳过领奖时立即结算。 / Choose Tally vs Scarlet Finale bonus rounds. Auto enters Finale when claiming rewards and Tallies when skipping.",
+      "default_case": "auto",
+      "cases": [
+        {
+          "name": "auto",
+          "label": "自动（领奖时进终局，跳过时结算） / Auto (Finale if Claim else Tally)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "finale_mode": "auto"
+              }
+            }
+          }
+        },
+        {
+          "name": "tally",
+          "label": "直接结算（常规回合结束即停） / Tally (Stop after Regular Rounds)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "finale_mode": "tally"
+              }
+            }
+          }
+        },
+        {
+          "name": "finale",
+          "label": "进入「红藤之末」（打附加回合） / Scarlet Finale (Play Bonus Rounds)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "finale_mode": "finale"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SG_ClaimRewards": {
+      "type": "select",
+      "label": "结算领奖（空闲行程） / Claim Rewards (Free Time)",
+      "description": "安全护栏：默认「跳过并退出」，消耗 0 空闲行程（可零消耗完成城中漫游活跃任务）。选择「领取奖励」将在通关结算时消耗空闲行程（300 上限）。 / Safety guardrail: Skip & Exit spends 0 Free Time (default). Select Claim Rewards only to spend Free Time on Contention rewards.",
+      "default_case": "skip",
+      "cases": [
+        {
+          "name": "skip",
+          "label": "跳过并退出（零空闲行程，默认） / Skip & Exit (0 Free Time - Default)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "claim_rewards": false
+              }
+            }
+          }
+        },
+        {
+          "name": "claim",
+          "label": "领取对局奖励（消耗空闲行程） / Claim Rewards (Spends Free Time)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "claim_rewards": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SG_ReorderInformants": {
+      "type": "select",
+      "label": "自动排序知情者 / Reorder Informants",
+      "description": "默认关闭以保持后台无打扰运行。开启后在检测到更优乘算顺序时会短时使用前台拖拽排序。 / Disabled by default for background non-intrusive mode. Enabling uses foreground drag when better multiplier order is detected.",
+      "default_case": "off",
+      "cases": [
+        {
+          "name": "off",
+          "label": "关闭（纯后台无打扰，默认） / Disabled (Non-intrusive Background)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "reorder_informants": false
+              }
+            }
+          }
+        },
+        {
+          "name": "on",
+          "label": "开启（需短暂前台拖拽） / Enabled (Uses Foreground Seize Drag)",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "reorder_informants": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Coffee_AutoNavigate": {
+      "type": "select",
+      "label": "自动进退导航 / Auto Navigation",
+      "description": "控制是否在开局前自动从大世界/ESC 前往咖啡工坊大厅，以及完成局数后是否自动退出返回大世界 (/world/idle)。 / Auto-enter Coffeehouse from Main World / ESC menu and optionally exit back to /world/idle after finishing.",
+      "default_case": "auto_enter_exit",
+      "cases": [
+        {
+          "name": "auto_enter_exit",
+          "label": "自动进入并退出返回大世界（推荐） / Auto Enter & Exit to World",
+          "pipeline_override": {
+            "SP_RunCoffee_AutoEnter": {
+              "enabled": true
+            },
+            "SP_RunCoffee_PostExit": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "name": "auto_enter_stay",
+          "label": "自动进入，完成后留在咖啡工坊大厅 / Auto Enter & Stay in Lobby",
+          "pipeline_override": {
+            "SP_RunCoffee_AutoEnter": {
+              "enabled": true
+            },
+            "SP_RunCoffee_PostExit": {
+              "enabled": false
+            }
+          }
+        },
+        {
+          "name": "lobby_only",
+          "label": "仅在咖啡工坊大厅直接开局（手动导航） / Manual (Already in Lobby)",
+          "pipeline_override": {
+            "SP_RunCoffee_AutoEnter": {
+              "enabled": false
+            },
+            "SP_RunCoffee_PostExit": {
+              "enabled": false
+            }
+          }
+        }
+      ]
+    },
+    "Coffee_Stage": {
+      "type": "select",
+      "label": "日常营业关卡 / Daily Stage",
+      "description": "选择咖啡工坊日常营业第 1–7 关（若目标关卡尚未解锁则自动回退到当前已解锁关卡）。 / Select Daily Business stage 1-7.",
+      "default_case": "1",
+      "cases": [
+        {
+          "name": "1",
+          "label": "1 入门指南 / Beginner's Guide",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "2",
+          "label": "2 小杯、中杯、大杯？ / Cup Sizes",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "3",
+          "label": "3 奶与咖的交织 / Milk & Coffee",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "4",
+          "label": "4 苦中亦有甜 / Bittersweet",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 3
+              }
+            }
+          }
+        },
+        {
+          "name": "5",
+          "label": "5 大胆的新尝试 / Bold Attempt",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 4
+              }
+            }
+          }
+        },
+        {
+          "name": "6",
+          "label": "6 一点小小的挑战 / Small Challenge",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 5
+              }
+            }
+          }
+        },
+        {
+          "name": "7",
+          "label": "7 理论与实践 / Theory & Practice",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 6
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Coffee_Runs": {
+      "type": "select",
+      "label": "营业局数 / Target Runs",
+      "description": "连续完成的咖啡工坊完整局数。 / Number of complete Coffeehouse runs to play.",
+      "default_case": "1",
+      "cases": [
+        {
+          "name": "1",
+          "label": "1 局 / 1 Run",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "runs": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "2",
+          "label": "2 局 / 2 Runs",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "runs": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "3",
+          "label": "3 局 / 3 Runs",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "runs": 3
+              }
+            }
+          }
+        },
+        {
+          "name": "5",
+          "label": "5 局 / 5 Runs",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "runs": 5
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Coffee_ClaimRewards": {
+      "type": "select",
+      "label": "结算领奖（空闲行程） / Claim Rewards (Free Time)",
+      "description": "安全护栏：默认「跳过并退出」，消耗 0 空闲行程。选择「领取奖励」将在结算时消耗空闲行程（仍保留红字余额不足保护与补体弹窗取消保护）。 / Safety guardrail: Skip & Exit spends 0 Free Time (default).",
+      "default_case": "skip",
+      "cases": [
+        {
+          "name": "skip",
+          "label": "跳过并退出（零空闲行程，默认） / Skip & Exit (0 Free Time - Default)",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "claim_rewards": false
+              }
+            }
+          }
+        },
+        {
+          "name": "claim",
+          "label": "领取营业奖励（消耗空闲行程） / Claim Rewards (Spends Free Time)",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "claim_rewards": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Stamina_SpendGuard": {
+      "type": "select",
+      "label": "精力消耗安全确认 / Stamina Spend Guardrail",
+      "description": "双层零体力护栏：默认「仅安全干跑」，即使勾选本任务也不消耗精力；显式选择「允许消耗自然精力」后才执行实机战斗（仍严禁补体弹窗）。 / Two-layer 0-stamina guardrail: Dry-Run Guard spends 0 stamina by default; explicitly select Spend Natural Stamina to run live combat (never confirms refill popups).",
+      "default_case": "dry_run_only",
+      "cases": [
+        {
+          "name": "dry_run_only",
+          "label": "仅安全干跑（零精力消耗，默认） / Safe Dry-Run Only (0 Stamina - Default)",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "enabled": false,
+                "dry_run": true
+              }
+            }
+          }
+        },
+        {
+          "name": "spend_natural_stamina",
+          "label": "允许消耗自然精力（Opt-in） / Spend Natural Stamina (Opt-in)",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "enabled": true,
+                "dry_run": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Stamina_Category": {
+      "type": "select",
+      "label": "历练分类 / Trials Category",
+      "description": "选择「待办事项 -> 历练」左侧 5 大精力副本分类（对应 resource/data/stamina_stages.json）。 / Select one of the 5 Trials stamina categories.",
+      "default_case": "daily_prep",
+      "cases": [
+        {
+          "name": "daily_prep",
+          "label": "日常筹备 / Daily Prep (30 Stamina)",
+          "pipeline_override": {
+            "SP_Stamina_Cat_DailyPrep": {
+              "enabled": true
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "category": "daily_prep"
+              }
+            }
+          }
+        },
+        {
+          "name": "potential_explore",
+          "label": "潜质探索 / Potential Exploration (30 Stamina)",
+          "pipeline_override": {
+            "SP_Stamina_Cat_PotentialExplore": {
+              "enabled": true
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "category": "potential_explore"
+              }
+            }
+          }
+        },
+        {
+          "name": "equipment_prep",
+          "label": "行装整顿 / Equipment Prep (30 Stamina)",
+          "pipeline_override": {
+            "SP_Stamina_Cat_EquipmentPrep": {
+              "enabled": true
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "category": "equipment_prep"
+              }
+            }
+          }
+        },
+        {
+          "name": "skill_accum",
+          "label": "手法积累 / Skill Accumulation (30 Stamina)",
+          "pipeline_override": {
+            "SP_Stamina_Cat_SkillAccum": {
+              "enabled": true
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "category": "skill_accum"
+              }
+            }
+          }
+        },
+        {
+          "name": "major_case_review",
+          "label": "重案回顾 / Major Case Review Weekly (60 Stamina)",
+          "pipeline_override": {
+            "SP_Stamina_Cat_MajorCaseReview": {
+              "enabled": true
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "category": "major_case_review"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Stamina_Stage": {
+      "type": "select",
+      "label": "目标副本 / Target Stage",
+      "description": "选择具体历练副本（共 24 座）或按分类默认选择；须与所选分类一致。 / Select any of the 24 Trials stages or Category Default (auto).",
+      "default_case": "auto",
+      "cases": [
+        {
+          "name": "auto",
+          "label": "按所选分类默认副本 / Category Default Stage (Auto)",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "auto"
+              }
+            }
+          }
+        },
+        {
+          "name": "combat_training",
+          "label": "[日常筹备] 实战锻炼 (30 精力) / combat_training",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    563,
+                    294,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "combat_training"
+              }
+            }
+          }
+        },
+        {
+          "name": "motive_analysis",
+          "label": "[日常筹备] 动机分析 (30 精力) / motive_analysis",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    817,
+                    295,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "motive_analysis"
+              }
+            }
+          }
+        },
+        {
+          "name": "fund_raising",
+          "label": "[日常筹备] 资金筹集 (30 精力) / fund_raising",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    1070,
+                    295,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "fund_raising"
+              }
+            }
+          }
+        },
+        {
+          "name": "burn_experiment",
+          "label": "[潜质探索] 燃烧实验 (30 精力) / burn_experiment",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    564,
+                    295,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "burn_experiment"
+              }
+            }
+          }
+        },
+        {
+          "name": "condense_experiment",
+          "label": "[潜质探索] 凝结实验 (30 精力) / condense_experiment",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    818,
+                    295,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "condense_experiment"
+              }
+            }
+          }
+        },
+        {
+          "name": "shock_experiment",
+          "label": "[潜质探索] 电激实验 (30 精力) / shock_experiment",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    1070,
+                    295,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "shock_experiment"
+              }
+            }
+          }
+        },
+        {
+          "name": "gravity_experiment",
+          "label": "[潜质探索] 重力实验 (30 精力) / gravity_experiment",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    564,
+                    433,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "gravity_experiment"
+              }
+            }
+          }
+        },
+        {
+          "name": "radiation_experiment",
+          "label": "[潜质探索] 辐射实验 (30 精力) / radiation_experiment",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    818,
+                    433,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "radiation_experiment"
+              }
+            }
+          }
+        },
+        {
+          "name": "purify_experiment",
+          "label": "[潜质探索] 纯化实验 (30 精力) / purify_experiment",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    1069,
+                    433,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "purify_experiment"
+              }
+            }
+          }
+        },
+        {
+          "name": "corrupt_experiment",
+          "label": "[潜质探索] 腐化实验 (30 精力) / corrupt_experiment",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    563,
+                    505,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "corrupt_experiment"
+              }
+            }
+          }
+        },
+        {
+          "name": "wolf_king_hunt",
+          "label": "[行装整顿] 狼王的狩猎 (30 精力) / wolf_king_hunt",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    431,
+                    547,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "wolf_king_hunt"
+              }
+            }
+          }
+        },
+        {
+          "name": "inspector_control",
+          "label": "[行装整顿] 督察的管制 (30 精力) / inspector_control",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    619,
+                    547,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "inspector_control"
+              }
+            }
+          }
+        },
+        {
+          "name": "rebel_unrest",
+          "label": "[行装整顿] 乱党的骚动 (30 精力) / rebel_unrest",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    808,
+                    547,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "rebel_unrest"
+              }
+            }
+          }
+        },
+        {
+          "name": "rolling_stone_barrage",
+          "label": "[行装整顿] 滚石的炮火 (30 精力) / rolling_stone_barrage",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    997,
+                    547,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "rolling_stone_barrage"
+              }
+            }
+          }
+        },
+        {
+          "name": "foreign_challenge",
+          "label": "[行装整顿] 异国的挑战 (30 精力) / foreign_challenge",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    843,
+                    547,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "foreign_challenge"
+              }
+            }
+          }
+        },
+        {
+          "name": "knights_duel",
+          "label": "[行装整顿] 骑士的决斗 (30 精力) / knights_duel",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    1033,
+                    548,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "knights_duel"
+              }
+            }
+          }
+        },
+        {
+          "name": "hero_path",
+          "label": "[手法积累] 英雄的道路 (30 精力) / hero_path",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    564,
+                    295,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "hero_path"
+              }
+            }
+          }
+        },
+        {
+          "name": "guardian_resilience",
+          "label": "[手法积累] 护卫的刚韧 (30 精力) / guardian_resilience",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    817,
+                    296,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "guardian_resilience"
+              }
+            }
+          }
+        },
+        {
+          "name": "killer_obsession",
+          "label": "[手法积累] 凶手的执意 (30 精力) / killer_obsession",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    1069,
+                    295,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "killer_obsession"
+              }
+            }
+          }
+        },
+        {
+          "name": "oracle_of_the_dead",
+          "label": "[手法积累] 亡者的谕示 (30 精力) / oracle_of_the_dead",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    563,
+                    433,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "oracle_of_the_dead"
+              }
+            }
+          }
+        },
+        {
+          "name": "savior_aid",
+          "label": "[手法积累] 救星的援手 (30 精力) / savior_aid",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    817,
+                    433,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "savior_aid"
+              }
+            }
+          }
+        },
+        {
+          "name": "witness_verdict",
+          "label": "[手法积累] 证人的裁决 (30 精力) / witness_verdict",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    1069,
+                    433,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "witness_verdict"
+              }
+            }
+          }
+        },
+        {
+          "name": "eternity_and_instant",
+          "label": "[重案回顾] 永恒与瞬息 (60 精力) / eternity_and_instant",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    431,
+                    547,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "eternity_and_instant"
+              }
+            }
+          }
+        },
+        {
+          "name": "farewell_and_immolation",
+          "label": "[重案回顾] 告别与焚毁 (60 精力) / farewell_and_immolation",
+          "pipeline_override": {
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "type": "Click",
+                "param": {
+                  "target": [
+                    619,
+                    547,
+                    32,
+                    20
+                  ]
+                }
+              }
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "farewell_and_immolation"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Stamina_MaxRuns": {
+      "type": "select",
+      "label": "最大挑战次数 / Max Runs",
+      "description": "单次任务最多连续完成的副本局数（达到上限或触发保留精力下限后自动点击退出）。 / Maximum clears before clicking Exit.",
+      "default_case": "1",
+      "cases": [
+        {
+          "name": "1",
+          "label": "1 次 / 1 Run",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "max_runs": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "2",
+          "label": "2 次 / 2 Runs",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "max_runs": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "3",
+          "label": "3 次 / 3 Runs",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "max_runs": 3
+              }
+            }
+          }
+        },
+        {
+          "name": "5",
+          "label": "5 次 / 5 Runs",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "max_runs": 5
+              }
+            }
+          }
+        },
+        {
+          "name": "all",
+          "label": "清至保留下限（最多 8 次） / Until Reserve Floor (Up to 8)",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "max_runs": 8
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Stamina_MinReserve": {
+      "type": "select",
+      "label": "保留自然精力下限 / Min Stamina Reserve",
+      "description": "战斗前后严格校验剩余精力，确保消耗后不低于该保留下限。 / Guarantee natural stamina never drops below this reserve floor.",
+      "default_case": "0",
+      "cases": [
+        {
+          "name": "0",
+          "label": "不保留（0 精力） / 0 Reserve",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "min_stamina_reserve": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "30",
+          "label": "保留 30 精力 / Reserve 30",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "min_stamina_reserve": 30
+              }
+            }
+          }
+        },
+        {
+          "name": "60",
+          "label": "保留 60 精力（留给周本） / Reserve 60",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "min_stamina_reserve": 60
+              }
+            }
+          }
+        },
+        {
+          "name": "120",
+          "label": "保留 120 精力 / Reserve 120",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "min_stamina_reserve": 120
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Stamina_SettingsGuard": {
+      "type": "select",
+      "label": "设置保护（简化模式 / 锁定方向） / Settings Guard",
+      "description": "进战前自动快照用户设置，临时切换为「简化模式 + 小地图锁定方向」，退出时确定性还原。 / Snapshot user settings, enforce Simplified Mode + North-up Minimap, and restore on exit.",
+      "default_case": "auto_restore",
+      "cases": [
+        {
+          "name": "auto_restore",
+          "label": "自动接管并在退出时还原（推荐） / Apply & Auto-Restore (Default)",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "use_settings_guard": true,
+                "restore_settings_on_exit": true
+              }
+            }
+          }
+        },
+        {
+          "name": "apply_only",
+          "label": "仅自动切换为简化模式（不还原） / Apply Only (No Restore)",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "use_settings_guard": true,
+                "restore_settings_on_exit": false
+              }
+            }
+          }
+        },
+        {
+          "name": "off",
+          "label": "关闭设置保护（沿用当前游戏设置） / Off (Keep Current Settings)",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "use_settings_guard": false,
+                "restore_settings_on_exit": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "CloseGameCloseLauncher": {
+      "type": "select",
+      "label": "启动器处理 / Launcher Handling",
+      "description": "选择关闭游戏时是否一并关闭官方启动器窗口。 / Choose whether to also close the official launcher window when closing the game.",
+      "default_case": "game_only",
+      "cases": [
+        {
+          "name": "game_only",
+          "label": "仅关闭游戏客户端（默认） / Game Client Only (Default)",
+          "pipeline_override": {
+            "SP_CloseGame_Cfg": {
+              "attach": {
+                "close_launcher": false
+              }
+            }
+          }
+        },
+        {
+          "name": "with_launcher",
+          "label": "同时关闭游戏与官方启动器 / Close Game & Launcher",
+          "pipeline_override": {
+            "SP_CloseGame_Cfg": {
+              "attach": {
+                "close_launcher": true
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "preset": [
+    {
+      "name": "ZeroStaminaDaily",
+      "label": "零体力基础日常（推荐默认） / Zero-Stamina Daily (Recommended)",
+      "description": "稳定零消耗日常一条龙：启动进游 -> 领取邮件 -> 产业收益 -> 城中漫游待办 -> 侦探行令。零精力消耗、零空闲行程消耗、不含易变版本活动。 / Stable 0-stamina daily loop: Start -> Mail -> Estate -> Todo -> Pass. Zero stamina/Free Time spent; excludes volatile event tabs.",
+      "task": [
+        {
+          "name": "StartGame",
+          "enabled": true
+        },
+        {
+          "name": "ClaimMail",
+          "enabled": true
+        },
+        {
+          "name": "ClaimEstate",
+          "enabled": true
+        },
+        {
+          "name": "ScarletGambit",
+          "enabled": false
+        },
+        {
+          "name": "Coffeehouse",
+          "enabled": false
+        },
+        {
+          "name": "CombatStamina",
+          "enabled": false
+        },
+        {
+          "name": "ClaimTodo",
+          "enabled": true
+        },
+        {
+          "name": "ClaimPass",
+          "enabled": true
+        },
+        {
+          "name": "CloseGame",
+          "enabled": false
+        },
+        {
+          "name": "ClaimEvents",
+          "enabled": false
+        }
+      ]
+    },
+    {
+      "name": "DailyWithGambitZeroStamina",
+      "label": "日常 + 红藤秘弈（零体力刷漫游） / Daily + Scarlet Gambit (0 Free Time)",
+      "description": "日常一条龙穿插 1 局零空闲行程红藤秘弈：自动进入红藤秘弈完成对局并跳过领奖退出回大世界，再领取城中漫游与侦探行令以拿满活跃度。全程 0 精力、0 空闲行程。 / Full daily routine with 1 zero-Free-Time Scarlet Gambit run (auto-enter, Skip & Exit, auto-exit) before Todo & Pass.",
+      "task": [
+        {
+          "name": "StartGame",
+          "enabled": true
+        },
+        {
+          "name": "ClaimMail",
+          "enabled": true
+        },
+        {
+          "name": "ClaimEstate",
+          "enabled": true
+        },
+        {
+          "name": "ScarletGambit",
+          "enabled": true,
+          "option": {
+            "SG_AutoNavigate": "auto_enter_exit",
+            "SG_Difficulty": "1",
+            "SG_Character": "auto",
+            "SG_Runs": "1",
+            "SG_FinaleMode": "tally",
+            "SG_ClaimRewards": "skip",
+            "SG_ReorderInformants": "off"
+          }
+        },
+        {
+          "name": "Coffeehouse",
+          "enabled": false
+        },
+        {
+          "name": "CombatStamina",
+          "enabled": false
+        },
+        {
+          "name": "ClaimTodo",
+          "enabled": true
+        },
+        {
+          "name": "ClaimPass",
+          "enabled": true
+        },
+        {
+          "name": "CloseGame",
+          "enabled": false
+        },
+        {
+          "name": "ClaimEvents",
+          "enabled": false
+        }
+      ]
+    },
+    {
+      "name": "DailyWithGambitFreeTime",
+      "label": "日常 + 红藤秘弈（消耗空闲行程） / Daily + Scarlet Gambit (Spend Free Time)",
+      "description": "日常一条龙 + 红藤秘弈领奖模式：自动进入红藤秘弈，开启「红藤之末」并领取对局奖励（消耗空闲行程），随后返回大世界领取城中漫游与侦探行令。 / Full daily routine with Scarlet Gambit reward claiming + Finale (spends Free Time), followed by Todo & Pass.",
+      "task": [
+        {
+          "name": "StartGame",
+          "enabled": true
+        },
+        {
+          "name": "ClaimMail",
+          "enabled": true
+        },
+        {
+          "name": "ClaimEstate",
+          "enabled": true
+        },
+        {
+          "name": "ScarletGambit",
+          "enabled": true,
+          "option": {
+            "SG_AutoNavigate": "auto_enter_exit",
+            "SG_Difficulty": "1",
+            "SG_Character": "auto",
+            "SG_Runs": "1",
+            "SG_FinaleMode": "finale",
+            "SG_ClaimRewards": "claim",
+            "SG_ReorderInformants": "off"
+          }
+        },
+        {
+          "name": "Coffeehouse",
+          "enabled": false
+        },
+        {
+          "name": "CombatStamina",
+          "enabled": false
+        },
+        {
+          "name": "ClaimTodo",
+          "enabled": true
+        },
+        {
+          "name": "ClaimPass",
+          "enabled": true
+        },
+        {
+          "name": "CloseGame",
+          "enabled": false
+        },
+        {
+          "name": "ClaimEvents",
+          "enabled": false
+        }
+      ]
+    },
+    {
+      "name": "ScarletGambitOnly",
+      "label": "仅红藤秘弈（零空闲行程） / Scarlet Gambit Only (0 Free Time)",
+      "description": "仅执行红藤秘弈单任务（自动进退、跳过领奖、零空闲行程消耗），不执行其他日常。 / Run Scarlet Gambit standalone (auto-navigate, 0 Free Time) without other daily tasks.",
+      "task": [
+        {
+          "name": "StartGame",
+          "enabled": false
+        },
+        {
+          "name": "ClaimMail",
+          "enabled": false
+        },
+        {
+          "name": "ClaimEstate",
+          "enabled": false
+        },
+        {
+          "name": "ScarletGambit",
+          "enabled": true,
+          "option": {
+            "SG_AutoNavigate": "auto_enter_exit",
+            "SG_Difficulty": "1",
+            "SG_Character": "auto",
+            "SG_Runs": "1",
+            "SG_FinaleMode": "tally",
+            "SG_ClaimRewards": "skip",
+            "SG_ReorderInformants": "off"
+          }
+        },
+        {
+          "name": "Coffeehouse",
+          "enabled": false
+        },
+        {
+          "name": "CombatStamina",
+          "enabled": false
+        },
+        {
+          "name": "ClaimTodo",
+          "enabled": false
+        },
+        {
+          "name": "ClaimPass",
+          "enabled": false
+        },
+        {
+          "name": "CloseGame",
+          "enabled": false
+        },
+        {
+          "name": "ClaimEvents",
+          "enabled": false
+        }
+      ]
+    }
+  ]
+}
