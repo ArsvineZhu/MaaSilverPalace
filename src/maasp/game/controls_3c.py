@@ -391,6 +391,7 @@ class Controls3C:
         attack_hold_ms: int = 380,
         attack_bursts: int = 3,
         interval_ms: int = 100,
+        include_parry: bool = True,
         include_skill: bool = True,
         include_ultimate: bool = True,
         include_dash: bool = False,
@@ -401,7 +402,8 @@ class Controls3C:
         In Simplified Mode (with 辅助化解 / 进攻辅助 / 自动释放处决 / 自动释放大招 /
         自动释放切人 enabled), tapping or holding LMB drives the preset combo
         sequence, auto-executes, auto-ultimates, and auto-switches party members.
-        Optional E/Q taps serve as low-cost fallbacks when assists are on cooldown.
+        An inline RMB parry (``include_parry=True``) clears live slow-motion ``化解``
+        QTE prompts immediately, and optional E/Q taps serve as fallbacks.
 
         Returns the number of completed cycles (exits early if ``stop_check()``
         returns True).
@@ -416,6 +418,12 @@ class Controls3C:
             for _ in range(cycles):
                 if stop_check is not None and stop_check():
                     break
+                if include_parry:
+                    if stop_check is not None and stop_check():
+                        return completed
+                    self.parry(hold_ms=80, _in_session=True)
+                    if interval_ms > 0 and not self._dry_run:
+                        self._sleep(interval_ms / 1000.0)
                 for _ in range(attack_bursts):
                     if stop_check is not None and stop_check():
                         return completed
