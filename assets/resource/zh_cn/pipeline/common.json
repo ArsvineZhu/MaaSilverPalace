@@ -1,0 +1,995 @@
+{
+  "SP_LaunchGame": {
+    "doc": "启动或连接《白银之城》PC 客户端并进入大世界",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Launch_TryBindExisting",
+      "SP_Launch_TryLauncher",
+      "SP_Launch_TryDirectClient",
+      "SP_StartGame"
+    ],
+    "focus": {
+      "Node.PipelineNode.Starting": "开始检查《白银之城》游戏窗口状态"
+    }
+  },
+  "SP_Launch_TryBindExisting": {
+    "doc": "若游戏主窗口已在运行，直接绑定并进入登录流程",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "BindTarget",
+      "param": {
+        "win32": {
+          "method": "Window",
+          "class_regex": "^UnrealWindow$",
+          "window_regex": "^SilverPalace\\s*$"
+        },
+        "bind_timeout": 1500
+      }
+    },
+    "next": [
+      "SP_StartGame"
+    ],
+    "on_error": [
+      "SP_Launch_TryLauncher",
+      "SP_Launch_TryDirectClient"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已连接到运行中的《白银之城》客户端"
+    }
+  },
+  "SP_Launch_TryLauncher": {
+    "doc": "通过官方启动器拉起游戏（由 StartGame_LaunchMode 选项控制开关）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": false,
+    "max_hit": 1,
+    "next": [
+      "SP_Launch_BindLauncherExisting",
+      "SP_Launch_StartLauncher"
+    ]
+  },
+  "SP_Launch_BindLauncherExisting": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "BindTarget",
+      "param": {
+        "win32": {
+          "method": "Window",
+          "class_regex": "^Qt.*QWindow.*$",
+          "window_regex": "^白银之城$"
+        },
+        "bind_timeout": 1500
+      }
+    },
+    "next": [
+      "SP_Launch_ClickStartInLauncher"
+    ],
+    "on_error": [
+      "SP_Launch_StartLauncher"
+    ]
+  },
+  "SP_Launch_StartLauncher": {
+    "doc": "Override action.param.package via interface.json LaunchMode/LauncherPath with the user's SilverPalaceLauncherCN.exe path.",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "StartApp",
+      "param": {
+        "package": "SilverPalaceLauncherCN.exe"
+      }
+    },
+    "next": [
+      "SP_Launch_WaitLauncherWindow"
+    ],
+    "post_delay": 3000,
+    "focus": {
+      "Node.Action.Starting": "正在启动《白银之城》官方启动器..."
+    }
+  },
+  "SP_Launch_WaitLauncherWindow": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "BindTarget",
+      "param": {
+        "win32": {
+          "method": "Window",
+          "class_regex": "^Qt.*QWindow.*$",
+          "window_regex": "^白银之城$"
+        },
+        "bind_timeout": 20000
+      }
+    },
+    "next": [
+      "SP_Launch_ClickStartInLauncher"
+    ]
+  },
+  "SP_Launch_ClickStartInLauncher": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "开始游戏",
+        "roi": [920, 520, 320, 120]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Launch_WaitGameWindow"
+    ],
+    "post_delay": 5000,
+    "focus": {
+      "Node.Action.Succeeded": "已在启动器点击「开始游戏」，等待游戏窗口启动..."
+    }
+  },
+  "SP_Launch_TryDirectClient": {
+    "doc": "直接启动游戏本体客户端（由 StartGame_LaunchMode 选项控制开关）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": false,
+    "max_hit": 1,
+    "next": [
+      "SP_Launch_StartClient"
+    ]
+  },
+  "SP_Launch_StartClient": {
+    "doc": "Override action.param.package via interface.json LaunchMode/ClientPath with the user's SilverPalaceClient.exe path.",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "StartApp",
+      "param": {
+        "package": "SilverPalaceClient.exe"
+      }
+    },
+    "next": [
+      "SP_Launch_WaitGameWindow"
+    ],
+    "post_delay": 5000,
+    "focus": {
+      "Node.Action.Starting": "正在直接启动《白银之城》客户端..."
+    }
+  },
+  "SP_Launch_WaitGameWindow": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "BindTarget",
+      "param": {
+        "win32": {
+          "method": "Window",
+          "class_regex": "^UnrealWindow$",
+          "window_regex": "^SilverPalace\\s*$"
+        },
+        "bind_timeout": 60000
+      }
+    },
+    "next": [
+      "SP_StartGame"
+    ],
+    "post_delay": 2000,
+    "focus": {
+      "Node.Action.Succeeded": "已绑定游戏主窗口，准备进入大世界"
+    }
+  },
+  "SP_StartGame": {
+    "doc": "从标题页进入大世界（已在主世界或主菜单时直接跳过；冷启加载超时余量 45s，含 /boot/monthly_card [JumpBack] 中断）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 45000,
+    "next": [
+      "SP_InMainWorld_Check",
+      "SP_InEscMenu_Check",
+      "[JumpBack]SP_StartGame_ClickMonthlyCard",
+      "[JumpBack]SP_Boot_MonthlyCardInterrupt",
+      "[JumpBack]SP_StartGame_DismissOverlay",
+      "[JumpBack]SP_StartGame_ClickToStart",
+      "[JumpBack]SP_StartGame_TitleIdleWake",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_Launch_TryDirectClient",
+      "SP_Launch_TryLauncher"
+    ]
+  },
+  "SP_InMainWorld_Check": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_StartGame_Done"
+    ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已处于大世界主界面"
+    }
+  },
+  "SP_InEscMenu_Check": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "脱离卡死",
+        "roi": [980, 420, 130, 50]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_StartGame_Done"
+    ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已处于游戏主菜单"
+    }
+  },
+  "SP_StartGame_ClickToStart": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "CLICK",
+        "roi": [420, 460, 440, 100]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 3500,
+    "focus": {
+      "Node.Action.Succeeded": "点击 CLICK TO START，正在进入游戏..."
+    }
+  },
+  "SP_StartGame_TitleIdleWake": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "退出",
+        "roi": [1190, 630, 80, 55]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [640, 440, 40, 40]
+      }
+    },
+    "post_delay": 1500
+  },
+  "SP_StartGame_ClickMonthlyCard": {
+    "doc": "/boot/monthly_card 每日首次登录「新月的特许」小月卡领取按钮中断（由 StartGame_MonthlyCard 控制 enabled）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "点击领取",
+        "roi": [460, 540, 360, 140]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "enabled": true,
+    "post_delay": 1500,
+    "focus": {
+      "Node.Action.Succeeded": "已点击领取小月卡奖励"
+    }
+  },
+  "SP_Boot_MonthlyCardInterrupt": {
+    "doc": "/boot/monthly_card 兜底中断：识别「新月的特许」或「点击空白处继续」弹窗并点击继续（由 StartGame_MonthlyCard 控制 enabled）",
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "monthly_card_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "新月的特许",
+                "roi": [380, 140, 520, 240]
+              }
+            }
+          },
+          {
+            "sub_name": "monthly_card_continue",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "点击空白处继续",
+                "roi": [420, 520, 440, 170]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [620, 590, 40, 40]
+      }
+    },
+    "enabled": true,
+    "post_delay": 1500,
+    "focus": {
+      "Node.Action.Succeeded": "已处理 /boot/monthly_card 首登月卡弹窗"
+    }
+  },
+  "SP_StartGame_DismissOverlay": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "点击空白|点击任意处",
+        "roi": [420, 300, 440, 380]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [640, 660, 40, 20]
+      }
+    },
+    "post_delay": 1200
+  },
+  "SP_StartGame_WaitLoading": {
+    "doc": "覆盖冷启动连接中、场景加载（重归白银城 + 右下角百分比）与着色器编译（支持 ~27s 冷启）",
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "connecting",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "连接中",
+                "roi": [540, 70, 200, 70]
+              }
+            }
+          },
+          {
+            "sub_name": "scene_lore",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "重归白银城",
+                "roi": [0, 560, 260, 140]
+              }
+            }
+          },
+          {
+            "sub_name": "progress_pct",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "\\d+%",
+                "roi": [1195, 630, 75, 55]
+              }
+            }
+          },
+          {
+            "sub_name": "shader_or_login",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "编译着色器|加载|登录",
+                "roi": [350, 560, 580, 120]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "post_delay": 2500,
+    "focus": {
+      "Node.PipelineNode.Succeeded": "正在等待连接或场景资源加载..."
+    }
+  },
+  "SP_StartGame_Done": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    }
+  },
+  "SP_NoOp": {
+    "doc": "空操作回退节点，用于可选弹窗关闭后的立即返回",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    }
+  },
+  "SP_EnsureMainWorld": {
+    "doc": "标准顶级复位锚定点 /world/idle：优先识别功能轮盘，支持 O(1) 通用主页图标 (1179,42) 直返与逐层 ESC 兜底",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_MainWorld_Reached",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_EscMenu_ExitToWorld",
+      "[JumpBack]SP_ReturnWorld_HomeIcon",
+      "[JumpBack]SP_PressEsc_Step"
+    ]
+  },
+  "SP_MainWorld_Reached": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已返回大世界主界面"
+    }
+  },
+  "SP_EscMenu_ExitToWorld": {
+    "doc": "位于 /menu/root 时按一次 ESC 直返 /world/idle",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "脱离卡死",
+        "roi": [980, 420, 130, 50]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 27
+      }
+    },
+    "post_delay": 1200
+  },
+  "SP_ReturnWorld_HomeIcon": {
+    "doc": "O(1) 主页图标快速复位：处于任意深层菜单子页时点击右上角通用主页图标 (1179,42) 直返 /world/idle",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "邮件|城中大事|城中动向|万能事务|待办事项|侦探行令|城市地产|阶段计划|委托|世界地图|设置",
+        "roi": [20, 15, 220, 65]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1169, 32, 20, 20]
+      }
+    },
+    "post_delay": 1500,
+    "max_hit": 2,
+    "focus": {
+      "Node.Action.Succeeded": "已点击通用主页图标 (1179,42) 一键返回 /world/idle"
+    }
+  },
+  "SP_Overlay_Dismiss": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "点击空白|点击任意处|获得奖励|获得以下",
+        "roi": [360, 220, 560, 460]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [640, 660, 40, 20]
+      }
+    },
+    "post_delay": 1000
+  },
+  "SP_PressEsc_Step": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 27
+      }
+    },
+    "post_delay": 1400,
+    "max_hit": 8
+  },
+  "SP_OpenEscMenu": {
+    "doc": "确保位于 ESC 主菜单第一页（可见城中大事）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_EscMenu_Page1_Ready",
+      "[JumpBack]SP_EscMenu_Page2_Back",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_EscMenu_PressEscFallback"
+    ]
+  },
+  "SP_EscMenu_Page1_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城中大事",
+        "roi": [240, 295, 110, 45]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    }
+  },
+  "SP_EscMenu_Page2_Back": {
+    "doc": "宽 ROI 匹配 ESC 第 2 页任一标志性瓷砖（兼容高进度账号侦探联盟右移至 [344,311]），点击左侧 < (164,346) 返回第 1 页",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "合成|悬赏缉录|侦探联盟|教程百科|成就",
+        "roi": [170, 290, 920, 130]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [154, 336, 20, 20]
+      }
+    },
+    "post_delay": 1000
+  },
+  "SP_EscMenu_FromMainWorld": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 27
+      }
+    },
+    "post_delay": 2000
+  },
+  "SP_EscMenu_PressEscFallback": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 27
+      }
+    },
+    "post_delay": 1400,
+    "max_hit": 6
+  },
+  "SP_Goto_ScarletGambit": {
+    "doc": "HSM 子树挂载边：从大世界或 ESC 菜单导航至 /minigames/scarlet-gambit/lobby（ESC -> 城中动向 -> 万能事务 -> 红藤秘弈 -> 快速移动 -> 走近牌桌 -> [F]）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 45000,
+    "next": [
+      "SP_SG_LobbyReached",
+      "SP_SG_InteractPrompt",
+      "SP_SG_WalkToTable",
+      "SP_SG_MapPin_FastTravel",
+      "SP_SG_Affairs_ClickSG",
+      "SP_SG_Trends_ClickAffairs",
+      "SP_SG_Menu_ClickCityTrends",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_EscMenu_Page2_Back",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_EscMenu_PressEscFallback"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始导航至「红藤秘弈」大厅"
+    }
+  },
+  "SP_SG_LobbyReached": {
+    "doc": "已抵达 /minigames/scarlet-gambit/lobby（可在联合任务中通过 pipeline_override 将 next 指向 SG_Init）",
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "sg_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "红藤秘弈",
+                "roi": [45, 15, 180, 55]
+              }
+            }
+          },
+          {
+            "sub_name": "sg_lobby_footer",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "挑战|已通关|红藤漫游",
+                "roi": [50, 540, 1210, 160]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已进入「红藤秘弈」大厅"
+    }
+  },
+  "SP_SG_InteractPrompt": {
+    "doc": "位于红藤牌桌前识别交互提示 [F] 红藤秘弈，按 F (vk=70) 进入大厅",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "红藤秘弈",
+        "roi": [660, 345, 140, 55]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 70
+      }
+    },
+    "post_delay": 4000,
+    "max_hit": 3,
+    "timeout": 15000,
+    "next": [
+      "SP_SG_LobbyReached",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_SG_InteractPrompt"
+    ],
+    "on_error": [
+      "SP_Goto_ScarletGambit"
+    ]
+  },
+  "SP_SG_WalkToTable": {
+    "doc": "快速移动落地于红藤秘弈牌桌后方 2-3 步时识别 3D 悬浮标识「红藤秘弈」，通过 LongPressKey W (vk=87, 1200ms) 走近 [F] 交互范围",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "红藤秘弈",
+        "roi": [480, 90, 300, 190]
+      }
+    },
+    "action": {
+      "type": "LongPressKey",
+      "param": {
+        "key": 87,
+        "duration": 1200
+      }
+    },
+    "post_delay": 500,
+    "max_hit": 3,
+    "timeout": 8000,
+    "next": [
+      "SP_SG_InteractPrompt",
+      "SP_SG_WalkToTable"
+    ],
+    "on_error": [
+      "SP_Goto_ScarletGambit"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已向前走近「红藤秘弈」牌桌，等待 [F] 交互提示"
+    }
+  },
+  "SP_SG_Menu_ClickCityTrends": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城中动向",
+        "roi": [220, 365, 150, 65]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [290, 389, 20, 20]
+      }
+    },
+    "post_delay": 2200,
+    "next": [
+      "SP_SG_Trends_ClickAffairs"
+    ]
+  },
+  "SP_SG_Trends_ClickAffairs": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "万能事务",
+        "roi": [560, 230, 170, 75]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [629, 257, 20, 20]
+      }
+    },
+    "post_delay": 1600,
+    "next": [
+      "SP_SG_Affairs_ClickSG"
+    ]
+  },
+  "SP_SG_Affairs_ClickSG": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "红藤秘弈",
+        "roi": [440, 470, 180, 90]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [515, 390, 20, 20]
+      }
+    },
+    "post_delay": 1400,
+    "next": [
+      "SP_SG_MapPin_FastTravel"
+    ]
+  },
+  "SP_SG_MapPin_FastTravel": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "快速移动",
+        "roi": [1010, 625, 140, 60]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1067, 648, 20, 20]
+      }
+    },
+    "post_delay": 4000,
+    "timeout": 20000,
+    "next": [
+      "SP_SG_InteractPrompt",
+      "SP_SG_WalkToTable",
+      "[JumpBack]SP_StartGame_WaitLoading"
+    ],
+    "on_error": [
+      "SP_Goto_ScarletGambit"
+    ]
+  },
+  "SP_Exit_ScarletGambit": {
+    "doc": "HSM 子树卸载边：从 /minigames/scarlet-gambit/lobby 点击右上 X (1230,42) 返回 /world/idle",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 30000,
+    "next": [
+      "SP_MainWorld_Reached",
+      "SP_SG_ClickExitX",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_EnsureMainWorld"
+    ],
+    "focus": {
+      "Node.Action.Starting": "准备退出「红藤秘弈」返回大世界"
+    }
+  },
+  "SP_SG_ClickExitX": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "红藤秘弈",
+        "roi": [45, 15, 180, 55]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1220, 32, 20, 20]
+      }
+    },
+    "post_delay": 3500,
+    "next": [
+      "SP_MainWorld_Reached",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_EnsureMainWorld"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击红藤秘弈退出按钮 (1230,42)"
+    }
+  },
+  "SP_Run_ScarletGambit": {
+    "doc": "自包含「红藤秘弈」单任务入口：自动检测是否已在红藤秘弈中，否则自动从大世界/ESC 导航前往 -> 执行 SG_Init 对局 -> 完成后按 SG_AutoNavigate 开关自动退出返回 /world/idle",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "[JumpBack]SP_RunSG_AutoEnter",
+      "[JumpBack]SP_RunSG_PlayOnce",
+      "SP_RunSG_PostExit",
+      "SP_RunSG_Done"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始执行自包含「红藤秘弈」任务"
+    }
+  },
+  "SP_RunSG_AutoEnter": {
+    "doc": "自动进入红藤秘弈阶段（由 interface.json SG_AutoNavigate 覆写 enabled）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "max_hit": 1,
+    "next": [
+      "SP_SG_LobbyReached",
+      "SP_RunSG_AlreadyInSG",
+      "SP_Goto_ScarletGambit"
+    ]
+  },
+  "SP_RunSG_AlreadyInSG": {
+    "doc": "若已处于红藤秘弈任意界面（大厅/选关/牌局/商店/结算），跳过大世界导航直接进入 SG_Init",
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": [
+            "lobby",
+            "level_select",
+            "round_start",
+            "match_board",
+            "round_success",
+            "table_service_shop",
+            "scarlet_finale_prompt",
+            "victory_summary",
+            "reward_claim",
+            "defeat_summary",
+            "defeat_actions"
+          ]
+        }
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已处于「红藤秘弈」界面，跳过导航直接开局"
+    }
+  },
+  "SP_RunSG_PlayOnce": {
+    "doc": "执行一次完整的红藤秘弈核心对局流程 SG_Init，达标后在 SG_Stop 洁净返回上层",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "max_hit": 1,
+    "next": [
+      "SG_Init"
+    ]
+  },
+  "SP_RunSG_PostExit": {
+    "doc": "对局完成后自动退出红藤秘弈返回 /world/idle（由 interface.json SG_AutoNavigate 覆写 enabled）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "next": [
+      "SP_Exit_ScarletGambit"
+    ]
+  },
+  "SP_RunSG_Done": {
+    "doc": "红藤秘弈自包含任务结束（关闭自动退出时停留在红藤大厅）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "「红藤秘弈」任务完成"
+    }
+  },
+  "SP_CloseGame_Cfg": {
+    "doc": "关闭游戏选项配置节点（由 interface.json CloseGameCloseLauncher 覆写）",
+    "attach": {
+      "close_launcher": false
+    }
+  },
+  "SP_CloseGame": {
+    "doc": "通过 Agent 向游戏窗口发送 WM_CLOSE 并校验进程退出（解决 ESC 电源键仅退回登录页的问题）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_CloseGame_Run"
+    ],
+    "focus": {
+      "Node.Action.Starting": "准备关闭《白银之城》客户端..."
+    }
+  },
+  "SP_CloseGame_Run": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_CloseGamePC"
+      }
+    },
+    "next": [],
+    "focus": {
+      "Node.Action.Succeeded": "已关闭《白银之城》客户端"
+    }
+  }
+}
