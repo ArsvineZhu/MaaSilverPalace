@@ -1,0 +1,934 @@
+{
+  "$schema": "../../schemas/stamina_stages.schema.json",
+  "schema_version": 1,
+  "coordinate_space": {
+    "width": 1280,
+    "height": 720
+  },
+  "ui_layout": {
+    "rois": {
+      "todo_header": [55, 18, 120, 50],
+      "trials_tab": [350, 132, 150, 48],
+      "stamina_counter": [1035, 20, 140, 38],
+      "sidebar": [175, 190, 175, 400],
+      "stage_area": [355, 190, 765, 405],
+      "map_stage_title": [900, 20, 240, 42],
+      "map_stamina_cost": [1005, 596, 155, 34],
+      "map_fast_travel": [1000, 635, 160, 42],
+      "weekly_attempts": [12, 60, 200, 35],
+      "weekly_stamina_cost": [1040, 602, 130, 34],
+      "weekly_enter_trial": [1020, 635, 180, 42]
+    },
+    "click_points": {
+      "trials_tab": [425, 156],
+      "map_fast_travel": [1084, 658],
+      "weekly_enter_trial": [1112, 658],
+      "home_exit": [1179, 42],
+      "scroll_vertical_anchor": [740, 380],
+      "scroll_horizontal_anchor": [740, 380]
+    },
+    "arena_ui": {
+      "rois": {
+        "banner": [340, 120, 600, 220],
+        "settlement_actions": [300, 520, 680, 160],
+        "refill_modal": [340, 170, 600, 380],
+        "interact_prompt": [560, 310, 260, 110],
+        "loading": [0, 520, 1280, 200],
+        "world_hud": [1100, 650, 180, 70],
+        "combat_hud": [880, 540, 390, 170],
+        "stamina_counter": [1035, 20, 140, 38]
+      },
+      "click_points": {
+        "retry": [820, 630],
+        "exit": [460, 630],
+        "claim_rewards": [640, 590],
+        "neutral_dismiss": [640, 660],
+        "home_exit": [1179, 42]
+      },
+      "ocr_keywords": {
+        "refill_guard": [
+          "补充精力",
+          "精力不足",
+          "恢复精力",
+          "使用道具补充",
+          "staminarefill",
+          "insufficientstamina"
+        ],
+        "claim_rewards": [
+          "领取奖励",
+          "收取奖励",
+          "领取历练奖励",
+          "claimreward",
+          "claimrewards"
+        ],
+        "victory": [
+          "挑战成功",
+          "历练完成",
+          "战斗胜利",
+          "通关",
+          "victory",
+          "stageclear",
+          "trialcomplete"
+        ],
+        "defeat": [
+          "挑战失败",
+          "历练失败",
+          "战斗失败",
+          "全员倒下",
+          "defeat",
+          "failed"
+        ],
+        "retry": [
+          "再次挑战",
+          "重新挑战",
+          "继续挑战",
+          "retry",
+          "challengeagain"
+        ],
+        "exit": [
+          "退出历练",
+          "离开副本",
+          "退出",
+          "返回",
+          "exit",
+          "leave"
+        ],
+        "loading": [
+          "重归白银城",
+          "加载中",
+          "连接中",
+          "编译着色器",
+          "loading"
+        ],
+        "interact_start": [
+          "开启历练",
+          "开始挑战",
+          "启动历练",
+          "开启挑战",
+          "触碰",
+          "starttrial",
+          "beginchallenge"
+        ],
+        "world_idle": [
+          "功能轮盘",
+          "functionwheel"
+        ],
+        "combat_active": [
+          "剩余时间",
+          "击败",
+          "波次",
+          "简化模式",
+          "目标",
+          "defeatall",
+          "wave"
+        ]
+      }
+    }
+  },
+  "categories": [
+    {
+      "id": "daily_prep",
+      "names": {
+        "zh_cn": "日常筹备"
+      },
+      "subtitles": {
+        "zh_cn": "常用材料与盎司"
+      },
+      "aliases": [
+        "日常筹备",
+        "常用材料与盎司",
+        "daily_prep"
+      ],
+      "tab_roi": [180, 260, 150, 55],
+      "tab_click_xy": [235, 286],
+      "layout_mode": "grid_3col",
+      "entry_route": "world_map_fast_travel",
+      "default_stamina_cost": 30,
+      "weekly_reward_limit": null,
+      "scroll_required": false,
+      "verified": true
+    },
+    {
+      "id": "potential_explore",
+      "names": {
+        "zh_cn": "潜质探索"
+      },
+      "subtitles": {
+        "zh_cn": "潜质突破材料"
+      },
+      "aliases": [
+        "潜质探索",
+        "潜质突破材料",
+        "potential_explore"
+      ],
+      "tab_roi": [180, 326, 150, 55],
+      "tab_click_xy": [235, 352],
+      "layout_mode": "grid_3col",
+      "entry_route": "world_map_fast_travel",
+      "default_stamina_cost": 30,
+      "weekly_reward_limit": null,
+      "scroll_required": true,
+      "verified": true
+    },
+    {
+      "id": "equipment_prep",
+      "names": {
+        "zh_cn": "行装整顿"
+      },
+      "subtitles": {
+        "zh_cn": "行装"
+      },
+      "aliases": [
+        "行装整顿",
+        "行装",
+        "equipment_prep"
+      ],
+      "tab_roi": [180, 390, 150, 55],
+      "tab_click_xy": [235, 415],
+      "layout_mode": "vertical_cards",
+      "entry_route": "world_map_fast_travel",
+      "default_stamina_cost": 30,
+      "weekly_reward_limit": null,
+      "scroll_required": true,
+      "verified": true
+    },
+    {
+      "id": "skill_accum",
+      "names": {
+        "zh_cn": "手法积累"
+      },
+      "subtitles": {
+        "zh_cn": "手法钻研材料"
+      },
+      "aliases": [
+        "手法积累",
+        "手法钻研材料",
+        "skill_accum"
+      ],
+      "tab_roi": [180, 456, 150, 55],
+      "tab_click_xy": [235, 482],
+      "layout_mode": "grid_3col",
+      "entry_route": "world_map_fast_travel",
+      "default_stamina_cost": 30,
+      "weekly_reward_limit": null,
+      "scroll_required": false,
+      "verified": true
+    },
+    {
+      "id": "major_case_review",
+      "names": {
+        "zh_cn": "重案回顾"
+      },
+      "subtitles": {
+        "zh_cn": "手法钻研核心材料"
+      },
+      "aliases": [
+        "重案回顾",
+        "手法钻研核心材料",
+        "major_case_review",
+        "weekly_boss"
+      ],
+      "tab_roi": [180, 520, 150, 55],
+      "tab_click_xy": [235, 546],
+      "layout_mode": "vertical_cards",
+      "entry_route": "direct_difficulty_select",
+      "default_stamina_cost": 60,
+      "weekly_reward_limit": 3,
+      "scroll_required": false,
+      "verified": true
+    }
+  ],
+  "stages": [
+    {
+      "id": "combat_training",
+      "category_id": "daily_prep",
+      "names": {
+        "zh_cn": "实战锻炼"
+      },
+      "descriptions": {
+        "zh_cn": "阅历提升材料"
+      },
+      "aliases": [
+        "实战锻炼",
+        "阅历提升材料",
+        "combat_training"
+      ],
+      "patterns": [
+        "实战锻炼"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "character_exp"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [365, 198, 248, 126],
+      "goto_click_xy": [579, 304],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "motive_analysis",
+      "category_id": "daily_prep",
+      "names": {
+        "zh_cn": "动机分析"
+      },
+      "descriptions": {
+        "zh_cn": "动机加深材料"
+      },
+      "aliases": [
+        "动机分析",
+        "动机加深材料",
+        "motive_analysis"
+      ],
+      "patterns": [
+        "动机分析"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "motive_material"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [618, 198, 248, 126],
+      "goto_click_xy": [833, 305],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "fund_raising",
+      "category_id": "daily_prep",
+      "names": {
+        "zh_cn": "资金筹集"
+      },
+      "descriptions": {
+        "zh_cn": "盎司"
+      },
+      "aliases": [
+        "资金筹集",
+        "盎司",
+        "fund_raising"
+      ],
+      "patterns": [
+        "资金筹集"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "ounce_currency"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [872, 198, 248, 126],
+      "goto_click_xy": [1086, 305],
+      "scroll_steps": 0,
+      "map_location": {
+        "zh_cn": "爵区 白日大道 教堂北区"
+      },
+      "verified": true
+    },
+    {
+      "id": "burn_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "燃烧实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·燃烧"
+      },
+      "aliases": [
+        "燃烧实验",
+        "潜质突破材料·燃烧",
+        "burn_experiment"
+      ],
+      "patterns": [
+        "燃烧实验"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "potential_burn"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [365, 198, 248, 126],
+      "goto_click_xy": [580, 305],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "condense_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "凝结实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·凝结"
+      },
+      "aliases": [
+        "凝结实验",
+        "潜质突破材料·凝结",
+        "condense_experiment"
+      ],
+      "patterns": [
+        "凝结实验"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "potential_condense"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [618, 198, 248, 126],
+      "goto_click_xy": [834, 305],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "shock_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "电激实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·电激"
+      },
+      "aliases": [
+        "电激实验",
+        "潜质突破材料·电激",
+        "shock_experiment"
+      ],
+      "patterns": [
+        "电激实验"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "potential_shock"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [872, 198, 248, 126],
+      "goto_click_xy": [1086, 305],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "gravity_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "重力实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·重力"
+      },
+      "aliases": [
+        "重力实验",
+        "潜质突破材料·重力",
+        "gravity_experiment"
+      ],
+      "patterns": [
+        "重力实验"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "potential_gravity"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [365, 336, 248, 126],
+      "goto_click_xy": [580, 443],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "radiation_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "辐射实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·辐射"
+      },
+      "aliases": [
+        "辐射实验",
+        "潜质突破材料·辐射",
+        "radiation_experiment"
+      ],
+      "patterns": [
+        "辐射实验"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "potential_radiation"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [618, 336, 248, 126],
+      "goto_click_xy": [834, 443],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "purify_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "纯化实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·纯化"
+      },
+      "aliases": [
+        "纯化实验",
+        "潜质突破材料·纯化",
+        "purify_experiment"
+      ],
+      "patterns": [
+        "纯化实验"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "potential_purify"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [872, 336, 248, 126],
+      "goto_click_xy": [1085, 443],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "corrupt_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "腐化实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·腐化"
+      },
+      "aliases": [
+        "腐化实验",
+        "潜质突破材料·腐化",
+        "corrupt_experiment"
+      ],
+      "patterns": [
+        "腐化实验"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "potential_corrupt"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [365, 405, 248, 126],
+      "goto_click_xy": [579, 515],
+      "scroll_steps": 1,
+      "verified": true
+    },
+    {
+      "id": "wolf_king_hunt",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "狼王的狩猎"
+      },
+      "descriptions": {
+        "zh_cn": "火与烬（燃烧战技输出）；城市的螺丝（战技压制）"
+      },
+      "aliases": [
+        "狼王的狩猎",
+        "火与烬",
+        "城市的螺丝",
+        "wolf_king_hunt"
+      ],
+      "patterns": [
+        "狼王的狩猎"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "equip_fire_and_embers",
+        "equip_city_screws"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [358, 198, 178, 378],
+      "goto_click_xy": [447, 557],
+      "scroll_steps": 0,
+      "map_location": {
+        "zh_cn": "爵区 莫戈街 福荣区"
+      },
+      "verified": true
+    },
+    {
+      "id": "inspector_control",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "督察的管制"
+      },
+      "descriptions": {
+        "zh_cn": "嗨，方块杰克（重力战技压制）；狩猎与被猎（战技输出）"
+      },
+      "aliases": [
+        "督察的管制",
+        "方块杰克",
+        "嗨，方块杰克",
+        "狩猎与被猎",
+        "inspector_control"
+      ],
+      "patterns": [
+        "督察的管制"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "equip_jack_of_diamonds",
+        "equip_hunter_and_hunted"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [546, 198, 178, 378],
+      "goto_click_xy": [635, 557],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "rebel_unrest",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "乱党的骚动"
+      },
+      "descriptions": {
+        "zh_cn": "服务与保护（电激谐振输出）；精英主义（谐振压制）"
+      },
+      "aliases": [
+        "乱党的骚动",
+        "服务与保护",
+        "精英主义",
+        "rebel_unrest"
+      ],
+      "patterns": [
+        "乱党的骚动"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "equip_serve_and_protect",
+        "equip_elitism"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [735, 198, 178, 378],
+      "goto_click_xy": [824, 557],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "rolling_stone_barrage",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "滚石的炮火"
+      },
+      "descriptions": {
+        "zh_cn": "天授君权（重力战技输出）；生命伪像（谐振输出）"
+      },
+      "aliases": [
+        "滚石的炮火",
+        "天授君权",
+        "生命伪像",
+        "rolling_stone_barrage"
+      ],
+      "patterns": [
+        "滚石的炮火"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "equip_divine_right",
+        "equip_life_artifact"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [924, 198, 178, 378],
+      "goto_click_xy": [1013, 557],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "foreign_challenge",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "异国的挑战"
+      },
+      "descriptions": {
+        "zh_cn": "街头泥土联盟（凝结生存治疗）；侍从的准则（生存治疗）"
+      },
+      "aliases": [
+        "异国的挑战",
+        "街头泥土联盟",
+        "侍从的准则",
+        "foreign_challenge"
+      ],
+      "patterns": [
+        "异国的挑战"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "equip_street_mud_league",
+        "equip_squire_code"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [770, 198, 178, 378],
+      "goto_click_xy": [859, 557],
+      "scroll_steps": 1,
+      "verified": true
+    },
+    {
+      "id": "knights_duel",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "骑士的决斗"
+      },
+      "descriptions": {
+        "zh_cn": "比银河更早的光（战技支援）；医者的宣誓（生存治疗）"
+      },
+      "aliases": [
+        "骑士的决斗",
+        "比银河更早的光",
+        "医者的宣誓",
+        "knights_duel"
+      ],
+      "patterns": [
+        "骑士的决斗"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "equip_light_before_galaxy",
+        "equip_healer_oath"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [958, 198, 178, 378],
+      "goto_click_xy": [1049, 558],
+      "scroll_steps": 1,
+      "verified": true
+    },
+    {
+      "id": "hero_path",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "英雄的道路"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·英雄"
+      },
+      "aliases": [
+        "英雄的道路",
+        "手法钻研材料·英雄",
+        "hero_path"
+      ],
+      "patterns": [
+        "英雄的道路"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "skill_hero"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [365, 198, 248, 126],
+      "goto_click_xy": [580, 305],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "guardian_resilience",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "护卫的刚韧"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·护卫"
+      },
+      "aliases": [
+        "护卫的刚韧",
+        "手法钻研材料·护卫",
+        "guardian_resilience"
+      ],
+      "patterns": [
+        "护卫的刚韧"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "skill_guardian"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [618, 198, 248, 126],
+      "goto_click_xy": [833, 306],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "killer_obsession",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "凶手的执意"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·凶手"
+      },
+      "aliases": [
+        "凶手的执意",
+        "手法钻研材料·凶手",
+        "killer_obsession"
+      ],
+      "patterns": [
+        "凶手的执意"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "skill_killer"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [872, 198, 248, 126],
+      "goto_click_xy": [1085, 305],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "oracle_of_the_dead",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "亡者的谕示"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·亡者"
+      },
+      "aliases": [
+        "亡者的谕示",
+        "手法钻研材料·亡者",
+        "oracle_of_the_dead"
+      ],
+      "patterns": [
+        "亡者的谕示"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "skill_dead"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [365, 336, 248, 126],
+      "goto_click_xy": [579, 443],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "savior_aid",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "救星的援手"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·救星"
+      },
+      "aliases": [
+        "救星的援手",
+        "手法钻研材料·救星",
+        "savior_aid"
+      ],
+      "patterns": [
+        "救星的援手"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "skill_savior"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [618, 336, 248, 126],
+      "goto_click_xy": [833, 443],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "witness_verdict",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "证人的裁决"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·证人"
+      },
+      "aliases": [
+        "证人的裁决",
+        "手法钻研材料·证人",
+        "witness_verdict"
+      ],
+      "patterns": [
+        "证人的裁决"
+      ],
+      "stamina_cost": 30,
+      "drop_tags": [
+        "skill_witness"
+      ],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [872, 336, 248, 126],
+      "goto_click_xy": [1085, 443],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "eternity_and_instant",
+      "category_id": "major_case_review",
+      "names": {
+        "zh_cn": "永恒与瞬息"
+      },
+      "descriptions": {
+        "zh_cn": "瓶中小人胚胎（每周共享 3 次收取奖励）"
+      },
+      "aliases": [
+        "永恒与瞬息",
+        "瓶中小人胚胎",
+        "eternity_and_instant"
+      ],
+      "patterns": [
+        "永恒与瞬息"
+      ],
+      "stamina_cost": 60,
+      "drop_tags": [
+        "weekly_homunculus_embryo"
+      ],
+      "entry_route": "direct_difficulty_select",
+      "weekly_reward_limit": 3,
+      "card_roi": [358, 198, 178, 378],
+      "goto_click_xy": [447, 557],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "farewell_and_immolation",
+      "category_id": "major_case_review",
+      "names": {
+        "zh_cn": "告别与焚毁"
+      },
+      "descriptions": {
+        "zh_cn": "不灭的淬火链剑（每周共享 3 次收取奖励）"
+      },
+      "aliases": [
+        "告别与焚毁",
+        "不灭的淬火链剑",
+        "farewell_and_immolation"
+      ],
+      "patterns": [
+        "告别与焚毁"
+      ],
+      "stamina_cost": 60,
+      "drop_tags": [
+        "weekly_quenched_chainsword"
+      ],
+      "entry_route": "direct_difficulty_select",
+      "weekly_reward_limit": 3,
+      "card_roi": [546, 198, 178, 378],
+      "goto_click_xy": [635, 557],
+      "scroll_steps": 0,
+      "verified": true
+    }
+  ]
+}

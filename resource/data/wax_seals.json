@@ -1,0 +1,490 @@
+{
+  "$schema": "../../schemas/wax_seals.schema.json",
+  "schema_version": 1,
+  "wax_seals": [
+    {
+      "id": "ascension",
+      "names": {
+        "en_us": "Ascension",
+        "zh_cn": "升格"
+      },
+      "descriptions": {
+        "en_us": "Apply the Seize Insignia to 2 selected cards of your choice. (Seize Insignia: +30 Chips)",
+        "zh_cn": "为2张选定传闻添加劫夺印记(劫夺印记：+30传闻)"
+      },
+      "aliases": [
+        "Ascension",
+        "升格"
+      ],
+      "patterns": [
+        "ascension",
+        "升格"
+      ],
+      "base_cost": 3,
+      "effect_kind": "apply_insignia",
+      "target_cards_min": 1,
+      "target_cards_max": 2,
+      "applies_insignia": "seize",
+      "shop_base_power": 28.0,
+      "synergy_tags": [
+        "chips",
+        "insignia"
+      ],
+      "verified": true
+    },
+    {
+      "id": "empowerment",
+      "names": {
+        "en_us": "Empowerment",
+        "zh_cn": "赋权"
+      },
+      "descriptions": {
+        "en_us": "Apply the Bellow Insignia to 2 selected cards of your choice. (Bellow Insignia: +4 Integrity)",
+        "zh_cn": "为2张选定传闻添加重啸印记(重啸印记:+4可信度)"
+      },
+      "aliases": [
+        "Empowerment",
+        "赋权"
+      ],
+      "patterns": [
+        "empowerment",
+        "赋权"
+      ],
+      "base_cost": 3,
+      "effect_kind": "apply_insignia",
+      "target_cards_min": 1,
+      "target_cards_max": 2,
+      "applies_insignia": "bellow",
+      "shop_base_power": 34.0,
+      "synergy_tags": [
+        "integrity",
+        "insignia"
+      ],
+      "verified": true
+    },
+    {
+      "id": "transformation",
+      "names": {
+        "en_us": "Transformation",
+        "zh_cn": "嬗变"
+      },
+      "descriptions": {
+        "en_us": "Apply the Chaos Insignia to 1 card of your choice. (Chaos Insignia: +50 Chips, no rank, no suit)",
+        "zh_cn": "为1张选定传闻添加混沌印记(混沌印记：+50传闻，无点数无花色)"
+      },
+      "aliases": [
+        "Transformation",
+        "嬗变"
+      ],
+      "patterns": [
+        "transformation",
+        "嬗变"
+      ],
+      "base_cost": 3,
+      "effect_kind": "apply_insignia",
+      "target_cards_min": 1,
+      "target_cards_max": 1,
+      "applies_insignia": "chaos",
+      "shop_base_power": 26.0,
+      "synergy_tags": [
+        "chips",
+        "chaos",
+        "insignia"
+      ],
+      "verified": true
+    },
+    {
+      "id": "opportunity",
+      "names": {
+        "en_us": "Opportunity",
+        "zh_cn": "机遇"
+      },
+      "descriptions": {
+        "en_us": "Apply the Opportune Chance Insignia to 1 card of your choice. (20% chance +20 Integrity; 7% chance +20 Insider Info)",
+        "zh_cn": "为1张选定传闻添加契机印记(契机印记：20%概率+20可信度；7%概率获得20则秘密线索)"
+      },
+      "aliases": [
+        "Opportunity",
+        "机遇"
+      ],
+      "patterns": [
+        "opportunity",
+        "机遇"
+      ],
+      "base_cost": 3,
+      "effect_kind": "apply_insignia",
+      "target_cards_min": 1,
+      "target_cards_max": 1,
+      "applies_insignia": "opportune_chance",
+      "shop_base_power": 24.0,
+      "synergy_tags": [
+        "rng",
+        "economy",
+        "insignia"
+      ],
+      "verified": true
+    },
+    {
+      "id": "alchemy",
+      "names": {
+        "zh_cn": "炼金"
+      },
+      "descriptions": {
+        "zh_cn": "为1张选定传闻添加形变印记(形变印记：可被视作任意花色)"
+      },
+      "aliases": [
+        "炼金"
+      ],
+      "patterns": [
+        "炼金"
+      ],
+      "base_cost": 3,
+      "effect_kind": "apply_insignia",
+      "target_cards_min": 1,
+      "target_cards_max": 1,
+      "applies_insignia": "morph",
+      "shop_base_power": 22.0,
+      "synergy_tags": [
+        "flush",
+        "wild_suit",
+        "insignia"
+      ],
+      "verified": false
+    },
+    {
+      "id": "offering",
+      "names": {
+        "zh_cn": "献礼"
+      },
+      "descriptions": {
+        "zh_cn": "为1张选定传闻添加献身印记(献身印记：x2可信度，此传闻被打出时有25%概率被摧毁)"
+      },
+      "aliases": [
+        "献礼"
+      ],
+      "patterns": [
+        "献礼"
+      ],
+      "base_cost": 3,
+      "effect_kind": "apply_insignia",
+      "target_cards_min": 1,
+      "target_cards_max": 1,
+      "applies_insignia": "sacrifice",
+      "shop_base_power": 30.0,
+      "synergy_tags": [
+        "x_integrity",
+        "destroy",
+        "insignia"
+      ],
+      "verified": false
+    },
+    {
+      "id": "disappearance",
+      "names": {
+        "en_us": "Disappearance",
+        "zh_cn": "熄迹"
+      },
+      "descriptions": {
+        "en_us": "Apply the Lurk Insignia to 1 card of your choice. (Lurk Insignia: 1.5x Integrity while this card is in your hand)",
+        "zh_cn": "为1张选定传闻添加蛰伏印记(蛰伏印记：此传闻留在手牌中时，x1.5可信度)"
+      },
+      "aliases": [
+        "Disappearance",
+        "熄迹"
+      ],
+      "patterns": [
+        "disappearance",
+        "熄迹"
+      ],
+      "base_cost": 3,
+      "effect_kind": "apply_insignia",
+      "target_cards_min": 1,
+      "target_cards_max": 1,
+      "applies_insignia": "lurk",
+      "shop_base_power": 28.0,
+      "synergy_tags": [
+        "x_integrity",
+        "held_card",
+        "insignia"
+      ],
+      "verified": true
+    },
+    {
+      "id": "chains",
+      "names": {
+        "en_us": "Chains",
+        "zh_cn": "枷锁"
+      },
+      "descriptions": {
+        "en_us": "Apply the Bind Insignia to 1 card of your choice. (Bind Insignia: Gain 3 Insider Info at the end of the round if this card is still in your hand)",
+        "zh_cn": "为1张选定传闻添加挟持印记(挟持印记：回合结束时，此传闻还在手牌之中，获得3则秘密线索)"
+      },
+      "aliases": [
+        "Chains",
+        "枷锁"
+      ],
+      "patterns": [
+        "chains",
+        "枷锁"
+      ],
+      "base_cost": 3,
+      "effect_kind": "apply_insignia",
+      "target_cards_min": 1,
+      "target_cards_max": 1,
+      "applies_insignia": "bind",
+      "shop_base_power": 22.0,
+      "synergy_tags": [
+        "economy",
+        "held_card",
+        "insignia"
+      ],
+      "verified": true
+    },
+    {
+      "id": "deterrence",
+      "names": {
+        "en_us": "Deterrence",
+        "zh_cn": "威慑"
+      },
+      "descriptions": {
+        "en_us": "Apply the Fear edition to 1 selected card. (Fear: +50 Chips)",
+        "zh_cn": "为1张选定传闻添加恐惧效果(恐惧：+50传闻)"
+      },
+      "aliases": [
+        "Deterrence",
+        "威慑"
+      ],
+      "patterns": [
+        "deterrence",
+        "威慑"
+      ],
+      "base_cost": 5,
+      "effect_kind": "apply_edition",
+      "target_cards_min": 1,
+      "target_cards_max": 1,
+      "applies_edition": "fear",
+      "shop_base_power": 32.0,
+      "synergy_tags": [
+        "chips",
+        "edition_fear"
+      ],
+      "verified": true
+    },
+    {
+      "id": "artifice",
+      "names": {
+        "zh_cn": "矫饰"
+      },
+      "descriptions": {
+        "zh_cn": "为1张选定传闻添加狡猾效果(狡猾：+10可信度)"
+      },
+      "aliases": [
+        "矫饰"
+      ],
+      "patterns": [
+        "矫饰"
+      ],
+      "base_cost": 6,
+      "effect_kind": "apply_edition",
+      "target_cards_min": 1,
+      "target_cards_max": 1,
+      "applies_edition": "cunning",
+      "shop_base_power": 30.0,
+      "synergy_tags": [
+        "integrity",
+        "edition_cunning"
+      ],
+      "verified": false
+    },
+    {
+      "id": "pleasure",
+      "names": {
+        "zh_cn": "取悦"
+      },
+      "descriptions": {
+        "zh_cn": "为1张选定传闻添加愉悦效果(愉悦：×1.5可信度)"
+      },
+      "aliases": [
+        "取悦"
+      ],
+      "patterns": [
+        "取悦"
+      ],
+      "base_cost": 7,
+      "effect_kind": "apply_edition",
+      "target_cards_min": 1,
+      "target_cards_max": 1,
+      "applies_edition": "delight",
+      "shop_base_power": 36.0,
+      "synergy_tags": [
+        "x_integrity",
+        "edition_delight"
+      ],
+      "verified": false
+    },
+    {
+      "id": "moonlight_fervour",
+      "names": {
+        "en_us": "Moonlight Fervour",
+        "zh_cn": "趋光"
+      },
+      "descriptions": {
+        "en_us": "Transform up to 3 cards into Moon cards.",
+        "zh_cn": "将最多3张选定传闻转换为月牙花色"
+      },
+      "aliases": [
+        "Moonlight Fervour",
+        "Moonlight Fervor",
+        "趋光"
+      ],
+      "patterns": [
+        "moonlight\\s*fervou?r",
+        "趋光"
+      ],
+      "base_cost": 2,
+      "effect_kind": "change_suit",
+      "target_cards_min": 1,
+      "target_cards_max": 3,
+      "target_suit": "moon",
+      "shop_base_power": 18.0,
+      "synergy_tags": [
+        "suit_moon",
+        "flush"
+      ],
+      "verified": true
+    },
+    {
+      "id": "verdant_growth",
+      "names": {
+        "en_us": "Verdant Growth",
+        "zh_cn": "生息"
+      },
+      "descriptions": {
+        "en_us": "Transform up to 3 cards into Rose cards.",
+        "zh_cn": "将最多3张选定传闻转换为蔷薇花色"
+      },
+      "aliases": [
+        "Verdant Growth",
+        "生息"
+      ],
+      "patterns": [
+        "verdant\\s*growth",
+        "生息"
+      ],
+      "base_cost": 2,
+      "effect_kind": "change_suit",
+      "target_cards_min": 1,
+      "target_cards_max": 3,
+      "target_suit": "rose",
+      "shop_base_power": 18.0,
+      "synergy_tags": [
+        "suit_rose",
+        "flush"
+      ],
+      "verified": true
+    },
+    {
+      "id": "crystallize",
+      "names": {
+        "zh_cn": "结晶"
+      },
+      "descriptions": {
+        "zh_cn": "将最多3张选定传闻转换为雪花花色"
+      },
+      "aliases": [
+        "结晶",
+        "结品"
+      ],
+      "patterns": [
+        "结[晶品]"
+      ],
+      "base_cost": 2,
+      "effect_kind": "change_suit",
+      "target_cards_min": 1,
+      "target_cards_max": 3,
+      "target_suit": "snowflake",
+      "shop_base_power": 18.0,
+      "synergy_tags": [
+        "suit_snowflake",
+        "flush"
+      ],
+      "verified": false
+    },
+    {
+      "id": "wingbeat",
+      "names": {
+        "zh_cn": "振翅"
+      },
+      "descriptions": {
+        "zh_cn": "将最多3张选定传闻转换为羽毛花色"
+      },
+      "aliases": [
+        "振翅"
+      ],
+      "patterns": [
+        "振翅"
+      ],
+      "base_cost": 2,
+      "effect_kind": "change_suit",
+      "target_cards_min": 1,
+      "target_cards_max": 3,
+      "target_suit": "feather",
+      "shop_base_power": 18.0,
+      "synergy_tags": [
+        "suit_feather",
+        "flush"
+      ],
+      "verified": false
+    },
+    {
+      "id": "decay",
+      "names": {
+        "zh_cn": "衰变"
+      },
+      "descriptions": {
+        "zh_cn": "摧毁最多2张选定传闻"
+      },
+      "aliases": [
+        "衰变"
+      ],
+      "patterns": [
+        "衰变"
+      ],
+      "base_cost": 3,
+      "effect_kind": "destroy_cards",
+      "target_cards_min": 1,
+      "target_cards_max": 2,
+      "shop_base_power": 22.0,
+      "synergy_tags": [
+        "deck_thinning",
+        "destroy"
+      ],
+      "verified": false
+    },
+    {
+      "id": "overflow",
+      "names": {
+        "zh_cn": "溢流"
+      },
+      "descriptions": {
+        "zh_cn": "秘密线索数量加倍，最高20"
+      },
+      "aliases": [
+        "溢流"
+      ],
+      "patterns": [
+        "溢流"
+      ],
+      "base_cost": 4,
+      "effect_kind": "gain_insider_info",
+      "target_cards_min": 0,
+      "target_cards_max": 0,
+      "insider_info_gain": 20,
+      "shop_base_power": 30.0,
+      "synergy_tags": [
+        "economy"
+      ],
+      "verified": false
+    }
+  ]
+}

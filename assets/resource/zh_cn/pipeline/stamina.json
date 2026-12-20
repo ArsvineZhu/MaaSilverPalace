@@ -1,0 +1,440 @@
+{
+  "SP_ClaimStamina": {
+    "doc": "历练清体力入口（默认零体力关闭 Opt-in）：F2 -> 历练 -> 选分类 -> 目标副本 -> SP_StaminaCombatRun 有界 3D 简化战斗 -> 复位至 /world/idle",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Stamina_EnterTrialsLoop"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始执行「历练清体力」"
+    }
+  },
+  "SP_Stamina_EnterTrialsLoop": {
+    "doc": "确保打开 F2 待办事项并切换至「历练」顶层页签",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 25000,
+    "next": [
+      "SP_Stamina_TrialsReady",
+      "[JumpBack]SP_Stamina_SwitchToTrialsTab",
+      "[JumpBack]SP_Stamina_PressF2FromWorld",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_EscMenu_PressEscFallback"
+    ],
+    "on_error": [
+      "SP_Stamina_ReturnWorld"
+    ]
+  },
+  "SP_Stamina_PressF2FromWorld": {
+    "doc": "在 /world/idle 主界面按 F2 (vk=113) 打开待办事项",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 113
+      }
+    },
+    "post_delay": 1800
+  },
+  "SP_Stamina_SwitchToTrialsTab": {
+    "doc": "在待办事项顶栏点击「历练」页签",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "历练",
+        "roi": [350, 132, 150, 48]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 1200
+  },
+  "SP_Stamina_TrialsReady": {
+    "doc": "确认左上角二级标题已显示「历练」",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "历练",
+        "roi": [55, 18, 120, 50]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Stamina_SelectCategory"
+    ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已进入「待办事项 -> 历练」界面"
+    }
+  },
+  "SP_Stamina_SelectCategory": {
+    "doc": "按配置激活的左侧历练分类开关节点进入对应副本列表（默认日常筹备，由 interface.json 覆写）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Stamina_Cat_DailyPrep",
+      "SP_Stamina_Cat_PotentialExplore",
+      "SP_Stamina_Cat_EquipmentPrep",
+      "SP_Stamina_Cat_SkillAccum",
+      "SP_Stamina_Cat_MajorCaseReview",
+      "SP_Stamina_ReturnWorld"
+    ]
+  },
+  "SP_Stamina_Cat_DailyPrep": {
+    "doc": "左侧分类：日常筹备（3 座副本，30 精力）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "日常筹备",
+        "roi": [180, 260, 150, 55]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "enabled": true,
+    "post_delay": 900,
+    "next": [
+      "SP_Stamina_DailyPrep_Ready"
+    ]
+  },
+  "SP_Stamina_Cat_PotentialExplore": {
+    "doc": "左侧分类：潜质探索（7 座副本，30 精力）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "潜质探索",
+        "roi": [180, 326, 150, 55]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "enabled": false,
+    "post_delay": 900,
+    "next": [
+      "SP_Stamina_Potential_Ready"
+    ]
+  },
+  "SP_Stamina_Cat_EquipmentPrep": {
+    "doc": "左侧分类：行装整顿（6 座副本，30 精力）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "行装整顿",
+        "roi": [180, 390, 150, 55]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "enabled": false,
+    "post_delay": 900,
+    "next": [
+      "SP_Stamina_Equipment_Ready"
+    ]
+  },
+  "SP_Stamina_Cat_SkillAccum": {
+    "doc": "左侧分类：手法积累（6 座副本，30 精力）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "手法积累",
+        "roi": [180, 456, 150, 55]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "enabled": false,
+    "post_delay": 900,
+    "next": [
+      "SP_Stamina_Skill_Ready"
+    ]
+  },
+  "SP_Stamina_Cat_MajorCaseReview": {
+    "doc": "左侧分类：重案回顾（2 座周本，60 精力，每周共享 3 次领奖）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "重案回顾",
+        "roi": [180, 520, 150, 55]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "enabled": false,
+    "post_delay": 900,
+    "next": [
+      "SP_Stamina_Weekly_Ready"
+    ]
+  },
+  "SP_Stamina_DailyPrep_Ready": {
+    "doc": "校验日常筹备右侧卡片区已就绪",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "实战锻炼|动机分析|资金筹集",
+        "roi": [490, 195, 620, 135]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Stamina_EnterTargetStage"
+    ]
+  },
+  "SP_Stamina_Potential_Ready": {
+    "doc": "校验潜质探索右侧网格区已就绪",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "燃烧实验|凝结实验|电激实验|重力实验|辐射实验|纯化实验|腐化实验",
+        "roi": [490, 195, 620, 330]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Stamina_EnterTargetStage"
+    ]
+  },
+  "SP_Stamina_Equipment_Ready": {
+    "doc": "校验行装整顿横向卡片区已就绪",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "狼王的狩猎|督察的管制|乱党的骚动|滚石的炮火|异国的挑战|骑士的决斗",
+        "roi": [355, 192, 760, 45]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Stamina_EnterTargetStage"
+    ]
+  },
+  "SP_Stamina_Skill_Ready": {
+    "doc": "校验手法积累右侧网格区已就绪",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "英雄的道路|护卫的刚韧|凶手的执意|亡者的谕示|救星的援手|证人的裁决",
+        "roi": [490, 195, 620, 200]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Stamina_EnterTargetStage"
+    ]
+  },
+  "SP_Stamina_Weekly_Ready": {
+    "doc": "校验重案回顾周本卡片区已就绪",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "永恒与瞬息|告别与焚毁",
+        "roi": [355, 192, 400, 45]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Stamina_EnterTargetStage"
+    ]
+  },
+  "SP_Stamina_EnterTargetStage": {
+    "doc": "点击目标副本的「前往」按钮（默认资金筹集 [1066,293,40,25]，可由 pipeline_override 覆写为任意 24 座副本坐标）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1066, 293, 40, 25]
+      }
+    },
+    "post_delay": 1500,
+    "next": [
+      "SP_Stamina_RouteToArena"
+    ]
+  },
+  "SP_Stamina_RouteToArena": {
+    "doc": "根据副本类型处理世界地图「快速移动」、周本「进入历练」或补体弹窗护栏",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 20000,
+    "next": [
+      "SP_Stamina_RefillGuard",
+      "SP_Stamina_MapPin_FastTravel",
+      "SP_Stamina_Weekly_EnterTrial",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_Overlay_Dismiss"
+    ],
+    "on_error": [
+      "SP_Stamina_ReturnWorld"
+    ]
+  },
+  "SP_Stamina_RefillGuard": {
+    "doc": "零补体安全护栏：检测到补充精力或精力不足弹窗时立即按 ESC 关闭并终止，严禁消耗体力道具或付费货币",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "补充精力|精力不足|恢复精力",
+        "roi": [340, 170, 600, 380]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 27
+      }
+    },
+    "post_delay": 1000,
+    "next": [
+      "SP_Stamina_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "检测到补体弹窗，已触发零补体护栏安全中止"
+    }
+  },
+  "SP_Stamina_MapPin_FastTravel": {
+    "doc": "常规 22 座历练副本：在世界地图右侧详情栏点击「快速移动」传送至副本入口",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "快速移动",
+        "roi": [1000, 635, 160, 42]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1052, 648, 64, 20]
+      }
+    },
+    "post_delay": 2500,
+    "next": [
+      "SP_Stamina_WaitArenaEntry"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击「快速移动」，正在前往历练副本"
+    }
+  },
+  "SP_Stamina_Weekly_EnterTrial": {
+    "doc": "重案回顾 2 座周本：在阶数选择页点击右下「进入历练」直入战斗场地",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "进入历练",
+        "roi": [1020, 635, 180, 42]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1081, 648, 63, 19]
+      }
+    },
+    "post_delay": 2500,
+    "next": [
+      "SP_Stamina_WaitArenaEntry"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击「进入历练」，正在加载周本场地"
+    }
+  },
+  "SP_Stamina_WaitArenaEntry": {
+    "doc": "等待传送或副本加载结束后移交 Layer 2 有界竞技场战斗控制器",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_Stamina_CombatRun"
+    ]
+  },
+  "SP_Stamina_CombatRun": {
+    "doc": "Layer 2 有界竞技场 3D 简化战斗 CustomAction（默认 enabled=false 严格守卫零体力基线）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_StaminaCombatRun"
+      }
+    },
+    "attach": {
+      "enabled": false,
+      "category": "daily_prep",
+      "stage_id": "fund_raising",
+      "max_runs": 1,
+      "min_stamina_reserve": 0,
+      "use_settings_guard": true,
+      "restore_settings_on_exit": true,
+      "simplified_combat": true,
+      "dry_run": false
+    },
+    "next": [
+      "SP_Stamina_ReturnWorld"
+    ],
+    "on_error": [
+      "SP_Stamina_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Starting": "移交 SP_StaminaCombatRun 执行有界竞技场简化战斗"
+    }
+  },
+  "SP_Stamina_ReturnWorld": {
+    "doc": "战斗结束或异常回退时确定性复位至标准顶层锚点 /world/idle",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_EnsureMainWorld"
+    ],
+    "focus": {
+      "Node.Action.Starting": "历练流程结束，正在复位返回大世界 /world/idle"
+    }
+  }
+}

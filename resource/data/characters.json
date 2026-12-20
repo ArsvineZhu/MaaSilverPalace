@@ -1,0 +1,193 @@
+{
+  "$schema": "../../schemas/characters.schema.json",
+  "schema_version": 1,
+  "characters": [
+    {
+      "id": "01_red_rose",
+      "deck_number": 1,
+      "names": {
+        "en_us": "Red Rose",
+        "zh_cn": "红蔷薇"
+      },
+      "descriptions": {
+        "en_us": "Gain an extra 10 Insider Info at game start.",
+        "zh_cn": "开局时，额外获得10则秘密线索"
+      },
+      "aliases": [
+        "01 Red Rose",
+        "Red Rose",
+        "01 红蔷薇",
+        "红蔷薇"
+      ],
+      "patterns": [
+        "(?:01\\s*)?red\\s*rose",
+        "(?:01\\s*)?红蔷薇"
+      ],
+      "starting_insider_info_bonus": 10,
+      "starting_plays_delta": 0,
+      "starting_discards_delta": 0,
+      "starting_hand_size_delta": 0,
+      "max_informants_delta": 0,
+      "max_wax_seals_delta": 0,
+      "starting_informant_ids": [],
+      "starting_wax_seal_ids": [],
+      "verified": true
+    },
+    {
+      "id": "02_alf",
+      "deck_number": 2,
+      "names": {
+        "en_us": "Alf",
+        "zh_cn": "阿芙"
+      },
+      "descriptions": {
+        "en_us": "Increases the max number of recruitable Informants by 1. Reduces your plays per round by 1.",
+        "zh_cn": "可收买知情者的数量上限+1，每回合出牌次数-1"
+      },
+      "aliases": [
+        "02 Alf",
+        "Alf",
+        "02 阿芙",
+        "阿芙"
+      ],
+      "patterns": [
+        "(?:02\\s*)?alf\\b",
+        "(?:02\\s*)?阿芙"
+      ],
+      "starting_insider_info_bonus": 0,
+      "starting_plays_delta": -1,
+      "starting_discards_delta": 0,
+      "starting_hand_size_delta": 0,
+      "max_informants_delta": 1,
+      "max_wax_seals_delta": 0,
+      "starting_informant_ids": [],
+      "starting_wax_seal_ids": [],
+      "verified": true
+    },
+    {
+      "id": "03_lorin",
+      "deck_number": 3,
+      "names": {
+        "en_us": "Lorin",
+        "zh_cn": "劳伦"
+      },
+      "descriptions": {
+        "en_us": "This deck starts with no face cards. (40-card deck: A and 2-10 across all 4 suits; 0 J/Q/K.)",
+        "zh_cn": "开局时，牌组中没有人物传闻"
+      },
+      "aliases": [
+        "03 Lorin",
+        "Lorin",
+        "03 劳伦",
+        "劳伦"
+      ],
+      "patterns": [
+        "(?:03\\s*)?l?orin\\b",
+        "(?:03\\s*)?劳伦"
+      ],
+      "starting_insider_info_bonus": 0,
+      "starting_plays_delta": 0,
+      "starting_discards_delta": 0,
+      "starting_hand_size_delta": 0,
+      "max_informants_delta": 0,
+      "max_wax_seals_delta": 0,
+      "starting_informant_ids": [],
+      "starting_wax_seal_ids": [],
+      "verified": true
+    },
+    {
+      "id": "04_bentham",
+      "deck_number": 4,
+      "names": {
+        "en_us": "Bentham",
+        "zh_cn": "边沁"
+      },
+      "descriptions": {
+        "en_us": "Total remaining plays and discards are tallied at the end of the round, granting an equal amount of Insider Info. You no longer gain any extra Insider Info.",
+        "zh_cn": "回合结束时，根据剩余出牌与弃牌次数，获得对应数量的秘密线索；不再获得额外线索"
+      },
+      "aliases": [
+        "04 Bentham",
+        "Bentham",
+        "04 边沁",
+        "边沁"
+      ],
+      "patterns": [
+        "(?:04\\s*)?bentham",
+        "(?:04\\s*)?边沁"
+      ],
+      "starting_insider_info_bonus": 0,
+      "starting_plays_delta": 0,
+      "starting_discards_delta": 0,
+      "starting_hand_size_delta": 0,
+      "max_informants_delta": 0,
+      "max_wax_seals_delta": 0,
+      "starting_informant_ids": [],
+      "starting_wax_seal_ids": [],
+      "verified": true
+    },
+    {
+      "id": "05_argos",
+      "deck_number": 5,
+      "names": {
+        "en_us": "Argos",
+        "zh_cn": "尔阁"
+      },
+      "descriptions": {
+        "en_us": "Increases maximum hand size +2. Reduces the max number of recruitable Informants by 1. (10-card overlapping hand, 4 Informant slots.)",
+        "zh_cn": "手牌上限+2，可收买知情者的数量上限-1"
+      },
+      "aliases": [
+        "05 Argos",
+        "Argos",
+        "Argo",
+        "05 尔阁",
+        "尔阁"
+      ],
+      "patterns": [
+        "(?:05\\s*)?argos?",
+        "(?:05\\s*)?尔阁"
+      ],
+      "starting_insider_info_bonus": 0,
+      "starting_plays_delta": 0,
+      "starting_discards_delta": 0,
+      "starting_hand_size_delta": 2,
+      "max_informants_delta": -1,
+      "max_wax_seals_delta": 0,
+      "starting_informant_ids": [],
+      "starting_wax_seal_ids": [],
+      "verified": true
+    },
+    {
+      "id": "06_gratia",
+      "deck_number": 6,
+      "names": {
+        "en_us": "Gratia",
+        "zh_cn": "库拉蒂"
+      },
+      "descriptions": {
+        "en_us": "This deck starts with 26 Moon and 26 Feather cards. (Unlock: Reach Popularity Lv. 8 and defeat Red Rose on Difficulty V.)",
+        "zh_cn": "开局时，牌组中有26张月亮牌和26张羽毛牌（解锁条件：知名度8级且通关红蔷薇难度V）"
+      },
+      "aliases": [
+        "06 Gratia",
+        "Gratia",
+        "06 库拉蒂",
+        "库拉蒂"
+      ],
+      "patterns": [
+        "(?:06\\s*)?gratia",
+        "(?:06\\s*)?库拉蒂"
+      ],
+      "starting_insider_info_bonus": 0,
+      "starting_plays_delta": 0,
+      "starting_discards_delta": 0,
+      "starting_hand_size_delta": 0,
+      "max_informants_delta": 0,
+      "max_wax_seals_delta": 0,
+      "starting_informant_ids": [],
+      "starting_wax_seal_ids": [],
+      "verified": true
+    }
+  ]
+}

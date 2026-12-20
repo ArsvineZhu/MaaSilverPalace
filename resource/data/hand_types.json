@@ -1,0 +1,261 @@
+{
+  "$schema": "../../schemas/hand_types.schema.json",
+  "schema_version": 1,
+  "hand_types": [
+    {
+      "id": "straight_flush",
+      "names": {
+        "en_us": "Straight Flush",
+        "zh_cn": "族中秘闻"
+      },
+      "descriptions": {
+        "en_us": "5 cards in sequential rank of the same suit.",
+        "zh_cn": "5张同花色且点数连续的传闻。"
+      },
+      "aliases": [
+        "Straight Flushes",
+        "straight flush",
+        "族中秘闻",
+        "同花顺"
+      ],
+      "patterns": [
+        "straight\\s+flush(?:es)?",
+        "族中秘闻"
+      ],
+      "strength_rank": 9,
+      "base_chips": 100,
+      "base_integrity": 10,
+      "chips_per_level": 40,
+      "integrity_per_level": 5,
+      "drink_id": "ambrosia_lager",
+      "shop_drink_base_power": 20.0
+    },
+    {
+      "id": "four_of_a_kind",
+      "names": {
+        "en_us": "Four of a Kind",
+        "zh_cn": "四家族"
+      },
+      "descriptions": {
+        "en_us": "4 cards of the same rank.",
+        "zh_cn": "4张点数相同的传闻。"
+      },
+      "aliases": [
+        "Four of a Kinds",
+        "four of a kind",
+        "4 of a kind",
+        "四家族",
+        "四条"
+      ],
+      "patterns": [
+        "four\\s+of\\s+a\\s+kind",
+        "四家族"
+      ],
+      "strength_rank": 8,
+      "base_chips": 80,
+      "base_integrity": 8,
+      "chips_per_level": 40,
+      "integrity_per_level": 4,
+      "drink_id": "four_of_a_kind_lager",
+      "shop_drink_base_power": 24.0
+    },
+    {
+      "id": "full_house",
+      "names": {
+        "en_us": "Full House",
+        "zh_cn": "三二互证"
+      },
+      "descriptions": {
+        "en_us": "Three of a Kind combined with One Pair.",
+        "zh_cn": "3张相同点数加2张相同点数的传闻。"
+      },
+      "aliases": [
+        "Full Houses",
+        "full house",
+        "三二互证",
+        "葫芦"
+      ],
+      "patterns": [
+        "full\\s+house",
+        "三二互证"
+      ],
+      "strength_rank": 7,
+      "base_chips": 60,
+      "base_integrity": 6,
+      "chips_per_level": 25,
+      "integrity_per_level": 3,
+      "drink_id": "smokey_lager",
+      "shop_drink_base_power": 31.0
+    },
+    {
+      "id": "flush",
+      "names": {
+        "en_us": "Flush",
+        "zh_cn": "同族"
+      },
+      "descriptions": {
+        "en_us": "5 cards of the same suit.",
+        "zh_cn": "5张相同花色的传闻。"
+      },
+      "aliases": [
+        "Flushes",
+        "flush",
+        "同族",
+        "同花"
+      ],
+      "patterns": [
+        "(?<!straight\\s)flush(?:es)?",
+        "同族"
+      ],
+      "strength_rank": 6,
+      "base_chips": 50,
+      "base_integrity": 6,
+      "chips_per_level": 15,
+      "integrity_per_level": 3,
+      "drink_id": "unity_lager",
+      "shop_drink_base_power": 33.0
+    },
+    {
+      "id": "straight",
+      "names": {
+        "en_us": "Straight",
+        "zh_cn": "连环"
+      },
+      "descriptions": {
+        "en_us": "5 cards in sequential rank (A-K-Q-J-10 or 5-4-3-2-A).",
+        "zh_cn": "5张点数连续的传闻。"
+      },
+      "aliases": [
+        "Straights",
+        "straight",
+        "连环",
+        "顺子"
+      ],
+      "patterns": [
+        "straight(?!\\s+flush)",
+        "连环"
+      ],
+      "strength_rank": 5,
+      "base_chips": 40,
+      "base_integrity": 4,
+      "chips_per_level": 30,
+      "integrity_per_level": 3,
+      "drink_id": "five_moons_lager",
+      "shop_drink_base_power": 27.0
+    },
+    {
+      "id": "three_of_a_kind",
+      "names": {
+        "en_us": "Three of a Kind",
+        "zh_cn": "三方"
+      },
+      "descriptions": {
+        "en_us": "3 cards of the same rank.",
+        "zh_cn": "3张点数相同的传闻。"
+      },
+      "aliases": [
+        "Three of a Kinds",
+        "three of a kind",
+        "3 of a kind",
+        "三方",
+        "三条"
+      ],
+      "patterns": [
+        "three\\s+of\\s+a\\s+kind",
+        "三方"
+      ],
+      "strength_rank": 4,
+      "base_chips": 40,
+      "base_integrity": 3,
+      "chips_per_level": 20,
+      "integrity_per_level": 2,
+      "drink_id": "triple_brew_lager",
+      "shop_drink_base_power": 30.0
+    },
+    {
+      "id": "two_pair",
+      "names": {
+        "en_us": "Two Pair",
+        "zh_cn": "双发"
+      },
+      "descriptions": {
+        "en_us": "2 different pairs of cards sharing rank.",
+        "zh_cn": "2组不同点数的成对传闻。"
+      },
+      "aliases": [
+        "Two Pairs",
+        "two pair",
+        "双发",
+        "两对"
+      ],
+      "patterns": [
+        "two\\s+pairs?",
+        "双发"
+      ],
+      "strength_rank": 3,
+      "base_chips": 40,
+      "base_integrity": 2,
+      "chips_per_level": 20,
+      "integrity_per_level": 2,
+      "drink_id": "double_strength_lager",
+      "shop_drink_base_power": 34.0
+    },
+    {
+      "id": "one_pair",
+      "names": {
+        "en_us": "One Pair",
+        "zh_cn": "成对"
+      },
+      "descriptions": {
+        "en_us": "2 cards of the same rank.",
+        "zh_cn": "2张点数相同的传闻。"
+      },
+      "aliases": [
+        "One Pairs",
+        "Pair",
+        "one pair",
+        "成对",
+        "一对"
+      ],
+      "patterns": [
+        "one\\s+pairs?",
+        "成对"
+      ],
+      "strength_rank": 2,
+      "base_chips": 30,
+      "base_integrity": 2,
+      "chips_per_level": 15,
+      "integrity_per_level": 2,
+      "drink_id": "amber_lager",
+      "shop_drink_base_power": 33.0
+    },
+    {
+      "id": "high_card",
+      "names": {
+        "en_us": "High Card",
+        "zh_cn": "散证"
+      },
+      "descriptions": {
+        "en_us": "Highest single card when no other hand type is formed.",
+        "zh_cn": "未组成其他牌型时，仅点数最高的一张传闻计分。"
+      },
+      "aliases": [
+        "High Cards",
+        "high card",
+        "散证",
+        "高牌"
+      ],
+      "patterns": [
+        "high\\s+cards?",
+        "散证"
+      ],
+      "strength_rank": 1,
+      "base_chips": 10,
+      "base_integrity": 1,
+      "chips_per_level": 10,
+      "integrity_per_level": 2,
+      "drink_id": "solo_lager",
+      "shop_drink_base_power": 16.0
+    }
+  ]
+}

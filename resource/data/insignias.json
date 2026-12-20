@@ -1,0 +1,337 @@
+{
+  "$schema": "../../schemas/insignias.schema.json",
+  "schema_version": 1,
+  "insignias": [
+    {
+      "id": "seize",
+      "names": {
+        "en_us": "Seize",
+        "zh_cn": "劫夺印记"
+      },
+      "descriptions": {
+        "en_us": "+30 Chips when scored.",
+        "zh_cn": "劫夺印记：+30传闻"
+      },
+      "aliases": [
+        "Seize Insignia",
+        "劫夺",
+        "劫夺印记"
+      ],
+      "patterns": [
+        "seize(?:\\s+insignia)?",
+        "劫夺(?:印记)?"
+      ],
+      "trigger": "on_scored_card",
+      "chips": 30,
+      "integrity": 0,
+      "x_integrity": 1,
+      "always_scores": false,
+      "wild_suit": false,
+      "no_rank_no_suit": false,
+      "verified": true
+    },
+    {
+      "id": "bellow",
+      "names": {
+        "en_us": "Bellow",
+        "zh_cn": "重啸印记"
+      },
+      "descriptions": {
+        "en_us": "+4 Integrity when scored.",
+        "zh_cn": "重啸印记：+4可信度"
+      },
+      "aliases": [
+        "Bellow Insignia",
+        "重啸",
+        "重啸印记"
+      ],
+      "patterns": [
+        "bellow(?:\\s+insignia)?",
+        "重啸(?:印记)?"
+      ],
+      "trigger": "on_scored_card",
+      "chips": 0,
+      "integrity": 4,
+      "x_integrity": 1,
+      "always_scores": false,
+      "wild_suit": false,
+      "no_rank_no_suit": false,
+      "verified": true
+    },
+    {
+      "id": "chaos",
+      "names": {
+        "en_us": "Chaos",
+        "zh_cn": "混沌印记"
+      },
+      "descriptions": {
+        "en_us": "+50 Chips, no rank, no suit. Always scores when played.",
+        "zh_cn": "混沌印记：+50传闻，无点数无花色"
+      },
+      "aliases": [
+        "Chaos Insignia",
+        "混沌",
+        "混沌印记"
+      ],
+      "patterns": [
+        "chaos(?:\\s+insignia)?",
+        "混沌(?:印记)?"
+      ],
+      "trigger": "on_scored_card",
+      "chips": 50,
+      "integrity": 0,
+      "x_integrity": 1,
+      "always_scores": true,
+      "wild_suit": false,
+      "no_rank_no_suit": true,
+      "verified": true
+    },
+    {
+      "id": "opportune_chance",
+      "names": {
+        "en_us": "Opportune Chance",
+        "zh_cn": "契机印记"
+      },
+      "descriptions": {
+        "en_us": "20% chance for +20 Integrity; 7% chance to gain 20 Insider Info.",
+        "zh_cn": "契机印记：20%概率+20可信度；7%概率获得20则秘密线索"
+      },
+      "aliases": [
+        "Chance Insignia",
+        "Opportune Chance Insignia",
+        "Chance",
+        "契机",
+        "契机印记"
+      ],
+      "patterns": [
+        "(?:opportune\\s+)?chance(?:\\s+insignia)?",
+        "契机(?:印记)?"
+      ],
+      "trigger": "on_scored_card",
+      "chips": 0,
+      "integrity": 0,
+      "x_integrity": 1,
+      "always_scores": false,
+      "wild_suit": false,
+      "no_rank_no_suit": false,
+      "rng_effects": [
+        {
+          "probability": 0.2,
+          "integrity": 20
+        },
+        {
+          "probability": 0.07,
+          "insider_info": 20
+        }
+      ],
+      "verified": true
+    },
+    {
+      "id": "morph",
+      "names": {
+        "en_us": "Morph",
+        "zh_cn": "形变印记"
+      },
+      "descriptions": {
+        "en_us": "Can be treated as any suit.",
+        "zh_cn": "形变印记：可被视作任意花色"
+      },
+      "aliases": [
+        "Morph Insignia",
+        "形变",
+        "形变印记"
+      ],
+      "patterns": [
+        "morph(?:\\s+insignia)?",
+        "形变(?:印记)?"
+      ],
+      "trigger": "passive",
+      "chips": 0,
+      "integrity": 0,
+      "x_integrity": 1,
+      "always_scores": false,
+      "wild_suit": true,
+      "no_rank_no_suit": false,
+      "verified": true
+    },
+    {
+      "id": "sacrifice",
+      "names": {
+        "en_us": "Sacrifice",
+        "zh_cn": "献身印记"
+      },
+      "descriptions": {
+        "en_us": "x2 Integrity when scored; 25% chance to be destroyed when played.",
+        "zh_cn": "献身印记：x2可信度，此传闻被打出时有25%概率被摧毁"
+      },
+      "aliases": [
+        "Sacrifice Insignia",
+        "献身",
+        "献身印记"
+      ],
+      "patterns": [
+        "sacrifice(?:\\s+insignia)?",
+        "献身(?:印记)?"
+      ],
+      "trigger": "on_scored_card",
+      "chips": 0,
+      "integrity": 0,
+      "x_integrity": 2,
+      "always_scores": false,
+      "wild_suit": false,
+      "no_rank_no_suit": false,
+      "rng_effects": [
+        {
+          "probability": 0.25,
+          "destroy_self": true
+        }
+      ],
+      "verified": true
+    },
+    {
+      "id": "lurk",
+      "names": {
+        "en_us": "Lurk",
+        "zh_cn": "蛰伏印记"
+      },
+      "descriptions": {
+        "en_us": "x1.5 Integrity while this card remains held in hand.",
+        "zh_cn": "蛰伏印记：此传闻留在手牌中时，x1.5可信度"
+      },
+      "aliases": [
+        "Lurk Insignia",
+        "蛰伏",
+        "蛰伏印记"
+      ],
+      "patterns": [
+        "lurk(?:\\s+insignia)?",
+        "蛰伏(?:印记)?"
+      ],
+      "trigger": "on_held_card",
+      "chips": 0,
+      "integrity": 0,
+      "x_integrity": 1.5,
+      "always_scores": false,
+      "wild_suit": false,
+      "no_rank_no_suit": false,
+      "verified": true
+    },
+    {
+      "id": "bind",
+      "names": {
+        "en_us": "Bind",
+        "zh_cn": "挟持印记"
+      },
+      "descriptions": {
+        "en_us": "Gain 3 Insider Info at the end of the round if this card is still in your hand.",
+        "zh_cn": "挟持印记：回合结束时，此传闻还在手牌之中，获得3则秘密线索"
+      },
+      "aliases": [
+        "Bind Insignia",
+        "挟持",
+        "挟持印记"
+      ],
+      "patterns": [
+        "bind(?:\\s+insignia)?",
+        "挟持(?:印记)?"
+      ],
+      "trigger": "on_round_end",
+      "chips": 0,
+      "integrity": 0,
+      "x_integrity": 1,
+      "always_scores": false,
+      "wild_suit": false,
+      "no_rank_no_suit": false,
+      "rng_effects": [
+        {
+          "probability": 1.0,
+          "insider_info": 3
+        }
+      ],
+      "verified": true
+    }
+  ],
+  "editions": [
+    {
+      "id": "fear",
+      "names": {
+        "en_us": "Fear",
+        "zh_cn": "恐惧"
+      },
+      "descriptions": {
+        "en_us": "Fear: +50 Chips.",
+        "zh_cn": "恐惧：传闻+50"
+      },
+      "aliases": [
+        "Fear",
+        "恐惧"
+      ],
+      "patterns": [
+        "fear\\s*:",
+        "恐惧[：:]"
+      ],
+      "applies_to": [
+        "card",
+        "informant"
+      ],
+      "chips": 50,
+      "integrity": 0,
+      "x_integrity": 1,
+      "shop_bonus_power": 16.0,
+      "shop_synergy_bonus_power": 24.0
+    },
+    {
+      "id": "cunning",
+      "names": {
+        "zh_cn": "狡猾"
+      },
+      "descriptions": {
+        "zh_cn": "狡猾：可信度+10"
+      },
+      "aliases": [
+        "狡猾"
+      ],
+      "patterns": [
+        "狡猾[：:]"
+      ],
+      "applies_to": [
+        "card",
+        "informant"
+      ],
+      "chips": 0,
+      "integrity": 10,
+      "x_integrity": 1,
+      "shop_bonus_power": 24.0,
+      "shop_synergy_bonus_power": 32.0
+    },
+    {
+      "id": "delight",
+      "names": {
+        "en_us": "Delight",
+        "zh_cn": "愉悦"
+      },
+      "descriptions": {
+        "en_us": "Delight: 1.5x Integrity.",
+        "zh_cn": "愉悦：可信度×1.5"
+      },
+      "aliases": [
+        "Delight",
+        "愉悦",
+        "怵悦"
+      ],
+      "patterns": [
+        "delight\\s*:",
+        "[愉怵]悦[：:]"
+      ],
+      "applies_to": [
+        "card",
+        "informant"
+      ],
+      "chips": 0,
+      "integrity": 0,
+      "x_integrity": 1.5,
+      "shop_bonus_power": 42.0,
+      "shop_synergy_bonus_power": 54.0
+    }
+  ]
+}

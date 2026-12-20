@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "domain": "coffeehouse",
+  "coordinate_space": {
+    "width": 1280,
+    "height": 720
+  },
+  "calibration_status": {
+    "lobby": "verified_720p_live",
+    "in_match": "verified_720p_live_stage1_qte_scaled"
+  },
+  "lobby": {
+    "stage_count": 7,
+    "stage_card_x": 153,
+    "stage_card_y0": 165.33,
+    "stage_card_dy": 71.11,
+    "star_y0": 180.0,
+    "star_dy": 71.11,
+    "star_xs": [65, 88, 112],
+    "star_patch_half_xy": [9, 8],
+    "star_dark_green_max": 100,
+    "star_dark_min_pixels": 40,
+    "unlocked_x_slice": [187, 225],
+    "unlocked_y_offsets": [-25, 4],
+    "unlocked_mean_min": 155.0,
+    "selected_border_x_slice": [33, 39],
+    "selected_border_y_half": 13,
+    "selected_border_green_min": 230,
+    "points": {
+      "tab_daily": [118, 81],
+      "tab_peak": [280, 81],
+      "daily_start": [1111, 621],
+      "peak_start": [1097, 627],
+      "exit_x": [1230, 40],
+      "rules_close_x": [903, 224]
+    },
+    "stages": [
+      {
+        "index": 0,
+        "id": "stage_01_intro",
+        "names": {
+          "zh_cn": "入门指南",
+          "en_us": "Beginner's Guide"
+        },
+        "verified_en": false
+      },
+      {
+        "index": 1,
+        "id": "stage_02_cup_sizes",
+        "names": {
+          "zh_cn": "小杯、中杯、大杯？",
+          "en_us": "Small, Medium, or Large?"
+        },
+        "verified_en": false
+      },
+      {
+        "index": 2,
+        "id": "stage_03_milk_and_coffee",
+        "names": {
+          "zh_cn": "奶与咖的交织",
+          "en_us": "Milk and Coffee Intertwined"
+        },
+        "verified_en": false
+      },
+      {
+        "index": 3,
+        "id": "stage_04_bittersweet",
+        "names": {
+          "zh_cn": "苦中亦有甜",
+          "en_us": "Sweetness in Bitterness"
+        },
+        "verified_en": false
+      },
+      {
+        "index": 4,
+        "id": "stage_05_bold_attempt",
+        "names": {
+          "zh_cn": "大胆的新尝试",
+          "en_us": "A Bold New Attempt"
+        },
+        "verified_en": false
+      },
+      {
+        "index": 5,
+        "id": "stage_06_small_challenge",
+        "names": {
+          "zh_cn": "一点小小的挑战",
+          "en_us": "A Small Challenge"
+        },
+        "verified_en": false
+      },
+      {
+        "index": 6,
+        "id": "stage_07_theory_practice",
+        "names": {
+          "zh_cn": "理论与实践",
+          "en_us": "Theory and Practice"
+        },
+        "verified_en": false
+      }
+    ]
+  },
+  "match": {
+    "order_strip_roi": [97, 140, 281, 80],
+    "order_slot_count": 4,
+    "order_slot_stride_x": 67.33,
+    "order_slot_search_offset_x": 1,
+    "order_slot_search_width_x": 27,
+    "order_slot_hsv_box_xywh": [12, 14, 46, 50],
+    "template_resize_wh": [51, 53],
+    "template_trim_px": 3,
+    "self_template_scale": 0.25,
+    "step_detector": {
+      "row0_label_roi": [975, 222, 57, 12],
+      "row0_mean_min": 120.0,
+      "row2_label_roi": [975, 523, 57, 12],
+      "row2_mix_mean_min": 55.0,
+      "panel_dark_roi": [970, 570, 250, 45],
+      "panel_dark_mean_max": 45.0
+    },
+    "settlement_detector": {
+      "gold_claim_roi": [770, 642, 190, 34],
+      "gold_r_min": 180.0,
+      "gold_g_min": 165.0,
+      "gold_b_min": 120.0,
+      "skip_btn_roi": [320, 642, 190, 34],
+      "skip_mean_max": 45.0
+    },
+    "tile_grid": {
+      "origin_xy": [1003.33, 178.67],
+      "step_xy": [96.67, 150.67],
+      "cols": 3,
+      "half_size_xy": [34, 35],
+      "step_tile_counts": {
+        "beans": 6,
+        "mix": 7
+      },
+      "beans_primary_count": 3
+    },
+    "selected_badge": {
+      "offset_xy": [29, -29],
+      "half_size": 5,
+      "green_min": 145,
+      "min_pixels": 14
+    },
+    "thresholds": {
+      "beans_primary": 0.69,
+      "beans_secondary": 0.71,
+      "mix_item": 0.71,
+      "hsv_match": 0.72,
+      "hsv_min_saturation_mean": 18.0
+    },
+    "next_button": {
+      "click_xy": [1073, 659],
+      "active_roi": [1100, 651, 47, 16],
+      "active_green_max_min": 195
+    },
+    "buttons": {
+      "hover_park_xy": [896, 562],
+      "reset_undo_xs": [231, 319, 407],
+      "reset_undo_y": 645,
+      "pause_resume": [120, 598],
+      "pause_exit_run": [127, 656],
+      "pause_confirm_end": [754, 427],
+      "rating_continue": [640, 573],
+      "settlement_skip_exit": [413, 658],
+      "settlement_retry": [640, 658],
+      "settlement_claim": [865, 658],
+      "settlement_single_claim": [803, 660],
+      "refill_cancel": [525, 509]
+    },
+    "guards": {
+      "settlement_cost_red_roi": [825, 610, 82, 26],
+      "red_channel_min": 150,
+      "green_channel_max": 100,
+      "red_min_pixels": 14
+    },
+    "qte": {
+      "heat": {
+        "mark_search_roi": [880, 183, 93, 354],
+        "mark_goal_y_offset": 9,
+        "bar_x_slice": [845, 859],
+        "release_y_offsets": [12, 18],
+        "release_red_min": 140,
+        "release_ratio_min": 0.55,
+        "hold_timeout_s": 2.8,
+        "key_vk": 32
+      },
+      "foam": {
+        "bar_roi": [853, 187, 8, 340],
+        "gold_r_min": 206,
+        "gold_g_min": 155,
+        "gold_b_max": 195,
+        "gold_band_min_px": 13,
+        "gold_band_max_px": 67,
+        "arrow_search_roi": [803, 160, 44, 393],
+        "arrow_y_offset": 17,
+        "arrow_match_min": 0.51,
+        "speed_clip_px": 17.0,
+        "lead_factor": 0.8,
+        "trigger_tolerance_px": 12.0,
+        "key_vk": 32
+      }
+    }
+  }
+}

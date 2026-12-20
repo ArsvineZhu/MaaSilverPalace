@@ -1,0 +1,435 @@
+{
+  "$schema": "../../schemas/chamber_effects.schema.json",
+  "schema_version": 1,
+  "chamber_effects": [
+    {
+      "id": "victory_reward_minus_1",
+      "names": {
+        "en_us": "Victory Rewards -1",
+        "zh_cn": "胜利奖励-1"
+      },
+      "descriptions": {
+        "en_us": "Insider Info gained from defeating Contenders: -1.",
+        "zh_cn": "战胜竞秘者后获得的秘密线索-1"
+      },
+      "aliases": [
+        "Victory Rewards -1",
+        "Insider Info gained from defeating Contenders: -1",
+        "战胜竞秘者后获得的秘密线索-1"
+      ],
+      "patterns": [
+        "defeating\\s+contenders\\s*:\\s*-1",
+        "战胜竞秘者后获得的秘密线索\\s*-1"
+      ],
+      "victory_reward_delta": -1,
+      "target_score_multiplier": 1.0,
+      "plays_delta": 0,
+      "discards_delta": 0,
+      "hand_size_delta": 0,
+      "reroll_cost_delta": 0,
+      "interest_cap_delta": 0,
+      "verified": true
+    },
+    {
+      "id": "contender_intel_increase",
+      "names": {
+        "en_us": "Contender Intel Increase",
+        "zh_cn": "竞秘者情报价值提高"
+      },
+      "descriptions": {
+        "en_us": "The Intel required to defeat Contenders will increase.",
+        "zh_cn": "战胜竞秘者所需的情报价值将提高"
+      },
+      "aliases": [
+        "The Intel required to defeat Contenders will increase.",
+        "战胜竞秘者所需的情报价值将提高"
+      ],
+      "patterns": [
+        "intel\\s+required\\s+to\\s+defeat\\s+contenders\\s+will\\s+increase",
+        "战胜竞秘者所需的情报价值将提高"
+      ],
+      "victory_reward_delta": 0,
+      "target_score_multiplier": 1.0,
+      "plays_delta": 0,
+      "discards_delta": 0,
+      "hand_size_delta": 0,
+      "reroll_cost_delta": 0,
+      "interest_cap_delta": 0,
+      "verified": true
+    },
+    {
+      "id": "fated_informants",
+      "names": {
+        "en_us": "Fated Informants",
+        "zh_cn": "宿命知情者"
+      },
+      "descriptions": {
+        "en_us": "Table Service may provide Informants with a Fated effect (cannot be sold or destroyed).",
+        "zh_cn": "桌边服务中会提供带有宿命效果(无法卖出或摧毁)的知情者"
+      },
+      "aliases": [
+        "Fated",
+        "宿命",
+        "桌边服务中会提供带有宿命效果(无法卖出或摧毁)的知情者"
+      ],
+      "patterns": [
+        "fated\\s+effect",
+        "cannot\\s+be\\s+sold\\s+or\\s+destroyed",
+        "带有宿命效果",
+        "宿命"
+      ],
+      "victory_reward_delta": 0,
+      "target_score_multiplier": 1.0,
+      "plays_delta": 0,
+      "discards_delta": 0,
+      "hand_size_delta": 0,
+      "reroll_cost_delta": 0,
+      "interest_cap_delta": 0,
+      "verified": true
+    },
+    {
+      "id": "discards_minus_1",
+      "names": {
+        "en_us": "Discards -1",
+        "zh_cn": "弃牌次数-1"
+      },
+      "descriptions": {
+        "en_us": "Reduces discards per round by 1.",
+        "zh_cn": "弃牌次数-1"
+      },
+      "aliases": [
+        "Discards -1",
+        "弃牌次数-1"
+      ],
+      "patterns": [
+        "discards?\\s*-1",
+        "弃牌次数\\s*-1"
+      ],
+      "victory_reward_delta": 0,
+      "target_score_multiplier": 1.0,
+      "plays_delta": 0,
+      "discards_delta": -1,
+      "hand_size_delta": 0,
+      "reroll_cost_delta": 0,
+      "interest_cap_delta": 0,
+      "verified": true
+    },
+    {
+      "id": "fated_informants_rate_up",
+      "names": {
+        "en_us": "Fated Informants Rate Up",
+        "zh_cn": "宿命知情者概率提升"
+      },
+      "descriptions": {
+        "zh_cn": "桌边服务中提供带有宿命效果(无法卖出或摧毁)的知情者概率提升"
+      },
+      "aliases": [
+        "桌边服务中提供带有宿命效果(无法卖出或摧毁)的知情者概率提升"
+      ],
+      "patterns": [
+        "宿命效果.*知情者概率提升"
+      ],
+      "victory_reward_delta": 0,
+      "target_score_multiplier": 1.0,
+      "plays_delta": 0,
+      "discards_delta": 0,
+      "hand_size_delta": 0,
+      "reroll_cost_delta": 0,
+      "interest_cap_delta": 0,
+      "verified": true
+    },
+    {
+      "id": "contender_intel_increase_2",
+      "names": {
+        "en_us": "Contender Intel Further Increase",
+        "zh_cn": "竞秘者情报价值进一步提高"
+      },
+      "descriptions": {
+        "zh_cn": "战胜竞秘者所需的情报价值将进一步提高"
+      },
+      "aliases": [
+        "战胜竞秘者所需的情报价值将进一步提高"
+      ],
+      "patterns": [
+        "战胜竞秘者所需的情报价值将进一步提高"
+      ],
+      "victory_reward_delta": 0,
+      "target_score_multiplier": 1.0,
+      "plays_delta": 0,
+      "discards_delta": 0,
+      "hand_size_delta": 0,
+      "reroll_cost_delta": 0,
+      "interest_cap_delta": 0,
+      "verified": true
+    },
+    {
+      "id": "fated_informants_rate_up_2",
+      "names": {
+        "en_us": "Fated Informants Rate Further Up",
+        "zh_cn": "宿命知情者概率进一步提升"
+      },
+      "descriptions": {
+        "zh_cn": "桌边服务中提供带有宿命效果(无法卖出或摧毁)的知情者概率进一步提升"
+      },
+      "aliases": [
+        "桌边服务中提供带有宿命效果(无法卖出或摧毁)的知情者概率进一步提升"
+      ],
+      "patterns": [
+        "宿命效果.*知情者概率进一步提升"
+      ],
+      "victory_reward_delta": 0,
+      "target_score_multiplier": 1.0,
+      "plays_delta": 0,
+      "discards_delta": 0,
+      "hand_size_delta": 0,
+      "reroll_cost_delta": 0,
+      "interest_cap_delta": 0,
+      "verified": true
+    }
+  ],
+  "difficulties": [
+    {
+      "id": "difficulty_1",
+      "level": 1,
+      "roman": "I",
+      "names": {
+        "en_us": "Outsiders' Hall",
+        "zh_cn": "门外人大厅"
+      },
+      "aliases": [
+        "Difficulty I",
+        "Outsiders' Hall",
+        "Outsiders Hall",
+        "难度I",
+        "门外人大厅"
+      ],
+      "patterns": [
+        "outsiders'?\\s*hall",
+        "difficulty\\s+i\\b",
+        "门外人大厅"
+      ],
+      "regular_rounds": 6,
+      "intrigue_reward": 100,
+      "has_scarlet_finale": false,
+      "chamber_effect_ids": [],
+      "observed_round_targets": [
+        120,
+        225,
+        300,
+        1000,
+        1500,
+        2000
+      ],
+      "verified": true
+    },
+    {
+      "id": "difficulty_2",
+      "level": 2,
+      "roman": "II",
+      "names": {
+        "en_us": "Public Parlour",
+        "zh_cn": "公共休息室"
+      },
+      "aliases": [
+        "Difficulty II",
+        "Public Parlour",
+        "Public Parlor",
+        "难度II",
+        "公共休息室"
+      ],
+      "patterns": [
+        "public\\s*parlou?r",
+        "difficulty\\s+ii\\b",
+        "公共休息室"
+      ],
+      "regular_rounds": 8,
+      "intrigue_reward": 100,
+      "has_scarlet_finale": false,
+      "chamber_effect_ids": [],
+      "verified": true
+    },
+    {
+      "id": "difficulty_3",
+      "level": 3,
+      "roman": "III",
+      "names": {
+        "en_us": "Silent Corridor",
+        "zh_cn": "静默廊道"
+      },
+      "aliases": [
+        "Difficulty III",
+        "Silent Corridor",
+        "难度III",
+        "静默廊道"
+      ],
+      "patterns": [
+        "silent\\s*corridor",
+        "difficulty\\s+iii\\b",
+        "静默廊道"
+      ],
+      "regular_rounds": 10,
+      "intrigue_reward": 100,
+      "has_scarlet_finale": false,
+      "chamber_effect_ids": [],
+      "verified": true
+    },
+    {
+      "id": "difficulty_4",
+      "level": 4,
+      "roman": "IV",
+      "names": {
+        "en_us": "Contender Lounge",
+        "zh_cn": "竞秘者沙龙"
+      },
+      "aliases": [
+        "Difficulty IV",
+        "Contender Lounge",
+        "难度IV",
+        "竞秘者沙龙"
+      ],
+      "patterns": [
+        "contender\\s*lounge",
+        "difficulty\\s+iv\\b",
+        "竞秘者沙龙"
+      ],
+      "regular_rounds": 12,
+      "intrigue_reward": 160,
+      "has_scarlet_finale": true,
+      "chamber_effect_ids": [
+        "victory_reward_minus_1"
+      ],
+      "observed_round_targets": [
+        150
+      ],
+      "verified": true
+    },
+    {
+      "id": "difficulty_5",
+      "level": 5,
+      "roman": "V",
+      "names": {
+        "en_us": "Round Table Hall",
+        "zh_cn": "圆桌小厅"
+      },
+      "aliases": [
+        "Difficulty V",
+        "Round Table Hall",
+        "难度V",
+        "圆桌小厅"
+      ],
+      "patterns": [
+        "round\\s*table\\s*hall",
+        "difficulty\\s+v\\b",
+        "圆桌小厅"
+      ],
+      "regular_rounds": 12,
+      "intrigue_reward": 160,
+      "has_scarlet_finale": true,
+      "chamber_effect_ids": [
+        "contender_intel_increase",
+        "victory_reward_minus_1"
+      ],
+      "verified": true
+    },
+    {
+      "id": "difficulty_6",
+      "level": 6,
+      "roman": "VI",
+      "names": {
+        "en_us": "Difficulty VI",
+        "zh_cn": "丝绒耳室"
+      },
+      "aliases": [
+        "Difficulty VI",
+        "难度VI",
+        "丝绒耳室"
+      ],
+      "patterns": [
+        "difficulty\\s+vi\\b",
+        "难度\\s*VI",
+        "丝绒耳室"
+      ],
+      "regular_rounds": 12,
+      "intrigue_reward": 170,
+      "has_scarlet_finale": true,
+      "chamber_effect_ids": [
+        "fated_informants",
+        "contender_intel_increase",
+        "victory_reward_minus_1"
+      ],
+      "observed_round_targets": [
+        150,
+        225,
+        300,
+        1000,
+        1500,
+        2200,
+        3500,
+        5250,
+        7000,
+        8000,
+        12000
+      ],
+      "verified": true
+    },
+    {
+      "id": "difficulty_7",
+      "level": 7,
+      "roman": "VII",
+      "names": {
+        "en_us": "Difficulty VII",
+        "zh_cn": "烛照之台"
+      },
+      "aliases": [
+        "Difficulty VII",
+        "难度VII",
+        "烛照之台"
+      ],
+      "patterns": [
+        "difficulty\\s+vii\\b",
+        "难度\\s*VII",
+        "烛照之台"
+      ],
+      "regular_rounds": 14,
+      "intrigue_reward": 190,
+      "has_scarlet_finale": true,
+      "chamber_effect_ids": [
+        "discards_minus_1",
+        "fated_informants_rate_up",
+        "contender_intel_increase",
+        "victory_reward_minus_1"
+      ],
+      "verified": true
+    },
+    {
+      "id": "difficulty_8",
+      "level": 8,
+      "roman": "VIII",
+      "names": {
+        "en_us": "Difficulty VIII",
+        "zh_cn": "红藤深处"
+      },
+      "aliases": [
+        "Difficulty VIII",
+        "难度VIII",
+        "红藤深处"
+      ],
+      "patterns": [
+        "difficulty\\s+viii\\b",
+        "难度\\s*VIII",
+        "红藤深处"
+      ],
+      "regular_rounds": 14,
+      "intrigue_reward": 190,
+      "has_scarlet_finale": true,
+      "chamber_effect_ids": [
+        "contender_intel_increase_2",
+        "discards_minus_1",
+        "fated_informants_rate_up_2",
+        "contender_intel_increase",
+        "victory_reward_minus_1"
+      ],
+      "verified": true
+    }
+  ]
+}

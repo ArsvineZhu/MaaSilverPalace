@@ -1,0 +1,225 @@
+{
+  "$schema": "../../schemas/drinks.schema.json",
+  "schema_version": 1,
+  "drinks": [
+    {
+      "id": "ambrosia_lager",
+      "names": {
+        "en_us": "Ambrosia Lager",
+        "zh_cn": "完美拉格"
+      },
+      "descriptions": {
+        "en_us": "Increase the level of Straight Flushes. Gain +40 Chips and +5 Integrity.",
+        "zh_cn": "提升族中秘闻等级，+40传闻+5可信度"
+      },
+      "aliases": [
+        "Ambrosia Lager",
+        "完美拉格"
+      ],
+      "patterns": [
+        "ambrosia\\s*lager",
+        "完美拉格"
+      ],
+      "target_hand_type": "straight_flush",
+      "chips_delta": 40,
+      "integrity_delta": 5,
+      "base_cost": 3,
+      "shop_base_power": 20.0,
+      "verified": true
+    },
+    {
+      "id": "four_of_a_kind_lager",
+      "names": {
+        "zh_cn": "四彩拉格"
+      },
+      "descriptions": {
+        "zh_cn": "提升四家族等级，+40传闻+4可信度"
+      },
+      "aliases": [
+        "四彩拉格"
+      ],
+      "patterns": [
+        "四彩拉格"
+      ],
+      "target_hand_type": "four_of_a_kind",
+      "chips_delta": 40,
+      "integrity_delta": 4,
+      "base_cost": 3,
+      "shop_base_power": 24.0,
+      "verified": false
+    },
+    {
+      "id": "smokey_lager",
+      "names": {
+        "en_us": "Smokey Lager",
+        "zh_cn": "烟熏拉格"
+      },
+      "descriptions": {
+        "en_us": "Increase the level of Full Houses. Gain +25 Chips and +3 Integrity.",
+        "zh_cn": "提升三二互证等级，+25传闻+3可信度"
+      },
+      "aliases": [
+        "Smokey Lager",
+        "Smoky Lager",
+        "烟熏拉格",
+        "烟中拉格"
+      ],
+      "patterns": [
+        "smokey?\\s*lager",
+        "烟[熏中]拉格"
+      ],
+      "target_hand_type": "full_house",
+      "chips_delta": 25,
+      "integrity_delta": 3,
+      "base_cost": 3,
+      "shop_base_power": 31.0,
+      "verified": true
+    },
+    {
+      "id": "unity_lager",
+      "names": {
+        "en_us": "Unity Lager",
+        "zh_cn": "同心拉格"
+      },
+      "descriptions": {
+        "en_us": "Increase the level of Flushes. Gain +15 Chips and +3 Integrity.",
+        "zh_cn": "提升同族等级，+15传闻+3可信度"
+      },
+      "aliases": [
+        "Unity Lager",
+        "同心拉格"
+      ],
+      "patterns": [
+        "unity\\s*lager",
+        "同心拉格"
+      ],
+      "target_hand_type": "flush",
+      "chips_delta": 15,
+      "integrity_delta": 3,
+      "base_cost": 3,
+      "shop_base_power": 33.0,
+      "verified": true
+    },
+    {
+      "id": "five_moons_lager",
+      "names": {
+        "en_us": "Five Moons Lager",
+        "zh_cn": "五月拉格"
+      },
+      "descriptions": {
+        "en_us": "Increase the level of Straights. Gain +30 Chips and +3 Integrity.",
+        "zh_cn": "提升连环等级，+30传闻+3可信度"
+      },
+      "aliases": [
+        "Five Moons Lager",
+        "五月拉格"
+      ],
+      "patterns": [
+        "five\\s*moons?\\s*lager",
+        "五月拉格"
+      ],
+      "target_hand_type": "straight",
+      "chips_delta": 30,
+      "integrity_delta": 3,
+      "base_cost": 3,
+      "shop_base_power": 27.0,
+      "verified": true
+    },
+    {
+      "id": "triple_brew_lager",
+      "names": {
+        "en_us": "Triple Brew Lager",
+        "zh_cn": "三花拉格"
+      },
+      "descriptions": {
+        "en_us": "Increase the level of Three of a Kind. Gain +20 Chips and +2 Integrity.",
+        "zh_cn": "提升三方等级，+20传闻+2可信度"
+      },
+      "aliases": [
+        "Triple Brew Lager",
+        "三花拉格"
+      ],
+      "patterns": [
+        "triple\\s*brew\\s*lager",
+        "三花拉格"
+      ],
+      "target_hand_type": "three_of_a_kind",
+      "chips_delta": 20,
+      "integrity_delta": 2,
+      "base_cost": 3,
+      "shop_base_power": 30.0,
+      "verified": true
+    },
+    {
+      "id": "double_strength_lager",
+      "names": {
+        "en_us": "Double Strength Lager",
+        "zh_cn": "双料拉格"
+      },
+      "descriptions": {
+        "en_us": "Increase the level of Two Pair. Gain +20 Chips and +2 Integrity.",
+        "zh_cn": "提升双发等级，+20传闻+2可信度"
+      },
+      "aliases": [
+        "Double Strength Lager",
+        "双料拉格"
+      ],
+      "patterns": [
+        "double\\s*strength\\s*lager",
+        "双料拉格"
+      ],
+      "target_hand_type": "two_pair",
+      "chips_delta": 20,
+      "integrity_delta": 2,
+      "base_cost": 3,
+      "shop_base_power": 34.0,
+      "verified": true
+    },
+    {
+      "id": "amber_lager",
+      "names": {
+        "zh_cn": "琥珀拉格"
+      },
+      "descriptions": {
+        "zh_cn": "提升成对等级，+15传闻+2可信度"
+      },
+      "aliases": [
+        "琥珀拉格"
+      ],
+      "patterns": [
+        "琥珀拉格"
+      ],
+      "target_hand_type": "one_pair",
+      "chips_delta": 15,
+      "integrity_delta": 2,
+      "base_cost": 3,
+      "shop_base_power": 33.0,
+      "verified": false
+    },
+    {
+      "id": "solo_lager",
+      "names": {
+        "en_us": "Solo Lager",
+        "zh_cn": "孤独拉格"
+      },
+      "descriptions": {
+        "en_us": "Increase the level of High Cards. Gain +10 Chips and +2 Integrity.",
+        "zh_cn": "提升散证等级，+10传闻+2可信度"
+      },
+      "aliases": [
+        "Solo Lager",
+        "孤独拉格"
+      ],
+      "patterns": [
+        "solo\\s*lager",
+        "孤独拉格"
+      ],
+      "target_hand_type": "high_card",
+      "chips_delta": 10,
+      "integrity_delta": 2,
+      "base_cost": 3,
+      "shop_base_power": 16.0,
+      "verified": true
+    }
+  ]
+}
