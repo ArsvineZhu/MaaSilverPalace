@@ -1,0 +1,39 @@
+{
+  "interact_prompt_roi": {
+    "box": [660, 345, 160, 60],
+    "anchor": "center",
+    "label": "c3.interact_prompt"
+  },
+  "floating_marker_roi": {
+    "box": [380, 90, 420, 250],
+    "anchor": "center",
+    "label": "c3.floating_marker"
+  },
+  "default_terms": {
+    "zh_cn": ["交互", "进入"],
+    "en_us": ["Interact", "Enter"]
+  },
+  "skills": {
+    "coffeehouse_entry": {
+      "step_ms": 850,
+      "terms": {
+        "zh_cn": ["咖啡工坊"],
+        "en_us": ["Coffeehouse", "Cafe"]
+      }
+    },
+    "scarlet_gambit_entry": {
+      "step_ms": 1000,
+      "terms": {
+        "zh_cn": ["红藤秘弈"],
+        "en_us": ["Scarlet Gambit"]
+      }
+    },
+    "trial_fund_raising_entry": {
+      "step_ms": 850,
+      "terms": {
+        "zh_cn": ["历练", "挑战", "进入"],
+        "en_us": ["Trials", "Challenge", "Enter"]
+      }
+    }
+  }
+}

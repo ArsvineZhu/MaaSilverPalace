@@ -124,7 +124,7 @@ def classify_arena_state(
     claim_xy = _find_keyword_center(
         settlement_entries,
         catalog.arena_keywords("claim_rewards"),
-        exclude=("放弃", "abandon", "取消", "cancel"),
+        exclude=catalog.arena_keywords("claim_exclude"),
     )
     if retry_xy is not None:
         meta["retry_xy"] = retry_xy
@@ -147,7 +147,7 @@ def classify_arena_state(
         tier_text = entries_text(ocr_fn(frame_bgr, catalog.ui_roi("weekly_enter_trial")))
     except KeyError:
         tier_text = ""
-    if _match_keywords(tier_text, ("进入历练", "entertrial")):
+    if _match_keywords(tier_text, catalog.arena_keywords("tier_enter")):
         meta["enter_trial_xy"] = catalog.ui_click_xy("weekly_enter_trial")
         return ArenaState.TIER_SELECT, meta
 
@@ -166,7 +166,7 @@ def classify_arena_state(
         return ArenaState.COMBAT_ACTIVE, meta
 
     interact_text = entries_text(read_roi("interact_prompt"))
-    if _match_keywords(interact_text, ("领取奖励", "收取奖励", "claimreward", "claimrewards")):
+    if _match_keywords(interact_text, catalog.arena_keywords("reward_beacon_interact")):
         return ArenaState.REWARD_BEACON_INTERACT, meta
     if _match_keywords(interact_text, catalog.arena_keywords("interact_start")):
         return ArenaState.INTERACT_START, meta

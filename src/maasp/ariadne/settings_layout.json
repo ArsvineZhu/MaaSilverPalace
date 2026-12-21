@@ -13,6 +13,10 @@
   "neutral_dismiss_anchor": "center",
   "tab_header_roi": [50, 15, 160, 60],
   "tab_header_anchor": "left",
+  "esc_menu_terms": {
+    "zh_cn": ["城中大事", "侦探联盟", "脱离卡死"],
+    "en_us": ["City Events", "Unstuck"]
+  },
   "tabs": [
     {
       "index": 0,

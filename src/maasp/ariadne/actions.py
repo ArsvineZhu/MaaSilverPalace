@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import functools
+import json
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Any
 
 from maa.custom_action import CustomAction
@@ -21,23 +24,24 @@ from maasp.vision import LocaleChain, RoiSpec, VisionEngine
 from .router import AriadneRouter, VisionPort
 from .uri import SP_ARIADNE_GOTO
 
-_INTERACT_PROMPT_ROI = RoiSpec(box=(660, 345, 160, 60), anchor=AnchorMode.CENTER, label="c3.interact_prompt")
-_FLOATING_MARKER_ROI = RoiSpec(box=(380, 90, 420, 250), anchor=AnchorMode.CENTER, label="c3.floating_marker")
+DEFAULT_APPROACH_TERMS_PATH = Path(__file__).with_name("approach_terms.json")
 
-_SKILL_TERMS: dict[str, dict[str, tuple[str, ...]]] = {
-    "coffeehouse_entry": {
-        "zh_cn": ("咖啡工坊",),
-        "en_us": ("Coffeehouse", "Cafe"),
-    },
-    "scarlet_gambit_entry": {
-        "zh_cn": ("红藤秘弈",),
-        "en_us": ("Scarlet Gambit",),
-    },
-    "trial_fund_raising_entry": {
-        "zh_cn": ("历练", "挑战", "进入"),
-        "en_us": ("Trials", "Challenge", "Enter"),
-    },
-}
+
+@functools.lru_cache(maxsize=2)
+def _load_approach_terms(path: str) -> dict[str, Any]:
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError(f"Expected JSON object in {path}")
+    return raw
+
+
+def _roi_from_dict(raw: Mapping[str, Any]) -> RoiSpec:
+    box = raw["box"]
+    return RoiSpec(
+        box=(int(box[0]), int(box[1]), int(box[2]), int(box[3])),
+        anchor=AnchorMode(str(raw["anchor"]).lower()),
+        label=str(raw.get("label", "")),
+    )
 
 
 def _make_default_c3_runner(
@@ -47,18 +51,28 @@ def _make_default_c3_runner(
     """Build a bounded last-meter 3C approach runner (<= 3 forward steps + F interact)."""
     layout = load_c3_layout()
     actuators = Actuators3C(bus, layout)
+    data = _load_approach_terms(str(DEFAULT_APPROACH_TERMS_PATH))
+    interact_roi = _roi_from_dict(data["interact_prompt_roi"])
+    marker_roi = _roi_from_dict(data["floating_marker_roi"])
+    default_terms: Mapping[str, Any] = data["default_terms"]
+    skills: Mapping[str, Any] = data["skills"]
 
     def _run(params: Mapping[str, Any]) -> ApproachOutcome:
         skill_name = str(params.get("skill", ""))
-        terms = _SKILL_TERMS.get(skill_name, {"zh_cn": ("交互", "进入"), "en_us": ("Interact", "Enter")})
-        step_ms = 1000 if skill_name == "scarlet_gambit_entry" else 850
+        skill_cfg = skills.get(skill_name)
+        if isinstance(skill_cfg, Mapping):
+            terms = skill_cfg.get("terms", default_terms)
+            step_ms = int(skill_cfg.get("step_ms", 850))
+        else:
+            terms = default_terms
+            step_ms = 850
 
         for step_idx in range(4):
             ctx = vision.bind_frame(bus.capture())
-            if vision.has_text(ctx, terms, roi=_INTERACT_PROMPT_ROI):
+            if vision.has_text(ctx, terms, roi=interact_roi):
                 actuators.tap_interact()
                 return ApproachOutcome.INTERACTED
-            if step_idx < 3 and vision.has_text(ctx, terms, roi=_FLOATING_MARKER_ROI):
+            if step_idx < 3 and vision.has_text(ctx, terms, roi=marker_roi):
                 actuators.move(MoveDirection.FORWARD, step_ms, sprint=False)
                 continue
             break

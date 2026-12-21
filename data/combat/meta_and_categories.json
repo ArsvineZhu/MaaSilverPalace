@@ -61,7 +61,10 @@
         "loading": ["重归白银城", "加载中", "连接中", "编译着色器", "loading"],
         "interact_start": ["开启历练", "领取奖励", "开始挑战", "启动历练", "开启挑战", "触碰", "starttrial", "beginchallenge"],
         "world_idle": ["功能轮盘", "functionwheel"],
-        "combat_active": ["击败所有敌人", "简化模式", "化解", "锁定", "闪避", "剩余时间", "击败", "波次", "目标", "defeatall", "wave"]
+        "combat_active": ["击败所有敌人", "简化模式", "化解", "锁定", "闪避", "剩余时间", "击败", "波次", "目标", "defeatall", "wave"],
+        "tier_enter": ["进入历练", "entertrial"],
+        "reward_beacon_interact": ["领取奖励", "收取奖励", "claimreward", "claimrewards"],
+        "claim_exclude": ["放弃", "abandon", "取消", "cancel"]
       }
     }
   },

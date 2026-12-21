@@ -70,6 +70,7 @@ class SettingsLayout:
     neutral_dismiss_anchor: AnchorMode
     tab_header_roi: RoiSpec
     tab_keywords: tuple[dict[str, tuple[str, ...]], ...]
+    esc_menu_terms: dict[str, tuple[str, ...]]
     minimap_lock: DropdownSpec
     combat_mode: DropdownSpec
 
@@ -145,6 +146,7 @@ def load_settings_layout(path: Path | None = None) -> SettingsLayout:
             label="settings.tab_header",
         ),
         tab_keywords=tuple(_kw_map(item["keywords"]) for item in tabs),
+        esc_menu_terms=_kw_map(data.get("esc_menu_terms", {})),
         minimap_lock=mm_spec,
         combat_mode=cm_spec,
     )
@@ -262,8 +264,8 @@ class SettingsGuard:
             return tab
         # Only press ESC when not already on the ESC menu (otherwise ESC closes it).
         probe_ctx = self._vision.bind_frame(self._bus.capture())
-        in_esc = self._vision.has_text(
-            probe_ctx, {"zh_cn": ("城中大事", "侦探联盟", "脱离卡死"), "en_us": ("City Events", "Unstuck")}
+        in_esc = bool(self._layout.esc_menu_terms) and self._vision.has_text(
+            probe_ctx, self._layout.esc_menu_terms
         )
         if not in_esc:
             self._bus.tap_key(self._layout.vk_esc)
