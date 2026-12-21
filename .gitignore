@@ -15,8 +15,9 @@ venv/
 .cache/
 local.toml
 
-# MaaFramework runtime logs, config, and ad-hoc root captures (preserves docs/captures/)
+# MaaFramework runtime logs, config, and raw/local captures (sanitized fixtures live in GitHub Releases)
 /debug/
 /config/*.json
 /captures/
+/docs/captures/
 /logs/
