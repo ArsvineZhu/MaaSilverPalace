@@ -8,7 +8,7 @@
   "icon": "locales/logo.png",
   "github": "https://github.com/ArsvineZhu/MaaSilverPalace",
   "version": "20261221",
-  "license": "MITNC-1.0",
+  "license": "AGPL-3.0",
   "description": "$project.description",
   "controller": [
     {
