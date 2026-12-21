@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import cv2
 import numpy as np
@@ -204,3 +204,53 @@ def test_c3_actuators_sensors_servo_and_unstuck_skills(tmp_path: Path) -> None:
         is ApproachOutcome.INTERACTED
     )
     assert CombatMotorSkill(bus, vis, act, hud, lo).run(reg.combat, stop_when=lambda _c, _h: True) is True
+
+
+def test_input_bus_auto_hwnd_reentrant_scancode_and_cue_sensors() -> None:
+    from maasp.c3 import compute_adaptive_step_ms, sense_marker_approach, sense_minimap_threat
+
+    class _Win32Stub(_Stub):
+        info: ClassVar[dict[str, Any]] = {"type": "win32", "hwnd": 0x4321}
+
+    w32 = RecordingWin32Backend(foreground_hwnd=0x4321)
+    bus = InputBus(_Win32Stub(), win32=w32)
+    with bus.foreground_lease() as outer:
+        with bus.foreground_lease() as inner:
+            assert inner is outer and outer.ownership_valid
+            assert outer.key_tap(0x10, hold_ms=1) is True
+    assert ("key", 0x10, True) in w32.events and ("key", 0x10, False) in w32.events
+    assert ("clear_topmost", 0x4321) in w32.events
+
+    lo = load_c3_layout()
+    act = Actuators3C(bus, lo, dry_run=False)
+    assert act.tap_parry(hold_ms=1) and act.tap_dodge(hold_ms=1) and act.switch_party(1)
+    assert act.combat_burst(clicks=1, click_hold_ms=1, click_gap_ms=0, parry=True, dodge=True)
+    hud = WorldHudSensor(lo)
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    assert hud.sense_combat_cue(
+        frame, lambda _f, r: [((0, 0, r[2], r[3]), "化"), ((10, 0, 20, 20), "解")]
+    ) == (
+        True,
+        False,
+    )
+    assert hud.sense_combat_cue(frame, lambda _f, r: [((0, 0, r[2], r[3]), "Shift 闪避")]) == (False, True)
+
+    mm_frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    cx, cy = lo.minimap.center
+    cv2.circle(mm_frame, (cx + 12, cy - 8), 8, (20, 150, 250), -1)
+    threat = sense_minimap_threat(mm_frame, lo)
+    assert threat.enemy_detected and threat.attack_warning and threat.enemy_dx_px > 0
+
+    tpl = np.zeros((24, 24, 3), dtype=np.uint8)
+    cv2.line(tpl, (4, 12), (20, 12), (240, 240, 240), 2)
+    cv2.line(tpl, (12, 4), (12, 20), (240, 240, 240), 2)
+    mk_frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    cv2.circle(mk_frame, (640, 350), 22, (40, 190, 240), 4)
+    mk_frame[338:362, 628:652] = tpl
+    vis = VisionEngine(ocr_reader=lambda _f, _r: [((0, 0, 40, 20), "9m")])
+    reading = sense_marker_approach(
+        mk_frame, tpl, lo, vis, lambda _f, _r: [((0, 0, 40, 20), "9m")], min_confidence=0.6
+    )
+    assert reading.found and reading.in_front and reading.distance_m == 9.0
+    assert 140 <= compute_adaptive_step_ms(4.0, 4.0) <= 260
+    assert 160 <= compute_adaptive_step_ms(12.0, 3.0) <= 550

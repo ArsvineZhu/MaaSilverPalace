@@ -5,18 +5,19 @@
 ## 5-Layer Package Inventory (`L0 <- L1 <- L2 <- L3 <- L4`)
 | Layer | Package | Python Files | LOC |
 | --- | --- | ---: | ---: |
-| `L0` | `src/maasp/platform` | 11 | 2,644 |
+| `L0` | `src/maasp/platform` | 11 | 2,810 |
 | `L1` | `src/maasp/vision` | 3 | 407 |
-| `L1` | `src/maasp/c3` | 6 | 1,407 |
-| `L2` | `src/maasp/ariadne` | 6 | 1,448 |
-| `L3` | `src/maasp/domains` | 44 | 13,728 |
-| `L4` | `src/maasp/catalog` | 4 | 604 |
-| `L4` | `src/maasp/host` | 4 | 291 |
-| `L4` | `src/maasp/cli` | 6 | 873 |
+| `L1` | `src/maasp/c3` | 6 | 1,621 |
+| `L2` | `src/maasp/ariadne` | 6 | 1,464 |
+| `L3` | `src/maasp/domains` | 51 | 15,174 |
+| `L4` | `src/maasp/catalog` | 4 | 632 |
+| `L4` | `src/maasp/host` | 4 | 293 |
+| `L4` | `src/maasp/cli` | 6 | 902 |
 
-## MaaFramework Pipelines (50 files, 415 nodes, 0 dangling)
+## MaaFramework Pipelines (52 files, 422 nodes, 0 dangling)
 | Pipeline | Nodes |
 | --- | ---: |
+| `assets/resource/base/pipeline/domains/bounties/bounty_flow.json` | 4 |
 | `assets/resource/base/pipeline/domains/combat/arena_entry.json` | 7 |
 | `assets/resource/base/pipeline/domains/combat/trials_select.json` | 19 |
 | `assets/resource/base/pipeline/domains/dailies/estate.json` | 20 |
@@ -37,6 +38,7 @@
 | `assets/resource/base/pipeline/navigation/venues_coffee_exit.json` | 4 |
 | `assets/resource/base/pipeline/navigation/venues_sg.json` | 12 |
 | `assets/resource/base/pipeline/navigation/world.json` | 14 |
+| `assets/resource/en_us/pipeline/domains/bounties/bounty_flow.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/combat/arena_entry.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/combat/trials_select.json` | 13 |
 | `assets/resource/en_us/pipeline/domains/dailies/estate.json` | 11 |
@@ -68,7 +70,8 @@
 | `assets/resource/zh_cn/pipeline/navigation/venues_sg.json` | 8 |
 | `assets/resource/zh_cn/pipeline/navigation/world.json` | 7 |
 
-## Data Shards (18) & JSON Schemas (11)
+## Data Shards (19) & JSON Schemas (12)
+- Data: `data/bounties/layout.json`
 - Data: `data/combat/meta_and_categories.json`
 - Data: `data/combat/stages/daily_and_weekly.json`
 - Data: `data/combat/stages/equipment_and_skill.json`
@@ -87,6 +90,7 @@
 - Data: `data/scarlet_gambit/ui_layout/ocr_anchors.json`
 - Data: `data/scarlet_gambit/ui_layout/states_and_timings.json`
 - Data: `data/scarlet_gambit/wax_seals.json`
+- Schema: `schemas/bounties.schema.json`
 - Schema: `schemas/chamber_effects.schema.json`
 - Schema: `schemas/characters.schema.json`
 - Schema: `schemas/daily_profile.schema.json`

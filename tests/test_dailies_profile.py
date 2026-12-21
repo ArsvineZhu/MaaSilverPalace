@@ -59,13 +59,14 @@ def test_parse_daily_tasks_and_interface_json_contract() -> None:
         "ScarletGambit",
         "Coffeehouse",
         "CombatStamina",
+        "RunBounties",
         "ClaimTodo",
         "ClaimPass",
         "CloseGame",
         "ClaimEvents",
         "ReturnMainWorld",
     ]
-    for opt_out in ("Coffeehouse", "CombatStamina", "ClaimEvents", "CloseGame"):
+    for opt_out in ("Coffeehouse", "CombatStamina", "RunBounties", "ClaimEvents", "CloseGame"):
         assert tasks[opt_out]["default_check"] is False
     assert doc["option"]["Coffee_ClaimRewards"]["default_case"] == "skip"
     assert doc["option"]["SG_ClaimRewards"]["default_case"] == "skip"

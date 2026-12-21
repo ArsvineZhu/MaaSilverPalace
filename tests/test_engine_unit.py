@@ -177,6 +177,7 @@ def test_session_telemetry_stuck_registry_interface_and_boundaries(tmp_path: Pat
         "SP_CloseGamePC",
         "SP_Coffee_MatchLoop",
         "SP_StaminaCombatRun",
+        "SP_BountyRun",
         "SP_AriadneGoto",
     }
     assert set(acts) == set(FakeServer.actions) == exp_acts

@@ -4,6 +4,7 @@ import pytest
 from maa.resource import Resource
 
 from maasp.ariadne import create_ariadne_actions
+from maasp.domains.bounties import create_bounty_actions
 from maasp.domains.combat import create_combat_actions
 from maasp.domains.minigames.coffeehouse import create_coffeehouse_actions
 from maasp.domains.minigames.scarlet_gambit import (
@@ -62,6 +63,7 @@ def test_custom_recognition_and_action_registration(runtime_config: RuntimeConfi
         set(create_lifecycle_actions())
         | set(create_ariadne_actions())
         | set(create_combat_actions())
+        | set(create_bounty_actions())
         | set(create_coffeehouse_actions())
         | set(create_default_actions())
     )

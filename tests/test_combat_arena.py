@@ -19,9 +19,12 @@ from maasp.domains.combat import (
     CombatStopReason,
     StaminaCombatAction,
     StaminaStageEntry,
+    build_combat_pipeline_override,
+    classify_active_combat_fast,
     classify_arena_state,
     create_combat_actions,
     describe_module_anchors,
+    home_to_reward_beacon,
     load_stamina_catalog,
     parse_stamina_counter,
     parse_weekly_attempts,
@@ -396,3 +399,94 @@ def test_stamina_pipeline_offline_ocr_probes(tmp_path: Path) -> None:
                 assert parse_stamina_counter(
                     " ".join(t for _, t in ocr_fn(img, cat.ui_roi("stamina_counter")))
                 ) == (89, 240)
+
+
+@pytest.mark.unit
+def test_combat_extensions_override_fast_claim_guard_and_homing(tmp_path: Path) -> None:
+    from maasp.c3 import MarkerSensor
+    from maasp.vision import VisionEngine
+
+    cat = load_stamina_catalog()
+    stg = cat.get_stage("wolf_king_hunt")
+    ov = build_combat_pipeline_override(
+        cat,
+        stg,
+        enabled=True,
+        dry_run=False,
+        max_runs=2,
+        min_stamina_reserve=30,
+        reward_multiplier=2,
+        claim_rewards=False,
+        main_dps_slot=1,
+    )
+    assert ov["SP_Stamina_Cat_EquipmentPrep"]["enabled"] is True
+    assert ov["SP_Stamina_Cat_DailyPrep"]["enabled"] is False
+    assert ov["SP_Stamina_CombatRun"]["attach"]["reward_multiplier"] == 2
+    assert ov["SP_Stamina_CombatRun"]["attach"]["claim_rewards"] is False
+    assert ov["SP_Stamina_CombatRun"]["attach"]["main_dps_slot"] == 1
+
+    z = np.zeros((720, 1280, 3), dtype=np.uint8)
+    assert (
+        classify_active_combat_fast(
+            z,
+            lambda _f, r: (
+                [((25, 165, 120, 20), "击败所有敌人:0/1")] if r == cat.arena_roi("combat_objective") else []
+            ),
+            cat,
+        )[0]
+        is ArenaState.COMBAT_ACTIVE
+    )
+    assert (
+        classify_arena_state(
+            z,
+            lambda _f, r: (
+                [((1050, 645, 90, 22), "进入历练")] if r == cat.ui_roi("weekly_enter_trial") else []
+            ),
+            cat,
+        )[0]
+        is ArenaState.TIER_SELECT
+    )
+    assert (
+        classify_arena_state(
+            z,
+            lambda _f, r: [((620, 350, 90, 22), "领取奖励")] if r == cat.arena_roi("interact_prompt") else [],
+            cat,
+        )[0]
+        is ArenaState.REWARD_BEACON_INTERACT
+    )
+    # Claim button MUST never resolve to 放弃奖励
+    st_claim, meta_claim = classify_arena_state(
+        z,
+        lambda _f, r: (
+            [((493, 497, 64, 22), "放弃奖励"), ((721, 497, 64, 22), "领取奖励")]
+            if r == cat.arena_roi("settlement_actions")
+            else []
+        ),
+        cat,
+    )
+    assert st_claim is ArenaState.CLAIM_REWARDS and meta_claim["claim_xy"] == (753, 508)
+
+    tpl_path = tmp_path / "tpl.png"
+    tpl = np.zeros((24, 24, 3), dtype=np.uint8)
+    cv2.line(tpl, (4, 12), (20, 12), (240, 240, 240), 2)
+    cv2.line(tpl, (12, 4), (12, 20), (240, 240, 240), 2)
+    cv2.imwrite(str(tpl_path), tpl)
+    plain_top = np.zeros((720, 1280, 3), dtype=np.uint8)
+    plain_top[105:129, 628:652] = tpl  # No gold ring -> behind/overshot!
+    ctrl_h = _Ctrl(lambda: plain_top)
+    act_h = Actuators3C(
+        InputBus(ctrl_h, hwnd=0x2222, win32=RecordingWin32Backend(foreground_hwnd=0x2222)),
+        load_c3_layout(),
+        dry_run=True,
+    )
+    ok = home_to_reward_beacon(
+        ctrl_h,
+        act_h,
+        VisionEngine(ocr_reader=lambda _f, _r: []),
+        MarkerSensor(load_c3_layout()),
+        cat,
+        ocr_fn=lambda _f, _r: [],
+        template_path=tpl_path,
+        sleep_fn=lambda _s: None,
+    )
+    assert ok is False and any(e.startswith("move:backward:") for e in act_h.action_log)
