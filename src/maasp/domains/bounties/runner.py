@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import sys
 import time
 from collections.abc import Callable
-from contextlib import AbstractContextManager, ExitStack, nullcontext
+from contextlib import AbstractContextManager, nullcontext
 from typing import Any
 
 import cv2
@@ -15,14 +14,16 @@ from maa.controller import Controller
 from maasp.ariadne import AutomationSettingsProfile, SettingsGuard
 from maasp.c3 import (
     Actuators3C,
+    CombatKernel,
+    CombatKernelConfig,
+    HomingConfig,
+    MinimapRadarSensor,
     MoveDirection,
-    WorldHudSensor,
-    compute_adaptive_step_ms,
+    WorldMarkerHomingSkill,
     load_c3_layout,
-    sense_marker_approach,
-    sense_minimap_threat,
+    load_marker_template,
 )
-from maasp.platform import InputBus, OcrEntry, OcrReader, load_registry, normalize_ocr_text
+from maasp.platform import InputBus, OcrEntry, OcrReader, normalize_ocr_text
 from maasp.platform.controller import capture_frame
 from maasp.platform.telemetry import RunTelemetry, StuckStateTracker
 from maasp.vision import VisionEngine
@@ -47,6 +48,18 @@ def _fingerprint(frame_bgr: np.ndarray) -> bytes:
     small = cv2.resize(frame_bgr, (32, 18), interpolation=cv2.INTER_AREA)
     gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY) if small.ndim == 3 else small
     return bytes((gray // 16).astype(np.uint8).tobytes())
+
+
+def classify_active_bounty_fast(
+    frame_bgr: np.ndarray,
+    ocr_fn: OcrReader,
+    layout: BountyLayout,
+) -> BountyState | None:
+    """Single-ROI fast check keeping CombatKernel hot loops at maximum FPS."""
+    obj = _entries_text(ocr_fn(frame_bgr, layout.roi("combat_objective")))
+    if _match_kw(obj, layout.keywords("combat_active")):
+        return None
+    return classify_bounty_state(frame_bgr, ocr_fn, layout)
 
 
 def classify_bounty_state(
@@ -94,8 +107,12 @@ def classify_bounty_state(
     if _match_kw(world, layout.keywords("world_idle")):
         return BountyState.WORLD_APPROACH
 
+    dlg_ctrl = _entries_text(ocr_fn(frame_bgr, layout.roi("dialogue_controls")))
+    if _match_kw(dlg_ctrl, layout.keywords("dialogue_controls")):
+        return BountyState.DIALOGUE
+    menu_hdr = _entries_text(ocr_fn(frame_bgr, layout.roi("menu_header")))
     dlg = _entries_text(ocr_fn(frame_bgr, layout.roi("dialogue_area")))
-    if dlg.strip():
+    if dlg.strip() and not menu_hdr.strip():
         return BountyState.DIALOGUE
 
     return BountyState.UNKNOWN
@@ -178,10 +195,18 @@ class BountyRunner:
         self._log("bounty_open_esc_p2_records")
         self._press_key(_VK_ESC)
         self._sleep(1.0)
-        self._click(self._layout.click_xy("esc_next_page"))
-        self._sleep(0.8)
-        self._click(self._layout.click_xy("esc_bounties_tile"))
-        self._sleep(1.3)
+        for _ in range(2):
+            self._click(self._layout.click_xy("esc_next_page"))
+            self._sleep(0.8)
+            frame = capture_frame(self._controller)
+            tiles = _entries_text(self._ocr_fn(frame, self._layout.roi("esc_p2_tiles")))
+            if _match_kw(tiles, self._layout.keywords("esc_p2_bounty_tile")):
+                self._click(self._layout.click_xy("esc_bounties_tile"))
+                self._sleep(1.3)
+                return
+        self._log("bounty_esc_p2_tile_not_found")
+        self._click(self._layout.click_xy("home_exit"))
+        self._sleep(1.0)
 
     def _build_result(
         self,
@@ -203,112 +228,42 @@ class BountyRunner:
             telemetry_summary=self._telemetry.to_dict(),
         )
 
-    def _step_world_approach(
+    def _run_combat_session(
         self,
-        frame: np.ndarray,
-        vision: VisionEngine,
-        tpl: np.ndarray | None,
-        min_conf: float,
-        prev_dist_m: float | None,
-        est_mps: float,
-    ) -> tuple[float | None, float]:
-        prompt_text = _entries_text(self._ocr_fn(frame, self._layout.roi("interact_prompt")))
-        if _match_kw(prompt_text, self._layout.keywords("interact_talk")):
-            self._log(f"bounty_interact_prompt text={prompt_text!r}")
-            with self._controls.foreground_lease() as lease:
-                if lease is not None:
-                    lease.key_tap(self._controls.keymap.interact, hold_ms=80)
-                else:
-                    self._controls.tap_interact()
-            self._sleep(1.2)
-            return None, est_mps
-
-        if tpl is None:
-            self._controls.move(MoveDirection.FORWARD, 320, sprint=False, cancel_check=self._is_cancelled)
-            return prev_dist_m, est_mps
-
-        reading = sense_marker_approach(
-            frame,
-            tpl,
+        radar_sensor: MinimapRadarSensor,
+    ) -> tuple[BountyState, str, np.ndarray | None]:
+        """Delegate active bounty combat to L1 zero-OCR ``CombatKernel`` (~20-30 Hz)."""
+        kernel = CombatKernel(
+            self._controller,
+            self._controls,
             self._c3_layout,
-            vision,
-            self._ocr_fn,
-            min_confidence=min_conf,
+            radar_sensor=radar_sensor,
+            sleep_fn=self._sleep,
+            clock_fn=self._clock,
         )
-        with self._controls.foreground_lease() as lease:
-            km = self._controls.keymap
+        kcfg = CombatKernelConfig(
+            max_duration_s=self._config.combat_timeout_s,
+            attack_hold_ms=self._config.attack_hold_ms,
+            main_dps_slot=self._config.main_dps_slot,
+        )
 
-            def _move(direction: MoveDirection, ms: int) -> None:
-                if lease is not None:
-                    vk = {
-                        MoveDirection.FORWARD: km.forward,
-                        MoveDirection.BACKWARD: km.backward,
-                        MoveDirection.LEFT: km.left,
-                        MoveDirection.RIGHT: km.right,
-                    }.get(direction)
-                    if vk is not None:
-                        lease.key_tap(vk, hold_ms=ms)
-                        return
-                self._controls.move(direction, ms, sprint=False, cancel_check=self._is_cancelled)
+        def _check_exit(cf: np.ndarray) -> BountyState | None:
+            return classify_active_bounty_fast(cf, self._ocr_fn, self._layout)
 
-            if not reading.found:
-                _move(MoveDirection.FORWARD, 280)
-                return None, est_mps
-            if not reading.in_front or (
-                prev_dist_m is not None
-                and reading.distance_m is not None
-                and reading.distance_m > prev_dist_m + 1.0
-            ):
-                _move(MoveDirection.BACKWARD, 420)
-                return None, est_mps
-            bx, _ = reading.center
-            if bx < 520:
-                _move(MoveDirection.LEFT, 260)
-                return prev_dist_m, est_mps
-            if bx > 760:
-                _move(MoveDirection.RIGHT, 260)
-                return prev_dist_m, est_mps
-            hold_ms = compute_adaptive_step_ms(reading.distance_m, est_mps)
-            _move(MoveDirection.FORWARD, hold_ms)
-            if reading.distance_m is not None:
-                return reading.distance_m, est_mps
-        return prev_dist_m, est_mps
-
-    def _step_combat(self, frame: np.ndarray, hud: WorldHudSensor, tick: int) -> None:
-        parry, dodge = hud.sense_combat_cue(frame, self._ocr_fn)
-        threat = sense_minimap_threat(frame, self._c3_layout)
-        if parry:
-            self._log(f"bounty_cue_parry tick={tick}")
-            ok = self._controls.tap_parry(hold_ms=65)
-        elif dodge:
-            self._log(f"bounty_cue_dodge tick={tick}")
-            ok = self._controls.tap_dodge(hold_ms=65)
-        else:
-            if 1 <= self._config.main_dps_slot <= 4 and (tick == 0 or tick % 12 == 0):
-                self._controls.switch_party(self._config.main_dps_slot)
-            ok = self._controls.combat_burst(
-                clicks=1,
-                click_hold_ms=self._config.attack_hold_ms,
-                click_gap_ms=40,
-                lock_on=False,
-                parry=False,
-                dodge=False,
-                cast_skill=(tick % 5 == 4),
-                cast_ult=(tick % 7 == 6),
-                cancel_check=self._is_cancelled,
-            )
-        if not ok and not self._is_cancelled():
-            print(f"[maasp] WARNING: bounty_input_failed tick={tick}", file=sys.stderr, flush=True)
-        if (
-            not parry
-            and not dodge
-            and threat.enemy_detected
-            and (threat.enemy_dx_px**2 + threat.enemy_dy_px**2) > 22.0**2
-            and tick > 0
-            and tick % 8 == 0
-        ):
-            self._controls.tap_lock_on()
-            self._controls.move(MoveDirection.FORWARD, 220, sprint=False, cancel_check=self._is_cancelled)
+        kres = kernel.run(kcfg, check_exit=_check_exit, cancel_check=self._is_cancelled)
+        self._log(
+            f"bounty_kernel_done stop={kres.stop_reason} ticks={kres.ticks} "
+            f"parries={kres.parries} dodges={kres.dodges} pre_alerts={kres.pre_alerts} "
+            f"gap_closes={kres.gap_closes} elapsed_s={kres.elapsed_s:.2f}"
+        )
+        if kres.ticks > 0:
+            self._telemetry.record_action((kres.elapsed_s * 1000.0) / float(kres.ticks))
+        if kres.stop_reason == "cancelled":
+            return BountyState.UNKNOWN, "cancelled", kres.last_frame
+        if kres.stop_reason == "timeout":
+            return BountyState.UNKNOWN, "timeout", kres.last_frame
+        assert kres.exit_value is not None
+        return kres.exit_value, "exit_predicate", kres.last_frame
 
     def run(self) -> BountyRunResult:
         """Execute zero-stamina Bounties up to `max_bounties` (or `max_small` in small-only mode)."""
@@ -330,178 +285,208 @@ class BountyRunner:
                 t_start=t_start,
             )
 
-        reg = load_registry()
-        min_conf = reg.camera.marker_min_confidence
-        tpl = cv2.imread(str(self._layout.marker_template_path))
+        tpl = load_marker_template(self._layout.marker_template_path)
         vision = VisionEngine(ocr_reader=self._ocr_fn)
-        hud = WorldHudSensor(self._c3_layout)
+        radar = MinimapRadarSensor(self._c3_layout)
+        homing = WorldMarkerHomingSkill(
+            self._controller,
+            self._controls,
+            self._c3_layout,
+            vision=vision,
+            ocr_fn=self._ocr_fn,
+            radar_sensor=radar,
+            sleep_fn=self._sleep,
+        )
+        homing_cfg = HomingConfig(
+            prompt_roi=self._layout.roi("interact_prompt"),
+            prompt_terms=self._layout.keywords("interact_talk"),
+            max_steps=16,
+            interact_hold_ms=80,
+            interact_settle_s=1.2,
+            use_minimap_bearing=False,
+        )
         small_done = 0
         big_done = 0
         sub_index = 0
         board_attempts = 0
-        combat_tick = 0
-        combat_started_at: float | None = None
-        locked_on = False
-        prev_dist_m: float | None = None
-        est_mps = 4.0
+        homing_failures = 0
         big_unlocked = False
         opened_records = False
-        lease_stack: ExitStack | None = None
+        pending_state: tuple[BountyState, np.ndarray | None] | None = None
         stop_reason = BountyStopReason.COMPLETED_TARGET
         succeeded = True
 
-        def _release_lease() -> None:
-            nonlocal lease_stack
-            if lease_stack is not None:
-                st = lease_stack
-                lease_stack = None
-                st.close()
+        with self._guard_context():
+            while True:
+                if self._is_cancelled():
+                    stop_reason, succeeded = BountyStopReason.CANCELLED, False
+                    break
+                if (self._clock() - t_start) >= self._config.session_timeout_s:
+                    stop_reason, succeeded = BountyStopReason.TIMEOUT, False
+                    break
 
-        try:
-            with self._guard_context():
-                while True:
-                    if self._is_cancelled():
-                        stop_reason, succeeded = BountyStopReason.CANCELLED, False
-                        break
-                    if (self._clock() - t_start) >= self._config.session_timeout_s:
-                        stop_reason, succeeded = BountyStopReason.TIMEOUT, False
-                        break
-                    if combat_started_at is not None and (
-                        (self._clock() - combat_started_at) >= self._config.combat_timeout_s
-                    ):
-                        stop_reason, succeeded = BountyStopReason.TIMEOUT, False
-                        break
-
+                if pending_state is not None:
+                    state, pf = pending_state
+                    pending_state = None
+                    frame = pf if pf is not None else capture_frame(self._controller)
+                else:
                     frame = capture_frame(self._controller)
                     state = classify_bounty_state(frame, self._ocr_fn, self._layout)
-                    if state is not BountyState.COMBAT_ACTIVE:
-                        _release_lease()
 
-                    decision = self._stuck.observe(
-                        state.value,
-                        _fingerprint(frame),
-                        animating=state in (BountyState.LOADING, BountyState.COMBAT_ACTIVE),
-                    )
-                    if decision.status == "abort":
-                        stop_reason, succeeded = BountyStopReason.STUCK_ABORT, False
-                        break
-                    if decision.status == "recover":
-                        self._telemetry.record_stuck_recovery()
+                decision = self._stuck.observe(
+                    state.value,
+                    _fingerprint(frame),
+                    animating=state in (BountyState.LOADING, BountyState.COMBAT_ACTIVE),
+                )
+                if decision.status == "abort":
+                    stop_reason, succeeded = BountyStopReason.STUCK_ABORT, False
+                    break
+                if decision.status == "recover":
+                    self._telemetry.record_stuck_recovery()
+                    if state in (BountyState.DIALOGUE, BountyState.UNKNOWN):
+                        self._log(f"bounty_recover_home state={state.value}")
+                        self._click(self._layout.click_xy("home_exit"))
+                    else:
                         self._click(self._layout.click_xy("neutral_dismiss"))
 
-                    if state is BountyState.LOADING:
-                        self._sleep(0.6)
-                        continue
-                    if state is BountyState.BOUNTY_RECORDS:
-                        self._log("bounty_goto_board")
-                        self._click(self._layout.click_xy("goto_board"))
-                        self._sleep(1.5)
-                        continue
-                    if state is BountyState.BOUNTY_BOARD:
-                        board_text = _entries_text(self._ocr_fn(frame, self._layout.roi("board_action")))
-                        if _match_kw(board_text, self._layout.keywords("board_accept")) or _match_kw(
-                            board_text, self._layout.keywords("board_view")
-                        ):
-                            self._log(f"bounty_board_click text={board_text!r}")
-                            self._click(self._layout.click_xy("board_action"))
-                            board_attempts = 0
-                            self._sleep(1.4)
-                        else:
-                            board_attempts += 1
-                            if board_attempts >= 4:
-                                stop_reason = BountyStopReason.NO_BOUNTY_AVAILABLE
-                                break
-                            self._click(self._layout.click_xy("board_next"))
-                            self._sleep(0.6)
-                        continue
-                    if state is BountyState.BOUNTY_DETAIL:
-                        node_status = _entries_text(
-                            self._ocr_fn(frame, self._layout.roi("detail_left_node_status"))
-                        )
-                        is_left_done = _match_kw(node_status, self._layout.keywords("node_complete"))
-                        if (big_unlocked or is_left_done) and self._config.scope is BountyScope.ALL:
-                            self._log("bounty_select_big_node")
-                            self._click(self._layout.click_xy("big_bounty_node"))
-                        else:
-                            pts = self._layout.sub_node_positions
-                            pos = pts[sub_index % len(pts)]
-                            self._log(f"bounty_select_sub_node idx={sub_index} xy={pos}")
-                            self._click(pos)
-                            sub_index += 1
-                        self._sleep(1.2)
-                        continue
-                    if state is BountyState.TARGET_PANEL:
-                        self._log("bounty_track_target")
-                        self._click(self._layout.click_xy("panel_track"))
+                if state is BountyState.LOADING:
+                    self._sleep(0.6)
+                    continue
+                if state is BountyState.BOUNTY_RECORDS:
+                    opened_records = True
+                    self._log("bounty_goto_board")
+                    self._click(self._layout.click_xy("goto_board"))
+                    self._sleep(1.5)
+                    continue
+                if state is BountyState.BOUNTY_BOARD:
+                    opened_records = True
+                    board_text = _entries_text(self._ocr_fn(frame, self._layout.roi("board_action")))
+                    if _match_kw(board_text, self._layout.keywords("board_accept")) or _match_kw(
+                        board_text, self._layout.keywords("board_view")
+                    ):
+                        self._log(f"bounty_board_click text={board_text!r}")
+                        self._click(self._layout.click_xy("board_action"))
+                        board_attempts = 0
                         self._sleep(1.4)
+                    else:
+                        board_attempts += 1
+                        if board_attempts >= 4:
+                            stop_reason = BountyStopReason.NO_BOUNTY_AVAILABLE
+                            break
+                        self._click(self._layout.click_xy("board_next"))
+                        self._sleep(0.6)
+                    continue
+                if state is BountyState.BOUNTY_DETAIL:
+                    opened_records = True
+                    node_status = _entries_text(
+                        self._ocr_fn(frame, self._layout.roi("detail_left_node_status"))
+                    )
+                    is_left_done = _match_kw(node_status, self._layout.keywords("node_complete"))
+                    if (big_unlocked or is_left_done) and self._config.scope is BountyScope.ALL:
+                        self._log("bounty_select_big_node")
+                        self._click(self._layout.click_xy("big_bounty_node"))
+                    else:
+                        pts = self._layout.sub_node_positions
+                        pos = pts[sub_index % len(pts)]
+                        self._log(f"bounty_select_sub_node idx={sub_index} xy={pos}")
+                        self._click(pos)
+                        sub_index += 1
+                    self._sleep(1.2)
+                    continue
+                if state is BountyState.TARGET_PANEL:
+                    opened_records = True
+                    self._log("bounty_track_target")
+                    self._click(self._layout.click_xy("panel_track"))
+                    self._sleep(1.4)
+                    continue
+                if state is BountyState.MAP_FAST_TRAVEL:
+                    opened_records = True
+                    self._log("bounty_fast_travel")
+                    self._click(self._layout.click_xy("map_fast_travel"))
+                    self._sleep(2.5)
+                    continue
+                if state is BountyState.WORLD_APPROACH:
+                    if not opened_records and small_done == 0 and big_done == 0 and not big_unlocked:
+                        opened_records = True
+                        self._open_bounty_records()
                         continue
-                    if state is BountyState.MAP_FAST_TRAVEL:
-                        self._log("bounty_fast_travel")
-                        self._click(self._layout.click_xy("map_fast_travel"))
-                        prev_dist_m = None
-                        self._sleep(2.5)
-                        continue
-                    if state is BountyState.WORLD_APPROACH:
-                        if not opened_records and small_done == 0 and big_done == 0 and not big_unlocked:
-                            opened_records = True
-                            self._open_bounty_records()
-                            continue
-                        prev_dist_m, est_mps = self._step_world_approach(
-                            frame, vision, tpl, min_conf, prev_dist_m, est_mps
+                    if tpl is not None:
+                        hr = homing.home(
+                            tpl,
+                            homing_cfg,
+                            abort_if_state_changed=lambda cf: (
+                                classify_bounty_state(cf, self._ocr_fn, self._layout)
+                                is not BountyState.WORLD_APPROACH
+                            ),
+                            cancel_check=self._is_cancelled,
                         )
-                        self._sleep(0.18)
-                        continue
-                    if state is BountyState.DIALOGUE:
+                        if hr.reached:
+                            homing_failures = 0
+                        else:
+                            homing_failures += 1
+                            self._log(
+                                f"bounty_homing_failed count={homing_failures}/2 dist={hr.last_distance_m}"
+                            )
+                            if homing_failures >= 2:
+                                stop_reason, succeeded = BountyStopReason.STUCK_ABORT, False
+                                break
+                    else:
+                        self._controls.move(
+                            MoveDirection.FORWARD, 320, sprint=False, cancel_check=self._is_cancelled
+                        )
+                    self._sleep(0.18)
+                    continue
+                if state is BountyState.DIALOGUE:
+                    choices = self._ocr_fn(frame, self._layout.roi("dialogue_choice_roi"))
+                    if choices:
+                        box, txt = choices[0]
+                        cx, cy = box[0] + box[2] // 2, box[1] + box[3] // 2
+                        self._log(f"bounty_dialogue_choice text={txt!r} xy=({cx},{cy})")
+                        self._click((cx, cy))
+                    else:
                         self._log("bounty_advance_dialogue")
                         self._press_key(_VK_SPACE)
-                        self._sleep(0.6)
-                        continue
-                    if state is BountyState.COMBAT_ACTIVE:
-                        if combat_started_at is None:
-                            combat_started_at = self._clock()
-                        if lease_stack is None:
-                            lease_stack = ExitStack()
-                            lease_stack.enter_context(self._controls.foreground_lease())
-                        if not locked_on:
-                            self._controls.tap_lock_on()
-                            locked_on = True
-                        self._step_combat(frame, hud, combat_tick)
-                        combat_tick += 1
-                        continue
-                    if state is BountyState.CHALLENGE_SUCCESS:
-                        small_done += 1
-                        big_unlocked = True
-                        combat_started_at, combat_tick, locked_on = None, 0, False
-                        self._stuck.reset()
-                        self._log(f"bounty_small_cleared count={small_done}")
-                        if (
-                            self._config.scope is BountyScope.SMALL_ONLY
-                            and small_done >= self._config.max_small
-                        ):
-                            stop_reason = BountyStopReason.SMALL_ONLY_DONE
-                            self._click(self._layout.click_xy("close_x"))
-                            break
-                        self._click(self._layout.click_xy("victory_goto"))
-                        self._sleep(1.5)
-                        continue
-                    if state is BountyState.BOUNTY_COMPLETE:
-                        big_done += 1
-                        big_unlocked = False
-                        combat_started_at, combat_tick, locked_on = None, 0, False
-                        self._stuck.reset()
-                        self._log(f"bounty_big_cleared count={big_done}/{self._config.max_bounties}")
-                        if big_done >= self._config.max_bounties:
-                            stop_reason = BountyStopReason.COMPLETED_TARGET
-                            self._click(self._layout.click_xy("complete_return"))
-                            break
-                        self._click(self._layout.click_xy("complete_other"))
-                        self._sleep(1.5)
-                        continue
+                    self._sleep(0.6)
+                    continue
+                if state is BountyState.COMBAT_ACTIVE:
+                    opened_records = True
+                    next_state, kstop, last_f = self._run_combat_session(radar)
+                    if kstop == "cancelled":
+                        stop_reason, succeeded = BountyStopReason.CANCELLED, False
+                        break
+                    if kstop == "timeout":
+                        stop_reason, succeeded = BountyStopReason.TIMEOUT, False
+                        break
+                    if next_state is not BountyState.UNKNOWN:
+                        pending_state = (next_state, last_f)
+                    continue
+                if state is BountyState.CHALLENGE_SUCCESS:
+                    small_done += 1
+                    big_unlocked = True
+                    self._stuck.reset()
+                    self._log(f"bounty_small_cleared count={small_done}")
+                    if self._config.scope is BountyScope.SMALL_ONLY and small_done >= self._config.max_small:
+                        stop_reason = BountyStopReason.SMALL_ONLY_DONE
+                        self._click(self._layout.click_xy("close_x"))
+                        break
+                    self._click(self._layout.click_xy("victory_goto"))
+                    self._sleep(1.5)
+                    continue
+                if state is BountyState.BOUNTY_COMPLETE:
+                    big_done += 1
+                    big_unlocked = False
+                    self._stuck.reset()
+                    self._log(f"bounty_big_cleared count={big_done}/{self._config.max_bounties}")
+                    if big_done >= self._config.max_bounties:
+                        stop_reason = BountyStopReason.COMPLETED_TARGET
+                        self._click(self._layout.click_xy("complete_return"))
+                        break
+                    self._click(self._layout.click_xy("complete_other"))
+                    self._sleep(1.5)
+                    continue
 
-                    self._telemetry.record_unknown_retry()
-                    self._sleep(0.5)
-        finally:
-            _release_lease()
+                self._telemetry.record_unknown_retry()
+                self._sleep(0.5)
 
         return self._build_result(
             succeeded=succeeded,

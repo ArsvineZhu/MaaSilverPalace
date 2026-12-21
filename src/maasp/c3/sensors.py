@@ -154,37 +154,18 @@ def sense_minimap_threat(
     *,
     viewport: Viewport | None = None,
 ) -> MinimapThreatReading:
-    """Detect enemy dots and orange attack-warning rings on the top-left minimap via HSV."""
-    vp = viewport if viewport is not None else Viewport.from_frame(frame_bgr)
-    mm = layout.minimap
-    cx, cy = vp.project_point(mm.center, mm.anchor)
-    radius = 38
-    h, w = int(frame_bgr.shape[0]), int(frame_bgr.shape[1])
-    x0, y0 = max(0, cx - radius), max(0, cy - radius)
-    x1, y1 = min(w, cx + radius + 1), min(h, cy + radius + 1)
-    if x1 <= x0 or y1 <= y0:
-        return MinimapThreatReading(False, False, 0, 0, 0.0, 0.0)
-    crop = frame_bgr[y0:y1, x0:x1]
-    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
-    orange_mask = (hsv[..., 0] >= 8) & (hsv[..., 0] <= 26) & (hsv[..., 1] >= 140) & (hsv[..., 2] >= 160)
-    red_mask = ((hsv[..., 0] <= 7) | (hsv[..., 0] >= 170)) & (hsv[..., 1] >= 150) & (hsv[..., 2] >= 140)
-    orange_px = int(np.sum(orange_mask))
-    red_px = int(np.sum(red_mask))
-    combined = orange_mask | red_mask
-    ys, xs = np.where(combined)
-    if xs.size > 0:
-        dx = float(np.mean(xs) + x0 - cx)
-        dy = float(np.mean(ys) + y0 - cy)
-    else:
-        dx = 0.0
-        dy = 0.0
+    """Delegate enemy/attack-warning detection to the circular-masked ``MinimapRadarSensor``."""
+    from maasp.c3.minimap import MinimapRadarSensor
+
+    snap = MinimapRadarSensor(layout).sense(frame_bgr, viewport=viewport)
+    primary = snap.nearest_enemy
     return MinimapThreatReading(
-        enemy_detected=(orange_px + red_px) >= 6,
-        attack_warning=orange_px >= 18,
-        orange_pixels=orange_px,
-        red_pixels=red_px,
-        enemy_dx_px=dx,
-        enemy_dy_px=dy,
+        enemy_detected=snap.has_enemies,
+        attack_warning=snap.any_attack_telegraph,
+        orange_pixels=snap.parry_orange_pixels,
+        red_pixels=snap.dodge_red_pixels,
+        enemy_dx_px=primary.dx_px if primary is not None else 0.0,
+        enemy_dy_px=primary.dy_px if primary is not None else 0.0,
     )
 
 
@@ -423,18 +404,18 @@ def sense_marker_approach(
         hsv = cv2.cvtColor(frame_bgr[y0:y1, x0:x1], cv2.COLOR_BGR2HSV)
         gold = (hsv[..., 0] >= 14) & (hsv[..., 0] <= 34) & (hsv[..., 1] >= 80) & (hsv[..., 2] >= 140)
         gold_px = int(np.sum(gold))
-    in_front = gold_px >= _GOLD_RING_MIN_PIXELS
     dist_m: float | None = None
-    if in_front:
-        dx0 = max(0, cx - 36)
-        dy0 = max(0, cy + 10)
-        dw = min(72, w - dx0)
-        dh = min(32, h - dy0)
-        if dw > 0 and dh > 0:
-            hits = ocr_fn(frame_bgr, (dx0, dy0, dw, dh))
-            match = _DIST_METERS_RE.search(" ".join(t for _, t in hits))
-            if match is not None:
-                dist_m = float(match.group(1))
+    dx0 = max(0, cx - 36)
+    dy0 = max(0, cy + 10)
+    dw = min(72, w - dx0)
+    dh = min(32, h - dy0)
+    if dw > 0 and dh > 0:
+        hits = ocr_fn(frame_bgr, (dx0, dy0, dw, dh))
+        match = _DIST_METERS_RE.search(" ".join(t for _, t in hits))
+        if match is not None:
+            dist_m = float(match.group(1))
+    is_edge_clamped = (cy < 130) or (cx < 140) or (cx > w - 140)
+    in_front = (gold_px >= _GOLD_RING_MIN_PIXELS) or (not is_edge_clamped and dist_m is not None)
     return MarkerApproachReading(True, in_front, (cx, cy), dist_m, gold_px, det.confidence)
 
 

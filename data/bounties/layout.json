@@ -20,6 +20,9 @@
     "combat_hud": [1120, 310, 155, 145],
     "interact_prompt": [520, 290, 400, 140],
     "dialogue_area": [150, 480, 980, 220],
+    "dialogue_choice_roi": [720, 240, 500, 360],
+    "dialogue_controls": [980, 15, 280, 60],
+    "menu_header": [40, 15, 260, 60],
     "banner": [300, 80, 680, 200],
     "settlement_actions": [300, 600, 680, 100],
     "loading": [0, 520, 1280, 200]
@@ -43,8 +46,10 @@
     "neutral_dismiss": [640, 640]
   },
   "sub_node_positions": [
-    [392, 412],
     [640, 560],
+    [513, 526],
+    [392, 412],
+    [779, 524],
     [888, 412]
   ],
   "ocr_keywords": {
@@ -58,6 +63,9 @@
     "world_idle": ["功能轮盘", "functionwheel"],
     "combat_active": ["击败所有敌人", "击败", "简化模式", "defeatall"],
     "interact_talk": ["对话", "交谈", "调查", "开启", "挑战", "互动", "talk", "investigate"],
+    "dialogue_controls": ["自动", "跳过", "回顾", "历史", "auto", "skip", "log"],
+    "esc_p2_bounty_tile": ["悬赏缉录", "bountyrecords"],
+    "esc_menu": ["城中大事", "脱离卡死", "cityevents", "unstuck"],
     "challenge_success": ["悬赏目标已发现", "前往", "targetdiscovered"],
     "bounty_complete": ["悬赏目标已达成", "查看其他悬赏", "bountycomplete"],
     "victory_banner": ["挑战成功", "challengecomplete"],

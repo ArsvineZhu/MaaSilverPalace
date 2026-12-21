@@ -60,14 +60,61 @@ class FrustumLayout:
 
 
 @dataclass(frozen=True, slots=True)
+class HsvBandLayout:
+    """HSV band and minimum pixel threshold for minimap radar classification."""
+
+    s_min: int
+    v_min: int
+    min_pixels: int
+    h_min: int | None = None
+    h_max: int | None = None
+    h_low_max: int | None = None
+    h_high_min: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RadarLayout:
+    """Calibrated circular combat-minimap radar geometry and telegraph bands."""
+
+    inner_exclude_radius_px: float
+    rim_inner_radius_px: float
+    rim_outer_radius_px: float
+    melee_radius_px: float
+    parry_orange: HsvBandLayout
+    dodge_red: HsvBandLayout
+    calm_yellow: HsvBandLayout
+    rim_arc_gold: HsvBandLayout
+
+
+@dataclass(frozen=True, slots=True)
+class QteIconsLayout:
+    """Language-independent bottom-center QTE icon templates and ROI settings."""
+
+    roi_box: Box
+    anchor: AnchorMode
+    parry_template: str
+    dodge_template: str
+    parry_threshold: float
+    dodge_threshold: float
+    parry_pre_alert_threshold: float
+    dodge_pre_alert_threshold: float
+    cooldown_ms: int
+
+    @property
+    def roi_spec(self) -> RoiSpec:
+        return RoiSpec(box=self.roi_box, anchor=self.anchor)
+
+
+@dataclass(frozen=True, slots=True)
 class MinimapLayout:
-    """Reference geometry for the top-left minimap compass."""
+    """Reference geometry for the top-left minimap compass and combat radar."""
 
     center: Point
     crop_radius: int
     mask_rect: Box
     anchor: AnchorMode
     frustum: FrustumLayout
+    radar: RadarLayout
 
     @property
     def mask_roi(self) -> RoiSpec:
@@ -124,6 +171,7 @@ class C3Layout:
     combat_status: HudRoiSpec
     combat_banner: HudRoiSpec
     center_combat_cue: HudRoiSpec
+    qte_icons: QteIconsLayout
     timing: TimingLayout
     digest: str
 
@@ -167,6 +215,47 @@ def _parse_roi(raw: dict[str, Any], key: str) -> HudRoiSpec:
         ignore_x_gte_ref=ignore_x,
         parry_terms=_as_terms(spec.get("parry_terms"), f"hud_rois.{key}.parry_terms"),
         dodge_terms=_as_terms(spec.get("dodge_terms"), f"hud_rois.{key}.dodge_terms"),
+    )
+
+
+def _parse_hsv_band(raw: dict[str, Any], name: str) -> HsvBandLayout:
+    if not isinstance(raw, dict):
+        raise ValueError(f"Expected mapping for {name}")
+    return HsvBandLayout(
+        s_min=int(raw["s_min"]),
+        v_min=int(raw["v_min"]),
+        min_pixels=int(raw["min_pixels"]),
+        h_min=int(raw["h_min"]) if "h_min" in raw else None,
+        h_max=int(raw["h_max"]) if "h_max" in raw else None,
+        h_low_max=int(raw["h_low_max"]) if "h_low_max" in raw else None,
+        h_high_min=int(raw["h_high_min"]) if "h_high_min" in raw else None,
+    )
+
+
+def _parse_radar(raw: dict[str, Any]) -> RadarLayout:
+    return RadarLayout(
+        inner_exclude_radius_px=float(raw["inner_exclude_radius_px"]),
+        rim_inner_radius_px=float(raw["rim_inner_radius_px"]),
+        rim_outer_radius_px=float(raw["rim_outer_radius_px"]),
+        melee_radius_px=float(raw["melee_radius_px"]),
+        parry_orange=_parse_hsv_band(raw["parry_orange"], "minimap.radar.parry_orange"),
+        dodge_red=_parse_hsv_band(raw["dodge_red"], "minimap.radar.dodge_red"),
+        calm_yellow=_parse_hsv_band(raw["calm_yellow"], "minimap.radar.calm_yellow"),
+        rim_arc_gold=_parse_hsv_band(raw["rim_arc_gold"], "minimap.radar.rim_arc_gold"),
+    )
+
+
+def _parse_qte_icons(raw: dict[str, Any]) -> QteIconsLayout:
+    return QteIconsLayout(
+        roi_box=_as_box(raw.get("roi_box"), "qte_icons.roi_box"),
+        anchor=AnchorMode(str(raw["anchor"]).lower()),
+        parry_template=str(raw["parry_template"]),
+        dodge_template=str(raw["dodge_template"]),
+        parry_threshold=float(raw["parry_threshold"]),
+        dodge_threshold=float(raw["dodge_threshold"]),
+        parry_pre_alert_threshold=float(raw.get("parry_pre_alert_threshold", raw["parry_threshold"])),
+        dodge_pre_alert_threshold=float(raw.get("dodge_pre_alert_threshold", raw["dodge_threshold"])),
+        cooldown_ms=int(raw["cooldown_ms"]),
     )
 
 
@@ -216,8 +305,10 @@ def load_c3_layout(path: Path | None = None) -> C3Layout:
             white_luma_min=int(fr["white_luma_min"]),
             white_chroma_max=int(fr["white_chroma_max"]),
         ),
+        radar=_parse_radar(mm["radar"]),
     )
     rois = data["hud_rois"]
+    qte_icons = _parse_qte_icons(data["qte_icons"])
     tm = data["timing"]
     timing = TimingLayout(
         interact_hold_ms=int(tm["interact_hold_ms"]),
@@ -246,6 +337,7 @@ def load_c3_layout(path: Path | None = None) -> C3Layout:
         combat_status=_parse_roi(rois, "combat_status"),
         combat_banner=_parse_roi(rois, "combat_banner"),
         center_combat_cue=_parse_roi(rois, "center_combat_cue"),
+        qte_icons=qte_icons,
         timing=timing,
         digest=digest,
     )

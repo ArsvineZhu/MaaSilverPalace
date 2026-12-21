@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import sys
 import time
 from collections.abc import Callable
-from contextlib import AbstractContextManager, ExitStack, nullcontext
+from contextlib import AbstractContextManager, nullcontext
 from typing import Any, Protocol
 
 import numpy as np
@@ -13,11 +12,12 @@ from maasp.ariadne import AutomationSettingsProfile, SettingsGuard
 from maasp.c3 import (
     Actuators3C,
     CameraServo,
+    CombatKernel,
+    CombatKernelConfig,
     MarkerSensor,
+    MinimapRadarSensor,
     MoveDirection,
-    WorldHudSensor,
     load_c3_layout,
-    sense_minimap_threat,
 )
 from maasp.platform import InputBus, OcrReader
 from maasp.platform.controller import capture_frame
@@ -337,69 +337,59 @@ class BoundedArenaController:
 
         return stamina_initial, None
 
-    def _run_combat_tick(
+    def _run_combat_session(
         self,
-        frame: np.ndarray,
-        hud_sensor: WorldHudSensor,
         *,
-        tick_index: int,
-        full: bool = True,
-    ) -> None:
-        if full and self._hook is not None:
-            self._hook.on_combat_tick(tick_index=tick_index, controls=self._controls)
-        t_act = time.perf_counter()
-        parry_cue = False
-        dodge_cue = False
-        if full:
-            parry_cue, dodge_cue = hud_sensor.sense_combat_cue(frame, self._ocr_fn)
-        threat = sense_minimap_threat(frame, self._c3_layout) if full else None
+        run_started_at: float,
+        radar_sensor: MinimapRadarSensor,
+    ) -> tuple[ArenaState, dict[str, Any], int, np.ndarray | None]:
+        """Delegate active fighting to L1 zero-OCR ``CombatKernel`` (~20-30 Hz QTE/radar loop)."""
+        remaining_s = max(1.0, self._config.combat_timeout_s - (self._clock() - run_started_at))
+        kernel = CombatKernel(
+            self._controller,
+            self._controls,
+            self._c3_layout,
+            radar_sensor=radar_sensor,
+            sleep_fn=self._sleep,
+            clock_fn=self._clock,
+        )
+        kcfg = CombatKernelConfig(
+            max_duration_s=remaining_s,
+            attack_hold_ms=self._config.attack_hold_ms,
+            main_dps_slot=self._config.main_dps_slot,
+            include_skill=self._config.include_skill,
+            include_ultimate=self._config.include_ultimate,
+        )
 
-        if parry_cue:
-            self._log(f"combat_cue_parry tick={tick_index}")
-            ok = self._controls.tap_parry(hold_ms=65)
-        elif dodge_cue:
-            self._log(f"combat_cue_dodge tick={tick_index}")
-            ok = self._controls.tap_dodge(hold_ms=65)
-        else:
-            if full and 1 <= self._config.main_dps_slot <= 4 and (tick_index == 0 or tick_index % 12 == 0):
-                self._log(f"combat_return_main_dps slot={self._config.main_dps_slot} tick={tick_index}")
-                self._controls.switch_party(self._config.main_dps_slot)
-            ok = self._controls.combat_burst(
-                clicks=self._config.attack_bursts if full else 1,
-                click_hold_ms=self._config.attack_hold_ms,
-                click_gap_ms=40,
-                lock_on=False,
-                parry=False,
-                dodge=False,
-                cast_skill=(self._config.include_skill and full and tick_index % 5 == 4),
-                cast_ult=(self._config.include_ultimate and full and tick_index % 7 == 6),
-                cancel_check=self._is_cancelled,
-            )
+        def _check_exit(cf: np.ndarray) -> tuple[ArenaState, dict[str, Any]] | None:
+            st, meta = classify_active_combat_fast(cf, self._ocr_fn, self._catalog)
+            if st is ArenaState.COMBAT_ACTIVE:
+                return None
+            return (st, meta)
 
-        if not ok and not self._is_cancelled():
-            msg = f"combat_input_failed tick={tick_index} parry={parry_cue} dodge={dodge_cue}"
-            self._log(msg)
-            print(f"[maasp] WARNING: {msg}", file=sys.stderr, flush=True)
+        def _on_tick(tick_idx: int, controls: Actuators3C) -> None:
+            if self._hook is not None:
+                self._hook.on_combat_tick(tick_index=tick_idx, controls=controls)
 
-        if (
-            full
-            and not parry_cue
-            and not dodge_cue
-            and threat is not None
-            and threat.enemy_detected
-            and (threat.enemy_dx_px**2 + threat.enemy_dy_px**2) > 22.0**2
-            and tick_index > 0
-            and tick_index % 8 == 0
-        ):
-            self._log(
-                f"combat_minimap_gap_close tick={tick_index} "
-                f"dx={threat.enemy_dx_px:.1f} dy={threat.enemy_dy_px:.1f}"
-            )
-            self._controls.tap_lock_on()
-            self._controls.move(MoveDirection.FORWARD, 220, sprint=False, cancel_check=self._is_cancelled)
-
-        if full:
-            self._telemetry.record_action((time.perf_counter() - t_act) * 1000.0)
+        kres = kernel.run(
+            kcfg,
+            check_exit=_check_exit,
+            on_tick=_on_tick if self._hook is not None else None,
+            cancel_check=self._is_cancelled,
+        )
+        self._log(
+            f"combat_kernel_done stop={kres.stop_reason} ticks={kres.ticks} "
+            f"parries={kres.parries} dodges={kres.dodges} pre_alerts={kres.pre_alerts} "
+            f"gap_closes={kres.gap_closes} elapsed_s={kres.elapsed_s:.2f}"
+        )
+        if kres.ticks > 0:
+            self._telemetry.record_action((kres.elapsed_s * 1000.0) / float(kres.ticks))
+        if kres.stop_reason == "cancelled":
+            return ArenaState.UNKNOWN, {"_kernel_stop": "cancelled"}, kres.ticks, kres.last_frame
+        if kres.stop_reason == "timeout":
+            return ArenaState.UNKNOWN, {"_kernel_stop": "timeout"}, kres.ticks, kres.last_frame
+        assert kres.exit_value is not None
+        return kres.exit_value[0], kres.exit_value[1], kres.ticks, kres.last_frame
 
     def run_stage(
         self,
@@ -429,20 +419,13 @@ class BoundedArenaController:
         stop_reason, succeeded = CombatStopReason.COMPLETED_MAX_RUNS, True
         settings_guarded, settings_restored = False, False
         run_started_at = self._clock()
-        locked_on, entered_combat = False, False
+        entered_combat = False
         combat_tick_index = 0
         homing_attempts = 0
         vision = VisionEngine(ocr_reader=self._ocr_fn)
         marker_sensor = MarkerSensor(self._c3_layout)
-        hud_sensor = WorldHudSensor(self._c3_layout)
-        combat_lease_stack: ExitStack | None = None
-
-        def _release_combat_lease() -> None:
-            nonlocal combat_lease_stack
-            if combat_lease_stack is not None:
-                stack = combat_lease_stack
-                combat_lease_stack = None
-                stack.close()
+        radar_sensor = MinimapRadarSensor(self._c3_layout)
+        pending_state: tuple[ArenaState, dict[str, Any], np.ndarray | None] | None = None
 
         guard_ctx, will_guard = self._build_settings_guard_context()
         try:
@@ -463,24 +446,25 @@ class BoundedArenaController:
                             f"combat_timeout stage={stage.id} run={runs_attempted} "
                             f"timeout_s={self._config.combat_timeout_s}"
                         )
-                        _release_combat_lease()
                         self._click(self._catalog.arena_click_xy("exit"))
                         break
 
-                    t_cls = time.perf_counter()
-                    frame = capture_frame(self._controller)
-                    if entered_combat:
-                        state, meta = classify_active_combat_fast(frame, self._ocr_fn, self._catalog)
+                    if pending_state is not None:
+                        state, meta, pf = pending_state
+                        pending_state = None
+                        frame = pf if pf is not None else capture_frame(self._controller)
                     else:
-                        state, meta = classify_arena_state(frame, self._ocr_fn, self._catalog)
-                    self._telemetry.record_state_classify(
-                        (time.perf_counter() - t_cls) * 1000.0, state=state.value
-                    )
+                        t_cls = time.perf_counter()
+                        frame = capture_frame(self._controller)
+                        if entered_combat:
+                            state, meta = classify_active_combat_fast(frame, self._ocr_fn, self._catalog)
+                        else:
+                            state, meta = classify_arena_state(frame, self._ocr_fn, self._catalog)
+                        self._telemetry.record_state_classify(
+                            (time.perf_counter() - t_cls) * 1000.0, state=state.value
+                        )
                     if "stamina" in meta:
                         stamina_remaining = int(meta["stamina"])
-
-                    if state not in (ArenaState.COMBAT_ACTIVE, ArenaState.UNKNOWN):
-                        _release_combat_lease()
 
                     stuck_decision = self._stuck.observe(
                         state.value,
@@ -490,7 +474,6 @@ class BoundedArenaController:
                     if stuck_decision.status == "abort":
                         stop_reason, succeeded = CombatStopReason.STUCK_ABORT, False
                         self._log(f"stuck_abort reason={stuck_decision.reason}")
-                        _release_combat_lease()
                         self._click(self._catalog.arena_click_xy("exit"))
                         break
                     if stuck_decision.status == "recover":
@@ -525,14 +508,26 @@ class BoundedArenaController:
                         continue
                     if state == ArenaState.COMBAT_ACTIVE:
                         entered_combat = True
-                        if combat_lease_stack is None:
-                            combat_lease_stack = ExitStack()
-                            combat_lease_stack.enter_context(self._controls.foreground_lease())
-                        if not locked_on:
-                            self._controls.tap_lock_on()
-                            locked_on = True
-                        self._run_combat_tick(frame, hud_sensor, tick_index=combat_tick_index, full=True)
-                        combat_tick_index += 1
+                        next_state, next_meta, kticks, last_f = self._run_combat_session(
+                            run_started_at=run_started_at,
+                            radar_sensor=radar_sensor,
+                        )
+                        combat_tick_index += kticks
+                        kstop = next_meta.get("_kernel_stop")
+                        if kstop == "cancelled":
+                            stop_reason, succeeded = CombatStopReason.CANCELLED, False
+                            self._log("combat_cancelled_by_tasker")
+                            break
+                        if kstop == "timeout":
+                            stop_reason, succeeded = CombatStopReason.TIMEOUT, False
+                            self._log(
+                                f"combat_timeout stage={stage.id} run={runs_attempted} "
+                                f"timeout_s={self._config.combat_timeout_s}"
+                            )
+                            self._click(self._catalog.arena_click_xy("exit"))
+                            break
+                        if next_state is not ArenaState.UNKNOWN:
+                            pending_state = (next_state, next_meta, last_f)
                         continue
                     if state == ArenaState.CLAIM_REWARDS:
                         if not self._config.claim_rewards:
@@ -584,7 +579,7 @@ class BoundedArenaController:
                             self._telemetry.record_action(15.0)
                             runs_attempted += 1
                             run_started_at = self._clock()
-                            locked_on, entered_combat = False, False
+                            entered_combat = False
                             combat_tick_index = 0
                             homing_attempts = 0
                             self._stuck.reset()
@@ -606,7 +601,6 @@ class BoundedArenaController:
                         self._click(meta.get("retry_xy", self._catalog.arena_click_xy("retry")))
                         runs_attempted += 1
                         run_started_at = self._clock()
-                        locked_on = False
                         self._stuck.reset()
                         self._sleep(self._config.state_poll_interval_s)
                         continue
@@ -652,11 +646,8 @@ class BoundedArenaController:
                         continue
 
                     self._telemetry.record_unknown_retry()
-                    if entered_combat:
-                        self._run_combat_tick(frame, hud_sensor, tick_index=combat_tick_index, full=False)
                     self._sleep(self._config.state_poll_interval_s)
         finally:
-            _release_combat_lease()
             if settings_guarded and self._config.restore_settings_on_exit:
                 settings_restored = True
 
