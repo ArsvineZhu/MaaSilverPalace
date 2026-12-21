@@ -1,0 +1,12 @@
+[files]
+extend-exclude = [
+    "resource/**",
+    "assets/resource/**",
+    "uv.lock",
+    ".venv/**",
+]
+
+[default.extend-words]
+maa = "maa"
+ba = "ba"
+nd = "nd"

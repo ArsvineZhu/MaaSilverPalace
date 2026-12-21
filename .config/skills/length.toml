@@ -1,0 +1,34 @@
+version = 1
+
+exclude = [
+  "**/.git/**",
+  "**/.venv/**",
+  "**/venv/**",
+  "**/__pycache__/**",
+  "**/.ruff_cache/**",
+  "**/.pytest_cache/**",
+  "**/debug/**",
+  "**/docs/captures/**",
+  "**/resource/**",
+  "**/assets/resource/**",
+  "uv.lock",
+]
+
+# Python source files (.py) carry zero allow-length waivers.
+# Hard cap enforced by scripts/archgate.py (AG-05): <= 700 LOC.
+
+[limits.default]
+warn = 600
+block = 700
+
+[limits.extensions.py]
+warn = 600
+block = 700
+
+[limits.extensions.md]
+warn = 800
+block = 1200
+
+[limits.extensions.toml]
+warn = 800
+block = 1200

@@ -1,0 +1,40 @@
+# MaaSilverPalace 5-layer LOC anti-bloat budget & test-to-prod ratio gates (modeled on Comfy-Workbench).
+
+prod_max = 24000
+test_ratio_min = 0.15
+test_ratio_max = 0.20
+
+[areas.l0_platform]
+kind = "prod"
+limit = 2800
+globs = ["src/maasp/platform/**"]
+
+[areas.l1_primitives]
+kind = "prod"
+limit = 2200
+globs = ["src/maasp/vision/**", "src/maasp/c3/**"]
+
+[areas.l2_ariadne]
+kind = "prod"
+limit = 1600
+globs = ["src/maasp/ariadne/**"]
+
+[areas.l3_domains]
+kind = "prod"
+limit = 14500
+globs = ["src/maasp/domains/**"]
+
+[areas.l4_surface]
+kind = "prod"
+limit = 2200
+globs = ["src/maasp/catalog/**", "src/maasp/host/**", "src/maasp/cli/**", "agent/**"]
+
+[areas.scripts]
+kind = "prod"
+limit = 2000
+globs = ["scripts/**"]
+
+[areas.tests]
+kind = "test"
+limit = 4650
+globs = ["tests/**"]

@@ -1,86 +1,56 @@
-# AGENTS.md — MaaSilverPalace (MaaSP) Engineering Guide
+# MaaSilverPalace (MaaSP) 维护指南
 
-Platform-level rules, architectural boundaries, verification commands, and safety invariants for coding agents and open-source contributors working across MaaSilverPalace modules.
+MaaSilverPalace 面向《白银之城》（Silver Palace）交付基于 **Python 3.14+ / MaaFramework 6.0** 的自动化运行时、PI v2 图形界面入口（[assets/interface.json](assets/interface.json)）与唯一命令行控制面 `maasp`。仓库入口见 [INDEX.md](INDEX.md)，拓扑统计见 [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md)，术语见 [GLOSSARY.md](GLOSSARY.md)，架构规则见 [docs/architecture-principles.md](docs/architecture-principles.md)，工作流见 [docs/agent-workflow.md](docs/agent-workflow.md)。
 
-## 1. Strict Layered Architecture & HSM Boundaries
+## AntiRLHF 约束
 
-Follow [docs/architecture/TOPOLOGY.md](docs/architecture/TOPOLOGY.md) strictly:
+> 行动前阅读并遵循 `docs/agents/antirlhf/CONSTITUTION.zh-CN.md`：直接推进用户侧实际成果，禁止防御性包装、兼容囤积、无证据猜测与过程打卡。
 
-1. **Four-layer separation with AST-verified downward-only dependencies (`Layer 3 -> Layer 2 -> Layer 1 -> Layer 0`)**:
-   - **Layer 0 (`src/maasp/platform/`)**: Win32/`UnrealWindow` controller (`controller.py`), runtime config (`config.py`), MaaFramework 6.0 `MaaSPRuntime` (`runtime.py`), bilingual OCR (`ppocr_v6/small`), Schema/CI toolchain, `RunTelemetry`, `StuckStateTracker` (`telemetry.py`).
-   - **Layer 1 (`src/maasp/game/`)**: Boot/login (`/boot/*`), Main World (`/world/{idle,camera_calibrated,moving}`), ESC Menu hub (`/menu/root`), global `[JumpBack]` interrupts (including `/boot/monthly_card`), `CloseGamePCAction` (`actions.py`), and domain entry/exit contracts (`navigation.py`).
-   - **Layer 2 (`src/maasp/domains/`)**: Horizontally isolated gameplay subtrees (`dailies/`, `minigames/scarlet_gambit/`, planned `minigames/coffeehouse/`, `combat/`, `world/`). Sibling domains must NEVER depend on each other.
-   - **Layer 3 (`assets/`, `agent/`, `src/maasp/composition.py`, `src/maasp/cli/`)**: PI v2 `assets/interface.json`, `agent/main.py`, `maasp` layered CLI (`maasp daily`, `maasp game`, `maasp task/probe/capture/bench/agent`), modular task fragments, and `assets/resource/{base,zh_cn,en_us}` overlays.
-2. **Zero cross-layer leakage**: Never put single-minigame or single-daily items, UI quirks, or benchmarks into `docs/platform/` or Layer 0 runtime modules. Keep domain-specific recipes, gotchas, and benchmarks strictly inside `docs/domains/<category>/<module>/`.
-3. **Directory-tree HSM discipline**:
-   - Mount every module as a scoped subtree under `/world/idle` or `/menu/root`; never build one giant flat FSM.
-   - Define explicit canonical reset anchors (`/world/idle`, `/menu/root`, and each subtree's root anchor) and unwind deterministically on error.
-   - Never issue blind fire-and-forget clicks: every edge must specify `(from_state, action) -> expected_states[] | [JumpBack] interrupts[] | fallback_anchor`.
-   - Gate future 3D world movement behind `/world/camera_calibrated`.
+## 5 层严格单向 DAG 与边界门禁
 
-## 2. Strict Data-Driven & Day-1 Bilingual Rules
+依赖方向强制为 `L0 platform <- L1 vision/c3 <- L2 ariadne <- L3 domains <- L4 catalog/host/cli`，由 [scripts/archgate.py](scripts/archgate.py) 静态 AST 校验：
 
-1. **Zero hardcoded game catalogs in Python.** All item/entity catalogs, declarative effect specs, character/difficulty tables, and progression rules live in versioned JSON files under `resource/data/` (migrating to `assets/resource/base/data/`), validated by Draft 2020-12 schemas in `schemas/*.schema.json`.
-2. **Zero hardcoded UI pixel ROIs, click points, or locale strings in Python.** All `1280×720` `[x, y, w, h]` ROIs, `[x, y]` click centers, card/grid geometry, color prototypes, and OCR keyword tables belong in `ui_layout.json` or MaaFramework `pipeline/*.json`.
-3. **Catalog additions are JSON-only.** Extend game catalogs declaratively via schema-validated JSON (and domain catalog tooling such as `scripts/catalog_diff.py` for Scarlet Gambit runtime discoveries). Only edit Python when introducing a genuinely new mechanic not expressible by existing declarative triggers.
-4. **First-class Bilingual (`en_us` + `zh_cn`) i18n.**
-   - Key all Python logic on language-independent `snake_case` `id`s, never on display strings.
-   - Provide localized `names: {"en_us": "...", "zh_cn": "..."}`, optional `descriptions`, and OCR-resilient `aliases` / `patterns`. Never invent unverified translations; keep unverified entries marked `"verified": false`.
-   - Keep locale-specific OCR anchors in `ui_layout.json` (`ocr_anchors.{en_us,zh_cn}`) or layered MaaFramework `assets/resource/{base,en_us,zh_cn}` overlays; normalize whitespace and diacritics (NFKD) when matching OCR text from multilingual models (`ppocr_v6/small`).
+- **L0 (`src/maasp/platform/`)**：Win32/`UnrealWindow` 控制器、配置加载与 `config/registry.toml`、结构化 JSONL 诊断流、`InputBus` / `ForegroundLease`、`lifecycle`（UIPI 提权检查、安装路径发现、脱离启动、安全关游）。
+- **L1 (`src/maasp/vision/`, `src/maasp/c3/`)**：两个并列原语支柱——`vision`（`VisionEngine`、`FrameContext`、开放 `N` 语系 `LocaleChain`）与 `c3`（`Actuators3C`、`WorldHudSensor`、`MinimapCompassSensor`、`MarkerSensor`、`CameraServo`、`ApproachSkill`、`UnstuckSkill`、`CombatMotorSkill`）。
+- **L2 (`src/maasp/ariadne/`)**：`AriadneRouter` 与 `StateURI`（`sp://...`）路由、2D 优先 Dijkstra 导航与 `@spot` 空间租约；跨场景调度归 `Ariadne`，领域内状态机归 MAA 管线。
+- **L3 (`src/maasp/domains/`)**：4 个彼此零交叉导入的隔离 `DomainPlugin`：`maasp.domains.dailies`（`DAILIES_PLUGIN`）、`maasp.domains.combat`（`COMBAT_PLUGIN`）、`maasp.domains.minigames.coffeehouse`（`COFFEEHOUSE_PLUGIN`）、`maasp.domains.minigames.scarlet_gambit`（`SCARLET_GAMBIT_PLUGIN`）。
+- **L4 (`src/maasp/catalog/`, `src/maasp/host/`, `src/maasp/cli/`, `agent/`)**：唯一能力目录与 PI v2 编译器（`catalog`）、唯一组合根与 `AgentServer` / Pretask 宿主（`host`）、薄 `gh` 风格命令行（`cli`）与 IPC 入口（`agent/main.py`、`agent/pretask_launch.py`）。
 
-## 3. Low-Noise Verification Commands
+### 代码门禁（`AG-01`..`AG-05`）
 
-Target runtime: **Python 3.14+** managed by `uv`. Use `scripts/check.py` instead of verbose raw commands:
+- **`AG-01`（DAG 与领域隔离）**：严格向下依赖；零兄弟领域导入；外部模块只能导入领域根 `maasp.domains.<d>`；L2/L3 严禁直接导入 `maa.tasker`（须经 `maasp.vision` / `maasp.platform`）。
+- **`AG-02`（务实命名）**：允许 `common.json` 及模块内部 `common.py` / `shared.py`；禁止根级跨层 `src/maasp/utils/` 或 `src/maasp/helpers/` 包；禁止 `legacy`、`compat`、`shim`、`*_old`、`*_bak` 文件名。
+- **`AG-03`（能力隔离）**：`ctypes` / `winreg` / `subprocess` 仅限 `src/maasp/platform/` 或 `scripts/`；`maa.agent.agent_server` 仅限 `src/maasp/host/` 或 `agent/main.py`。
+- **`AG-04`（类型与配置纪律）**：`src/`、`agent/`、`scripts/`、`tests/` 严禁 `# type: ignore` 或 `# pyright: ignore`；`c3`、`ariadne`、`domains` 禁止对 `config/registry.toml` 已注册键硬编码数值字面量默认参数。
+- **`AG-05`（文件长度硬上限）**：所有 `.py` 文件 `<= 700` 行，无豁免注释。
 
-```bash
-# Fast inner loop (<2s): schemas + ruff + basedpyright + pure-unit pytest
-uv run python scripts/check.py --fast
+### 资源与数据门禁（`RG-01`..`RG-04`）
 
-# Full pre-commit / PR gate: schemas + ruff + basedpyright + full OCR & replay suite
-uv run python scripts/check.py --all
+统一由 [scripts/resgate.py](scripts/resgate.py) 执行机检，唯一 MAA 资源根为 `assets/resource/{base,<locale>}/`，唯一分片领域数据集根为 `data/{combat,scarlet_gambit}/`：
 
-# Targeted checks
-uv run python scripts/check.py --schemas      # JSON Schemas, catalogs, cross-refs, pipeline dangling nodes, interface.json
-uv run python scripts/check.py --lint         # ruff check + ruff format --check
-uv run python scripts/check.py --typecheck    # basedpyright (standard mode, Python 3.14)
-uv run python scripts/check.py --bench        # Scarlet Gambit solver latency micro-benchmark
+- **`RG-01`（单一根与体积上限）**：禁止顶层遗留 `resource/` 目录；`assets/resource/**/pipeline/**/*.json` 必须 `<= 350` LOC 且 `<= 20` 个节点（非 `$` 顶层键）；`data/**/*.json` 必须 `<= 600` LOC。
+- **`RG-02`（分组子目录与节点前缀归属）**：禁止平铺 `pipeline/*.json`；管线目录仅限 `lifecycle/`、`navigation/`、`domains/dailies/`、`domains/combat/`、`domains/minigames/coffeehouse/`、`domains/minigames/scarlet_gambit/`，并强制校验节点 ID 前缀归属。
+- **`RG-03`（基拓扑与薄语系覆盖层纯度）**：`<locale>`（非 `base`）覆盖文件与节点必须存在于 `base` 同路径文件中，且仅允许 `recognition`、`focus`、`$comment` 键（严禁 `next` / `on_error` / `action` / `attach`）；若 `base` 节点的 `recognition.param` 含 `roi`，覆盖层替换 `recognition` 时必须显式保留 `roi`。`assets/interface.json` 的每个 `resource[*].path` 必须以 `{PROJECT_DIR}/resource/base` 开头，仅引用 `{PROJECT_DIR}/resource/...`（零 `../resource` 越界），并覆盖全部 `task[*].entry`。
+- **`RG-04`（唯一性、DAG 完整性与模板存在性）**：`base` 与各 `<locale>` 层内禁止重复节点 ID；禁止悬空 `next` / `on_error` / `[Anchor]` 目标；`recognition` 内全部 `template`（含 `all_of` / `any_of` 嵌套）必须存在于 `assets/resource/base/image/<tpl>` 或 `assets/resource/<locale>/image/<tpl>`。
 
-# Auto-format & auto-fix lint
-uv run ruff check --fix src agent scripts tests && uv run ruff format src agent scripts tests
+旧 `src/maasp/game/`、`src/maasp/composition.py` 与顶层 `resource/` 必须删除，不留桥接或别名。
+
+## 安全红线与资产保护
+
+- **零精力（Stamina）与零空闲行程（Free Time）默认保护**：默认任务与选项不得消耗精力或空闲行程；`SG_ClaimRewards`、`Coffee_ClaimRewards` 默认必须为 `skip`，`Stamina_SpendGuard` 默认必须为 `dry_run_only`。CLI 写保护操作未显式传入 `--allow-free-time` / `--allow-stamina` 时以退出码 `4` 拒绝。
+- **严禁误触付费与右上角 `+` 充值入口**：识别 ROI 必须与付费解锁、购买等级、补体确认弹窗及右上角 `+` 按钮物理隔离。
+- **UIPI 与后台输入规范**：Win32 控制器在 `assets/interface.json` 必须声明 `permission_required: true`；默认截图 `FramePool`，默认输入 `SendMessageWithCursorPos`；仅在拖拽/滚动/3D 视角伺服时经 `ForegroundLease` 临时切换 `Seize` 并立即调用 `post_inactive()`。
+- **资源与数据目录规范**：仅通过原子变更维护 `assets/resource/` 与 `data/`，并受 `RG-01..RG-04` 与 11 份 JSON Schema 约束。
+- **单一真相源**：所有能力、任务、选项与 CLI 动词统一定义于 `src/maasp/catalog/`；可调阈值与超时统一登记于 `config/registry.toml`。`assets/interface.json` 与 `ARCHITECTURE_MAP.md` 由编译器/生成器校验字节级零漂移。
+
+## 调试界面与验证命令
+
+日常调试优先通过 **PI v2 GUI（`assets/interface.json` + `agent/main.py`）** 与 **`maasp <noun> <verb>` CLI**（支持 `--json` 统一信封与退出码 `0` 成功 / `1` 运行失败 / `2` 用法错误 / `4` 安全红线拦截）。
+
+```sh
+uv run python scripts/verify_repo.py contracts archgate resgate  # 契约、AG-01..AG-05 与 RG-01..RG-04
+uv run python scripts/verify_repo.py schemas pipelines            # 11 份 Schema（含 data/ 分片重组）与递归管线 DAG
+uv run python scripts/verify_repo.py lint typecheck               # ruff check/format 与 basedpyright
+uv run python scripts/loc.py --budget                             # 生产 LOC 预算（<= 24,000）与分层统计
+uv run python scripts/verify_repo.py --final                      # 全仓终态验收门禁
 ```
-
-Pass `--verbose` to `scripts/check.py` only when uncapped failure output is required.
-
-## 4. MaaFramework 6.0 & Live-Window Safety Invariants
-
-- **Admin Shell Required for Live Input**: `SilverPalace` runs elevated (`UnrealWindow`). Non-elevated shells cannot inject Win32 input due to UIPI. Declare `"permission_required": true` in `assets/interface.json`.
-- **Window Discovery**: Match `class_name == "UnrealWindow"` and `window_name.startswith("SilverPalace")` (live title has trailing spaces; PI v2 regex `^SilverPalace\s*$`).
-- **Coordinate Space**: `Win32Controller` with `set_screenshot_target_short_side(720)` (`display_short_side: 720`) yields `(720, 1280, 3)` BGR frames regardless of Windows DPI scaling; all ROIs use MaaFramework `[x, y, w, h]` in `1280×720`.
-- **Verified Screencap & Input**:
-  - Screencap: `FramePool` (works in background).
-  - Mouse & Keyboard (default): `SendMessageWithCursorPos` (non-intrusive; does not steal foreground focus).
-  - Fallback / scroll / drag / 3D camera only: `Seize` (steals foreground focus; call `post_inactive()` immediately after).
-  - Never use `PostMessage`, `SendMessage`, `PostMessageWithCursorPos`, `PostMessageWithWindowPos`, or `SendMessageWithWindowPos`.
-- **0-Stamina Default Guardrail**: Never spend stamina (`Free Time` / `空闲行程`) or paid currencies by default. Stamina-consuming claims must be opt-in at both `interface.json` and execution layers.
-- **Pipeline & AgentServer Hygiene**:
-  - Prefer declarative JSON pipelines for linear menus; reserve Python `CustomRecognition` / `CustomAction` for stateful or algorithmic logic.
-  - Namespace all pipeline nodes and custom symbols by layer/domain (`SP_Common_*`, `SP_Daily_*`, `SG_*`, `SP_Coffee_*`, `SP_Combat_*`, `SP_World_*`).
-  - Follow MaaFramework 6.0 Pipeline v2 (`recognition.type` + `param`, `action.type` + `param`), prefer `[JumpBack]` over legacy `interrupt`, never rely on `[JumpBack]` in `on_error`, and ensure zero dangling refs via `--schemas`.
-  - Share one `register_components(target, session=...)` path (`src/maasp/composition.py`) across both `Resource` (CLI/tests) and `AgentServer` (`agent/main.py`), and reset session state on every task entry.
-
-## 5. Contributor & Agent Workflow
-
-1. **Schema-first data changes**: Edit `resource/data/*.json` (or domain JSON files) and verify with `uv run python scripts/check.py --schemas`.
-2. **Offline-first TDD**: Keep pure logic isolated from MaaFramework runtime so `--fast` stays `<2s`. Tag tests strictly with `@pytest.mark.{unit,schema,ocr,slow,live}` and use `StaticImageController` (`CustomController`) for offline image replay.
-3. **PR gate**: `uv run python scripts/check.py --all` must exit `0` before opening or merging a PR.
-4. **License compliance**: Only absorb or adapt assets/data from permissively licensed upstream repositories (MIT / Apache-2.0 / BSD) with attribution in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Never copy code or data from AGPL, GPL, or unlicensed repositories.
-
-## 6. Documentation Map
-
-Central navigation hub: **[docs/INDEX.md](docs/INDEX.md)**
-
-- **Architecture & Topology**: [docs/architecture/TOPOLOGY.md](docs/architecture/TOPOLOGY.md), [docs/architecture/ecosystem.md](docs/architecture/ecosystem.md), [docs/architecture/tooling.md](docs/architecture/tooling.md), [docs/architecture/upstream-assets.md](docs/architecture/upstream-assets.md)
-- **Layer 0 — Platform Engineering** *(zero domain leakage)*: [docs/platform/PLAYBOOK.md](docs/platform/PLAYBOOK.md), [docs/platform/COOKBOOK.md](docs/platform/COOKBOOK.md), [docs/platform/GOTCHAS.md](docs/platform/GOTCHAS.md), [docs/platform/performance.md](docs/platform/performance.md)
-- **Layer 1 — Game Shell & Global Navigation**: [docs/game/navigation-topology.md](docs/game/navigation-topology.md)
-- **Layer 2 — Daily Flows Domain**: [docs/domains/dailies/README.md](docs/domains/dailies/README.md)
-- **Layer 2 — Scarlet Gambit Minigame Domain**: [usage.md](docs/domains/minigames/scarlet-gambit/usage.md), [rules.md](docs/domains/minigames/scarlet-gambit/rules.md), [cookbook.md](docs/domains/minigames/scarlet-gambit/cookbook.md), [gotchas.md](docs/domains/minigames/scarlet-gambit/gotchas.md), [performance.md](docs/domains/minigames/scarlet-gambit/performance.md)
