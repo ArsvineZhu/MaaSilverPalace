@@ -77,6 +77,16 @@ DAILY_TASKS: tuple[DailyTaskSpec, ...] = (
         description="Opt-in version/opening event check-in (excluded from default due to rotating tabs).",
     ),
     DailyTaskSpec(
+        key="bounties",
+        entry="SP_RunBounties",
+        label="Run Bounties / 悬赏缉录",
+        hsm_path="/menu/bounties",
+        zero_stamina=True,
+        paid_currency_safe=True,
+        default_enabled=False,
+        description="Opt-in zero-stamina Bounties (sub-nodes -> Big Bounty -> automatic rewards).",
+    ),
+    DailyTaskSpec(
         key="stamina",
         entry="SP_ClaimStamina",
         label="Combat Stamina / 历练清体力",

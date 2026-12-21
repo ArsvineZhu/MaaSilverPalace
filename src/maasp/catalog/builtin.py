@@ -102,9 +102,21 @@ BUILTIN_TASKS: tuple[TaskDescriptor, ...] = (
             "Stamina_Stage",
             "Stamina_MaxRuns",
             "Stamina_MinReserve",
+            "Stamina_RewardMultiplier",
+            "Stamina_MainDpsSlot",
             "Stamina_SettingsGuard",
         ),
         spends_stamina=True,
+        requires_cn_resource=False,
+    ),
+    TaskDescriptor(
+        name="RunBounties",
+        group="daily",
+        entry="SP_RunBounties",
+        default_check=False,
+        risk="safe_daily",
+        options=("Bounty_Scope",),
+        spends_stamina=False,
         requires_cn_resource=False,
     ),
     TaskDescriptor(
@@ -246,6 +258,16 @@ BUILTIN_CAPABILITIES: tuple[CapabilityDescriptor, ...] = (
         requires_foreground=True,
         state_uri="sp://combat/trials",
     ),
+    CapabilityDescriptor(
+        id="combat.bounties",
+        domain="bounties",
+        entry="SP_RunBounties",
+        summary="Zero-stamina daily Bounties (sub-nodes -> Big Bounty -> reward).",
+        risk="safe_daily",
+        spends_stamina=False,
+        requires_foreground=True,
+        state_uri="sp://menu/bounties",
+    ),
 )
 
 BUILTIN_CLI_COMMANDS: tuple[CliCommandDescriptor, ...] = (
@@ -278,6 +300,12 @@ BUILTIN_CLI_COMMANDS: tuple[CliCommandDescriptor, ...] = (
         "Run bounded-arena Trials combat (dry-run default)",
         "combat.stamina",
         requires_opt_in_flag="--allow-stamina",
+    ),
+    CliCommandDescriptor(
+        "combat",
+        "bounties",
+        "Run zero-stamina daily Bounties (sub-nodes -> Big Bounty)",
+        "combat.bounties",
     ),
     CliCommandDescriptor("dev", "agent-server", "Start MaaFramework 6.0 AgentServer IPC daemon"),
     CliCommandDescriptor("dev", "compile-interface", "Compile or verify assets/interface.json"),

@@ -16,9 +16,10 @@ MaaSilverPalace 采用 **5 层严格单向 DAG（`L0 platform <- L1 vision/c3 <-
 - `src/maasp/vision/`（**L1**）— `VisionEngine`、`FrameContext` 与开放 `N` 语系 `LocaleChain`。
 - `src/maasp/c3/`（**L1**）— `Actuators3C`、`WorldHudSensor`、`MinimapCompassSensor`、`MarkerSensor`、`CameraServo`、`ApproachSkill`、`UnstuckSkill`、`CombatMotorSkill`。
 - `src/maasp/ariadne/`（**L2**）— `AriadneRouter`、`StateURI`（`sp://...`）、2D 优先 Dijkstra 路由与 `@spot` 空间租约（跨场景导航边界）。
-- `src/maasp/domains/`（**L3**）— 4 个隔离 `DomainPlugin` 包：
+- `src/maasp/domains/`（**L3**）— 5 个隔离 `DomainPlugin` 包：
   - `dailies/`（`DAILIES_PLUGIN`）：邮箱、产业、漫游待办、侦探行令、版本活动。
   - `combat/`（`COMBAT_PLUGIN`）：有界 3D 历练副本战斗（默认干跑与 `SettingsGuard` 还原）。
+  - `bounties/`（`BOUNTIES_PLUGIN`）：零体力悬赏缉录（子节点 -> 大悬赏 -> 自动领奖）。
   - `minigames/coffeehouse/`（`COFFEEHOUSE_PLUGIN`）：零 OCR 咖啡工坊。
   - `minigames/scarlet_gambit/`（`SCARLET_GAMBIT_PLUGIN`）：红藤秘弈策略求解器与识别器。
 

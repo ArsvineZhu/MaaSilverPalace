@@ -12,6 +12,7 @@ from maa.custom_recognition import CustomRecognition
 
 from maasp.ariadne import create_ariadne_actions
 from maasp.domains import DomainPlugin
+from maasp.domains.bounties import BOUNTIES_PLUGIN
 from maasp.domains.combat import COMBAT_PLUGIN
 from maasp.domains.dailies import DAILIES_PLUGIN
 from maasp.domains.minigames.coffeehouse import COFFEEHOUSE_PLUGIN
@@ -32,6 +33,7 @@ from maasp.platform import (
 DOMAIN_PLUGINS: tuple[DomainPlugin, ...] = (
     DAILIES_PLUGIN,
     COMBAT_PLUGIN,
+    BOUNTIES_PLUGIN,
     COFFEEHOUSE_PLUGIN,
     SCARLET_GAMBIT_PLUGIN,
 )

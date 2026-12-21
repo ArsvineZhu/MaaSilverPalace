@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from maasp.catalog import BUILTIN_GROUPS, BUILTIN_TASKS, REDLINE_OPTION_DEFAULTS
-from maasp.domains.combat import load_stamina_catalog
+from maasp.domains.combat import build_combat_pipeline_override, load_stamina_catalog
 from maasp.domains.dailies import (
     DEFAULT_DAILY_TASKS,
     build_daily_entries,
@@ -109,14 +109,15 @@ def register_minigame_command(subparsers: argparse._SubParsersAction[Any]) -> No
 def register_combat_command(subparsers: argparse._SubParsersAction[Any]) -> None:
     parser = subparsers.add_parser(
         "combat",
-        help="Run bounded-arena Trials combat (0-stamina guarded)",
-        usage_line="maasp combat <list|run> [flags]",
+        help="Run bounded-arena Trials combat or zero-stamina Bounties",
+        usage_line="maasp combat <list|run|bounties> [flags]",
         command_groups=[
             (
                 "VERBS",
                 [
                     ("list", "List 24 Trials stamina stages"),
                     ("run", "Run Trials combat (dry-run guarded unless --allow-stamina)"),
+                    ("bounties", "Run zero-stamina Bounties (sub-nodes -> Big Bounty)"),
                 ],
             )
         ],
@@ -134,9 +135,20 @@ def register_combat_command(subparsers: argparse._SubParsersAction[Any]) -> None
     run_p.add_argument("--stage", default="fund_raising")
     run_p.add_argument("--max-runs", type=int, default=1, dest="max_runs")
     run_p.add_argument("--min-reserve", type=int, default=0, dest="min_reserve")
+    run_p.add_argument("--reward-multiplier", type=int, choices=(1, 2), default=1, dest="reward_multiplier")
+    run_p.add_argument("--main-dps-slot", type=int, choices=(0, 1, 2, 3, 4), default=0, dest="main_dps_slot")
+    run_p.add_argument("--no-claim", action="store_true", dest="no_claim")
     run_p.add_argument("--allow-stamina", action="store_true", dest="allow_stamina")
     add_exec_args(run_p)
     run_p.set_defaults(_handler=_handle_combat_run)
+
+    bnty_p = verbs.add_parser("bounties", help="Run zero-stamina daily Bounties")
+    bnty_p.add_argument("--max-bounties", type=int, default=1, dest="max_bounties")
+    bnty_p.add_argument("--max-small", type=int, default=2, dest="max_small")
+    bnty_p.add_argument("--small-only", action="store_true", dest="small_only")
+    bnty_p.add_argument("--main-dps-slot", type=int, choices=(0, 1, 2, 3, 4), default=0, dest="main_dps_slot")
+    add_exec_args(bnty_p)
+    bnty_p.set_defaults(_handler=_handle_combat_bounties)
 
 
 def _show_help(parser: GroupedHelpParser | argparse.ArgumentParser) -> int:
@@ -278,23 +290,40 @@ def _handle_combat_run(args: argparse.Namespace) -> int:
             as_json=bool(args.as_json),
             exit_code=EXIT_USAGE,
         )
-    if not args.dry_run and not args.allow_stamina:
+    if not args.dry_run and not args.allow_stamina and not args.no_claim:
         return emit_error(
             "combat run",
-            "Refusing to spend stamina (精力) without --allow-stamina (or pass --dry-run).",
+            "Refusing to spend stamina (精力) without --allow-stamina (or pass --dry-run / --no-claim).",
             as_json=bool(args.as_json),
             exit_code=EXIT_REDLINE,
         )
+    claim_rewards = not bool(args.no_claim)
+    enabled = bool((args.allow_stamina or args.no_claim) and not args.dry_run)
+    override = build_combat_pipeline_override(
+        cat,
+        stage_spec,
+        enabled=enabled,
+        dry_run=bool(args.dry_run or not enabled),
+        max_runs=args.max_runs,
+        min_stamina_reserve=args.min_reserve,
+        reward_multiplier=args.reward_multiplier,
+        claim_rewards=claim_rewards,
+        main_dps_slot=args.main_dps_slot,
+    )
+    return execute_entries("combat run", ["SP_ClaimStamina"], args, pipeline_override=override)
+
+
+def _handle_combat_bounties(args: argparse.Namespace) -> int:
+    scope = "small_only" if bool(args.small_only) else "all"
     override: dict[str, Any] = {
-        "SP_Stamina_CombatRun": {
+        "SP_Bounty_Run": {
             "attach": {
-                "enabled": bool(args.allow_stamina and not args.dry_run),
-                "dry_run": bool(args.dry_run or not args.allow_stamina),
-                "category": args.category,
-                "stage": args.stage,
-                "max_runs": args.max_runs,
-                "min_stamina_reserve": args.min_reserve,
+                "scope": scope,
+                "max_bounties": max(1, int(args.max_bounties)),
+                "max_small": max(1, int(args.max_small)),
+                "main_dps_slot": int(args.main_dps_slot),
+                "dry_run": bool(args.dry_run),
             }
         }
     }
-    return execute_entries("combat run", ["SP_ClaimStamina"], args, pipeline_override=override)
+    return execute_entries("combat bounties", ["SP_RunBounties"], args, pipeline_override=override)

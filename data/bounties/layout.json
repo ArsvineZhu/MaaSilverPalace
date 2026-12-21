@@ -1,0 +1,66 @@
+{
+  "$schema": "../schemas/bounties.schema.json",
+  "schema_version": 1,
+  "coordinate_space": {
+    "width": 1280,
+    "height": 720
+  },
+  "marker_template": "bounties/bounty_target_marker.png",
+  "rois": {
+    "esc_p1_markers": [140, 290, 1020, 240],
+    "esc_p2_tiles": [140, 290, 1020, 240],
+    "records_center": [380, 240, 520, 280],
+    "board_action": [630, 440, 210, 75],
+    "detail_header": [20, 15, 220, 60],
+    "detail_left_rail": [20, 80, 180, 210],
+    "detail_left_node_status": [320, 360, 160, 110],
+    "target_panel_action": [950, 620, 260, 70],
+    "world_hud": [1100, 650, 180, 70],
+    "combat_objective": [20, 155, 220, 50],
+    "combat_hud": [1120, 310, 155, 145],
+    "interact_prompt": [520, 290, 400, 140],
+    "dialogue_area": [150, 480, 980, 220],
+    "banner": [300, 80, 680, 200],
+    "settlement_actions": [300, 600, 680, 100],
+    "loading": [0, 520, 1280, 200]
+  },
+  "click_points": {
+    "esc_next_page": [1126, 355],
+    "esc_bounties_tile": [298, 320],
+    "goto_board": [641, 379],
+    "board_action": [731, 476],
+    "board_prev": [346, 652],
+    "board_next": [935, 652],
+    "big_bounty_node": [640, 290],
+    "left_reward_node": [62, 170],
+    "panel_track": [1080, 658],
+    "map_fast_travel": [1083, 658],
+    "victory_goto": [640, 658],
+    "complete_return": [470, 658],
+    "complete_other": [808, 658],
+    "home_exit": [1179, 42],
+    "close_x": [1224, 42],
+    "neutral_dismiss": [640, 640]
+  },
+  "sub_node_positions": [
+    [392, 412],
+    [640, 560],
+    [888, 412]
+  ],
+  "ocr_keywords": {
+    "records_page": ["前往万事公契栏", "暂无追踪目标", "gotobountyboard"],
+    "board_accept": ["接取", "accept"],
+    "board_view": ["查看", "view"],
+    "detail_page": ["悬赏缉录", "追踪进度", "悬赏目标", "bountyrecords"],
+    "node_complete": ["complete", "已完成"],
+    "panel_track": ["追踪调查", "track"],
+    "map_fast_travel": ["快速移动", "fasttravel"],
+    "world_idle": ["功能轮盘", "functionwheel"],
+    "combat_active": ["击败所有敌人", "击败", "简化模式", "defeatall"],
+    "interact_talk": ["对话", "交谈", "调查", "开启", "挑战", "互动", "talk", "investigate"],
+    "challenge_success": ["悬赏目标已发现", "前往", "targetdiscovered"],
+    "bounty_complete": ["悬赏目标已达成", "查看其他悬赏", "bountycomplete"],
+    "victory_banner": ["挑战成功", "challengecomplete"],
+    "loading": ["重归白银城", "加载中", "连接中", "loading"]
+  }
+}

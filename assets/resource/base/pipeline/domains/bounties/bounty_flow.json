@@ -1,0 +1,88 @@
+{
+  "SP_RunBounties": {
+    "doc": "悬赏缉录自动化入口（零体力）：交由 SP_BountyRun 执行万事公契栏 -> 小悬赏/对话/战斗 -> 大悬赏 -> 复位至 /world/idle",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Bounty_Run"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始执行「悬赏缉录」"
+    }
+  },
+  "SP_Bounty_Run": {
+    "doc": "调用 SP_BountyRun 执行悬赏流程（默认 zero-stamina，支持 scope=all|small_only）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_BountyRun"
+      }
+    },
+    "attach": {
+      "scope": "all",
+      "max_bounties": 1,
+      "max_small": 2,
+      "main_dps_slot": 0,
+      "use_settings_guard": true,
+      "restore_settings_on_exit": true,
+      "dry_run": false
+    },
+    "next": [
+      "SP_Bounty_ReturnWorld"
+    ],
+    "on_error": [
+      "SP_Bounty_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Starting": "移交 SP_BountyRun 执行悬赏缉录"
+    }
+  },
+  "SP_Bounty_ReturnWorld": {
+    "doc": "悬赏结束或异常后确定性复位至大世界 /world/idle",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 25000,
+    "next": [
+      "SP_MainWorld_Reached",
+      "[JumpBack]SP_Bounty_Ariadne_ReturnWorld",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_EscMenu_ExitToWorld",
+      "[JumpBack]SP_ReturnWorld_HomeIcon",
+      "[JumpBack]SP_PressEsc_Step"
+    ],
+    "focus": {
+      "Node.Action.Starting": "悬赏流程结束，正在复位返回大世界 /world/idle"
+    }
+  },
+  "SP_Bounty_Ariadne_ReturnWorld": {
+    "doc": "首选动态路由返回 sp://world/idle；未达则经 max_hit=1 回退声明式兜底链",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "max_hit": 1,
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_AriadneGoto",
+        "custom_action_param": {
+          "target": "sp://world/idle",
+          "fallback_on_failure": true
+        }
+      }
+    },
+    "next": [],
+    "on_error": []
+  }
+}

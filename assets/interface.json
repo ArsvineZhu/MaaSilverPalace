@@ -268,7 +268,30 @@
         "Stamina_Stage",
         "Stamina_MaxRuns",
         "Stamina_MinReserve",
+        "Stamina_RewardMultiplier",
+        "Stamina_MainDpsSlot",
         "Stamina_SettingsGuard"
+      ]
+    },
+    {
+      "name": "RunBounties",
+      "label": "悬赏缉录（零体力） / Run Bounties",
+      "description": "零精力消耗自动执行「悬赏缉录」：经 ESC 菜单进入万事公契栏，自动完成前置子节点解锁大悬赏并击破目标领取奖励，结束后复位至大世界。 / Zero-stamina daily Bounties (sub-nodes -> Big Bounty -> automatic rewards, returns to /world/idle).",
+      "group": [
+        "daily"
+      ],
+      "entry": "SP_RunBounties",
+      "default_check": false,
+      "resource": [
+        "CN",
+        "Global-EN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "option": [
+        "Bounty_Scope"
       ]
     },
     {
@@ -2060,6 +2083,129 @@
             "SP_Stamina_CombatRun": {
               "attach": {
                 "min_stamina_reserve": 120
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Stamina_RewardMultiplier": {
+      "type": "select",
+      "label": "领奖倍率 / Reward Multiplier",
+      "description": "单次战斗领奖消耗：x1（30 精力，默认）或 x2（60 精力双倍奖励）。精力不足 x2 时自动降回 x1。 / Claim multiplier: x1 (30 stamina) or x2 (60 stamina, auto-falls back to x1 if insufficient).",
+      "default_case": "x1_30",
+      "cases": [
+        {
+          "name": "x1_30",
+          "label": "x1 单倍（30 精力，默认） / 1x (30 Stamina - Default)",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "reward_multiplier": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "x2_60",
+          "label": "x2 双倍（60 精力） / 2x (60 Stamina)",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "reward_multiplier": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Stamina_MainDpsSlot": {
+      "type": "select",
+      "label": "主 C 回切槽位 / Main DPS Slot",
+      "description": "简化战斗自动切人后定期切回主 C（1-4 号位），默认不强制切回。 / Periodically switch back to the main DPS party slot (1-4) after Simplified Mode auto-swaps.",
+      "default_case": "auto",
+      "cases": [
+        {
+          "name": "auto",
+          "label": "不强制切回（默认） / Do Not Force (Default)",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "main_dps_slot": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "slot_1",
+          "label": "1 号位 / Slot 1",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "main_dps_slot": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "slot_2",
+          "label": "2 号位 / Slot 2",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "main_dps_slot": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "slot_3",
+          "label": "3 号位 / Slot 3",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "main_dps_slot": 3
+              }
+            }
+          }
+        },
+        {
+          "name": "slot_4",
+          "label": "4 号位 / Slot 4",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "main_dps_slot": 4
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Bounty_Scope": {
+      "type": "select",
+      "label": "悬赏范围 / Bounty Scope",
+      "description": "选择完成整轮悬赏（前置子节点 + 中心大悬赏）或仅完成前置小悬赏。 / Complete full bounty (sub-nodes + Big Bounty) or sub-nodes only.",
+      "default_case": "all",
+      "cases": [
+        {
+          "name": "all",
+          "label": "全部完成（子节点 + 大悬赏） / Full Bounty (Default)",
+          "pipeline_override": {
+            "SP_Bounty_Run": {
+              "attach": {
+                "scope": "all"
+              }
+            }
+          }
+        },
+        {
+          "name": "small_only",
+          "label": "仅前置小悬赏 / Sub-Nodes Only",
+          "pipeline_override": {
+            "SP_Bounty_Run": {
+              "attach": {
+                "scope": "small_only"
               }
             }
           }

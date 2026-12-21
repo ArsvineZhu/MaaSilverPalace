@@ -13,7 +13,7 @@ MaaSilverPalace 面向《白银之城》（Silver Palace）交付基于 **Python
 - **L0 (`src/maasp/platform/`)**：Win32/`UnrealWindow` 控制器、配置加载与 `config/registry.toml`、结构化 JSONL 诊断流、`InputBus` / `ForegroundLease`、`lifecycle`（UIPI 提权检查、安装路径发现、脱离启动、安全关游）。
 - **L1 (`src/maasp/vision/`, `src/maasp/c3/`)**：两个并列原语支柱——`vision`（`VisionEngine`、`FrameContext`、开放 `N` 语系 `LocaleChain`）与 `c3`（`Actuators3C`、`WorldHudSensor`、`MinimapCompassSensor`、`MarkerSensor`、`CameraServo`、`ApproachSkill`、`UnstuckSkill`、`CombatMotorSkill`）。
 - **L2 (`src/maasp/ariadne/`)**：`AriadneRouter` 与 `StateURI`（`sp://...`）路由、2D 优先 Dijkstra 导航与 `@spot` 空间租约；跨场景调度归 `Ariadne`，领域内状态机归 MAA 管线。
-- **L3 (`src/maasp/domains/`)**：4 个彼此零交叉导入的隔离 `DomainPlugin`：`maasp.domains.dailies`（`DAILIES_PLUGIN`）、`maasp.domains.combat`（`COMBAT_PLUGIN`）、`maasp.domains.minigames.coffeehouse`（`COFFEEHOUSE_PLUGIN`）、`maasp.domains.minigames.scarlet_gambit`（`SCARLET_GAMBIT_PLUGIN`）。
+- **L3 (`src/maasp/domains/`)**：5 个彼此零交叉导入的隔离 `DomainPlugin`：`maasp.domains.dailies`（`DAILIES_PLUGIN`）、`maasp.domains.combat`（`COMBAT_PLUGIN`）、`maasp.domains.bounties`（`BOUNTIES_PLUGIN`）、`maasp.domains.minigames.coffeehouse`（`COFFEEHOUSE_PLUGIN`）、`maasp.domains.minigames.scarlet_gambit`（`SCARLET_GAMBIT_PLUGIN`）。
 - **L4 (`src/maasp/catalog/`, `src/maasp/host/`, `src/maasp/cli/`, `agent/`)**：唯一能力目录与 PI v2 编译器（`catalog`）、唯一组合根与 `AgentServer` / Pretask 宿主（`host`）、薄 `gh` 风格命令行（`cli`）与 IPC 入口（`agent/main.py`、`agent/pretask_launch.py`）。
 
 ### 代码门禁（`AG-01`..`AG-05`）
@@ -26,10 +26,10 @@ MaaSilverPalace 面向《白银之城》（Silver Palace）交付基于 **Python
 
 ### 资源与数据门禁（`RG-01`..`RG-04`）
 
-统一由 [scripts/resgate.py](scripts/resgate.py) 执行机检，唯一 MAA 资源根为 `assets/resource/{base,<locale>}/`，唯一分片领域数据集根为 `data/{combat,scarlet_gambit}/`：
+统一由 [scripts/resgate.py](scripts/resgate.py) 执行机检，唯一 MAA 资源根为 `assets/resource/{base,<locale>}/`，唯一分片领域数据集根为 `data/{combat,bounties,scarlet_gambit}/`：
 
 - **`RG-01`（单一根与体积上限）**：禁止顶层遗留 `resource/` 目录；`assets/resource/**/pipeline/**/*.json` 必须 `<= 350` LOC 且 `<= 20` 个节点（非 `$` 顶层键）；`data/**/*.json` 必须 `<= 600` LOC。
-- **`RG-02`（分组子目录与节点前缀归属）**：禁止平铺 `pipeline/*.json`；管线目录仅限 `lifecycle/`、`navigation/`、`domains/dailies/`、`domains/combat/`、`domains/minigames/coffeehouse/`、`domains/minigames/scarlet_gambit/`，并强制校验节点 ID 前缀归属。
+- **`RG-02`（分组子目录与节点前缀归属）**：禁止平铺 `pipeline/*.json`；管线目录仅限 `lifecycle/`、`navigation/`、`domains/dailies/`、`domains/combat/`、`domains/bounties/`、`domains/minigames/coffeehouse/`、`domains/minigames/scarlet_gambit/`，并强制校验节点 ID 前缀归属。
 - **`RG-03`（基拓扑与薄语系覆盖层纯度）**：`<locale>`（非 `base`）覆盖文件与节点必须存在于 `base` 同路径文件中，且仅允许 `recognition`、`focus`、`$comment` 键（严禁 `next` / `on_error` / `action` / `attach`）；若 `base` 节点的 `recognition.param` 含 `roi`，覆盖层替换 `recognition` 时必须显式保留 `roi`。`assets/interface.json` 的每个 `resource[*].path` 必须以 `{PROJECT_DIR}/resource/base` 开头，仅引用 `{PROJECT_DIR}/resource/...`（零 `../resource` 越界），并覆盖全部 `task[*].entry`。
 - **`RG-04`（唯一性、DAG 完整性与模板存在性）**：`base` 与各 `<locale>` 层内禁止重复节点 ID；禁止悬空 `next` / `on_error` / `[Anchor]` 目标；`recognition` 内全部 `template`（含 `all_of` / `any_of` 嵌套）必须存在于 `assets/resource/base/image/<tpl>` 或 `assets/resource/<locale>/image/<tpl>`。
 

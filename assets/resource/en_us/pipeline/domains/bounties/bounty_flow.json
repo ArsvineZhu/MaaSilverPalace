@@ -1,0 +1,17 @@
+{
+  "SP_RunBounties": {
+    "focus": {
+      "Node.Action.Starting": "Starting Bounties routine"
+    }
+  },
+  "SP_Bounty_Run": {
+    "focus": {
+      "Node.Action.Starting": "Delegating Bounties execution to SP_BountyRun"
+    }
+  },
+  "SP_Bounty_ReturnWorld": {
+    "focus": {
+      "Node.Action.Starting": "Bounties finished; returning to /world/idle"
+    }
+  }
+}
