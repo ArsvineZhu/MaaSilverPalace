@@ -2677,8 +2677,8 @@
       "name": "LaunchGamePC",
       "label": "启动客户端预检 / Launch Game PC (Pretask)",
       "description": "Checks UIPI elevation, discovers SilverPalace install path, and optionally launches detached client before pipeline tasks.",
-      "child_exec": "python",
-      "child_args": [
+      "exec": "python",
+      "args": [
         "-m",
         "agent.pretask_launch"
       ],

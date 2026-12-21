@@ -51,8 +51,8 @@ def _ensure_pretasks(doc: dict[str, Any]) -> dict[str, Any]:
                     "name": spec.name,
                     "label": spec.label,
                     "description": spec.description,
-                    "child_exec": "python",
-                    "child_args": ["-m", spec.module, *spec.args],
+                    "exec": "python",
+                    "args": ["-m", spec.module, *spec.args],
                     "default_check": spec.default_enabled,
                 }
             )
@@ -124,8 +124,8 @@ def render_interface_json(base_doc: dict[str, Any], *, inject_pretask: bool = Fa
                         "name": spec.name,
                         "label": spec.label,
                         "description": spec.description,
-                        "child_exec": "python",
-                        "child_args": ["-m", spec.module, *spec.args],
+                        "exec": "python",
+                        "args": ["-m", spec.module, *spec.args],
                         "default_check": spec.default_enabled,
                     }
                 )

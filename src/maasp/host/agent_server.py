@@ -44,8 +44,8 @@ def run_agent_server(
     resolved_dir.mkdir(parents=True, exist_ok=True)
     Toolkit.init_option(resolved_dir)
 
-    cfg = config or RuntimeConfig(user_dir=resolved_dir)
-    _ = resolve_agent_locale(locale)
+    resolved_locale = resolve_agent_locale(locale) or "zh_cn"
+    cfg = config or RuntimeConfig(user_dir=resolved_dir, locale=resolved_locale)
     register_components(AgentServer, cfg)
 
     if not AgentServer.start_up(socket_id):
