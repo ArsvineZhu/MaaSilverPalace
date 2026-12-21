@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -142,22 +142,23 @@ def _write_runtime_interface(
     return out_path
 
 
+def _resolve_git_commit() -> str:
+    env_sha = os.environ.get("GITHUB_SHA", "").strip()
+    if env_sha:
+        return env_sha
+    proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False)
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
 def _copy_embedded_python(bundle_dir: Path) -> Path:
     base = Path(sys.base_prefix)
     py_dir = bundle_dir / "python"
     py_dir.mkdir(parents=True, exist_ok=True)
-    for fname in (
-        "python.exe",
-        "pythonw.exe",
-        "python3.dll",
-        "python314.dll",
-        "vcruntime140.dll",
-        "vcruntime140_1.dll",
-    ):
-        src = base / fname
-        if src.is_file():
-            shutil.copy2(src, py_dir / fname)
-    shutil.copytree(base / "DLLs", py_dir / "DLLs", ignore=_ignore_pycache, dirs_exist_ok=True)
+    for src in sorted(base.iterdir()):
+        if src.is_file() and (src.name in {"python.exe", "pythonw.exe"} or src.suffix.lower() == ".dll"):
+            shutil.copy2(src, py_dir / src.name)
+    if (base / "DLLs").is_dir():
+        shutil.copytree(base / "DLLs", py_dir / "DLLs", ignore=_ignore_pycache, dirs_exist_ok=True)
 
     def _ignore_lib(directory: str, names: list[str]) -> set[str]:
         skip = {n for n in names if n == "__pycache__" or n.endswith(".pyc")}
@@ -187,7 +188,9 @@ def _copy_embedded_python(bundle_dir: Path) -> Path:
     return py_dir
 
 
-def _build_release_bundle(release_dir: Path, version: str, *, force_download: bool) -> tuple[Path, Path]:
+def _build_release_bundle(
+    release_dir: Path, version: str, *, force_download: bool, channel: str = "release"
+) -> tuple[Path, Path]:
     stem = f"MaaSilverPalace-win-x86_64-{version}"
     bundle_dir = release_dir / stem
     if bundle_dir.exists():
@@ -212,6 +215,17 @@ def _build_release_bundle(release_dir: Path, version: str, *, force_download: bo
         if src_doc.is_file():
             shutil.copy2(src_doc, bundle_dir / doc_name)
     (bundle_dir / "README.txt").write_text(_README_TXT, encoding="utf-8", newline="\n")
+    commit = _resolve_git_commit()
+    build_info = {
+        "version": version,
+        "commit": commit,
+        "short_sha": commit[:7],
+        "built_at": datetime.now(UTC).isoformat(),
+        "channel": channel,
+    }
+    (bundle_dir / "BUILD_INFO.json").write_text(
+        json.dumps(build_info, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )
     _write_runtime_interface(
         bundle_dir,
         python_exec="python/python.exe",
@@ -256,6 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release-dir", type=Path, default=DEFAULT_RELEASE_DIR)
     parser.add_argument("--release", action="store_true")
     parser.add_argument("--version", default=datetime.now().strftime("%Y%m%d"))
+    parser.add_argument("--channel", default="release")
     parser.add_argument("--stage-only", action="store_true")
     parser.add_argument("--no-launch", action="store_true")
     parser.add_argument("--force-download", action="store_true")
@@ -263,7 +278,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.release:
         zip_path, sums_path = _build_release_bundle(
-            args.release_dir.resolve(), str(args.version), force_download=bool(args.force_download)
+            args.release_dir.resolve(),
+            str(args.version),
+            force_download=bool(args.force_download),
+            channel=str(args.channel),
         )
         size_mb = zip_path.stat().st_size / (1024 * 1024)
         print(f"[release] built {zip_path} ({size_mb:.1f} MB) sums={sums_path}")

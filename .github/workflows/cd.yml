@@ -1,0 +1,155 @@
+name: CD (Rolling Dev Build)
+
+on:
+  push:
+    branches: ["main"]
+    paths-ignore:
+      - "README.md"
+      - "README.en.md"
+      - "CONTRIBUTING.md"
+      - "AGENTS.md"
+      - "INDEX.md"
+      - "GLOSSARY.md"
+      - "ARCHITECTURE_MAP.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/PULL_REQUEST_TEMPLATE.md"
+  workflow_dispatch:
+    inputs:
+      build_label:
+        description: "Optional custom build label (default: dev-YYYYMMDD-<sha>)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cd-rolling-dev
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Build & Publish Rolling Windows Portable GUI
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Sanity-check contracts, schemas, and pipelines
+        run: uv run python scripts/verify_repo.py contracts schemas pipelines
+
+      - name: Compute build metadata
+        id: meta
+        shell: pwsh
+        run: |
+          $shortSha = $env:GITHUB_SHA.Substring(0, 7)
+          $tz = [TimeZoneInfo]::FindSystemTimeZoneById("China Standard Time")
+          $now = [TimeZoneInfo]::ConvertTimeFromUtc([DateTime]::UtcNow, $tz)
+          $buildDate = $now.ToString("yyyyMMdd")
+          $buildTs = $now.ToString("yyyy-MM-ddTHH:mm:ss+08:00")
+          $customLabel = "${{ inputs.build_label }}".Trim()
+
+          if ($customLabel) {
+            $buildVersion = $customLabel
+          } else {
+            $buildVersion = "dev-$buildDate-$shortSha"
+          }
+
+          @(
+            "short_sha=$shortSha"
+            "build_ts=$buildTs"
+            "build_version=$buildVersion"
+            "dated_archive=MaaSilverPalace-win-x86_64-$buildVersion.zip"
+            "rolling_archive=MaaSilverPalace-win-x86_64-dev-latest.zip"
+          ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build portable Windows GUI bundle
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run python scripts/launch_gui.py --release --version "${{ steps.meta.outputs.build_version }}" --channel dev
+
+      - name: Smoke-test extracted portable bundle under clean PATH
+        shell: pwsh
+        run: |
+          $archive = Join-Path "dist/release" "${{ steps.meta.outputs.dated_archive }}"
+          $smokeRoot = Join-Path "${{ runner.temp }}" "maasp-smoke"
+          if (Test-Path $smokeRoot) { Remove-Item -Recurse -Force $smokeRoot }
+          Expand-Archive -Path $archive -DestinationPath $smokeRoot -Force
+          $pkg = Join-Path $smokeRoot "MaaSilverPalace-win-x86_64-${{ steps.meta.outputs.build_version }}"
+
+          foreach ($rel in @("BUILD_INFO.json", "LICENSE", "MaaSilverPalace.exe", "maafw\MaaFramework.dll", "locales\logo.png", "resource")) {
+            $p = Join-Path $pkg $rel
+            if (-not (Test-Path $p)) {
+              throw "Missing required bundle entry: $rel"
+            }
+          }
+
+          $oldPath = $env:PATH
+          $oldMaafw = $env:MAAFW_BINARY_PATH
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+          $env:MAAFW_BINARY_PATH = Join-Path $pkg "maafw"
+          try {
+            $py = Join-Path $pkg "python\python.exe"
+            $pretask = Join-Path $pkg "agent\pretask_launch.py"
+            & $py $pretask
+            if ($LASTEXITCODE -ne 0) {
+              throw "pretask_launch.py exited with $LASTEXITCODE"
+            }
+            & $py -c "import sys; sys.path.insert(0, r'$pkg\src'); import maasp.platform.config, maa, cv2, numpy, PIL; print('smoke imports ok')"
+            if ($LASTEXITCODE -ne 0) {
+              throw "smoke imports failed with $LASTEXITCODE"
+            }
+          } finally {
+            $env:PATH = $oldPath
+            $env:MAAFW_BINARY_PATH = $oldMaafw
+            Remove-Item -Recurse -Force $smokeRoot -ErrorAction SilentlyContinue
+          }
+
+      - name: Prepare rolling dev-latest archive and SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $rollingDir = "dist/rolling"
+          New-Item -ItemType Directory -Force -Path $rollingDir | Out-Null
+          $src = Join-Path "dist/release" "${{ steps.meta.outputs.dated_archive }}"
+          $dst = Join-Path $rollingDir "${{ steps.meta.outputs.rolling_archive }}"
+          Copy-Item -Path $src -Destination $dst -Force
+          $hash = (Get-FileHash -Path $dst -Algorithm SHA256).Hash.ToLowerInvariant()
+          $line = "$hash  ${{ steps.meta.outputs.rolling_archive }}`n"
+          [System.IO.File]::WriteAllText((Join-Path $rollingDir "SHA256SUMS.txt"), $line, [System.Text.UTF8Encoding]::new($false))
+
+      - name: Upload dated workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.build_version }}
+          path: |
+            dist/release/${{ steps.meta.outputs.dated_archive }}
+            dist/release/SHA256SUMS.txt
+          retention-days: 14
+
+      - name: Update rolling dev-latest pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: dev-latest
+          target_commitish: ${{ github.sha }}
+          name: "Dev Build (${{ steps.meta.outputs.build_version }})"
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          body: |
+            高速开发期 Windows x64 便携 GUI 滚动预发布构建（每次合入 `main` 自动刷新，不占用正式构建戳）。
+
+            - **构建标识**：`${{ steps.meta.outputs.build_version }}`
+            - **对应提交**：`${{ steps.meta.outputs.short_sha }}`
+            - **构建时间**：`${{ steps.meta.outputs.build_ts }}`
+          files: |
+            dist/rolling/${{ steps.meta.outputs.rolling_archive }}
+            dist/rolling/SHA256SUMS.txt

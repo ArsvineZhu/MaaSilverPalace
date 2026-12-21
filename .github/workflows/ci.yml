@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: Static & Resource Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run core static, schema, and pipeline checks
+        run: uv run python scripts/verify_repo.py contracts schemas pipelines lint typecheck
+
+  tests:
+    name: Regression Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run pytest suite
+        run: uv run python scripts/verify_repo.py tests
+
+  governance-advisory:
+    name: Guardrails Advisory (LOC & Arch)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Check architecture, resource, and LOC guardrails (advisory)
+        id: guardrails
+        run: |
+          set +e
+          uv run python scripts/verify_repo.py archgate resgate loc
+          status=$?
+          {
+            echo "### Guardrails Advisory (Non-blocking)"
+            echo ""
+            if [ "$status" -eq 0 ]; then
+              echo "All architecture, resource, and LOC guardrails passed."
+            else
+              echo "One or more internal guardrails (\`archgate\` / \`resgate\` / \`loc\`) reported a warning."
+              echo ""
+              echo "These checks exist as anti-AI-slop guardrails and do **not** block external PRs. If new features genuinely need more LOC headroom, feel free to bump \`tools/loc-budget.toml\` and mention it in the PR."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
