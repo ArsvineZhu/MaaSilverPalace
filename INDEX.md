@@ -7,7 +7,7 @@ MaaSilverPalace 采用 **5 层严格单向 DAG（`L0 platform <- L1 vision/c3 <-
 - [pyproject.toml](pyproject.toml) & [uv.lock](uv.lock) — Python 3.14+ 依赖与 `ruff` / `basedpyright` / `pytest` 配置。
 - `config/registry.toml` — 所有可调阈值、超时、容量与路径的单一真相源。
 - [tools/loc-budget.toml](tools/loc-budget.toml) — 生产代码总预算（`prod_max = 24000`）与各层上限。
-- [.config/skills/length.toml](.config/skills/length.toml) — 单文件长度策略（`.py <= 700` LOC，零豁免）。
+- [tools/length.toml](tools/length.toml) — 单文件长度策略（`.py <= 700` LOC，零豁免）。
 - [AGENTS.md](AGENTS.md)、[GLOSSARY.md](GLOSSARY.md)、[docs/architecture-principles.md](docs/architecture-principles.md)、[docs/agent-workflow.md](docs/agent-workflow.md) — 治理规范与开发者工作流。
 
 ## L0–L3 核心分层（`src/maasp/`）
