@@ -295,6 +295,29 @@
       ]
     },
     {
+      "name": "RunHilbert",
+      "label": "希尔伯特旅馆（零体力） / Run Hilbert Hotel",
+      "description": "零精力消耗自动执行有界肉鸽「希尔伯特旅馆」：经待办事项传送并登记入住，使用高速简化战斗内核清理房间、选择催化剂与礼宾卡并推进门扉，结束后复位至大世界。 / Zero-stamina enclosed roguelike Hilbert Hotel (returns to /world/idle).",
+      "group": [
+        "daily"
+      ],
+      "entry": "SP_RunHilbert",
+      "default_check": false,
+      "resource": [
+        "CN",
+        "Global-EN"
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "option": [
+        "Hilbert_Tier",
+        "Hilbert_Difficulty",
+        "Hilbert_MaxRooms"
+      ]
+    },
+    {
       "name": "ClaimTodo",
       "label": "城中漫游与待办 / Claim Todo",
       "description": "排在红藤秘弈与体力任务之后，按 F2 打开待办事项「城中漫游」，按选项独立控制领取已完成活跃任务与 20/40/60/80/100 档位奖励（绝不点击「前往」）。零体力消耗。 / Run after activity tasks with separate toggles for completed Roam tasks and 20-100 milestones (0 stamina).",
@@ -2206,6 +2229,151 @@
             "SP_Bounty_Run": {
               "attach": {
                 "scope": "small_only"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Hilbert_Tier": {
+      "type": "select",
+      "label": "旅馆层级 / Hilbert Tier",
+      "description": "选择要登记入住的希尔伯特旅馆层级。 / Select the Hilbert Hotel floor tier.",
+      "default_case": "1",
+      "cases": [
+        {
+          "name": "1",
+          "label": "1 · 辉煌岁月层级 / Tier 1",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "tier": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "2",
+          "label": "2 · 窃语与秘辛层级 / Tier 2",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "tier": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "3",
+          "label": "3 · 摩登时代层级 / Tier 3",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "tier": 3
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Hilbert_Difficulty": {
+      "type": "select",
+      "label": "旅馆难度 / Hilbert Difficulty",
+      "description": "选择登记入住的难度档位（I–IV）。 / Select Hilbert Hotel difficulty (I–IV).",
+      "default_case": "1",
+      "cases": [
+        {
+          "name": "1",
+          "label": "难度 I / Difficulty I",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "difficulty": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "2",
+          "label": "难度 II / Difficulty II",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "difficulty": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "3",
+          "label": "难度 III / Difficulty III",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "difficulty": 3
+              }
+            }
+          }
+        },
+        {
+          "name": "4",
+          "label": "难度 IV / Difficulty IV",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "difficulty": 4
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Hilbert_MaxRooms": {
+      "type": "select",
+      "label": "单次推进房间数 / Max Rooms",
+      "description": "完成指定房间数后自动暂停/退出返回大世界。 / Number of rooms to clear before exiting to /world/idle.",
+      "default_case": "1",
+      "cases": [
+        {
+          "name": "1",
+          "label": "1 间 / 1 Room (Default)",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "max_rooms": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "3",
+          "label": "3 间 / 3 Rooms",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "max_rooms": 3
+              }
+            }
+          }
+        },
+        {
+          "name": "6",
+          "label": "6 间 / 6 Rooms",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "max_rooms": 6
+              }
+            }
+          }
+        },
+        {
+          "name": "12",
+          "label": "12 间（整层） / 12 Rooms (Full Floor)",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "max_rooms": 12
               }
             }
           }

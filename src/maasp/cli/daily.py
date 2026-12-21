@@ -109,8 +109,8 @@ def register_minigame_command(subparsers: argparse._SubParsersAction[Any]) -> No
 def register_combat_command(subparsers: argparse._SubParsersAction[Any]) -> None:
     parser = subparsers.add_parser(
         "combat",
-        help="Run bounded-arena Trials combat or zero-stamina Bounties",
-        usage_line="maasp combat <list|run|bounties> [flags]",
+        help="Run bounded-arena Trials combat, zero-stamina Bounties, or Hilbert Hotel",
+        usage_line="maasp combat <list|run|bounties|hilbert> [flags]",
         command_groups=[
             (
                 "VERBS",
@@ -118,6 +118,7 @@ def register_combat_command(subparsers: argparse._SubParsersAction[Any]) -> None
                     ("list", "List 24 Trials stamina stages"),
                     ("run", "Run Trials combat (dry-run guarded unless --allow-stamina)"),
                     ("bounties", "Run zero-stamina Bounties (sub-nodes -> Big Bounty)"),
+                    ("hilbert", "Run zero-stamina Hilbert Hotel enclosed roguelike"),
                 ],
             )
         ],
@@ -149,6 +150,14 @@ def register_combat_command(subparsers: argparse._SubParsersAction[Any]) -> None
     bnty_p.add_argument("--main-dps-slot", type=int, choices=(0, 1, 2, 3, 4), default=0, dest="main_dps_slot")
     add_exec_args(bnty_p)
     bnty_p.set_defaults(_handler=_handle_combat_bounties)
+
+    hlb_p = verbs.add_parser("hilbert", help="Run zero-stamina Hilbert Hotel enclosed roguelike")
+    hlb_p.add_argument("--tier", type=int, choices=(1, 2, 3), default=1)
+    hlb_p.add_argument("--difficulty", type=int, choices=(1, 2, 3, 4), default=1)
+    hlb_p.add_argument("--max-rooms", type=int, default=1, dest="max_rooms")
+    hlb_p.add_argument("--main-dps-slot", type=int, choices=(0, 1, 2, 3, 4), default=0, dest="main_dps_slot")
+    add_exec_args(hlb_p)
+    hlb_p.set_defaults(_handler=_handle_combat_hilbert)
 
 
 def _show_help(parser: GroupedHelpParser | argparse.ArgumentParser) -> int:
@@ -246,10 +255,10 @@ def _handle_coffeehouse(args: argparse.Namespace) -> int:
             exit_code=EXIT_REDLINE,
         )
     override: dict[str, Any] = {
-        "SP_Coffee_Init": {
+        "SP_Coffee_PlayMatch": {
             "attach": {
-                "stage": args.stage,
-                "runs": args.runs,
+                "stage_index": max(0, int(args.stage) - 1),
+                "runs": max(1, int(args.runs)),
                 "claim_rewards": bool(args.claim_rewards),
             }
         }
@@ -327,3 +336,18 @@ def _handle_combat_bounties(args: argparse.Namespace) -> int:
         }
     }
     return execute_entries("combat bounties", ["SP_RunBounties"], args, pipeline_override=override)
+
+
+def _handle_combat_hilbert(args: argparse.Namespace) -> int:
+    override: dict[str, Any] = {
+        "SP_Hilbert_Run": {
+            "attach": {
+                "tier": int(args.tier),
+                "difficulty": int(args.difficulty),
+                "max_rooms": max(1, min(12, int(args.max_rooms))),
+                "main_dps_slot": int(args.main_dps_slot),
+                "dry_run": bool(args.dry_run),
+            }
+        }
+    }
+    return execute_entries("combat hilbert", ["SP_RunHilbert"], args, pipeline_override=override)

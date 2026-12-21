@@ -30,6 +30,7 @@ ALLOWED_PIPE_PREFIXES: tuple[str, ...] = (
     "domains/dailies/",
     "domains/combat/",
     "domains/bounties/",
+    "domains/hilbert/",
     "domains/minigames/coffeehouse/",
     "domains/minigames/scarlet_gambit/",
 )
@@ -62,6 +63,7 @@ NODE_PREFIX_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("domains/dailies/events", ("SP_ClaimEvents", "SP_Events_")),
     ("domains/combat/", ("SP_ClaimStamina", "SP_Stamina_")),
     ("domains/bounties/", ("SP_RunBounties", "SP_Bounty_")),
+    ("domains/hilbert/", ("SP_RunHilbert", "SP_Hilbert_")),
     ("domains/minigames/coffeehouse/", ("SP_Run_Coffeehouse", "SP_RunCoffee_", "SP_Coffee_")),
     ("domains/minigames/scarlet_gambit/", ("SP_Run_ScarletGambit", "SP_RunSG_", "SG_")),
 )

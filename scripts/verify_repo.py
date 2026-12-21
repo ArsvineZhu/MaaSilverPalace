@@ -167,6 +167,14 @@ def _check_schemas(root: Path) -> CheckResult:
                 checked += 1
             except (OSError, json.JSONDecodeError) as exc:
                 errors.append(f"data/bounties/layout.json: {exc}")
+        hilbert_layout = data_dir / "hilbert" / "layout.json"
+        if hilbert_layout.is_file() and "hilbert.schema.json" in schemas:
+            try:
+                doc = json.loads(hilbert_layout.read_text(encoding="utf-8"))
+                _validate_doc(doc, schemas["hilbert.schema.json"], "data/hilbert/layout.json", errors)
+                checked += 1
+            except (OSError, json.JSONDecodeError) as exc:
+                errors.append(f"data/hilbert/layout.json: {exc}")
         sg_dir = data_dir / "scarlet_gambit"
         if sg_dir.is_dir():
             for jf in sorted(sg_dir.glob("*.json")):

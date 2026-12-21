@@ -120,6 +120,16 @@ BUILTIN_TASKS: tuple[TaskDescriptor, ...] = (
         requires_cn_resource=False,
     ),
     TaskDescriptor(
+        name="RunHilbert",
+        group="daily",
+        entry="SP_RunHilbert",
+        default_check=False,
+        risk="safe_daily",
+        options=("Hilbert_Tier", "Hilbert_Difficulty", "Hilbert_MaxRooms"),
+        spends_stamina=False,
+        requires_cn_resource=False,
+    ),
+    TaskDescriptor(
         name="ClaimTodo",
         group="daily",
         entry="SP_ClaimTodo",
@@ -268,6 +278,16 @@ BUILTIN_CAPABILITIES: tuple[CapabilityDescriptor, ...] = (
         requires_foreground=True,
         state_uri="sp://menu/bounties",
     ),
+    CapabilityDescriptor(
+        id="combat.hilbert",
+        domain="hilbert",
+        entry="SP_RunHilbert",
+        summary="Zero-stamina Hilbert Hotel enclosed roguelike rooms.",
+        risk="safe_daily",
+        spends_stamina=False,
+        requires_foreground=True,
+        state_uri="sp://combat/hilbert",
+    ),
 )
 
 BUILTIN_CLI_COMMANDS: tuple[CliCommandDescriptor, ...] = (
@@ -306,6 +326,12 @@ BUILTIN_CLI_COMMANDS: tuple[CliCommandDescriptor, ...] = (
         "bounties",
         "Run zero-stamina daily Bounties (sub-nodes -> Big Bounty)",
         "combat.bounties",
+    ),
+    CliCommandDescriptor(
+        "combat",
+        "hilbert",
+        "Run zero-stamina Hilbert Hotel enclosed roguelike",
+        "combat.hilbert",
     ),
     CliCommandDescriptor("dev", "agent-server", "Start MaaFramework 6.0 AgentServer IPC daemon"),
     CliCommandDescriptor("dev", "compile-interface", "Compile or verify assets/interface.json"),

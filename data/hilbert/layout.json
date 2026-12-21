@@ -1,0 +1,77 @@
+{
+  "$schema": "../schemas/hilbert.schema.json",
+  "schema_version": 1,
+  "coordinate_space": {
+    "width": 1280,
+    "height": 720
+  },
+  "rois": {
+    "modal_title": [40, 15, 260, 60],
+    "weekly_title": [380, 210, 260, 70],
+    "zone_left_rail": [20, 120, 180, 180],
+    "todo_tab_bar": [140, 130, 1000, 55],
+    "checkin_action": [980, 620, 240, 80],
+    "room_progress": [20, 85, 160, 100],
+    "room_objective": [20, 180, 280, 75],
+    "combat_objective": [20, 150, 260, 60],
+    "combat_hud": [1120, 310, 155, 145],
+    "interact_prompt": [520, 190, 440, 220],
+    "pause_actions": [40, 510, 200, 180],
+    "exit_confirm_title": [280, 175, 220, 60],
+    "banner": [420, 20, 440, 220],
+    "settlement_actions": [320, 610, 640, 90],
+    "world_hud": [1100, 650, 180, 70],
+    "loading": [0, 520, 1280, 200]
+  },
+  "click_points": {
+    "hilbert_tab": [640, 156],
+    "hilbert_card": [372, 380],
+    "close_x": [1230, 42],
+    "checkin_btn": [1092, 662],
+    "card_confirm": [1140, 662],
+    "pause_continue": [128, 540],
+    "pause_save": [128, 598],
+    "pause_exit": [128, 656],
+    "exit_confirm_ok": [753, 511],
+    "defeat_settle": [470, 658],
+    "defeat_retry": [808, 658],
+    "settlement_close": [527, 657],
+    "home_exit": [1179, 42],
+    "neutral_dismiss": [640, 640]
+  },
+  "tier_positions": [
+    [775, 622],
+    [978, 540],
+    [1130, 462]
+  ],
+  "difficulty_positions": [
+    [115, 662],
+    [280, 662],
+    [445, 662],
+    [610, 662]
+  ],
+  "card_positions": [
+    [316, 400],
+    [640, 400],
+    [964, 400]
+  ],
+  "ocr_keywords": {
+    "todo_panel": ["待办事项", "城中漫游", "todolist"],
+    "weekly_modal": ["每周报酬", "功绩进度", "weeklyrewards"],
+    "zone_lobby": ["会员特权", "每周报酬", "memberprivileges", "weeklyrewards"],
+    "tier_select": ["登记入住", "续订客房", "推荐队伍等级", "checkin"],
+    "catalyst_pick": ["催化剂选择", "选择催化剂", "catalyst"],
+    "courtesy_pick": ["礼宾卡选择", "选择礼宾卡", "courtesycard"],
+    "room_idle": ["开启战斗", "与目标交互后开启战斗", "startcombat"],
+    "room_transition": ["选择一扇门", "进入下一房间", "钩索", "grapple", "nextroom"],
+    "combat_active": ["击败所有敌人", "击败", "简化模式", "defeatall"],
+    "pause_menu": ["暂停中", "保留进度", "退出战斗", "paused"],
+    "exit_confirm": ["确认退出", "结束探索", "是否退出", "是否结算", "客房寻珍", "confirmexit"],
+    "defeat_settle": ["终止并结算", "战斗失败", "endandsettle"],
+    "settlement": ["战斗失败", "终止并结算", "住宿中止", "住宿完成", "探索结算", "挑战完成", "探索完成", "返回大世界", "settle"],
+    "shop_or_event": ["商店", "购入", "招待券", "离开商店", "事件", "shop"],
+    "interact_any": ["开启战斗", "希尔伯特旅馆", "钩索", "交互", "对话", "interact", "grapple"],
+    "world_idle": ["功能轮盘", "functionwheel"],
+    "loading": ["重归白银城", "加载中", "连接中", "loading"]
+  }
+}

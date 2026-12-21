@@ -1,4 +1,4 @@
-"""L4 sole composition root wiring L0 platform, L2 ariadne, and 4 isolated L3 DomainPlugins."""
+"""L4 sole composition root wiring L0 platform, L2 ariadne, and 6 isolated L3 DomainPlugins."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from maasp.domains import DomainPlugin
 from maasp.domains.bounties import BOUNTIES_PLUGIN
 from maasp.domains.combat import COMBAT_PLUGIN
 from maasp.domains.dailies import DAILIES_PLUGIN
+from maasp.domains.hilbert import HILBERT_PLUGIN
 from maasp.domains.minigames.coffeehouse import COFFEEHOUSE_PLUGIN
 from maasp.domains.minigames.scarlet_gambit import (
     SCARLET_GAMBIT_PLUGIN,
@@ -34,6 +35,7 @@ DOMAIN_PLUGINS: tuple[DomainPlugin, ...] = (
     DAILIES_PLUGIN,
     COMBAT_PLUGIN,
     BOUNTIES_PLUGIN,
+    HILBERT_PLUGIN,
     COFFEEHOUSE_PLUGIN,
     SCARLET_GAMBIT_PLUGIN,
 )

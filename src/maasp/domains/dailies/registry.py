@@ -87,6 +87,16 @@ DAILY_TASKS: tuple[DailyTaskSpec, ...] = (
         description="Opt-in zero-stamina Bounties (sub-nodes -> Big Bounty -> automatic rewards).",
     ),
     DailyTaskSpec(
+        key="hilbert",
+        entry="SP_RunHilbert",
+        label="Run Hilbert / 希尔伯特旅馆",
+        hsm_path="/combat/hilbert",
+        zero_stamina=True,
+        paid_currency_safe=True,
+        default_enabled=False,
+        description="Opt-in zero-stamina Hilbert Hotel enclosed roguelike rooms.",
+    ),
+    DailyTaskSpec(
         key="stamina",
         entry="SP_ClaimStamina",
         label="Combat Stamina / 历练清体力",

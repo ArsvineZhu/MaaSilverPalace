@@ -13,7 +13,7 @@ MaaSilverPalace 面向《白银之城》（Silver Palace）交付基于 **Python
 - **L0 (`src/maasp/platform/`)**：Win32/`UnrealWindow` 控制器、配置加载与 `config/registry.toml`、结构化 JSONL 诊断流、`InputBus` / `ForegroundLease`、`lifecycle`（UIPI 提权检查、安装路径发现、脱离启动、安全关游）。
 - **L1 (`src/maasp/vision/`, `src/maasp/c3/`)**：两个并列原语支柱——`vision`（`VisionEngine`、`FrameContext`、开放 `N` 语系 `LocaleChain`）与 `c3`（`Actuators3C`、`WorldHudSensor`、`MinimapCompassSensor`、`MarkerSensor`、`CameraServo`、`ApproachSkill`、`UnstuckSkill`、`CombatMotorSkill`）。
 - **L2 (`src/maasp/ariadne/`)**：`AriadneRouter` 与 `StateURI`（`sp://...`）路由、2D 优先 Dijkstra 导航与 `@spot` 空间租约；跨场景调度归 `Ariadne`，领域内状态机归 MAA 管线。
-- **L3 (`src/maasp/domains/`)**：5 个彼此零交叉导入的隔离 `DomainPlugin`：`maasp.domains.dailies`（`DAILIES_PLUGIN`）、`maasp.domains.combat`（`COMBAT_PLUGIN`）、`maasp.domains.bounties`（`BOUNTIES_PLUGIN`）、`maasp.domains.minigames.coffeehouse`（`COFFEEHOUSE_PLUGIN`）、`maasp.domains.minigames.scarlet_gambit`（`SCARLET_GAMBIT_PLUGIN`）。
+- **L3 (`src/maasp/domains/`)**：6 个彼此零交叉导入的隔离 `DomainPlugin`：`maasp.domains.dailies`（`DAILIES_PLUGIN`）、`maasp.domains.combat`（`COMBAT_PLUGIN`）、`maasp.domains.bounties`（`BOUNTIES_PLUGIN`）、`maasp.domains.hilbert`（`HILBERT_PLUGIN`）、`maasp.domains.minigames.coffeehouse`（`COFFEEHOUSE_PLUGIN`）、`maasp.domains.minigames.scarlet_gambit`（`SCARLET_GAMBIT_PLUGIN`）。
 - **L4 (`src/maasp/catalog/`, `src/maasp/host/`, `src/maasp/cli/`, `agent/`)**：唯一能力目录与 PI v2 编译器（`catalog`）、唯一组合根与 `AgentServer` / Pretask 宿主（`host`）、薄 `gh` 风格命令行（`cli`）与 IPC 入口（`agent/main.py`、`agent/pretask_launch.py`）。
 
 ### 代码门禁（`AG-01`..`AG-05`）
@@ -26,10 +26,10 @@ MaaSilverPalace 面向《白银之城》（Silver Palace）交付基于 **Python
 
 ### 资源与数据门禁（`RG-01`..`RG-04`）
 
-统一由 [scripts/resgate.py](scripts/resgate.py) 执行机检，唯一 MAA 资源根为 `assets/resource/{base,<locale>}/`，唯一分片领域数据集根为 `data/{combat,bounties,scarlet_gambit}/`：
+统一由 [scripts/resgate.py](scripts/resgate.py) 执行机检，唯一 MAA 资源根为 `assets/resource/{base,<locale>}/`，唯一分片领域数据集根为 `data/{combat,bounties,hilbert,scarlet_gambit}/`：
 
 - **`RG-01`（单一根与体积上限）**：禁止顶层遗留 `resource/` 目录；`assets/resource/**/pipeline/**/*.json` 必须 `<= 350` LOC 且 `<= 20` 个节点（非 `$` 顶层键）；`data/**/*.json` 必须 `<= 600` LOC。
-- **`RG-02`（分组子目录与节点前缀归属）**：禁止平铺 `pipeline/*.json`；管线目录仅限 `lifecycle/`、`navigation/`、`domains/dailies/`、`domains/combat/`、`domains/bounties/`、`domains/minigames/coffeehouse/`、`domains/minigames/scarlet_gambit/`，并强制校验节点 ID 前缀归属。
+- **`RG-02`（分组子目录与节点前缀归属）**：禁止平铺 `pipeline/*.json`；管线目录仅限 `lifecycle/`、`navigation/`、`domains/dailies/`、`domains/combat/`、`domains/bounties/`、`domains/hilbert/`、`domains/minigames/coffeehouse/`、`domains/minigames/scarlet_gambit/`，并强制校验节点 ID 前缀归属。
 - **`RG-03`（基拓扑与薄语系覆盖层纯度）**：`<locale>`（非 `base`）覆盖文件与节点必须存在于 `base` 同路径文件中，且仅允许 `recognition`、`focus`、`$comment` 键（严禁 `next` / `on_error` / `action` / `attach`）；若 `base` 节点的 `recognition.param` 含 `roi`，覆盖层替换 `recognition` 时必须显式保留 `roi`。`assets/interface.json` 的每个 `resource[*].path` 必须以 `{PROJECT_DIR}/resource/base` 开头，仅引用 `{PROJECT_DIR}/resource/...`（零 `../resource` 越界），并覆盖全部 `task[*].entry`。
 - **`RG-04`（唯一性、DAG 完整性与模板存在性）**：`base` 与各 `<locale>` 层内禁止重复节点 ID；禁止悬空 `next` / `on_error` / `[Anchor]` 目标；`recognition` 内全部 `template`（含 `all_of` / `any_of` 嵌套）必须存在于 `assets/resource/base/image/<tpl>` 或 `assets/resource/<locale>/image/<tpl>`。
 
@@ -40,7 +40,7 @@ MaaSilverPalace 面向《白银之城》（Silver Palace）交付基于 **Python
 - **零精力（Stamina）与零空闲行程（Free Time）默认保护**：默认任务与选项不得消耗精力或空闲行程；`SG_ClaimRewards`、`Coffee_ClaimRewards` 默认必须为 `skip`，`Stamina_SpendGuard` 默认必须为 `dry_run_only`。CLI 写保护操作未显式传入 `--allow-free-time` / `--allow-stamina` 时以退出码 `4` 拒绝。
 - **严禁误触付费与右上角 `+` 充值入口**：识别 ROI 必须与付费解锁、购买等级、补体确认弹窗及右上角 `+` 按钮物理隔离。
 - **UIPI 与后台输入规范**：Win32 控制器在 `assets/interface.json` 必须声明 `permission_required: true`；默认截图 `FramePool`，默认输入 `SendMessageWithCursorPos`；仅在拖拽/滚动/3D 视角伺服时经 `ForegroundLease` 临时切换 `Seize` 并立即调用 `post_inactive()`。
-- **资源与数据目录规范**：仅通过原子变更维护 `assets/resource/` 与 `data/`，并受 `RG-01..RG-04` 与 11 份 JSON Schema 约束。
+- **资源与数据目录规范**：仅通过原子变更维护 `assets/resource/` 与 `data/`，并受 `RG-01..RG-04` 与 12 份 JSON Schema 约束。
 - **单一真相源**：所有能力、任务、选项与 CLI 动词统一定义于 `src/maasp/catalog/`；可调阈值与超时统一登记于 `config/registry.toml`。`assets/interface.json` 与 `ARCHITECTURE_MAP.md` 由编译器/生成器校验字节级零漂移。
 
 ## 调试界面与验证命令
@@ -49,8 +49,8 @@ MaaSilverPalace 面向《白银之城》（Silver Palace）交付基于 **Python
 
 ```sh
 uv run python scripts/verify_repo.py contracts archgate resgate  # 契约、AG-01..AG-05 与 RG-01..RG-04
-uv run python scripts/verify_repo.py schemas pipelines            # 11 份 Schema（含 data/ 分片重组）与递归管线 DAG
+uv run python scripts/verify_repo.py schemas pipelines            # 12 份 Schema（含 data/ 分片重组）与递归管线 DAG
 uv run python scripts/verify_repo.py lint typecheck               # ruff check/format 与 basedpyright
-uv run python scripts/loc.py --budget                             # 生产 LOC 预算（<= 24,000）与分层统计
+uv run python scripts/loc.py --budget                             # 生产 LOC 预算（<= 28,500）与分层统计
 uv run python scripts/verify_repo.py --final                      # 全仓终态验收门禁
 ```
