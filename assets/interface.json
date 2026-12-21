@@ -41,7 +41,6 @@
       "name": "CN",
       "label": "CN / 简中",
       "path": [
-        "{PROJECT_DIR}/../resource",
         "{PROJECT_DIR}/resource/base",
         "{PROJECT_DIR}/resource/zh_cn"
       ]
@@ -50,8 +49,8 @@
       "name": "Global-EN",
       "label": "Global / EN",
       "path": [
-        "{PROJECT_DIR}/../resource",
-        "{PROJECT_DIR}/resource/base"
+        "{PROJECT_DIR}/resource/base",
+        "{PROJECT_DIR}/resource/en_us"
       ]
     }
   ],
@@ -92,7 +91,8 @@
       "entry": "SP_StartGame",
       "default_check": true,
       "resource": [
-        "CN"
+        "CN",
+        "Global-EN"
       ],
       "controller": [
         "Win32-Background",
@@ -127,7 +127,8 @@
       "entry": "SP_ClaimMail",
       "default_check": true,
       "resource": [
-        "CN"
+        "CN",
+        "Global-EN"
       ],
       "controller": [
         "Win32-Background",
@@ -152,7 +153,8 @@
       "entry": "SP_ClaimEstate",
       "default_check": true,
       "resource": [
-        "CN"
+        "CN",
+        "Global-EN"
       ],
       "controller": [
         "Win32-Background",
@@ -206,7 +208,8 @@
       "entry": "SP_Run_Coffeehouse",
       "default_check": false,
       "resource": [
-        "CN"
+        "CN",
+        "Global-EN"
       ],
       "controller": [
         "Win32-Background",
@@ -229,7 +232,8 @@
       "entry": "SP_ClaimStamina",
       "default_check": false,
       "resource": [
-        "CN"
+        "CN",
+        "Global-EN"
       ],
       "controller": [
         "Win32-Background",
@@ -277,7 +281,8 @@
       "entry": "SP_ClaimTodo",
       "default_check": true,
       "resource": [
-        "CN"
+        "CN",
+        "Global-EN"
       ],
       "controller": [
         "Win32-Background",
@@ -305,7 +310,8 @@
       "entry": "SP_ClaimPass",
       "default_check": true,
       "resource": [
-        "CN"
+        "CN",
+        "Global-EN"
       ],
       "controller": [
         "Win32-Background",
@@ -342,7 +348,8 @@
       "entry": "SP_CloseGame",
       "default_check": false,
       "resource": [
-        "CN"
+        "CN",
+        "Global-EN"
       ],
       "controller": [
         "Win32-Background",
@@ -362,7 +369,8 @@
       "entry": "SP_ClaimEvents",
       "default_check": false,
       "resource": [
-        "CN"
+        "CN",
+        "Global-EN"
       ],
       "controller": [
         "Win32-Background",
@@ -390,7 +398,8 @@
       "entry": "SP_EnsureMainWorld",
       "default_check": false,
       "resource": [
-        "CN"
+        "CN",
+        "Global-EN"
       ],
       "controller": [
         "Win32-Background",
@@ -2347,6 +2356,19 @@
           "enabled": false
         }
       ]
+    }
+  ],
+  "pretask": [
+    {
+      "name": "LaunchGamePC",
+      "label": "启动客户端预检 / Launch Game PC (Pretask)",
+      "description": "Checks UIPI elevation, discovers SilverPalace install path, and optionally launches detached client before pipeline tasks.",
+      "child_exec": "python",
+      "child_args": [
+        "-m",
+        "agent.pretask_launch"
+      ],
+      "default_check": false
     }
   ]
 }

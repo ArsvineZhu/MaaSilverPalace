@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Thin gh-style MaaSilverPalace CLI surface projected from maasp.catalog."""
 
 from .main import build_parser, main
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# Ensure repository src/ is importable when launched directly via `python agent/main.py <socket_id>`
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _SRC_DIR = _REPO_ROOT / "src"
 if str(_SRC_DIR) not in sys.path:
@@ -13,7 +12,7 @@ if str(_SRC_DIR) not in sys.path:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from maasp.composition import run_agent_server
+    from maasp.host import run_agent_server
 
     args = sys.argv[1:] if argv is None else list(argv)
     if not args:
