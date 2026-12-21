@@ -1,0 +1,35 @@
+name: 问题反馈 / Bug Report
+description: 运行卡住、识别错了、或者遇到了奇怪的报错（普通玩家直接用大白话写就行）
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        不用懂代码，也不用填满所有格子，把你遇到的情况说清楚就行。
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么？
+      description: 你想跑哪个功能，实际卡在了哪一步，或者点错了哪里？
+      placeholder: 例如：跑日常收邮件的时候，停在主界面没点进去……
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: 游戏语言和分辨率（选填）
+      description: 方便这边复现，不知道可以空着。
+      placeholder: 例如：简中 / 1920x1080（窗口化） / 官方便携 GUI（MXU）
+    validations:
+      required: false
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 截图或日志（选填）
+      description: 方便的话把卡住时的游戏截图，或者 `debug/maafw.log`、`debug/mxu-tauri.log` 拖进来，没有也没关系。
+      placeholder: 直接粘贴截图或拖入日志文件即可
+    validations:
+      required: false

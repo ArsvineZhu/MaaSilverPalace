@@ -1,11 +1,15 @@
-## 变更摘要
+## 改了什么
 
-- **关联层级**：`L0 platform` / `L1 vision|c3` / `L2 ariadne` / `L3 domains` / `L4 catalog|host|cli`
-- **核心改动**：
+<!-- 简述这次改动的内容、动机或修复的问题 -->
 
-## 门禁自检清单
+## 怎么验证的
 
-- [ ] `uv run python scripts/verify_repo.py --final` 全绿通过（含 `archgate` `AG-01..AG-05`、`basedpyright` 0 error、`ruff`、单文件 `<= 700` LOC 与总生产代码预算）
-- [ ] 未修改既有游戏资源目录（`resource/` 与 `assets/resource/`）或已通过 Pipeline/Schema 双向校验
-- [ ] 新增可调阈值统一声明于 `config/registry.toml`，业务层无魔法数字影子默认值与 `# type: ignore`
-- [ ] 保持默认 `0` 精力消耗、`0` 空闲行程消耗与右上角体力 `+` 禁点安全红线
+<!-- 例如：实机跑过日常/红藤秘弈，或本地跑过 pytest / verify_repo -->
+- [ ] 已确认未破坏默认 `0` 精力、`0` 空闲行程消耗与右上角体力 `+` 禁点安全红线
+- [ ] 已确认符合 [LICENSE](LICENSE)（`MITNC-1.0`）协议，未使用 Anthropic / Claude 参与生成或提交
+
+## AI 协作说明（选填）
+
+<!-- 欢迎 Vibe Coding！如果使用了 AI 辅助，请在下方注明模型与强度，方便 Review 更透明（无任何偏见）。例如：
+Assisted by: Gemini 2.5 Pro (high)
+-->

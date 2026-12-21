@@ -57,9 +57,16 @@ No Python installation or developer tooling required:
 - **Opt-in Resource Spending**: Trials Combat, Bounties, Hilbert Hotel, Close Game, and Event Check-ins default to unchecked. Scarlet Gambit and Coffeehouse default to Skip & Exit until you explicitly opt into claiming rewards.
 - **Antivirus False Positives**: The archive bundles an embedded Python runtime, MaaFramework binaries, and MXU. Add the extracted directory to your antivirus exclusion list if flagged.
 
+## Contributing & Feedback
+
+- **Player Feedback**: Report issues, recognition mismatches, or new event requests on [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues/new/choose) with screenshots or `debug/maafw.log` if available.
+- **Contributions**: PRs for coordinate fixes, localization, and new modules are welcome. Vibe Coding is welcome with model/effort disclosure in the PR description; see [CONTRIBUTING.md](./CONTRIBUTING.md). Per `MITNC-1.0`, submissions involving Anthropic or Claude are not accepted.
+
 ## CLI & Developer Documentation
 
 The desktop GUI is the primary entrypoint for players. The `maasp` CLI targets automation agents, offline diagnostics, and contributors:
+
+- **Contributing Guide**: [CONTRIBUTING.md](./CONTRIBUTING.md)
 
 - **CLI & Agent Guide**: [docs/cli-and-agent.md](./docs/cli-and-agent.md)
 - **Documentation Index**: [docs/INDEX.md](./docs/INDEX.md)

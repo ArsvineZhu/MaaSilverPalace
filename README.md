@@ -57,9 +57,16 @@ Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https:
 - **资源安全默认**：`历练清体力`、`悬赏缉录`、`希尔伯特旅馆`、`关闭游戏` 与 `版本活动签到` 默认未勾选；`红藤秘弈` 与 `咖啡工坊` 默认设为「跳过并退出」，需要消耗空闲行程领奖请手动切换选项。
 - **杀毒软件误报**：压缩包内置便携 Python 运行时、MaaFramework 与 MXU 可执行文件，如被拦截请将解压目录加入白名单。
 
+## 参与反馈与贡献
+
+- **玩家反馈**：遇到卡顿、识别失败或想适配新活动，直接提 [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues/new/choose)，随手附上截图或 `debug/maafw.log` 即可。
+- **参与贡献**：欢迎修坐标、补英文适配与开发新模块；欢迎 Vibe Coding（请在 PR 描述注明所用模型与强度），详见 [CONTRIBUTING.md](./CONTRIBUTING.md)。本项目遵循 `MITNC-1.0`，不接受来自 Anthropic 或 Claude 参与生成的提交。
+
 ## 命令行与开发者文档
 
 日常玩家只需使用图形界面；`maasp` 命令行面向 Agent 集成、离线排查与进阶用户：
+
+- **参与贡献指南**：[CONTRIBUTING.md](./CONTRIBUTING.md)
 
 - **CLI 与 Agent 接入指南**：[docs/cli-and-agent.md](./docs/cli-and-agent.md)
 - **文档总索引**：[docs/INDEX.md](./docs/INDEX.md)

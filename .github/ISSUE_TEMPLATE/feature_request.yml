@@ -1,0 +1,21 @@
+name: 新功能 / 活动适配建议
+description: 想要某个新功能、或者游戏出了新活动/新界面希望适配
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 想要什么功能或适配什么内容？
+      description: 用自己的话描述下使用场景就行。
+      placeholder: 例如：新版本加了一个限时签到页签，希望能顺手一起领了……
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: 相关游戏界面截图（选填）
+      description: 如果是新活动或新界面，贴一两张游戏截图会非常有帮助。
+      placeholder: 直接粘贴截图即可
+    validations:
+      required: false
