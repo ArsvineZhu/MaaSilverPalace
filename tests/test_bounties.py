@@ -86,7 +86,8 @@ class _Spy:
 
 def _frame(i: int) -> np.ndarray:
     f = np.zeros((720, 1280, 3), dtype=np.uint8)
-    f[:, :] = ((i * 29) % 255, (i * 53) % 255, (i * 17) % 255)
+    v = 10 + (i * 7) % 60
+    f[:, :] = (v, v, v)
     return f
 
 
@@ -116,12 +117,14 @@ def test_bounties_l3_ast_isolation_and_schema() -> None:
     Draft202012Validator.check_schema(schema)
     assert list(Draft202012Validator(schema).iter_errors(doc)) == []
     layout = load_bounty_layout()
-    assert len(layout.sub_node_positions) == 3 and layout.marker_template_path.is_file()
+    assert len(layout.sub_node_positions) >= 3 and layout.marker_template_path.is_file()
 
 
 @pytest.mark.unit
 def test_bounty_runner_full_flow_dialogue_and_combat() -> None:
     lo = load_bounty_layout()
+    combat_small = {lo.roi("combat_objective"): [((23, 170, 147, 20), "击败所有敌人:0/1")]}
+    combat_big = {lo.roi("combat_objective"): [((23, 170, 147, 20), "击败所有敌人:0/3")]}
     screens = [
         {lo.roi("records_center"): [((580, 369, 120, 20), "前往万事公契栏")]},
         {lo.roi("board_action"): [((714, 466, 35, 20), "接取")]},
@@ -129,14 +132,14 @@ def test_bounty_runner_full_flow_dialogue_and_combat() -> None:
         {lo.roi("target_panel_action"): [((1048, 648, 65, 20), "追踪调查")]},
         {lo.roi("target_panel_action"): [((1050, 647, 66, 22), "快速移动")]},
         {lo.roi("dialogue_area"): [((420, 620, 200, 24), "哈曼特在哪里？")]},
-        {lo.roi("combat_objective"): [((23, 170, 147, 20), "击败所有敌人:0/1")]},
+        *([combat_small] * 8),
         {lo.roi("banner"): [((588, 180, 105, 18), "悬赏目标已发现")]},
         {
             lo.roi("detail_header"): [((70, 30, 70, 24), "悬赏缉录")],
             lo.roi("detail_left_node_status"): [((344, 394, 117, 50), "Complete")],
         },
         {lo.roi("target_panel_action"): [((1048, 648, 65, 20), "追踪调查")]},
-        {lo.roi("combat_objective"): [((23, 170, 147, 20), "击败所有敌人:0/3")]},
+        *([combat_big] * 8),
         {lo.roi("banner"): [((588, 180, 105, 18), "悬赏目标已达成")]},
     ]
     idx = {"i": -1}

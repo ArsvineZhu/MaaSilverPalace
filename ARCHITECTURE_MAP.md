@@ -7,14 +7,14 @@
 | --- | --- | ---: | ---: |
 | `L0` | `src/maasp/platform` | 11 | 2,810 |
 | `L1` | `src/maasp/vision` | 3 | 407 |
-| `L1` | `src/maasp/c3` | 6 | 1,621 |
-| `L2` | `src/maasp/ariadne` | 6 | 1,464 |
-| `L3` | `src/maasp/domains` | 51 | 15,174 |
-| `L4` | `src/maasp/catalog` | 4 | 632 |
-| `L4` | `src/maasp/host` | 4 | 293 |
-| `L4` | `src/maasp/cli` | 6 | 902 |
+| `L1` | `src/maasp/c3` | 10 | 2,697 |
+| `L2` | `src/maasp/ariadne` | 6 | 1,480 |
+| `L3` | `src/maasp/domains` | 56 | 15,916 |
+| `L4` | `src/maasp/catalog` | 4 | 658 |
+| `L4` | `src/maasp/host` | 4 | 295 |
+| `L4` | `src/maasp/cli` | 6 | 926 |
 
-## MaaFramework Pipelines (52 files, 422 nodes, 0 dangling)
+## MaaFramework Pipelines (54 files, 429 nodes, 0 dangling)
 | Pipeline | Nodes |
 | --- | ---: |
 | `assets/resource/base/pipeline/domains/bounties/bounty_flow.json` | 4 |
@@ -26,6 +26,7 @@
 | `assets/resource/base/pipeline/domains/dailies/pass_entry.json` | 11 |
 | `assets/resource/base/pipeline/domains/dailies/pass_scopes.json` | 12 |
 | `assets/resource/base/pipeline/domains/dailies/todo.json` | 18 |
+| `assets/resource/base/pipeline/domains/hilbert/hilbert_flow.json` | 4 |
 | `assets/resource/base/pipeline/domains/minigames/coffeehouse/runner.json` | 6 |
 | `assets/resource/base/pipeline/domains/minigames/coffeehouse/stage_select.json` | 13 |
 | `assets/resource/base/pipeline/domains/minigames/scarlet_gambit/runner.json` | 9 |
@@ -47,6 +48,7 @@
 | `assets/resource/en_us/pipeline/domains/dailies/pass_entry.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/dailies/pass_scopes.json` | 7 |
 | `assets/resource/en_us/pipeline/domains/dailies/todo.json` | 4 |
+| `assets/resource/en_us/pipeline/domains/hilbert/hilbert_flow.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/minigames/coffeehouse/stage_select.json` | 12 |
 | `assets/resource/en_us/pipeline/lifecycle/boot.json` | 8 |
 | `assets/resource/en_us/pipeline/lifecycle/launch.json` | 1 |
@@ -70,12 +72,13 @@
 | `assets/resource/zh_cn/pipeline/navigation/venues_sg.json` | 8 |
 | `assets/resource/zh_cn/pipeline/navigation/world.json` | 7 |
 
-## Data Shards (19) & JSON Schemas (12)
+## Data Shards (20) & JSON Schemas (13)
 - Data: `data/bounties/layout.json`
 - Data: `data/combat/meta_and_categories.json`
 - Data: `data/combat/stages/daily_and_weekly.json`
 - Data: `data/combat/stages/equipment_and_skill.json`
 - Data: `data/combat/stages/potential_explore.json`
+- Data: `data/hilbert/layout.json`
 - Data: `data/scarlet_gambit/chamber_effects.json`
 - Data: `data/scarlet_gambit/characters.json`
 - Data: `data/scarlet_gambit/drinks.json`
@@ -96,6 +99,7 @@
 - Schema: `schemas/daily_profile.schema.json`
 - Schema: `schemas/drinks.schema.json`
 - Schema: `schemas/hand_types.schema.json`
+- Schema: `schemas/hilbert.schema.json`
 - Schema: `schemas/informants.schema.json`
 - Schema: `schemas/insignias.schema.json`
 - Schema: `schemas/maa_pipeline_v2.schema.json`

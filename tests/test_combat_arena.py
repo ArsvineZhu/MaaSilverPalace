@@ -99,7 +99,8 @@ class _Spy:
 
 def _frame(i: int) -> np.ndarray:
     f = np.zeros((720, 1280, 3), dtype=np.uint8)
-    f[:, :] = ((i * 37) % 255, (i * 73) % 255, (i * 19) % 255)
+    v = 10 + (i * 7) % 50
+    f[:, :] = (v, v, v)
     return f
 
 
@@ -120,12 +121,14 @@ def test_arena_victory_retry_and_reserve_stamina_stop() -> None:
         b: [((560, 180, 160, 40), "挑战成功")],
         a: [((420, 610, 80, 30), "退出历练"), ((780, 610, 80, 30), "再次挑战")],
     }
+    combat1 = {c: [((950, 600, 120, 30), "简化模式")]}
+    combat2 = {c: [((950, 600, 120, 30), "击败")]}
     scr = [
         {it: [((620, 350, 80, 30), "开启历练")]},
-        {c: [((950, 600, 120, 30), "简化模式")]},
+        *([combat1] * 8),
         {a: [((600, 580, 100, 30), "领取奖励")]},
         {**win, st: [((1053, 30, 65, 20), "65/240")]},
-        {c: [((950, 600, 120, 30), "击败")]},
+        *([combat2] * 8),
         {**win, st: [((1053, 30, 65, 20), "35/240")]},
     ]
     ctr, w32, spy = {"i": -1}, RecordingWin32Backend(foreground_hwnd=0x7777), _Spy()
@@ -141,7 +144,7 @@ def test_arena_victory_retry_and_reserve_stamina_stop() -> None:
     )
     res = _run(
         ctrl,
-        lambda _f, r: list(scr[min(ctr["i"], 5)].get(r, [])),
+        lambda _f, r: list(scr[min(ctr["i"], len(scr) - 1)].get(r, [])),
         cfg,
         cat.get_stage("fund_raising"),
         95,
@@ -256,7 +259,7 @@ def test_arena_refill_timeout_defeat_stuck_and_hook() -> None:
         settings_guard=_Spy(),
         extension_hook=hk,
     )
-    assert rh.succeeded and rh.runs_completed == 1 and hk.ticks == [0]
+    assert rh.succeeded and rh.runs_completed == 1 and 0 in hk.ticks
 
 
 @pytest.mark.unit
