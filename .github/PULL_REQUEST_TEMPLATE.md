@@ -6,7 +6,7 @@
 
 <!-- 例如：实机跑过日常/红藤秘弈，或本地跑过 pytest / verify_repo -->
 - [ ] 已确认未破坏默认 `0` 精力、`0` 空闲行程消耗与右上角体力 `+` 禁点安全红线
-- [ ] 已确认符合 [LICENSE](LICENSE)（`MITNC-1.0`）协议，未使用 Anthropic / Claude 参与生成或提交
+- [ ] 已确认符合 [LICENSE](LICENSE)（`AGPL-3.0`）协议，未使用 Anthropic / Claude 参与生成或提交
 
 ## AI 协作说明（选填）
 

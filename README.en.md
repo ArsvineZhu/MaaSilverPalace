@@ -12,7 +12,7 @@ Open-source automation assistant for Silver Palace, built on image recognition a
 [![Release](https://img.shields.io/github/v/release/ArsvineZhu/MaaSilverPalace?label=release)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ArsvineZhu/MaaSilverPalace/total?label=downloads)](https://github.com/ArsvineZhu/MaaSilverPalace/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-blueviolet)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-blue)](./LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](./LICENSE)
 [![Stars](https://img.shields.io/github/stars/ArsvineZhu/MaaSilverPalace?style=flat)](https://github.com/ArsvineZhu/MaaSilverPalace/stargazers)
 
 Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https://github.com/MaaXYZ/MXU)
@@ -60,7 +60,7 @@ No Python installation or developer tooling required:
 ## Contributing & Feedback
 
 - **Player Feedback**: Report issues, recognition mismatches, or new event requests on [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues/new/choose) with screenshots or `debug/maafw.log` if available.
-- **Contributions**: PRs for coordinate fixes, localization, and new modules are welcome. Vibe Coding is welcome with model/effort disclosure in the PR description; see [CONTRIBUTING.md](./CONTRIBUTING.md). Per `MITNC-1.0`, submissions involving Anthropic or Claude are not accepted.
+- **Contributions**: PRs for coordinate fixes, localization, and new modules are welcome. Vibe Coding is welcome with model/effort disclosure in the PR description; see [CONTRIBUTING.md](./CONTRIBUTING.md). The project is licensed under `AGPL-3.0`; submissions involving Anthropic or Claude are not accepted.
 
 ## CLI & Developer Documentation
 
@@ -76,7 +76,7 @@ The desktop GUI is the primary entrypoint for players. The `maasp` CLI targets a
 
 ## License
 
-This project is licensed under [MITNC-1.0](./LICENSE) (`LicenseRef-MITNC-1.0`), preserving MIT permissions while excluding Anthropic and Claude from participating in or using the Work. Upstream third-party components remain under their respective licenses as listed in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+This project is licensed under [AGPL-3.0](./LICENSE). Contributions involving Anthropic or Claude are not accepted. Upstream third-party components remain under their respective licenses as listed in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
 ## Acknowledgements
 

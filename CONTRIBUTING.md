@@ -29,7 +29,7 @@ Assisted by: GPT-5 (medium)
 
 这能让协作过程更透明，也方便 Review 时把注意力放在 AI 容易疏漏的边界条件与实机行为上。
 
-> **协议说明**：本项目采用 [MITNC-1.0](LICENSE)（`LicenseRef-MITNC-1.0`）协议，不接受来自 Anthropic 或由 Claude 系列模型参与生成的提交。
+> **协议说明**：本项目采用 [AGPL-3.0](LICENSE) 协议，且不接受来自 Anthropic 或由 Claude 系列模型参与生成的提交。
 
 ## 结构与行数门禁说明
 

@@ -11,7 +11,7 @@ MaaSilverPalace (MaaSP) 是面向《白银之城》(`SilverPalace`) 的 MaaFrame
 | [README.md](../README.md) / [README.en.md](../README.en.md) | 玩家与社区 | Windows 便携版图形界面快速上手、功能概览、界面预览与常见问题 |
 | [docs/cli-and-agent.md](cli-and-agent.md) | Agent 与进阶用户 | `maasp` 命令行速查、打包脚本 `scripts/launch_gui.py` 与 `AgentServer` 集成 |
 | [AGENTS.md](../AGENTS.md) | 协作者与 Agents | 五层架构红线、`AG-01..05` / `RG-01..04` 门禁、安全不变量与校验命令 |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) | 社区贡献者 | Issue/PR 提交流程、Vibe Coding 与 `MITNC-1.0` 说明、CI 软硬门禁与本地校验 |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | 社区贡献者 | Issue/PR 提交流程、Vibe Coding 与 `AGPL-3.0` 说明、CI 软硬门禁与本地校验 |
 | [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | 法务与维护者 | 已吸收 MIT 上游项目（`Gloaming02/silverpalace-auto`、`MaaCommonAssets`、`YXHXianYu/MaaSP`）的版权与文件清单 |
 | [docs/architecture/TOPOLOGY.md](architecture/TOPOLOGY.md) | 全员必读 | 分层架构拓扑、目录树式 HSM 建模标准、标准复位锚点与反渗透契约 |
 | [docs/architecture/ecosystem.md](architecture/ecosystem.md) | 架构与规划 | 《白银之城》开源自动化生态调研、MaaFramework 6.x PI v2 最佳实践与演进路线 |

@@ -12,7 +12,7 @@
 [![Release](https://img.shields.io/github/v/release/ArsvineZhu/MaaSilverPalace?label=release)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ArsvineZhu/MaaSilverPalace/total?label=downloads)](https://github.com/ArsvineZhu/MaaSilverPalace/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-blueviolet)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-blue)](./LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](./LICENSE)
 [![Stars](https://img.shields.io/github/stars/ArsvineZhu/MaaSilverPalace?style=flat)](https://github.com/ArsvineZhu/MaaSilverPalace/stargazers)
 
 Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https://github.com/MaaXYZ/MXU)
@@ -60,7 +60,7 @@ Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https:
 ## 参与反馈与贡献
 
 - **玩家反馈**：遇到卡顿、识别失败或想适配新活动，直接提 [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues/new/choose)，随手附上截图或 `debug/maafw.log` 即可。
-- **参与贡献**：欢迎修坐标、补英文适配与开发新模块；欢迎 Vibe Coding（请在 PR 描述注明所用模型与强度），详见 [CONTRIBUTING.md](./CONTRIBUTING.md)。本项目遵循 `MITNC-1.0`，不接受来自 Anthropic 或 Claude 参与生成的提交。
+- **参与贡献**：欢迎修坐标、补英文适配与开发新模块；欢迎 Vibe Coding（请在 PR 描述注明所用模型与强度），详见 [CONTRIBUTING.md](./CONTRIBUTING.md)。本项目遵循 `AGPL-3.0`，且不接受来自 Anthropic 或 Claude 参与生成的提交。
 
 ## 命令行与开发者文档
 
@@ -76,7 +76,7 @@ Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https:
 
 ## 开源协议
 
-本项目基于 [MITNC-1.0](./LICENSE)（`LicenseRef-MITNC-1.0`）开源：保留 MIT 自由使用条款，并排除 Anthropic 与 Claude 相关方的参与、抓取、训练或使用；引入的上游第三方组件仍遵循各自原许可协议，详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+本项目基于 [AGPL-3.0](./LICENSE) 开源；另声明：不接受 Anthropic 与 Claude 相关方的参与贡献；引入的上游第三方组件仍遵循各自原许可协议，详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
 
 ## 致谢
 
