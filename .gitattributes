@@ -1,0 +1,39 @@
+# Enforce LF line endings for all text files across platforms (Windows/macOS/Linux).
+* text=auto eol=lf
+
+# Source, config, and documentation
+*.py text eol=lf diff=python
+*.pyi text eol=lf diff=python
+*.json text eol=lf
+*.toml text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf diff=markdown
+*.txt text eol=lf
+*.svg text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+*.lock text eol=lf
+.editorconfig text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+.python-version text eol=lf
+
+# Windows batch scripts require CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets and ONNX models
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.onnx binary
+*.zip binary
+*.bundle binary
+
+# Generated artifacts (collapsed in GitHub PR diffs)
+uv.lock linguist-generated=true
+assets/interface.json linguist-generated=true
+ARCHITECTURE_MAP.md linguist-generated=true
