@@ -7,16 +7,15 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "jsonschema>=4.26.0",
     "maafw>=6.0.0",
     "numpy>=2.5.5",
     "opencv-python-headless>=5.1.0.95",
-    "pillow>=13.0.0",
 ]
 
 [dependency-groups]
 dev = [
     "basedpyright>=1.40.2",
-    "jsonschema>=4.26.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]

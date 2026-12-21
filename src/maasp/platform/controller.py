@@ -5,10 +5,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import cv2
 import numpy as np
 from maa.controller import Controller, CustomController, Win32Controller
 from maa.toolkit import DesktopWindow, Toolkit
-from PIL import Image
 
 from .config import Win32ControllerConfig
 
@@ -103,8 +103,10 @@ def save_screenshot(image_bgr: np.ndarray, output_path: str | Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     if image_bgr.ndim != 3 or image_bgr.shape[2] < 3:
         raise ValueError(f"Expected HxWx3 BGR image, got shape {image_bgr.shape}.")
-    image_rgb = image_bgr[:, :, :3][:, :, ::-1]
-    Image.fromarray(image_rgb).save(path)
+    ok, encoded = cv2.imencode(".png", image_bgr[:, :, :3])
+    if not ok:
+        raise RuntimeError(f"Failed to encode screenshot PNG for {path}.")
+    path.write_bytes(encoded.tobytes())
     return path
 
 

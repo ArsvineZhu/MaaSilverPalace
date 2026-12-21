@@ -5,7 +5,7 @@
 ## 5-Layer Package Inventory (`L0 <- L1 <- L2 <- L3 <- L4`)
 | Layer | Package | Python Files | LOC |
 | --- | --- | ---: | ---: |
-| `L0` | `src/maasp/platform` | 11 | 2,821 |
+| `L0` | `src/maasp/platform` | 11 | 2,823 |
 | `L1` | `src/maasp/vision` | 3 | 407 |
 | `L1` | `src/maasp/c3` | 10 | 2,697 |
 | `L2` | `src/maasp/ariadne` | 6 | 1,480 |

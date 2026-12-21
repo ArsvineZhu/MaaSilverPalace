@@ -27,11 +27,9 @@ _STDLIB_EXCLUDE = frozenset(
 )
 _SITE_PACKAGES = (
     "maa",
-    "MaaAgentBinary",
     "cv2",
     "numpy",
     "numpy.libs",
-    "PIL",
     "jsonschema",
     "jsonschema_specifications",
     "referencing",
@@ -39,9 +37,25 @@ _SITE_PACKAGES = (
     "attr",
     "attrs",
     "strenum",
-    "colorama",
-    "packaging",
 )
+_DLL_EXCLUDE_PREFIXES = ("tcl", "tk", "_tkinter", "sqlite3", "_sqlite3")
+_LIB_EXCLUDE_SUFFIXES = (".pyi", ".lib", ".h")
+_OCR_ASSETS_COMMIT = "dabcd4681ac990dc4361de26416d986abd80e4aa"
+_OCR_MIRRORS: dict[str, tuple[str, ...]] = {
+    "det.onnx": (
+        f"https://cdn.jsdelivr.net/gh/MaaXYZ/MaaCommonAssets@{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/det.onnx",
+        f"https://fastly.jsdelivr.net/gh/MaaXYZ/MaaCommonAssets@{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/det.onnx",
+        f"https://gh-proxy.org/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/det.onnx",
+        f"https://gh-proxy.com/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/det.onnx",
+        f"https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/det.onnx",
+    ),
+    "rec.onnx": (
+        f"https://gh-proxy.org/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/rec.onnx",
+        f"https://hk.gh-proxy.org/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/rec.onnx",
+        f"https://gh-proxy.com/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/rec.onnx",
+        f"https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/rec.onnx",
+    ),
+}
 _README_TXT = (
     "MaaSilverPalace (Windows Portable GUI)\n"
     "=====================================\n\n"
@@ -49,6 +63,19 @@ _README_TXT = (
     "2. Launch Silver Palace (《白银之城》) in 16:9 windowed mode (1280x720 or 1920x1080).\n"
     "3. Run MaaSilverPalace.exe as Administrator (required for Win32 background input).\n"
     "4. Select Win32 Background, choose the SilverPalace window, select CN or Global-EN, and click Start.\n\n"
+    "Safety Defaults: zero stamina, zero Free Time, and free-only claims.\n"
+    "Docs & Issues: https://github.com/ArsvineZhu/MaaSilverPalace\n"
+)
+_ONLINE_README_TXT = (
+    "MaaSilverPalace (Windows Online Bootstrapper)\n"
+    "=============================================\n\n"
+    "1. Unzip this folder to a short path (for example D:\\MaaSilverPalace).\n"
+    "2. First run: double-click Setup-And-Launch.cmd to install the isolated Python 3.14 runtime,\n"
+    "   locked dependencies, and PaddleOCR models (CN mirrors first, official fallback).\n"
+    "3. Launch Silver Palace (《白银之城》) in 16:9 windowed mode (1280x720 or 1920x1080).\n"
+    "4. Run MaaSilverPalace.exe as Administrator (required for Win32 background input).\n"
+    "   Subsequent launches can open MaaSilverPalace.exe directly.\n\n"
+    "If you need to repair the environment, run: Setup-And-Launch.cmd -Repair\n"
     "Safety Defaults: zero stamina, zero Free Time, and free-only claims.\n"
     "Docs & Issues: https://github.com/ArsvineZhu/MaaSilverPalace\n"
 )
@@ -158,10 +185,24 @@ def _copy_embedded_python(bundle_dir: Path) -> Path:
         if src.is_file() and (src.name in {"python.exe", "pythonw.exe"} or src.suffix.lower() == ".dll"):
             shutil.copy2(src, py_dir / src.name)
     if (base / "DLLs").is_dir():
-        shutil.copytree(base / "DLLs", py_dir / "DLLs", ignore=_ignore_pycache, dirs_exist_ok=True)
+
+        def _ignore_dlls(_dir: str, names: list[str]) -> set[str]:
+            return {
+                n
+                for n in names
+                if n == "__pycache__"
+                or n.endswith(".pyc")
+                or (n.lower().startswith(_DLL_EXCLUDE_PREFIXES) and n.lower().endswith((".dll", ".pyd")))
+            }
+
+        shutil.copytree(base / "DLLs", py_dir / "DLLs", ignore=_ignore_dlls, dirs_exist_ok=True)
 
     def _ignore_lib(directory: str, names: list[str]) -> set[str]:
-        skip = {n for n in names if n == "__pycache__" or n.endswith(".pyc")}
+        skip = {
+            n
+            for n in names
+            if n == "__pycache__" or n.endswith(".pyc") or n.lower().endswith(_LIB_EXCLUDE_SUFFIXES)
+        }
         if Path(directory).resolve() == (base / "Lib").resolve():
             skip.update(_STDLIB_EXCLUDE | {"site-packages"})
         return skip
@@ -177,9 +218,19 @@ def _copy_embedded_python(bundle_dir: Path) -> Path:
         if sp_item.is_dir():
 
             def _ignore_pkg(d: str, names: list[str], target_pkg: str = pkg) -> set[str]:
-                drop = {n for n in names if n == "__pycache__" or n.endswith(".pyc")}
+                drop = {
+                    n
+                    for n in names
+                    if n == "__pycache__" or n.endswith(".pyc") or n.lower().endswith(_LIB_EXCLUDE_SUFFIXES)
+                }
                 if target_pkg == "maa" and Path(d).resolve() == (src_sp / "maa").resolve():
                     drop.add("bin")
+                if target_pkg == "cv2":
+                    drop.update(
+                        n
+                        for n in names
+                        if n.lower().startswith("opencv_videoio_ffmpeg") and n.lower().endswith(".dll")
+                    )
                 return drop
 
             shutil.copytree(sp_item, dst_sp / pkg, ignore=_ignore_pkg, dirs_exist_ok=True)
@@ -188,19 +239,25 @@ def _copy_embedded_python(bundle_dir: Path) -> Path:
     return py_dir
 
 
-def _build_release_bundle(
-    release_dir: Path, version: str, *, force_download: bool, channel: str = "release"
-) -> tuple[Path, Path]:
-    stem = f"MaaSilverPalace-win-x86_64-{version}"
-    bundle_dir = release_dir / stem
-    if bundle_dir.exists():
-        shutil.rmtree(bundle_dir)
-    bundle_dir.mkdir(parents=True, exist_ok=True)
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
-    _download_mxu(DEFAULT_GUI_DIR, bundle_dir / EXE_NAME, force=force_download)
-    _sync_maafw(bundle_dir)
-    _copy_embedded_python(bundle_dir)
-    shutil.copytree(ROOT / "assets" / "resource", bundle_dir / "resource", ignore=_ignore_pycache)
+
+def _copy_common_payload(bundle_dir: Path, *, exclude_ocr_models: bool) -> None:
+    def _ignore_res(d: str, names: list[str]) -> set[str]:
+        skip = _ignore_pycache(d, names)
+        if (
+            exclude_ocr_models
+            and Path(d).resolve() == (ROOT / "assets" / "resource" / "base" / "model" / "ocr").resolve()
+        ):
+            skip.update(_OCR_MIRRORS.keys())
+        return skip
+
+    shutil.copytree(ROOT / "assets" / "resource", bundle_dir / "resource", ignore=_ignore_res)
     shutil.copytree(ROOT / "assets" / "locales", bundle_dir / "locales", ignore=_ignore_pycache)
     (bundle_dir / "agent").mkdir(parents=True, exist_ok=True)
     for fn in ("main.py", "pretask_launch.py"):
@@ -214,7 +271,41 @@ def _build_release_bundle(
         src_doc = ROOT / doc_name
         if src_doc.is_file():
             shutil.copy2(src_doc, bundle_dir / doc_name)
-    (bundle_dir / "README.txt").write_text(_README_TXT, encoding="utf-8", newline="\n")
+
+
+def _write_ocr_manifest(bundle_dir: Path) -> Path:
+    ocr_dir = ROOT / "assets" / "resource" / "base" / "model" / "ocr"
+    files: list[dict[str, Any]] = []
+    for name, urls in _OCR_MIRRORS.items():
+        model_path = ocr_dir / name
+        if not model_path.is_file():
+            raise FileNotFoundError(f"OCR model not found for manifest generation: {model_path}")
+        files.append(
+            {
+                "name": name,
+                "sizeBytes": model_path.stat().st_size,
+                "sha256": _sha256_file(model_path),
+                "urls": list(urls),
+            }
+        )
+    out = bundle_dir / "setup" / "ocr_manifest.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"files": files}, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return out
+
+
+def _archive_bundle(release_dir: Path, bundle_dir: Path, stem: str) -> tuple[Path, str]:
+    zip_path = release_dir / f"{stem}.zip"
+    if zip_path.exists():
+        zip_path.unlink()
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for file_path in sorted(bundle_dir.rglob("*")):
+            if file_path.is_file():
+                zf.write(file_path, arcname=file_path.relative_to(release_dir).as_posix())
+    return zip_path, _sha256_file(zip_path)
+
+
+def _write_build_info(bundle_dir: Path, version: str, channel: str, bundle_kind: str) -> None:
     commit = _resolve_git_commit()
     build_info = {
         "version": version,
@@ -222,29 +313,86 @@ def _build_release_bundle(
         "short_sha": commit[:7],
         "built_at": datetime.now(UTC).isoformat(),
         "channel": channel,
+        "bundle": bundle_kind,
     }
     (bundle_dir / "BUILD_INFO.json").write_text(
         json.dumps(build_info, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
     )
+
+
+def _build_release_bundle(
+    release_dir: Path,
+    version: str,
+    *,
+    force_download: bool,
+    channel: str = "release",
+    bundle_kind: str = "full",
+) -> tuple[Path, str]:
+    if bundle_kind == "online":
+        stem = f"MaaSilverPalace-win-x86_64-{version}-online"
+    else:
+        stem = f"MaaSilverPalace-win-x86_64-{version}"
+    bundle_dir = release_dir / stem
+    if bundle_dir.exists():
+        shutil.rmtree(bundle_dir)
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+
+    _download_mxu(DEFAULT_GUI_DIR, bundle_dir / EXE_NAME, force=force_download)
+    _copy_common_payload(bundle_dir, exclude_ocr_models=(bundle_kind == "online"))
+
+    if bundle_kind == "online":
+        uv_bin = shutil.which("uv")
+        if not uv_bin:
+            raise FileNotFoundError("uv executable not found in PATH; required for online bootstrapper.")
+        (bundle_dir / "bin").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(uv_bin, bundle_dir / "bin" / "uv.exe")
+        shutil.copy2(ROOT / "pyproject.toml", bundle_dir / "pyproject.toml")
+        shutil.copy2(ROOT / "uv.lock", bundle_dir / "uv.lock")
+        setup_dir = bundle_dir / "setup"
+        setup_dir.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            [
+                uv_bin,
+                "export",
+                "--frozen",
+                "--no-dev",
+                "--no-emit-project",
+                "--no-annotate",
+                "--format",
+                "requirements-txt",
+                "-o",
+                str(setup_dir / "requirements.lock.txt"),
+            ],
+            cwd=ROOT,
+            check=True,
+        )
+        shutil.copy2(ROOT / "assets" / "setup" / "Setup-And-Launch.cmd", bundle_dir / "Setup-And-Launch.cmd")
+        shutil.copy2(ROOT / "assets" / "setup" / "install_runtime.ps1", setup_dir / "install_runtime.ps1")
+        _write_ocr_manifest(bundle_dir)
+        (bundle_dir / "README.txt").write_text(_ONLINE_README_TXT, encoding="utf-8", newline="\n")
+        python_exec = ".venv/Scripts/python.exe"
+    else:
+        _sync_maafw(bundle_dir)
+        _copy_embedded_python(bundle_dir)
+        (bundle_dir / "README.txt").write_text(_README_TXT, encoding="utf-8", newline="\n")
+        python_exec = "python/python.exe"
+
+    _write_build_info(bundle_dir, version, channel, bundle_kind)
     _write_runtime_interface(
         bundle_dir,
-        python_exec="python/python.exe",
+        python_exec=python_exec,
         agent_main="agent/main.py",
         pretask_main="agent/pretask_launch.py",
         version=version,
     )
+    return _archive_bundle(release_dir, bundle_dir, stem)
 
-    zip_path = release_dir / f"{stem}.zip"
-    if zip_path.exists():
-        zip_path.unlink()
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        for file_path in sorted(bundle_dir.rglob("*")):
-            if file_path.is_file():
-                zf.write(file_path, arcname=file_path.relative_to(release_dir).as_posix())
-    sha256 = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+
+def _write_sha256_sums(release_dir: Path, entries: list[tuple[Path, str]]) -> Path:
     sums_path = release_dir / "SHA256SUMS.txt"
-    sums_path.write_text(f"{sha256}  {zip_path.name}\n", encoding="utf-8", newline="\n")
-    return zip_path, sums_path
+    lines = [f"{sha}  {zip_path.name}" for zip_path, sha in sorted(entries, key=lambda item: item[0].name)]
+    sums_path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    return sums_path
 
 
 def _launch_exe(exe_path: Path, gui_dir: Path) -> int:
@@ -269,6 +417,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--gui-dir", type=Path, default=DEFAULT_GUI_DIR)
     parser.add_argument("--release-dir", type=Path, default=DEFAULT_RELEASE_DIR)
     parser.add_argument("--release", action="store_true")
+    parser.add_argument("--bundle", choices=("full", "online", "both"), default="full")
     parser.add_argument("--version", default=datetime.now().strftime("%Y%m%d"))
     parser.add_argument("--channel", default="release")
     parser.add_argument("--stage-only", action="store_true")
@@ -277,14 +426,22 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.release:
-        zip_path, sums_path = _build_release_bundle(
-            args.release_dir.resolve(),
-            str(args.version),
-            force_download=bool(args.force_download),
-            channel=str(args.channel),
-        )
-        size_mb = zip_path.stat().st_size / (1024 * 1024)
-        print(f"[release] built {zip_path} ({size_mb:.1f} MB) sums={sums_path}")
+        release_dir = args.release_dir.resolve()
+        kinds = ("full", "online") if args.bundle == "both" else (args.bundle,)
+        built: list[tuple[Path, str]] = []
+        for kind in kinds:
+            zip_path, sha = _build_release_bundle(
+                release_dir,
+                str(args.version),
+                force_download=bool(args.force_download),
+                channel=str(args.channel),
+                bundle_kind=kind,
+            )
+            built.append((zip_path, sha))
+            size_mb = zip_path.stat().st_size / (1024 * 1024)
+            print(f"[release:{kind}] built {zip_path} ({size_mb:.1f} MiB) sha256={sha}")
+        sums_path = _write_sha256_sums(release_dir, built)
+        print(f"[release] wrote checksums: {sums_path}")
         return 0
 
     gui_dir = args.gui_dir.resolve()
