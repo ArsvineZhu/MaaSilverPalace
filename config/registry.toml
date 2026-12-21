@@ -1,0 +1,68 @@
+# Single-source tuning & safety threshold registry for MaaSilverPalace (MaaSP).
+# All parameters here are strictly typed and validated by maasp.platform.registry.
+# Local machine overrides belong in an untracked local.toml file at repository root.
+
+[viewport]
+reference_width = 1280
+reference_height = 720
+stamina_plus_guard_right_px = 280
+stamina_plus_guard_top_px = 65
+
+[input]
+foreground_settle_ms = 80
+key_tap_hold_ms = 50
+mouse_hold_ms = 75
+poll_interval_ms = 350
+
+[c3.camera]
+probe_dx_px = 1800
+calibration_pairs = 2
+max_asymmetry_ratio = 0.25
+yaw_tolerance_deg = 6.0
+max_turn_iters = 5
+servo_gain = 0.72
+servo_deadband_px = 125
+servo_max_step_dx = 420
+servo_max_turn_streak = 2
+marker_min_confidence = 0.60
+
+[c3.locomotion]
+step_hold_ms = 360
+vault_hold_ms = 580
+strafe_hold_ms = 650
+stuck_pixel_eps = 22
+stuck_streak_limit = 3
+max_approach_steps = 45
+
+[c3.combat]
+burst_clicks = 10
+burst_click_hold_ms = 70
+burst_click_gap_ms = 55
+max_arena_duration_s = 150.0
+combat_entry_timeout_s = 18.0
+
+[navigation]
+boot_loading_ttl_s = 50.0
+world_loading_ttl_s = 30.0
+cutscene_ttl_s = 25.0
+edge_retry_limit = 3
+stuck_frame_limit = 6
+esc_unwind_max_steps = 6
+poll_interval_ms = 250
+max_route_steps = 16
+blank_loading_ttl_s = 30.0
+max_overlay_dismissals = 8
+settings_tab_ring_size = 9
+cost_2d_click = 1.0
+cost_home_shortcut = 1.5
+cost_fast_travel = 4.0
+cost_3c_approach = 25.0
+
+[safety]
+default_min_stamina_reserve = 0
+single_trial_min_stamina = 30
+double_trial_min_stamina = 60
+
+[diag]
+max_stream_bytes = 5242880
+backup_count = 3

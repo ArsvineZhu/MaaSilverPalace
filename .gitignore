@@ -9,12 +9,14 @@ __pycache__/
 dist/
 build/
 
-# Virtual environments
+# Virtual environments & local scratch
 .venv/
 venv/
+.cache/
+local.toml
 
-# MaaFramework runtime logs, config, and ad-hoc captures
-debug/
-config/
-captures/
-logs/
+# MaaFramework runtime logs, config, and ad-hoc root captures (preserves docs/captures/)
+/debug/
+/config/*.json
+/captures/
+/logs/

@@ -1,29 +1,15 @@
+"""MaaSilverPalace (MaaSP): 5-layer MaaFramework 6.0 automation architecture."""
+
 from __future__ import annotations
 
-from .cli import main
-from .composition import create_runtime, register_components, run_agent_server
-from .platform.config import RuntimeConfig, Win32ControllerConfig
-from .platform.controller import (
-    StaticImageController,
-    create_win32_controller,
-    find_game_window,
-    find_game_windows,
-)
-from .platform.runtime import MaaSPRuntime
-from .platform.telemetry import RunTelemetry, StuckStateTracker
+from .host import DOMAIN_PLUGINS, create_runtime, register_components
+from .platform import MaaSPRuntime, RuntimeConfig, Win32ControllerConfig
 
 __all__ = [
+    "DOMAIN_PLUGINS",
     "MaaSPRuntime",
-    "RunTelemetry",
     "RuntimeConfig",
-    "StaticImageController",
-    "StuckStateTracker",
     "Win32ControllerConfig",
     "create_runtime",
-    "create_win32_controller",
-    "find_game_window",
-    "find_game_windows",
-    "main",
     "register_components",
-    "run_agent_server",
 ]

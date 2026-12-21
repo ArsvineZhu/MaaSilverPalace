@@ -10,28 +10,37 @@ from maa.define import (
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_RESOURCE_DIR = PROJECT_ROOT / "resource"
-DEFAULT_BILINGUAL_OCR_OVERLAY = PROJECT_ROOT / "assets" / "resource" / "base"
-DEFAULT_ZH_CN_OVERLAY = PROJECT_ROOT / "assets" / "resource" / "zh_cn"
+DEFAULT_ASSETS_RESOURCE_ROOT = PROJECT_ROOT / "assets" / "resource"
+DEFAULT_RESOURCE_DIR = DEFAULT_ASSETS_RESOURCE_ROOT / "base"
+DEFAULT_BILINGUAL_OCR_OVERLAY = DEFAULT_RESOURCE_DIR
+DEFAULT_ZH_CN_OVERLAY = DEFAULT_ASSETS_RESOURCE_ROOT / "zh_cn"
+DEFAULT_EN_US_OVERLAY = DEFAULT_ASSETS_RESOURCE_ROOT / "en_us"
 DEFAULT_OCR_MODEL_DIR = DEFAULT_RESOURCE_DIR / "model" / "ocr"
+DEFAULT_DATA_DIR = PROJECT_ROOT / "data"
 DEFAULT_USER_DIR = PROJECT_ROOT
 DEFAULT_UNKNOWN_ITEMS_LOG = PROJECT_ROOT / "logs" / "unknown_items.jsonl"
 
 
-def default_resource_overlays() -> tuple[Path, ...]:
-    """Return default MaaFramework resource overlays (unified bilingual ppocr_v6/small when present)."""
-    ocr_dir = DEFAULT_BILINGUAL_OCR_OVERLAY / "model" / "ocr"
-    if (ocr_dir / "det.onnx").is_file() and (ocr_dir / "rec.onnx").is_file():
-        return (DEFAULT_BILINGUAL_OCR_OVERLAY,)
+def locale_resource_overlays(locale: str = "zh_cn") -> tuple[Path, ...]:
+    """Return the locale-specific MaaFramework overlay directory when its pipeline exists."""
+    overlay = DEFAULT_ASSETS_RESOURCE_ROOT / locale
+    if (overlay / "pipeline").is_dir():
+        return (overlay,)
     return ()
 
 
-def daily_resource_overlays() -> tuple[Path, ...]:
-    """Return MaaFramework overlays including bilingual OCR and declarative SP_* pipelines."""
-    overlays = list(default_resource_overlays())
-    if (DEFAULT_ZH_CN_OVERLAY / "pipeline").is_dir():
-        overlays.append(DEFAULT_ZH_CN_OVERLAY)
-    return tuple(overlays)
+def default_resource_overlays() -> tuple[Path, ...]:
+    """Return default MaaFramework resource overlays.
+
+    Empty by default because ``DEFAULT_RESOURCE_DIR`` points directly to the unified
+    ``assets/resource/base`` bundle containing the bilingual ``ppocr_v6`` OCR model.
+    """
+    return ()
+
+
+def daily_resource_overlays(locale: str = "zh_cn") -> tuple[Path, ...]:
+    """Return MaaFramework overlays including declarative locale-specific ``SP_*`` pipelines."""
+    return locale_resource_overlays(locale)
 
 
 TARGET_WIDTH = 1280
@@ -103,3 +112,5 @@ class RuntimeConfig:
     save_draw: bool = False
     save_on_error: bool = True
     stdout_level: LoggingLevelEnum = LoggingLevelEnum.Error
+    locale: str = "zh_cn"
+    unknown_items_log_path: Path = field(default_factory=lambda: DEFAULT_UNKNOWN_ITEMS_LOG)

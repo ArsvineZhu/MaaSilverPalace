@@ -1,0 +1,8 @@
+# Local machine overrides for MaaSilverPalace (copy to local.toml; gitignored).
+# Only override keys already declared in config/registry.toml.
+
+[diag]
+level = "INFO"
+
+[input]
+foreground_settle_ms = 60
