@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -69,6 +70,9 @@ class StaminaCombatAction(PlatformCustomAction):
                 "attack_bursts": self._default_config.attack_bursts,
                 "include_skill": self._default_config.include_skill,
                 "include_ultimate": self._default_config.include_ultimate,
+                "reward_multiplier": self._default_config.reward_multiplier,
+                "claim_rewards": self._default_config.claim_rewards,
+                "main_dps_slot": self._default_config.main_dps_slot,
                 "dry_run": self._default_config.dry_run,
                 "locale": self._default_config.locale,
             }
@@ -110,12 +114,23 @@ class StaminaCombatAction(PlatformCustomAction):
             else None
         )
 
-        result = arena.run_stage(
-            stage,
-            initial_stamina=initial_stamina,
-            weekly_attempts_remaining=weekly_rem,
-        )
+        try:
+            result = arena.run_stage(
+                stage,
+                initial_stamina=initial_stamina,
+                weekly_attempts_remaining=weekly_rem,
+            )
+        except Exception as exc:
+            print(f"[maasp] SP_StaminaCombatRun error: {exc}", file=sys.stderr, flush=True)
+            return CustomAction.RunResult(success=False)
         self.last_result = result
+        print(
+            f"[maasp] SP_StaminaCombatRun done: ok={result.succeeded} stage={result.stage_id} "
+            f"runs={result.runs_completed} spent={result.stamina_spent_estimate} "
+            f"reason={result.stop_reason.value}",
+            file=sys.stderr,
+            flush=True,
+        )
         return CustomAction.RunResult(success=result.succeeded)
 
 

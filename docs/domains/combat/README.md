@@ -1,16 +1,16 @@
 # 有界竞技场 3D 战斗与历练精力域（Layer 2）
 
-本文档说明 MaaSilverPalace (MaaSP) **Layer 2 战斗域（`src/maasp/domains/combat/`）** 的架构设计、零体力安全护栏、Layer 1 `SettingsGuard` + `Controls3C` 集成方式、24 座 `历练` 精力副本外置目录，以及面向 `希尔伯特旅馆` 等未来有界战斗模式的扩展挂钩。
+本文档说明 MaaSilverPalace (MaaSP) **L3 战斗域（`src/maasp/domains/combat/`）** 的架构设计、零体力安全护栏、L1 `c3` + L2 `SettingsGuard` 集成方式、24 座 `历练` 精力副本外置目录，以及面向 `希尔伯特旅馆` 等未来有界战斗模式的扩展挂钩。
 
 ---
 
 ## 1. 分层定位与隔离边界
 
-`src/maasp/domains/combat/` 严格遵守 [docs/architecture/TOPOLOGY.md](../../architecture/TOPOLOGY.md) 的四层单向依赖规则：
+`src/maasp/domains/combat/` 严格遵守 [AGENTS.md](../../../AGENTS.md) 与 [ARCHITECTURE_MAP.md](../../../ARCHITECTURE_MAP.md) 的五层单向 DAG（`L0 platform <- L1 vision/c3 <- L2 ariadne <- L3 domains <- L4 catalog/host/cli`）：
 
-- **允许依赖**：`maasp.platform.*`（Layer 0 运行时、配置、遥测与防卡死）与 `maasp.game.*`（Layer 1 `SettingsGuard`、`CameraController`、`Controls3C`、标准复位锚点）。
-- **禁止依赖**：严禁导入兄弟域（`domains/minigames/scarlet_gambit`、`domains/minigames/coffeehouse`、`domains/dailies`）或 Layer 3（`composition.py`、`cli/`）。
-- **零硬编码原则**：全部 24 座副本定义、5 个分类页签、精力消耗（`30` / `60`）、掉落标签、`1280×720` ROI、点击坐标与双语 OCR 关键词全部外置在 [resource/data/stamina_stages.json](../../../resource/data/stamina_stages.json)，并由 Draft 2020-12 Schema [schemas/stamina_stages.schema.json](../../../schemas/stamina_stages.schema.json) 强校验。
+- **允许依赖**：`maasp.platform`（L0 运行时、配置、遥测与 `InputBus`）、`maasp.vision`（L1 视觉引擎）、`maasp.c3`（L1 `Actuators3C`、`WorldHudSensor`、`MarkerSensor`、`CameraServo`）与 `maasp.ariadne`（L2 `SettingsGuard` 与标准复位锚点）。
+- **禁止依赖**：严禁导入兄弟域（`domains/minigames/scarlet_gambit`、`domains/minigames/coffeehouse`、`domains/dailies`、`domains/bounties`）或 L4（`host/`、`catalog/`、`cli/`）。
+- **零硬编码原则**：全部 24 座副本定义、5 个分类页签、精力消耗（`30` / `60`）、掉落标签、`1280×720` ROI、点击坐标与双语 OCR 关键词全部外置在 [data/combat/](../../../data/combat/meta_and_categories.json)，并由 Draft 2020-12 Schema [schemas/stamina_stages.schema.json](../../../schemas/stamina_stages.schema.json) 强校验。
 
 ---
 
@@ -107,3 +107,31 @@ flowchart TD
 | **战后大世界领奖信标** | 常规历练清怪后不直接弹结算窗，而是返回大世界并在场地生成白色 `∞` 领奖信标与书本图标（`reward_book_marker.png` 模板匹配 `0.87–0.93`）；需回头走近触发 `[F] 领取奖励` (`[692, 364, 68, 22]`)，约 5 分钟未领会超时恢复为沙漏且不扣精力 |
 | **领取奖励弹窗（1x / 2x）** | 标题 `领取奖励` (`[320, 180, 89, 27]`)，右上精力计数位于 `[1135, 20, 120, 36]`；支持 `x1 消耗30`（单选 `(875, 317)`）与 `x2 消耗60 获取2倍奖励`（单选 `(875, 407)`）；底部 `放弃奖励` `(524, 508)`、`领取奖励` `(754, 508)` |
 | **领奖后结算页** | 标题 `历练成功` (`[594, 145, 88, 29]`)；底部左键 `退出历练` `(470, 658)`、右键 `再来一次` `(808, 658)`（上方标注 `消耗：30`） |
+
+---
+
+## 7. 实机 `狼王的狩猎`（`equipment_prep` / `wolf_king_hunt`）与 Win32 输入边界实测
+
+2026-12-21 在《白银之城》UE5 实机（`UnrealWindow`, `1280×720`）完成 `wolf_king_hunt`（掉落艾什莉火装 `火与烬`）全流程标定与验证：
+
+### 7.1 MaaFramework 6.0 后台 vs 前台输入实测矩阵
+
+在游戏窗口失焦（`GetForegroundWindow() != hwnd`）且启用 `set_mouse_lock_follow(True)` 与 `set_background_managed_keys(...)` 的条件下实测 6 种 `Win32Controller` 输入后端：
+
+| 输入后端 | 切人 (`2`) | 普攻 (`LMB`) | 化解 (`RMB`) | 闪避 (`LShift`) | 移动 (`W`) | 相对视角 | 2D `ESC` 菜单 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `PostMessageWithWindowPos` | 失败 | 失败 | 失败 | 失败 | 失败 | 失败 | — |
+| `SendMessageWithWindowPos` | 失败 | 失败 | 失败 | 失败 | 失败 | 失败 | — |
+| `PostMessageWithCursorPos` + `PostMessage` | 失败 | 失败 | 失败 | 失败 | — | 失败 | — |
+| `PostMessage` | 失败 | — | — | 失败 | 失败 | 失败 | — |
+| `AnchoredTouch` + `PostMessage` | 失败 | 失败 | 失败 | 失败 | — | 不支持 | — |
+| `SendMessageWithCursorPos` | 失败 | — | — | — | 失败 | — | **通过** (`diff=56.67`) |
+
+结论与 `MaaEnd`（`Endfield`）一致：2D 界面（邮件、地产、待办、行令、活动、红藤秘弈、咖啡工坊、ESC 菜单）保持 `SendMessageWithCursorPos` 纯后台零抢焦点；UE5 3D 战斗与寻路必须经 `InputBus.foreground_lease()` 前台 `Seize` + `SendInput` 硬件扫描码（`VK_SHIFT -> VK_LSHIFT`, scan `0x2A`）驱动，并在退出与异常路径通过 `AttachThreadInput` 恢复原前台窗口且显式执行 `SetWindowPos(HWND_NOTOPMOST)` 防止窗口置顶残留。
+
+### 7.2 实机战斗与战后领奖标定要点
+
+- **底部居中 2× 放大 QTE 识别**：`hud_rois.center_combat_cue` 覆盖 `[480, 420, 320, 140]`（`2×` 放大 OCR 耗时约 `45–51 ms`）；实测 `['化解']`（RMB）在 `0.21–0.39 s` 清除，`['Shift', '闪避']`（`SendInput` `VK_LSHIFT`）从 `SendMessage` 卡住 16 帧（4.7s）降至 **1 帧（`0.23 s`）清除**。
+- **主 C 回切**：简化战斗自动切人后，`main_dps_slot`（`1..4`，CLI `--main-dps-slot` / GUI `Stamina_MainDpsSlot`）在开战与每 12 tick（无 QTE 提示时）通过 `SendInput` 数字键切回主 C。
+- **战后信标寻路与走过头防反**：`SendInput` `mouse_delta(200, 0)` 在该游戏视角灵敏度极小（仅 `-1 px`），改用 `SendInput` `A`/`D`/`W` 扫描码按键对准 `reward_book_marker.png` 并触发 `[F] 领取奖励`。实测正前方信标带金色圆环（`56×56` HSV `H∈[14,34], S≥80, V≥140` 达 `370 px`），而身后/走过头贴顶边（`y≈117`）与左右边缘的引导箭头为纯白图标（`0 px`）；`homing.py` 通过 `_is_marker_in_front`（阈值 `>= 40 px`）识别走过头并自动后退/斜退，连续 3 次前向无位移时执行 `S` + 交替 `R/L` + `W` 绕墙恢复。
+- **领奖按钮防误触**：`data/combat/meta_and_categories.json` 的 `ocr_keywords.claim_rewards` 已移除 `"放弃奖励"`，且 `classifier.py` 对 `claim_xy` 显式排除 `放弃 / abandon / 取消 / cancel`，防止误点左键弹出放弃确认弹窗。

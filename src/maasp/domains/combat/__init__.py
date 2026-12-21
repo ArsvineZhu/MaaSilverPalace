@@ -14,6 +14,7 @@ from .arena import (
     ArenaExtensionHook,
     BoundedArenaController,
     can_afford_next_run,
+    classify_active_combat_fast,
     classify_arena_state,
     compute_frame_fingerprint,
     parse_stamina_counter,
@@ -22,9 +23,11 @@ from .arena import (
 from .catalog import (
     DEFAULT_STAMINA_CATALOG_PATH,
     StaminaStageCatalog,
+    build_combat_pipeline_override,
     load_raw_stamina_catalog_doc,
     load_stamina_catalog,
 )
+from .homing import DEFAULT_REWARD_BOOK_TEMPLATE, home_to_reward_beacon
 from .models import (
     ArenaState,
     CombatCategoryId,
@@ -53,6 +56,7 @@ COMBAT_PLUGIN = _CombatPlugin()
 __all__ = [
     "COMBAT_PLUGIN",
     "COMBAT_SUBTREE_ANCHOR",
+    "DEFAULT_REWARD_BOOK_TEMPLATE",
     "DEFAULT_STAMINA_CATALOG_PATH",
     "ArenaExtensionHook",
     "ArenaState",
@@ -66,11 +70,14 @@ __all__ = [
     "StaminaCombatAction",
     "StaminaStageCatalog",
     "StaminaStageEntry",
+    "build_combat_pipeline_override",
     "can_afford_next_run",
+    "classify_active_combat_fast",
     "classify_arena_state",
     "compute_frame_fingerprint",
     "create_combat_actions",
     "describe_module_anchors",
+    "home_to_reward_beacon",
     "load_raw_stamina_catalog_doc",
     "load_stamina_catalog",
     "parse_stamina_counter",

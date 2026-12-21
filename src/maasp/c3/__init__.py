@@ -14,12 +14,17 @@ from maasp.c3.layout import (
     load_c3_layout,
 )
 from maasp.c3.sensors import (
+    MarkerApproachReading,
     MarkerDetection,
     MarkerSensor,
     MinimapCompassSensor,
+    MinimapThreatReading,
     WorldHudSensor,
     WorldHudSnapshot,
     YawReading,
+    compute_adaptive_step_ms,
+    sense_marker_approach,
+    sense_minimap_threat,
 )
 from maasp.c3.servo import CalibrationRecord, CameraServo, TurnResult
 from maasp.c3.skills import (
@@ -46,10 +51,12 @@ __all__ = [
     "FrustumLayout",
     "HudRoiSpec",
     "KeymapLayout",
+    "MarkerApproachReading",
     "MarkerDetection",
     "MarkerSensor",
     "MinimapCompassSensor",
     "MinimapLayout",
+    "MinimapThreatReading",
     "ModalPredicate",
     "MoveDirection",
     "TimingLayout",
@@ -59,5 +66,8 @@ __all__ = [
     "WorldHudSensor",
     "WorldHudSnapshot",
     "YawReading",
+    "compute_adaptive_step_ms",
     "load_c3_layout",
+    "sense_marker_approach",
+    "sense_minimap_threat",
 ]

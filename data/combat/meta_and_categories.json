@@ -53,7 +53,7 @@
       },
       "ocr_keywords": {
         "refill_guard": ["补充精力", "精力不足", "恢复精力", "使用道具补充", "staminarefill", "insufficientstamina"],
-        "claim_rewards": ["领取奖励", "收取奖励", "领取历练奖励", "可消耗精力领取", "放弃奖励", "claimreward", "claimrewards"],
+        "claim_rewards": ["领取奖励", "收取奖励", "领取历练奖励", "可消耗精力领取", "claimreward", "claimrewards"],
         "victory": ["历练成功", "挑战成功", "历练完成", "战斗胜利", "通关", "victory", "stageclear", "trialcomplete"],
         "defeat": ["挑战失败", "历练失败", "战斗失败", "全员倒下", "defeat", "failed"],
         "retry": ["再来一次", "再次挑战", "重新挑战", "继续挑战", "retry", "challengeagain"],

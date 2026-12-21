@@ -33,7 +33,9 @@ class ArenaState(StrEnum):
 
     UNKNOWN = "unknown"
     LOADING = "loading"
+    TIER_SELECT = "tier_select"
     INTERACT_START = "interact_start"
+    REWARD_BEACON_INTERACT = "reward_beacon_interact"
     COMBAT_ACTIVE = "combat_active"
     CLAIM_REWARDS = "claim_rewards"
     VICTORY = "victory"
@@ -192,10 +194,13 @@ class CombatConfig:
     combat_timeout_s: float = 180.0
     state_poll_interval_s: float = 0.6
     max_defeats: int = 2
-    attack_hold_ms: int = 380
-    attack_bursts: int = 3
+    attack_hold_ms: int = 140
+    attack_bursts: int = 1
     include_skill: bool = True
     include_ultimate: bool = True
+    reward_multiplier: int = 1
+    claim_rewards: bool = True
+    main_dps_slot: int = 0
     dry_run: bool = False
     locale: str = "zh_cn"
 
@@ -205,6 +210,9 @@ class CombatConfig:
         category = str(params.get("category", cls.category)).strip() or cls.category
         stage_id = str(params.get("stage_id", params.get("target", cls.stage_id))).strip() or cls.stage_id
         locale = str(params.get("locale", cls.locale)).strip() or cls.locale
+        mult = 2 if _as_int(params.get("reward_multiplier"), cls.reward_multiplier, minimum=1) >= 2 else 1
+        dps_raw = _as_int(params.get("main_dps_slot"), cls.main_dps_slot, minimum=0)
+        main_dps_slot = dps_raw if 1 <= dps_raw <= 4 else 0
 
         return cls(
             enabled=_as_bool(params.get("enabled"), cls.enabled),
@@ -232,6 +240,9 @@ class CombatConfig:
             attack_bursts=_as_int(params.get("attack_bursts"), cls.attack_bursts, minimum=1),
             include_skill=_as_bool(params.get("include_skill"), cls.include_skill),
             include_ultimate=_as_bool(params.get("include_ultimate"), cls.include_ultimate),
+            reward_multiplier=mult,
+            claim_rewards=_as_bool(params.get("claim_rewards"), cls.claim_rewards),
+            main_dps_slot=main_dps_slot,
             dry_run=_as_bool(params.get("dry_run"), cls.dry_run),
             locale=locale,
         )

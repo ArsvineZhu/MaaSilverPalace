@@ -260,14 +260,22 @@ class SettingsGuard:
         tab = self._detect_tab_index(self._bus.capture())
         if tab is not None:
             return tab
-        self._bus.tap_key(self._layout.vk_esc)
+        # Only press ESC when not already on the ESC menu (otherwise ESC closes it).
+        probe_ctx = self._vision.bind_frame(self._bus.capture())
+        in_esc = self._vision.has_text(
+            probe_ctx, {"zh_cn": ("城中大事", "侦探联盟", "脱离卡死"), "en_us": ("City Events", "Unstuck")}
+        )
+        if not in_esc:
+            self._bus.tap_key(self._layout.vk_esc)
+            self._sleep(1.1)
         gx, gy = self._layout.esc_settings_gear_xy
         self._bus.click(gx, gy, anchor=self._layout.esc_settings_gear_anchor)
-        for _ in range(3):
+        self._sleep(1.2)
+        for _ in range(6):
             tab = self._detect_tab_index(self._bus.capture())
             if tab is not None:
                 return tab
-            self._sleep(0.2)
+            self._sleep(0.35)
         raise MaaSPError(
             ErrorCode.SETTINGS_GUARD_FAILED,
             "Failed to open Settings UI (tab header anchor not detected).",
@@ -280,6 +288,7 @@ class SettingsGuard:
             return
         hx, hy = self._layout.home_exit_xy
         self._bus.click(hx, hy, anchor=self._layout.home_exit_anchor, allow_redline=True)
+        self._sleep(1.2)
 
     def _navigate_to_tab(self, current_tab: int, target_tab: int) -> int:
         vk, steps = shortest_ring_step(
@@ -291,7 +300,8 @@ class SettingsGuard:
         )
         for _ in range(steps):
             self._bus.tap_key(vk)
-        for _ in range(3):
+            self._sleep(0.35)
+        for _ in range(5):
             landed = self._detect_tab_index(self._bus.capture())
             if landed == target_tab:
                 return target_tab
@@ -304,6 +314,9 @@ class SettingsGuard:
                     vk_next=self._layout.vk_next,
                 )
                 self._bus.tap_key(fix_vk)
+                self._sleep(0.35)
+            else:
+                self._sleep(0.25)
         raise MaaSPError(
             ErrorCode.SETTINGS_GUARD_FAILED,
             f"Failed to navigate to Settings tab {target_tab}.",
@@ -321,12 +334,15 @@ class SettingsGuard:
     def _select_dropdown(self, spec: DropdownSpec, target_value: str) -> bool:
         tx, ty = spec.dropdown_xy
         self._bus.click(tx, ty, anchor=spec.value_roi.anchor)
+        self._sleep(0.45)
         opt_xy = spec.option_xys[target_value]
         self._bus.click(opt_xy[0], opt_xy[1], anchor=spec.value_roi.anchor)
+        self._sleep(0.45)
         if self._read_dropdown_mode(spec) == target_value:
             return True
         nx, ny = self._layout.neutral_dismiss_xy
         self._bus.click(nx, ny, anchor=self._layout.neutral_dismiss_anchor)
+        self._sleep(0.3)
         return False
 
     def snapshot(self) -> SettingsSnapshot:

@@ -1,26 +1,42 @@
 from __future__ import annotations
 
-import re
+import sys
 import time
-from collections.abc import Callable, Sequence
-from contextlib import AbstractContextManager, nullcontext
+from collections.abc import Callable
+from contextlib import AbstractContextManager, ExitStack, nullcontext
 from typing import Any, Protocol
 
-import cv2
 import numpy as np
 from maa.controller import Controller
 
 from maasp.ariadne import AutomationSettingsProfile, SettingsGuard
-from maasp.c3 import Actuators3C, CameraServo, MoveDirection, load_c3_layout
-from maasp.platform import InputBus, OcrEntry, OcrReader, normalize_ocr_text
+from maasp.c3 import (
+    Actuators3C,
+    CameraServo,
+    MarkerSensor,
+    MoveDirection,
+    WorldHudSensor,
+    load_c3_layout,
+    sense_minimap_threat,
+)
+from maasp.platform import InputBus, OcrReader
 from maasp.platform.controller import capture_frame
 from maasp.platform.telemetry import RunTelemetry, StuckStateTracker
 from maasp.vision import VisionEngine
 
 from .catalog import StaminaStageCatalog, load_stamina_catalog
+from .classifier import (
+    can_afford_next_run,
+    classify_active_combat_fast,
+    classify_arena_state,
+    compute_frame_fingerprint,
+    entries_text,
+    parse_stamina_counter,
+    parse_weekly_attempts,
+)
+from .homing import home_to_reward_beacon
 from .models import (
     ArenaState,
-    Box,
     CombatConfig,
     CombatRunResult,
     CombatStopReason,
@@ -29,10 +45,19 @@ from .models import (
 )
 
 _VK_ESC = 0x1B
-_STAMINA_RATIO_RE = re.compile(r"(\d{1,4})\s*/\s*(\d{2,4})")
-_PROGRESS_PCT_RE = re.compile(r"\d{1,3}%")
 
 DEFAULT_COMBAT_CONFIG = CombatConfig()
+
+__all__ = [
+    "ArenaExtensionHook",
+    "BoundedArenaController",
+    "can_afford_next_run",
+    "classify_active_combat_fast",
+    "classify_arena_state",
+    "compute_frame_fingerprint",
+    "parse_stamina_counter",
+    "parse_weekly_attempts",
+]
 
 
 class ArenaExtensionHook(Protocol):
@@ -51,136 +76,6 @@ class ArenaExtensionHook(Protocol):
     def on_combat_tick(self, *, tick_index: int, controls: Actuators3C) -> None:
         """Optional hook called before each simplified combat burst inside an active wave."""
         ...
-
-
-# ---------------------------------------------------------------------------
-# Pure OCR parsers, affordability guardrails, and frame classification
-# ---------------------------------------------------------------------------
-
-
-def parse_stamina_counter(text: str) -> tuple[int, int] | None:
-    """Parse natural stamina counter text such as `'88/240'` into `(current, maximum)`."""
-    match = _STAMINA_RATIO_RE.search(text)
-    if not match:
-        return None
-    current, maximum = int(match.group(1)), int(match.group(2))
-    if maximum < 60 or maximum > 1000 or current > 9999:
-        return None
-    return (current, maximum)
-
-
-def parse_weekly_attempts(text: str) -> tuple[int, int] | None:
-    """Parse weekly reward attempts text such as `'本周可收取奖励次数:0/3'` into `(remaining, total)`."""
-    match = re.search(r"(\d+)\s*/\s*(\d+)", text)
-    if not match:
-        return None
-    remaining, total = int(match.group(1)), int(match.group(2))
-    if total <= 0 or total > 20 or remaining > total:
-        return None
-    return (remaining, total)
-
-
-def can_afford_next_run(
-    current_stamina: int | None,
-    stage_cost: int,
-    min_stamina_reserve: int,
-) -> bool:
-    """Return True iff executing another run keeps natural stamina >= `min_stamina_reserve`."""
-    if stage_cost <= 0:
-        return True
-    if current_stamina is None:
-        return False
-    return current_stamina >= stage_cost and (current_stamina - stage_cost) >= max(0, min_stamina_reserve)
-
-
-def compute_frame_fingerprint(frame_bgr: np.ndarray) -> bytes:
-    """Compute a fast, deterministic 32x18 grayscale fingerprint for StuckStateTracker."""
-    small = cv2.resize(frame_bgr, (32, 18), interpolation=cv2.INTER_AREA)
-    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY) if small.ndim == 3 else small
-    return bytes((gray // 16).astype(np.uint8).tobytes())
-
-
-def _entries_text(entries: Sequence[OcrEntry]) -> str:
-    return " ".join(text for _, text in entries)
-
-
-def _match_keywords(text: str, keywords: Sequence[str]) -> bool:
-    norm = normalize_ocr_text(text)
-    return bool(norm) and any(normalize_ocr_text(kw) in norm for kw in keywords if kw)
-
-
-def _find_keyword_center(entries: Sequence[OcrEntry], keywords: Sequence[str]) -> Point | None:
-    norm_kws = [normalize_ocr_text(kw) for kw in keywords if kw]
-    for box, text in entries:
-        norm = normalize_ocr_text(text)
-        if any(kw in norm for kw in norm_kws):
-            return (box[0] + box[2] // 2, box[1] + box[3] // 2)
-    return None
-
-
-def classify_arena_state(
-    frame_bgr: np.ndarray,
-    ocr_fn: OcrReader,
-    catalog: StaminaStageCatalog,
-) -> tuple[ArenaState, dict[str, Any]]:
-    """Classify the current bounded-arena 3D combat frame using externalized ROIs & bilingual keywords."""
-    meta: dict[str, Any] = {}
-
-    def read_roi(name: str) -> list[OcrEntry]:
-        roi: Box = catalog.arena_roi(name)
-        return ocr_fn(frame_bgr, roi)
-
-    parsed_stamina = parse_stamina_counter(_entries_text(read_roi("stamina_counter")))
-    if parsed_stamina is not None:
-        meta["stamina"], meta["stamina_max"] = parsed_stamina
-
-    # 1. Hard safety priority: Stamina Refill Modal Guard (NEVER confirm!)
-    if _match_keywords(_entries_text(read_roi("refill_modal")), catalog.arena_keywords("refill_guard")):
-        return ArenaState.REFILL_GUARD, meta
-
-    # 2. Reward claim prompt & Victory / Defeat settlement overlays
-    settlement_entries = read_roi("settlement_actions")
-    banner_text = _entries_text(read_roi("banner"))
-    combined = f"{banner_text} {_entries_text(settlement_entries)}"
-
-    retry_xy = _find_keyword_center(settlement_entries, catalog.arena_keywords("retry"))
-    exit_xy = _find_keyword_center(settlement_entries, catalog.arena_keywords("exit"))
-    claim_xy = _find_keyword_center(settlement_entries, catalog.arena_keywords("claim_rewards"))
-    if retry_xy is not None:
-        meta["retry_xy"] = retry_xy
-    if exit_xy is not None:
-        meta["exit_xy"] = exit_xy
-    if claim_xy is not None:
-        meta["claim_xy"] = claim_xy
-
-    if _match_keywords(combined, catalog.arena_keywords("defeat")):
-        return ArenaState.DEFEAT, meta
-    if _match_keywords(combined, catalog.arena_keywords("claim_rewards")):
-        return ArenaState.CLAIM_REWARDS, meta
-    if _match_keywords(combined, catalog.arena_keywords("victory")) or (
-        retry_xy is not None and exit_xy is not None
-    ):
-        return ArenaState.VICTORY, meta
-
-    # 3. Loading screen
-    loading_text = _entries_text(read_roi("loading"))
-    if _match_keywords(loading_text, catalog.arena_keywords("loading")) or _PROGRESS_PCT_RE.search(
-        loading_text
-    ):
-        return ArenaState.LOADING, meta
-
-    # 4. In-arena interact prompt to trigger wave/trial start ([F] 开启历练)
-    if _match_keywords(_entries_text(read_roi("interact_prompt")), catalog.arena_keywords("interact_start")):
-        return ArenaState.INTERACT_START, meta
-
-    # 5. Active combat HUD vs Main World idle HUD
-    combat_text = f"{banner_text} {_entries_text(read_roi('combat_hud'))}"
-    if _match_keywords(combat_text, catalog.arena_keywords("combat_active")):
-        return ArenaState.COMBAT_ACTIVE, meta
-    if _match_keywords(_entries_text(read_roi("world_hud")), catalog.arena_keywords("world_idle")):
-        return ArenaState.WORLD_IDLE, meta
-
-    return ArenaState.UNKNOWN, meta
 
 
 # ---------------------------------------------------------------------------
@@ -288,7 +183,7 @@ class BoundedArenaController:
     def _read_live_stamina(self) -> int | None:
         frame = capture_frame(self._controller)
         entries = self._ocr_fn(frame, self._catalog.arena_roi("stamina_counter"))
-        parsed = parse_stamina_counter(_entries_text(entries))
+        parsed = parse_stamina_counter(entries_text(entries))
         return parsed[0] if parsed is not None else None
 
     def _build_result(
@@ -305,8 +200,14 @@ class BoundedArenaController:
         stamina_remaining: int | None = None,
         settings_guarded: bool = False,
         settings_restored: bool = False,
+        stamina_spent_override: int | None = None,
     ) -> CombatRunResult:
         self._telemetry.mark_finished()
+        spent = (
+            stamina_spent_override
+            if stamina_spent_override is not None
+            else runs_completed * stage.stamina_cost
+        )
         return CombatRunResult(
             succeeded=succeeded,
             stage_id=stage.id,
@@ -316,7 +217,7 @@ class BoundedArenaController:
             defeats=defeats,
             stamina_initial=stamina_initial,
             stamina_remaining=stamina_remaining,
-            stamina_spent_estimate=runs_completed * stage.stamina_cost,
+            stamina_spent_estimate=spent,
             stop_reason=stop_reason,
             settings_guarded=settings_guarded,
             settings_restored=settings_restored,
@@ -436,19 +337,67 @@ class BoundedArenaController:
 
         return stamina_initial, None
 
-    def _run_combat_burst(self, *, tick_index: int, full: bool = True) -> None:
+    def _run_combat_tick(
+        self,
+        frame: np.ndarray,
+        hud_sensor: WorldHudSensor,
+        *,
+        tick_index: int,
+        full: bool = True,
+    ) -> None:
         if full and self._hook is not None:
             self._hook.on_combat_tick(tick_index=tick_index, controls=self._controls)
         t_act = time.perf_counter()
-        self._controls.combat_burst(
-            clicks=self._config.attack_bursts if full else 1,
-            click_hold_ms=self._config.attack_hold_ms,
-            click_gap_ms=80 if full else 60,
-            lock_on=False,
-            cast_skill=self._config.include_skill if full else False,
-            cast_ult=self._config.include_ultimate if full else False,
-            cancel_check=self._is_cancelled,
-        )
+        parry_cue = False
+        dodge_cue = False
+        if full:
+            parry_cue, dodge_cue = hud_sensor.sense_combat_cue(frame, self._ocr_fn)
+        threat = sense_minimap_threat(frame, self._c3_layout) if full else None
+
+        if parry_cue:
+            self._log(f"combat_cue_parry tick={tick_index}")
+            ok = self._controls.tap_parry(hold_ms=65)
+        elif dodge_cue:
+            self._log(f"combat_cue_dodge tick={tick_index}")
+            ok = self._controls.tap_dodge(hold_ms=65)
+        else:
+            if full and 1 <= self._config.main_dps_slot <= 4 and (tick_index == 0 or tick_index % 12 == 0):
+                self._log(f"combat_return_main_dps slot={self._config.main_dps_slot} tick={tick_index}")
+                self._controls.switch_party(self._config.main_dps_slot)
+            ok = self._controls.combat_burst(
+                clicks=self._config.attack_bursts if full else 1,
+                click_hold_ms=self._config.attack_hold_ms,
+                click_gap_ms=40,
+                lock_on=False,
+                parry=False,
+                dodge=False,
+                cast_skill=(self._config.include_skill and full and tick_index % 5 == 4),
+                cast_ult=(self._config.include_ultimate and full and tick_index % 7 == 6),
+                cancel_check=self._is_cancelled,
+            )
+
+        if not ok and not self._is_cancelled():
+            msg = f"combat_input_failed tick={tick_index} parry={parry_cue} dodge={dodge_cue}"
+            self._log(msg)
+            print(f"[maasp] WARNING: {msg}", file=sys.stderr, flush=True)
+
+        if (
+            full
+            and not parry_cue
+            and not dodge_cue
+            and threat is not None
+            and threat.enemy_detected
+            and (threat.enemy_dx_px**2 + threat.enemy_dy_px**2) > 22.0**2
+            and tick_index > 0
+            and tick_index % 8 == 0
+        ):
+            self._log(
+                f"combat_minimap_gap_close tick={tick_index} "
+                f"dx={threat.enemy_dx_px:.1f} dy={threat.enemy_dy_px:.1f}"
+            )
+            self._controls.tap_lock_on()
+            self._controls.move(MoveDirection.FORWARD, 220, sprint=False, cancel_check=self._is_cancelled)
+
         if full:
             self._telemetry.record_action((time.perf_counter() - t_act) * 1000.0)
 
@@ -475,12 +424,25 @@ class BoundedArenaController:
             return early_result
 
         stamina_remaining = stamina_initial
-        runs_completed, runs_attempted, defeats = 0, 1, 0
+        runs_completed, runs_attempted, defeats, total_spent = 0, 1, 0, 0
+        last_claim_mult = 1
         stop_reason, succeeded = CombatStopReason.COMPLETED_MAX_RUNS, True
         settings_guarded, settings_restored = False, False
         run_started_at = self._clock()
         locked_on, entered_combat = False, False
         combat_tick_index = 0
+        homing_attempts = 0
+        vision = VisionEngine(ocr_reader=self._ocr_fn)
+        marker_sensor = MarkerSensor(self._c3_layout)
+        hud_sensor = WorldHudSensor(self._c3_layout)
+        combat_lease_stack: ExitStack | None = None
+
+        def _release_combat_lease() -> None:
+            nonlocal combat_lease_stack
+            if combat_lease_stack is not None:
+                stack = combat_lease_stack
+                combat_lease_stack = None
+                stack.close()
 
         guard_ctx, will_guard = self._build_settings_guard_context()
         try:
@@ -501,17 +463,24 @@ class BoundedArenaController:
                             f"combat_timeout stage={stage.id} run={runs_attempted} "
                             f"timeout_s={self._config.combat_timeout_s}"
                         )
+                        _release_combat_lease()
                         self._click(self._catalog.arena_click_xy("exit"))
                         break
 
                     t_cls = time.perf_counter()
                     frame = capture_frame(self._controller)
-                    state, meta = classify_arena_state(frame, self._ocr_fn, self._catalog)
+                    if entered_combat:
+                        state, meta = classify_active_combat_fast(frame, self._ocr_fn, self._catalog)
+                    else:
+                        state, meta = classify_arena_state(frame, self._ocr_fn, self._catalog)
                     self._telemetry.record_state_classify(
                         (time.perf_counter() - t_cls) * 1000.0, state=state.value
                     )
                     if "stamina" in meta:
                         stamina_remaining = int(meta["stamina"])
+
+                    if state not in (ArenaState.COMBAT_ACTIVE, ArenaState.UNKNOWN):
+                        _release_combat_lease()
 
                     stuck_decision = self._stuck.observe(
                         state.value,
@@ -521,6 +490,7 @@ class BoundedArenaController:
                     if stuck_decision.status == "abort":
                         stop_reason, succeeded = CombatStopReason.STUCK_ABORT, False
                         self._log(f"stuck_abort reason={stuck_decision.reason}")
+                        _release_combat_lease()
                         self._click(self._catalog.arena_click_xy("exit"))
                         break
                     if stuck_decision.status == "recover":
@@ -540,34 +510,67 @@ class BoundedArenaController:
                     if state == ArenaState.LOADING:
                         self._sleep(self._config.state_poll_interval_s)
                         continue
-                    if state == ArenaState.INTERACT_START:
-                        self._log(f"arena_interact_start run={runs_attempted}")
+                    if state == ArenaState.TIER_SELECT:
+                        enter_xy = meta.get("enter_trial_xy", self._catalog.ui_click_xy("weekly_enter_trial"))
+                        self._log(f"arena_tier_select click={enter_xy} run={runs_attempted}")
+                        self._click(enter_xy)
+                        self._telemetry.record_action(15.0)
+                        self._sleep(2.5)
+                        continue
+                    if state in (ArenaState.INTERACT_START, ArenaState.REWARD_BEACON_INTERACT):
+                        self._log(f"arena_interact state={state.value} run={runs_attempted}")
                         self._controls.tap_interact()
                         self._telemetry.record_action(10.0)
-                        self._sleep(self._config.state_poll_interval_s)
+                        self._sleep(1.8)
                         continue
                     if state == ArenaState.COMBAT_ACTIVE:
                         entered_combat = True
+                        if combat_lease_stack is None:
+                            combat_lease_stack = ExitStack()
+                            combat_lease_stack.enter_context(self._controls.foreground_lease())
                         if not locked_on:
                             self._controls.tap_lock_on()
                             locked_on = True
-                        self._run_combat_burst(tick_index=combat_tick_index, full=True)
+                        self._run_combat_tick(frame, hud_sensor, tick_index=combat_tick_index, full=True)
                         combat_tick_index += 1
                         continue
                     if state == ArenaState.CLAIM_REWARDS:
+                        if not self._config.claim_rewards:
+                            abandon_xy = self._catalog.arena_click_xy("claim_abandon")
+                            self._log(f"arena_abandon_rewards xy={abandon_xy} (0-stamina mode)")
+                            self._click(abandon_xy)
+                            runs_completed += 1
+                            stop_reason = CombatStopReason.COMPLETED_MAX_RUNS
+                            self._sleep(1.2)
+                            break
+                        eff_mult = 1
+                        if self._config.reward_multiplier == 2 and (
+                            stamina_remaining is None
+                            or can_afford_next_run(
+                                stamina_remaining, stage.stamina_cost * 2, self._config.min_stamina_reserve
+                            )
+                        ):
+                            eff_mult = 2
+                            radio_xy = self._catalog.arena_click_xy("claim_2x_radio")
+                            self._log(f"arena_select_2x_radio xy={radio_xy}")
+                            self._click(radio_xy)
+                            self._sleep(0.35)
+                        last_claim_mult = eff_mult
                         claim_xy = meta.get("claim_xy", self._catalog.arena_click_xy("claim_rewards"))
-                        self._log(f"arena_claim_rewards xy={claim_xy}")
+                        self._log(f"arena_claim_rewards xy={claim_xy} mult={eff_mult}")
                         self._click(claim_xy)
                         self._telemetry.record_action(15.0)
-                        self._sleep(self._config.state_poll_interval_s)
+                        self._sleep(2.0)
                         continue
                     if state == ArenaState.VICTORY:
                         runs_completed += 1
+                        cost = stage.stamina_cost * last_claim_mult
+                        total_spent += cost
                         if "stamina" not in meta and stamina_remaining is not None:
-                            stamina_remaining = max(0, stamina_remaining - stage.stamina_cost)
+                            stamina_remaining = max(0, stamina_remaining - cost)
                         self._log(
                             f"arena_victory runs_completed={runs_completed}/{self._config.max_runs} "
-                            f"stamina_remaining={stamina_remaining}"
+                            f"stamina_remaining={stamina_remaining} spent_run={cost}"
                         )
                         should_retry, next_stop_reason = self._decide_retry_after_victory(
                             runs_completed=runs_completed,
@@ -582,8 +585,10 @@ class BoundedArenaController:
                             runs_attempted += 1
                             run_started_at = self._clock()
                             locked_on, entered_combat = False, False
+                            combat_tick_index = 0
+                            homing_attempts = 0
                             self._stuck.reset()
-                            self._sleep(self._config.state_poll_interval_s)
+                            self._sleep(1.5)
                             continue
                         exit_xy = meta.get("exit_xy", self._catalog.arena_click_xy("exit"))
                         stop_reason = next_stop_reason
@@ -606,21 +611,52 @@ class BoundedArenaController:
                         self._sleep(self._config.state_poll_interval_s)
                         continue
                     if state == ArenaState.WORLD_IDLE:
-                        if runs_completed > 0:
+                        if runs_completed > 0 and not entered_combat:
                             stop_reason = CombatStopReason.EXITED_TO_WORLD
                             self._log("arena_exited_to_world_after_victory")
                             break
-                        self._log("arena_world_approach: stepping forward toward arena trigger")
-                        self._controls.move(MoveDirection.FORWARD, 650, sprint=False)
-                        self._controls.tap_interact()
-                        self._sleep(self._config.state_poll_interval_s)
+                        if entered_combat:
+                            if not self._config.claim_rewards:
+                                runs_completed += 1
+                                stop_reason = CombatStopReason.COMPLETED_MAX_RUNS
+                                self._log("arena_practice_clear_skip_claim (0-stamina mode)")
+                                break
+                            self._log("arena_post_combat_homing_to_reward_beacon")
+                            homed = home_to_reward_beacon(
+                                self._controller,
+                                self._controls,
+                                vision,
+                                marker_sensor,
+                                self._catalog,
+                                ocr_fn=self._ocr_fn,
+                                camera_servo=self._camera,
+                                cancel_check=self._is_cancelled,
+                                sleep_fn=self._sleep,
+                            )
+                            if homed:
+                                entered_combat = False
+                                homing_attempts = 0
+                                self._sleep(0.8)
+                                continue
+                            homing_attempts += 1
+                            self._log(f"arena_homing_retry attempt={homing_attempts}/3")
+                            if homing_attempts >= 3:
+                                stop_reason, succeeded = CombatStopReason.STUCK_ABORT, False
+                                self._log("arena_homing_exhausted_abort")
+                                break
+                            self._sleep(0.5)
+                            continue
+                        self._log("arena_world_approach: stepping forward toward hourglass trigger")
+                        self._controls.move(MoveDirection.FORWARD, 750, sprint=False)
+                        self._sleep(1.0)
                         continue
 
                     self._telemetry.record_unknown_retry()
                     if entered_combat:
-                        self._run_combat_burst(tick_index=combat_tick_index, full=False)
+                        self._run_combat_tick(frame, hud_sensor, tick_index=combat_tick_index, full=False)
                     self._sleep(self._config.state_poll_interval_s)
         finally:
+            _release_combat_lease()
             if settings_guarded and self._config.restore_settings_on_exit:
                 settings_restored = True
 
@@ -636,4 +672,5 @@ class BoundedArenaController:
             stamina_remaining=stamina_remaining,
             settings_guarded=settings_guarded,
             settings_restored=settings_restored,
+            stamina_spent_override=total_spent if self._config.claim_rewards else 0,
         )

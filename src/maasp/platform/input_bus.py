@@ -24,7 +24,19 @@ _MOUSE_FLAGS: dict[MouseButton, tuple[int, int]] = {
 }
 _MOUSEEVENTF_MOVE = 0x0001
 _INPUT_MOUSE = 0
+_INPUT_KEYBOARD = 1
+_KEYEVENTF_EXTENDEDKEY = 0x0001
+_KEYEVENTF_KEYUP = 0x0002
+_KEYEVENTF_SCANCODE = 0x0008
+_VK_SHIFT = 0x10
+_VK_LSHIFT = 0xA0
+_EXTENDED_VKS: frozenset[int] = frozenset({0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E})
 _SW_RESTORE = 9
+_HWND_NOTOPMOST = -2
+_SWP_NOSIZE = 0x0001
+_SWP_NOMOVE = 0x0002
+_SWP_NOACTIVATE = 0x0010
+_SWP_NOTOPMOST_FLAGS = _SWP_NOSIZE | _SWP_NOMOVE | _SWP_NOACTIVATE
 
 
 def _await_maa_job(result: Any) -> bool:
@@ -43,8 +55,10 @@ class Win32NativeBackend(Protocol):
 
     def get_foreground_window(self) -> int: ...
     def set_foreground_window(self, hwnd: int) -> bool: ...
+    def clear_topmost(self, hwnd: int) -> bool: ...
     def send_mouse_move_delta(self, dx: int, dy: int) -> bool: ...
     def send_mouse_button(self, button: MouseButton, *, down: bool) -> bool: ...
+    def send_key(self, vk: int, *, down: bool) -> bool: ...
 
 
 class RecordingWin32Backend:
@@ -62,12 +76,20 @@ class RecordingWin32Backend:
         self.foreground_hwnd = hwnd
         return True
 
+    def clear_topmost(self, hwnd: int) -> bool:
+        self.events.append(("clear_topmost", hwnd))
+        return True
+
     def send_mouse_move_delta(self, dx: int, dy: int) -> bool:
         self.events.append(("mouse_delta", dx, dy))
         return True
 
     def send_mouse_button(self, button: MouseButton, *, down: bool) -> bool:
         self.events.append(("mouse_button", button, down))
+        return True
+
+    def send_key(self, vk: int, *, down: bool) -> bool:
+        self.events.append(("key", int(vk), down))
         return True
 
 
@@ -87,8 +109,17 @@ def _build_windows_backend() -> Win32NativeBackend:
             ("dwExtraInfo", ctypes.c_size_t),
         ]
 
+    class _KeybdInput(ctypes.Structure):
+        _fields_ = [
+            ("wVk", ctypes.c_ushort),
+            ("wScan", ctypes.c_ushort),
+            ("dwFlags", ctypes.c_ulong),
+            ("time", ctypes.c_ulong),
+            ("dwExtraInfo", ctypes.c_size_t),
+        ]
+
     class _InputUnion(ctypes.Union):
-        _fields_ = [("mi", _MouseInput)]
+        _fields_ = [("mi", _MouseInput), ("ki", _KeybdInput)]
 
     class _Input(ctypes.Structure):
         _fields_ = [("type", ctypes.c_ulong), ("union", _InputUnion)]
@@ -97,10 +128,47 @@ def _build_windows_backend() -> Win32NativeBackend:
         def get_foreground_window(self) -> int:
             return int(user32.GetForegroundWindow())
 
+        def clear_topmost(self, hwnd: int) -> bool:
+            if hwnd <= 0:
+                return True
+            return bool(
+                user32.SetWindowPos(
+                    ctypes.c_void_p(int(hwnd)),
+                    ctypes.c_void_p(_HWND_NOTOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    _SWP_NOTOPMOST_FLAGS,
+                )
+            )
+
         def set_foreground_window(self, hwnd: int) -> bool:
+            if hwnd <= 0:
+                return False
             if user32.IsIconic(hwnd):
                 user32.ShowWindow(hwnd, _SW_RESTORE)
-            return bool(user32.SetForegroundWindow(hwnd))
+            fg_hwnd = int(user32.GetForegroundWindow())
+            if fg_hwnd == hwnd:
+                return True
+            cur_tid = int(ctypes.windll.kernel32.GetCurrentThreadId())
+            fg_tid = int(user32.GetWindowThreadProcessId(fg_hwnd, None)) if fg_hwnd else 0
+            tgt_tid = int(user32.GetWindowThreadProcessId(hwnd, None))
+            attached_fg = False
+            attached_tgt = False
+            try:
+                if fg_tid and fg_tid != cur_tid:
+                    attached_fg = bool(user32.AttachThreadInput(cur_tid, fg_tid, True))
+                if tgt_tid and tgt_tid != cur_tid and tgt_tid != fg_tid:
+                    attached_tgt = bool(user32.AttachThreadInput(cur_tid, tgt_tid, True))
+                user32.BringWindowToTop(hwnd)
+                user32.SetForegroundWindow(hwnd)
+            finally:
+                if attached_tgt:
+                    user32.AttachThreadInput(cur_tid, tgt_tid, False)
+                if attached_fg:
+                    user32.AttachThreadInput(cur_tid, fg_tid, False)
+            return int(user32.GetForegroundWindow()) == hwnd
 
         def _send_mouse(self, dx: int, dy: int, flags: int) -> bool:
             item = _Input(
@@ -118,6 +186,28 @@ def _build_windows_backend() -> Win32NativeBackend:
             down_flag, up_flag = _MOUSE_FLAGS[button]
             return self._send_mouse(0, 0, down_flag if down else up_flag)
 
+        def send_key(self, vk: int, *, down: bool) -> bool:
+            mapped_vk = _VK_LSHIFT if int(vk) == _VK_SHIFT else int(vk)
+            scan = int(user32.MapVirtualKeyW(mapped_vk, 0))
+            flags = _KEYEVENTF_SCANCODE if scan else 0
+            if mapped_vk in _EXTENDED_VKS:
+                flags |= _KEYEVENTF_EXTENDEDKEY
+            if not down:
+                flags |= _KEYEVENTF_KEYUP
+            item = _Input(
+                type=_INPUT_KEYBOARD,
+                union=_InputUnion(
+                    ki=_KeybdInput(
+                        wVk=mapped_vk,
+                        wScan=scan,
+                        dwFlags=flags,
+                        time=0,
+                        dwExtraInfo=0,
+                    )
+                ),
+            )
+            return int(user32.SendInput(1, ctypes.byref(item), ctypes.sizeof(_Input))) == 1
+
     return _CtypesWin32Backend()
 
 
@@ -133,6 +223,7 @@ class ForegroundLeaseProtocol(Protocol):
     def ownership_valid(self) -> bool: ...
     def mouse_delta(self, dx: int, dy: int, steps: int = 1) -> bool: ...
     def mouse_button(self, button: MouseButton, hold_ms: int = 75) -> bool: ...
+    def key_tap(self, vk: int, hold_ms: int = 50) -> bool: ...
 
 
 class InputBusProtocol(Protocol):
@@ -169,6 +260,7 @@ class ForegroundLease:
     target_hwnd: int
     settings: InputSettings
     _held_buttons: set[MouseButton] = field(default_factory=set)
+    _held_vks: set[int] = field(default_factory=set)
 
     @property
     def ownership_valid(self) -> bool:
@@ -204,13 +296,32 @@ class ForegroundLease:
             self._held_buttons.discard(button)
         return bool(ok_down and ok_up)
 
+    def key_tap(self, vk: int, hold_ms: int = 50) -> bool:
+        """Press, hold, and reliably release a key via native hardware scancode SendInput."""
+        code = int(vk)
+        duration_ms = hold_ms if hold_ms > 0 else self.settings.key_tap_hold_ms
+        self._held_vks.add(code)
+        ok_down = self.backend.send_key(code, down=True)
+        try:
+            if duration_ms > 0:
+                time.sleep(duration_ms / 1000.0)
+        finally:
+            ok_up = self.backend.send_key(code, down=False)
+            self._held_vks.discard(code)
+        return bool(ok_down and ok_up)
+
     def release_buttons(self) -> None:
-        """Release any mouse buttons still marked as held."""
+        """Release any mouse buttons and keys still marked as held."""
         for button in list(self._held_buttons):
             try:
                 self.backend.send_mouse_button(button, down=False)
             finally:
                 self._held_buttons.discard(button)
+        for vk in list(self._held_vks):
+            try:
+                self.backend.send_key(vk, down=False)
+            finally:
+                self._held_vks.discard(vk)
 
 
 class InputBus:
@@ -220,20 +331,53 @@ class InputBus:
         self,
         controller: Any,
         *,
-        hwnd: int = 1001,
+        hwnd: int | None = None,
         seize: Any | None = None,
         win32: Win32NativeBackend | None = None,
         settings: InputSettings | None = None,
         viewport_override: Viewport | None = None,
     ) -> None:
         self._controller = controller
-        self._hwnd = hwnd
+        if hwnd is not None:
+            self._hwnd = int(hwnd)
+        else:
+            info = getattr(controller, "info", None)
+            if (
+                isinstance(info, dict)
+                and info.get("type") == "win32"
+                and isinstance(info.get("hwnd"), int)
+                and not isinstance(info.get("hwnd"), bool)
+                and info["hwnd"] > 0
+            ):
+                self._hwnd = int(info["hwnd"])
+            else:
+                self._hwnd = 0
         self._seize = seize
+        self._custom_win32 = win32 is not None
         self._win32 = win32 if win32 is not None else default_win32_backend()
         self._settings = settings if settings is not None else load_registry().input
         self._viewport_override = viewport_override
         self._held_vks: set[int] = set()
         self._active_lease: ForegroundLease | None = None
+        self._lease_depth: int = 0
+        self._prev_hwnd: int = 0
+
+    def _ensure_seize(self) -> Any | None:
+        if self._seize is not None:
+            return self._seize
+        if self._custom_win32 or self._hwnd <= 0 or sys.platform != "win32":
+            return None
+        from maa.define import MaaWin32InputMethodEnum
+
+        from maasp.platform.config import Win32ControllerConfig
+        from maasp.platform.controller import create_win32_controller
+
+        cfg = Win32ControllerConfig(
+            mouse_method=MaaWin32InputMethodEnum.Seize,
+            keyboard_method=MaaWin32InputMethodEnum.Seize,
+        )
+        self._seize = create_win32_controller(self._hwnd, cfg, connect=True)
+        return self._seize
 
     def capture(self) -> np.ndarray:
         """Capture a fresh BGR frame via MaaFramework ``post_screencap`` or stub ``cached_image``."""
@@ -339,12 +483,30 @@ class InputBus:
 
     @contextmanager
     def foreground_lease(self) -> Generator[ForegroundLease]:
-        """Acquire foreground focus, verify ``hwnd``, and restore prior window on exit."""
+        """Acquire foreground focus (re-entrantly), verify ``hwnd``, and restore prior window on exit."""
+        if self._lease_depth > 0 and self._active_lease is not None:
+            self._lease_depth += 1
+            try:
+                if not self._active_lease.ownership_valid and self._hwnd > 0:
+                    self._win32.set_foreground_window(self._hwnd)
+                    self._win32.clear_topmost(self._hwnd)
+                    if self._settings.foreground_settle_ms > 0:
+                        time.sleep(self._settings.foreground_settle_ms / 1000.0)
+                yield self._active_lease
+            finally:
+                self._lease_depth -= 1
+            return
+
         prev_hwnd = self._win32.get_foreground_window()
-        if self._seize is not None and hasattr(self._seize, "post_touch_move"):
-            _await_maa_job(self._seize.post_touch_move(640, 360, contact=0, pressure=0))
+        self._prev_hwnd = prev_hwnd
+        seize = self._ensure_seize()
+        if seize is not None and hasattr(seize, "post_touch_move"):
+            _await_maa_job(seize.post_touch_move(640, 360, contact=0, pressure=0))
+            if self._hwnd > 0:
+                self._win32.clear_topmost(self._hwnd)
         if self._hwnd > 0 and prev_hwnd != self._hwnd:
             self._win32.set_foreground_window(self._hwnd)
+            self._win32.clear_topmost(self._hwnd)
             if self._settings.foreground_settle_ms > 0:
                 time.sleep(self._settings.foreground_settle_ms / 1000.0)
         lease = ForegroundLease(
@@ -353,16 +515,20 @@ class InputBus:
             settings=self._settings,
         )
         self._active_lease = lease
+        self._lease_depth = 1
         try:
             yield lease
         finally:
+            self._lease_depth = 0
             try:
                 lease.release_buttons()
                 self.release_all()
             finally:
                 self._active_lease = None
-                if self._seize is not None and hasattr(self._seize, "post_inactive"):
-                    _await_maa_job(self._seize.post_inactive())
+                if seize is not None and hasattr(seize, "post_inactive"):
+                    _await_maa_job(seize.post_inactive())
+                if self._hwnd > 0:
+                    self._win32.clear_topmost(self._hwnd)
                 if prev_hwnd and self._hwnd > 0 and prev_hwnd != self._hwnd:
                     self._win32.set_foreground_window(prev_hwnd)
 

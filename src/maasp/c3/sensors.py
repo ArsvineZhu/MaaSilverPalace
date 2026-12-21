@@ -13,8 +13,8 @@ import cv2
 import numpy as np
 
 from maasp.c3.layout import C3Layout
-from maasp.platform import Point, Viewport
-from maasp.vision import FrameContext, VisionEngine, normalize_vision_text
+from maasp.platform import OcrReader, Point, Viewport
+from maasp.vision import FrameContext, LocaleChain, VisionEngine, normalize_vision_text
 
 _STAMINA_RE = re.compile(r"(\d{1,4})\s*/\s*(\d{2,4})")
 
@@ -95,6 +95,97 @@ class WorldHudSensor:
             parry_cue=parry_cue,
             dodge_cue=dodge_cue,
         )
+
+    def sense_combat_cue(
+        self,
+        frame_bgr: np.ndarray,
+        ocr_fn: OcrReader,
+        *,
+        viewport: Viewport | None = None,
+        locales: LocaleChain | None = None,
+    ) -> tuple[bool, bool]:
+        """Fast 2x-upscaled OCR on the bottom-center Simplified Mode prompt (`[RMB] 化解` / `[Shift] 闪避`)."""
+        vp = viewport if viewport is not None else Viewport.from_frame(frame_bgr)
+        cue_spec = self._layout.center_combat_cue
+        rx, ry, rw, rh = vp.project_box(cue_spec.roi_spec.box, cue_spec.anchor)
+        h, w = int(frame_bgr.shape[0]), int(frame_bgr.shape[1])
+        x0, y0 = max(0, rx), max(0, ry)
+        x1, y1 = min(w, rx + rw), min(h, ry + rh)
+        if x1 <= x0 or y1 <= y0:
+            return False, False
+        patch = frame_bgr[y0:y1, x0:x1]
+        patch2x = cv2.resize(patch, (0, 0), fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
+        hits = ocr_fn(patch2x, (0, 0, int(patch2x.shape[1]), int(patch2x.shape[0])))
+        joined = "".join(normalize_vision_text(text) for _, text in hits if text)
+        if not joined:
+            return False, False
+        chain = locales if locales is not None else LocaleChain()
+        parry_norm = [
+            normalize_vision_text(t)
+            for t in chain.resolve_terms(cue_spec.parry_terms or {})
+            if normalize_vision_text(t)
+        ]
+        dodge_norm = [
+            normalize_vision_text(t)
+            for t in chain.resolve_terms(cue_spec.dodge_terms or {})
+            if normalize_vision_text(t)
+        ]
+        return (
+            any(term in joined for term in parry_norm),
+            any(term in joined for term in dodge_norm),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class MinimapThreatReading:
+    """Fast (<0.5ms) HSV minimap enemy dot and orange attack-warning halo summary."""
+
+    enemy_detected: bool
+    attack_warning: bool
+    orange_pixels: int
+    red_pixels: int
+    enemy_dx_px: float
+    enemy_dy_px: float
+
+
+def sense_minimap_threat(
+    frame_bgr: np.ndarray,
+    layout: C3Layout,
+    *,
+    viewport: Viewport | None = None,
+) -> MinimapThreatReading:
+    """Detect enemy dots and orange attack-warning rings on the top-left minimap via HSV."""
+    vp = viewport if viewport is not None else Viewport.from_frame(frame_bgr)
+    mm = layout.minimap
+    cx, cy = vp.project_point(mm.center, mm.anchor)
+    radius = 38
+    h, w = int(frame_bgr.shape[0]), int(frame_bgr.shape[1])
+    x0, y0 = max(0, cx - radius), max(0, cy - radius)
+    x1, y1 = min(w, cx + radius + 1), min(h, cy + radius + 1)
+    if x1 <= x0 or y1 <= y0:
+        return MinimapThreatReading(False, False, 0, 0, 0.0, 0.0)
+    crop = frame_bgr[y0:y1, x0:x1]
+    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+    orange_mask = (hsv[..., 0] >= 8) & (hsv[..., 0] <= 26) & (hsv[..., 1] >= 140) & (hsv[..., 2] >= 160)
+    red_mask = ((hsv[..., 0] <= 7) | (hsv[..., 0] >= 170)) & (hsv[..., 1] >= 150) & (hsv[..., 2] >= 140)
+    orange_px = int(np.sum(orange_mask))
+    red_px = int(np.sum(red_mask))
+    combined = orange_mask | red_mask
+    ys, xs = np.where(combined)
+    if xs.size > 0:
+        dx = float(np.mean(xs) + x0 - cx)
+        dy = float(np.mean(ys) + y0 - cy)
+    else:
+        dx = 0.0
+        dy = 0.0
+    return MinimapThreatReading(
+        enemy_detected=(orange_px + red_px) >= 6,
+        attack_warning=orange_px >= 18,
+        orange_pixels=orange_px,
+        red_pixels=red_px,
+        enemy_dx_px=dx,
+        enemy_dy_px=dy,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -273,6 +364,78 @@ class MarkerDetection:
     center: Point
     error_x_px: int
     confidence: float
+
+
+@dataclass(frozen=True, slots=True)
+class MarkerApproachReading:
+    """Pitch-safe 3D marker reading combining template score, golden-ring front check, and distance OCR."""
+
+    found: bool
+    in_front: bool
+    center: Point
+    distance_m: float | None
+    gold_pixels: int
+    confidence: float
+
+
+_DIST_METERS_RE = re.compile(r"(\d{1,3})\s*m", re.IGNORECASE)
+_GOLD_RING_HALF_PX = 28
+_GOLD_RING_MIN_PIXELS = 40
+
+
+def compute_adaptive_step_ms(distance_m: float | None, est_mps: float = 4.0) -> int:
+    """Compute a conservative non-overshooting forward hold duration in [140, 550] ms."""
+    speed = max(1.5, min(10.0, float(est_mps)))
+    if distance_m is None:
+        return 340
+    if distance_m <= 5.0:
+        return max(140, min(260, round((distance_m * 0.45 / speed) * 1000.0)))
+    target_step_m = max(1.2, min(distance_m * 0.40, 2.2))
+    return max(160, min(550, round((target_step_m / speed) * 1000.0)))
+
+
+def sense_marker_approach(
+    frame_bgr: np.ndarray,
+    template_bgr: np.ndarray,
+    layout: C3Layout,
+    vision: VisionEngine,
+    ocr_fn: OcrReader,
+    *,
+    min_confidence: float,
+    viewport: Viewport | None = None,
+) -> MarkerApproachReading:
+    """Detect a 3D world marker, reject behind/overshot plain icons via gold ring, and OCR meters."""
+    det = MarkerSensor(layout).detect(
+        frame_bgr,
+        template_bgr,
+        vision,
+        min_confidence=min_confidence,
+        viewport=viewport,
+    )
+    if not det.found:
+        return MarkerApproachReading(False, False, det.center, None, 0, det.confidence)
+    h, w = int(frame_bgr.shape[0]), int(frame_bgr.shape[1])
+    cx, cy = int(det.center[0]), int(det.center[1])
+    x0, y0 = max(0, cx - _GOLD_RING_HALF_PX), max(0, cy - _GOLD_RING_HALF_PX)
+    x1, y1 = min(w, cx + _GOLD_RING_HALF_PX), min(h, cy + _GOLD_RING_HALF_PX)
+    gold_px = 0
+    if x1 > x0 and y1 > y0:
+        hsv = cv2.cvtColor(frame_bgr[y0:y1, x0:x1], cv2.COLOR_BGR2HSV)
+        gold = (hsv[..., 0] >= 14) & (hsv[..., 0] <= 34) & (hsv[..., 1] >= 80) & (hsv[..., 2] >= 140)
+        gold_px = int(np.sum(gold))
+    in_front = gold_px >= _GOLD_RING_MIN_PIXELS
+    dist_m: float | None = None
+    if in_front:
+        dx0 = max(0, cx - 36)
+        dy0 = max(0, cy + 10)
+        dw = min(72, w - dx0)
+        dh = min(32, h - dy0)
+        if dw > 0 and dh > 0:
+            hits = ocr_fn(frame_bgr, (dx0, dy0, dw, dh))
+            match = _DIST_METERS_RE.search(" ".join(t for _, t in hits))
+            if match is not None:
+                dist_m = float(match.group(1))
+    return MarkerApproachReading(True, in_front, (cx, cy), dist_m, gold_px, det.confidence)
 
 
 class MarkerSensor:

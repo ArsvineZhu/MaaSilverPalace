@@ -7,8 +7,8 @@ from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from enum import StrEnum
 
-from maasp.c3.layout import C3Layout
-from maasp.platform import InputBusProtocol
+from maasp.c3.layout import C3Layout, KeymapLayout
+from maasp.platform import ForegroundLeaseProtocol, InputBusProtocol
 
 CancelCheck = Callable[[], bool]
 
@@ -50,8 +50,19 @@ class Actuators3C:
     def dry_run(self) -> bool:
         return self._dry_run
 
+    @property
+    def keymap(self) -> KeymapLayout:
+        """Read-only access to the active virtual-key and mouse-button bindings."""
+        return self._layout.keymap
+
     def clear_action_log(self) -> None:
         self._log.clear()
+
+    def foreground_lease(self) -> AbstractContextManager[ForegroundLeaseProtocol | None]:
+        """Hold one foreground lease across multiple combat bursts (no-op in dry-run mode)."""
+        if self._dry_run:
+            return nullcontext(None)
+        return self._bus.foreground_lease()
 
     def _direction_vks(self, direction: MoveDirection, *, sprint: bool) -> tuple[int, ...]:
         km = self._layout.keymap
@@ -159,14 +170,18 @@ class Actuators3C:
         return self._bus.tap_key(self._layout.keymap.mount, hold_ms=self._layout.timing.interact_hold_ms)
 
     def switch_party(self, slot_1_to_4: int) -> bool:
-        """Switch to party member slot 1..4."""
+        """Switch to party member slot 1..4 via SendInput scancode under foreground lease."""
         if slot_1_to_4 < 1 or slot_1_to_4 > 4:
             raise ValueError(f"slot_1_to_4 must be in [1, 4], got {slot_1_to_4}")
         self._record(f"switch_party:{slot_1_to_4}")
         if self._dry_run:
             return True
         vk = self._layout.keymap.party[slot_1_to_4 - 1]
-        return self._bus.tap_key(vk, hold_ms=self._layout.timing.party_switch_hold_ms)
+        with self._bus.foreground_lease() as lease:
+            if not lease.ownership_valid:
+                self._record(f"switch_party:{slot_1_to_4}:lease_lost")
+                return False
+            return lease.key_tap(vk, hold_ms=self._layout.timing.party_switch_hold_ms)
 
     def with_unlocked_cursor(self) -> AbstractContextManager[None]:
         """Hold Alt to unlock the mouse cursor while inside the context block."""
@@ -189,6 +204,30 @@ class Actuators3C:
                 return False
             lease.mouse_delta(dx, dy, steps=step_count)
             return bool(lease.ownership_valid)
+
+    def tap_parry(self, *, hold_ms: int = 0) -> bool:
+        """Pulse the parry button (RMB) under a foreground lease."""
+        duration_ms = hold_ms if hold_ms > 0 else self._layout.timing.parry_hold_ms
+        self._record(f"tap_parry:{duration_ms}ms")
+        if self._dry_run:
+            return True
+        with self._bus.foreground_lease() as lease:
+            if not lease.ownership_valid:
+                self._record("tap_parry:lease_lost")
+                return False
+            return lease.mouse_button(self._layout.keymap.parry_button, hold_ms=duration_ms)
+
+    def tap_dodge(self, *, hold_ms: int = 0) -> bool:
+        """Tap the dodge/sprint key (LeftShift) via SendInput scancode under a foreground lease."""
+        duration_ms = hold_ms if hold_ms > 0 else self._layout.timing.dodge_hold_ms
+        self._record(f"tap_dodge:{duration_ms}ms")
+        if self._dry_run:
+            return True
+        with self._bus.foreground_lease() as lease:
+            if not lease.ownership_valid:
+                self._record("tap_dodge:lease_lost")
+                return False
+            return lease.key_tap(self._layout.keymap.sprint, hold_ms=duration_ms)
 
     def combat_burst(
         self,
@@ -224,8 +263,10 @@ class Actuators3C:
                 lease.mouse_button(km.lock_on_button, hold_ms=tm.lock_on_hold_ms)
             if parry:
                 lease.mouse_button(km.parry_button, hold_ms=tm.parry_hold_ms)
-            elif dodge:
-                self._bus.tap_key(km.sprint, hold_ms=tm.dodge_hold_ms)
+            if dodge:
+                if parry and not self._sleep_ms(40, cancel_check):
+                    return False
+                lease.key_tap(km.sprint, hold_ms=tm.dodge_hold_ms)
             for idx in range(max(0, clicks)):
                 if cancel_check is not None and cancel_check():
                     return False
@@ -238,9 +279,9 @@ class Actuators3C:
             if cast_skill:
                 if cancel_check is not None and cancel_check():
                     return False
-                self._bus.tap_key(km.skill, hold_ms=tm.skill_hold_ms)
+                lease.key_tap(km.skill, hold_ms=tm.skill_hold_ms)
             if cast_ult:
                 if cancel_check is not None and cancel_check():
                     return False
-                self._bus.tap_key(km.ult, hold_ms=tm.ult_hold_ms)
+                lease.key_tap(km.ult, hold_ms=tm.ult_hold_ms)
             return bool(lease.ownership_valid)

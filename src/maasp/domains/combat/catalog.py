@@ -274,3 +274,53 @@ def load_stamina_catalog(path: Path | str | None = None) -> StaminaStageCatalog:
     """Load and cache the externalized bilingual `历练` stamina stage catalog."""
     target = Path(path) if path is not None else DEFAULT_STAMINA_CATALOG_PATH
     return _load_cached_catalog(str(target.resolve()))
+
+
+_CATEGORY_NODE_MAP: dict[str, str] = {
+    "daily_prep": "SP_Stamina_Cat_DailyPrep",
+    "potential_explore": "SP_Stamina_Cat_PotentialExplore",
+    "equipment_prep": "SP_Stamina_Cat_EquipmentPrep",
+    "skill_accum": "SP_Stamina_Cat_SkillAccum",
+    "major_case_review": "SP_Stamina_Cat_MajorCaseReview",
+}
+
+
+def build_combat_pipeline_override(
+    catalog: StaminaStageCatalog,
+    stage: StaminaStageEntry,
+    *,
+    enabled: bool,
+    dry_run: bool,
+    max_runs: int = 1,
+    min_stamina_reserve: int = 0,
+    reward_multiplier: int = 1,
+    claim_rewards: bool = True,
+    main_dps_slot: int = 0,
+) -> dict[str, Any]:
+    """Build a complete MaaFW pipeline override selecting the right category, stage click, and combat config."""
+    _ = catalog
+    override: dict[str, Any] = {
+        node_name: {"enabled": cat_id == stage.category_id}
+        for cat_id, node_name in _CATEGORY_NODE_MAP.items()
+    }
+    gx, gy = stage.goto_click_xy
+    override["SP_Stamina_EnterTargetStage"] = {
+        "action": {
+            "type": "Click",
+            "param": {"target": [max(0, gx - 16), max(0, gy - 10), 32, 20]},
+        }
+    }
+    override["SP_Stamina_CombatRun"] = {
+        "attach": {
+            "enabled": bool(enabled),
+            "dry_run": bool(dry_run),
+            "category": stage.category_id,
+            "stage_id": stage.id,
+            "max_runs": max(0, int(max_runs)),
+            "min_stamina_reserve": max(0, int(min_stamina_reserve)),
+            "reward_multiplier": 2 if int(reward_multiplier) >= 2 else 1,
+            "claim_rewards": bool(claim_rewards),
+            "main_dps_slot": int(main_dps_slot) if 1 <= int(main_dps_slot) <= 4 else 0,
+        }
+    }
+    return override
