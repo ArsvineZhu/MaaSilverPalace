@@ -1,0 +1,803 @@
+{
+  "reference_resolution": [1280, 720],
+  "globals": {
+    "home_xy": [1179, 42],
+    "home_anchor": "right",
+    "close_xy": [1230, 40],
+    "close_anchor": "right",
+    "unstuck_xy": [1043, 447],
+    "unstuck_anchor": "center",
+    "overlay_dismiss_xy": [640, 660],
+    "overlay_dismiss_anchor": "center"
+  },
+  "nodes": [
+    {
+      "uri": "about:blank",
+      "kind": "blank",
+      "roi": null,
+      "anchor": "proportional",
+      "keywords": {
+        "zh_cn": [],
+        "en_us": []
+      }
+    },
+    {
+      "uri": "sp://overlay/refill_trap",
+      "kind": "trap",
+      "roi": [340, 180, 600, 360],
+      "anchor": "center",
+      "keywords": {
+        "zh_cn": [
+          "补充精力",
+          "精力不足",
+          "购买精力",
+          "充值",
+          "兑换精力"
+        ],
+        "en_us": [
+          "Refill Stamina",
+          "Insufficient Stamina",
+          "Purchase",
+          "Top Up"
+        ]
+      }
+    },
+    {
+      "uri": "sp://overlay/reward",
+      "kind": "overlay",
+      "roi": [360, 220, 560, 460],
+      "anchor": "center",
+      "keywords": {
+        "zh_cn": [
+          "获得奖励",
+          "获得以下",
+          "点击空白",
+          "点击任意处"
+        ],
+        "en_us": [
+          "Rewards Obtained",
+          "Tap to Continue",
+          "Click anywhere"
+        ]
+      }
+    },
+    {
+      "uri": "sp://boot/monthly_card",
+      "kind": "overlay",
+      "roi": [460, 540, 360, 140],
+      "anchor": "center",
+      "keywords": {
+        "zh_cn": [
+          "新月的特许",
+          "点击领取"
+        ],
+        "en_us": [
+          "Monthly Pass",
+          "Claim"
+        ]
+      }
+    },
+    {
+      "uri": "sp://boot/loading",
+      "kind": "blank",
+      "roi": [0, 560, 1280, 160],
+      "anchor": "proportional",
+      "keywords": {
+        "zh_cn": [
+          "连接中",
+          "重归白银城",
+          "编译着色器",
+          "加载中"
+        ],
+        "en_us": [
+          "Connecting",
+          "Loading",
+          "Compiling Shaders"
+        ]
+      }
+    },
+    {
+      "uri": "sp://boot/login",
+      "kind": "anchor",
+      "roi": [460, 470, 360, 75],
+      "anchor": "center",
+      "keywords": {
+        "zh_cn": [
+          "CLICK TO START",
+          "点击开始",
+          "版本号"
+        ],
+        "en_us": [
+          "CLICK TO START",
+          "Click to Start"
+        ]
+      }
+    },
+    {
+      "uri": "sp://world/idle",
+      "kind": "anchor",
+      "roi": [1120, 665, 155, 45],
+      "anchor": "right",
+      "keywords": {
+        "zh_cn": [
+          "功能轮盘"
+        ],
+        "en_us": [
+          "Function Wheel",
+          "Wheel",
+          "Tab"
+        ]
+      }
+    },
+    {
+      "uri": "sp://menu/root/p1",
+      "kind": "stack_view",
+      "roi": [240, 295, 870, 175],
+      "anchor": "center",
+      "keywords": {
+        "zh_cn": [
+          "脱离卡死",
+          "城中大事"
+        ],
+        "en_us": [
+          "Unstuck",
+          "City Events"
+        ]
+      }
+    },
+    {
+      "uri": "sp://menu/root/p2",
+      "kind": "stack_view",
+      "roi": [320, 295, 790, 175],
+      "anchor": "center",
+      "keywords": {
+        "zh_cn": [
+          "脱离卡死",
+          "侦探联盟"
+        ],
+        "en_us": [
+          "Unstuck",
+          "Detective League"
+        ]
+      }
+    },
+    {
+      "uri": "sp://menu/settings",
+      "kind": "stack_view",
+      "roi": [50, 15, 160, 60],
+      "anchor": "left",
+      "keywords": {
+        "zh_cn": [
+          "设置"
+        ],
+        "en_us": [
+          "Settings"
+        ]
+      }
+    },
+    {
+      "uri": "sp://menu/mail",
+      "kind": "stack_view",
+      "roi": [50, 15, 180, 60],
+      "anchor": "left",
+      "keywords": {
+        "zh_cn": [
+          "邮件"
+        ],
+        "en_us": [
+          "Mail"
+        ]
+      }
+    },
+    {
+      "uri": "sp://combat/trial_menu",
+      "kind": "stack_view",
+      "roi": [50, 15, 220, 60],
+      "anchor": "left",
+      "keywords": {
+        "zh_cn": [
+          "历练",
+          "作战范式"
+        ],
+        "en_us": [
+          "Trials",
+          "Combat Paradigm"
+        ]
+      }
+    },
+    {
+      "uri": "sp://menu/todo",
+      "kind": "stack_view",
+      "roi": [50, 15, 240, 60],
+      "anchor": "left",
+      "keywords": {
+        "zh_cn": [
+          "待办事项",
+          "城中漫游",
+          "希尔伯特"
+        ],
+        "en_us": [
+          "To-Do",
+          "Todo",
+          "City Roam",
+          "Roam",
+          "Hilbert"
+        ]
+      }
+    },
+    {
+      "uri": "sp://menu/city_trends",
+      "kind": "stack_view",
+      "roi": [50, 15, 240, 60],
+      "anchor": "left",
+      "keywords": {
+        "zh_cn": [
+          "城中动向",
+          "万能事务"
+        ],
+        "en_us": [
+          "City Trends",
+          "Universal Affairs"
+        ]
+      }
+    },
+    {
+      "uri": "sp://menu/detective_pass",
+      "kind": "stack_view",
+      "roi": [50, 15, 240, 60],
+      "anchor": "left",
+      "keywords": {
+        "zh_cn": [
+          "侦探行令",
+          "行录",
+          "纪事"
+        ],
+        "en_us": [
+          "Detective Pass",
+          "Chronicles"
+        ]
+      }
+    },
+    {
+      "uri": "sp://menu/estate",
+      "kind": "stack_view",
+      "roi": [45, 18, 160, 55],
+      "anchor": "left",
+      "keywords": {
+        "zh_cn": [
+          "城市地产"
+        ],
+        "en_us": [
+          "City Estate",
+          "Estate"
+        ]
+      }
+    },
+    {
+      "uri": "sp://menu/events",
+      "kind": "stack_view",
+      "roi": [40, 15, 160, 55],
+      "anchor": "left",
+      "keywords": {
+        "zh_cn": [
+          "城中大事"
+        ],
+        "en_us": [
+          "City Events",
+          "Events"
+        ]
+      }
+    },
+    {
+      "uri": "sp://menu/map_pin",
+      "kind": "stack_view",
+      "roi": [960, 620, 260, 75],
+      "anchor": "right",
+      "keywords": {
+        "zh_cn": [
+          "快速移动"
+        ],
+        "en_us": [
+          "Fast Travel",
+          "Quick Move"
+        ]
+      }
+    },
+    {
+      "uri": "sp://minigame/coffeehouse",
+      "kind": "anchor",
+      "roi": [40, 15, 280, 70],
+      "anchor": "left",
+      "keywords": {
+        "zh_cn": [
+          "咖啡工坊"
+        ],
+        "en_us": [
+          "Coffeehouse",
+          "Cafe"
+        ]
+      }
+    },
+    {
+      "uri": "sp://minigame/scarlet_gambit",
+      "kind": "anchor",
+      "roi": [40, 15, 280, 70],
+      "anchor": "left",
+      "keywords": {
+        "zh_cn": [
+          "红藤秘弈"
+        ],
+        "en_us": [
+          "Scarlet Gambit"
+        ]
+      }
+    },
+    {
+      "uri": "sp://combat/arena",
+      "kind": "anchor",
+      "roi": [1080, 20, 180, 65],
+      "anchor": "right",
+      "keywords": {
+        "zh_cn": [
+          "离开挑战",
+          "放弃挑战",
+          "剩余时间"
+        ],
+        "en_us": [
+          "Exit Trial",
+          "Time Left"
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from_uri": "sp://boot/login",
+      "to_uri": "sp://world/idle",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [639, 507],
+        "anchor": "center"
+      },
+      "expected_uris": [
+        "sp://boot/loading",
+        "sp://boot/monthly_card",
+        "sp://world/idle"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": true,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://world/idle",
+      "to_uri": "sp://menu/root/p1",
+      "trigger_kind": "key",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "key": "ESC"
+      },
+      "expected_uris": [
+        "sp://menu/root/p1",
+        "sp://menu/root/p2"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://menu/root/p1",
+      "to_uri": "sp://world/idle",
+      "trigger_kind": "key",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "key": "ESC"
+      },
+      "expected_uris": [
+        "sp://world/idle"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": true,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://menu/root/p1",
+      "to_uri": "sp://menu/root/p2",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [1120, 340],
+        "anchor": "right"
+      },
+      "expected_uris": [
+        "sp://menu/root/p2"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://menu/root/p2",
+      "to_uri": "sp://menu/root/p1",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [160, 344],
+        "anchor": "left"
+      },
+      "expected_uris": [
+        "sp://menu/root/p1"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://menu/root/p1",
+      "to_uri": "sp://menu/settings",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [1038, 216],
+        "anchor": "center"
+      },
+      "expected_uris": [
+        "sp://menu/settings"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://menu/root/p1",
+      "to_uri": "sp://menu/mail",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [944, 216],
+        "anchor": "center"
+      },
+      "expected_uris": [
+        "sp://menu/mail"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://menu/root/p1",
+      "to_uri": "sp://menu/todo",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [371, 304],
+        "anchor": "center"
+      },
+      "expected_uris": [
+        "sp://combat/trial_menu",
+        "sp://menu/todo"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://menu/root/p1",
+      "to_uri": "sp://menu/city_trends",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [260, 384],
+        "anchor": "center"
+      },
+      "expected_uris": [
+        "sp://menu/city_trends"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://menu/root/p1",
+      "to_uri": "sp://menu/detective_pass",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [976, 304],
+        "anchor": "center"
+      },
+      "expected_uris": [
+        "sp://menu/detective_pass"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://menu/city_trends",
+      "to_uri": "sp://menu/map_pin@coffeehouse",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [121, 400],
+        "anchor": "center",
+        "via_affairs_xy": [639, 267],
+        "spot": "coffeehouse"
+      },
+      "expected_uris": [
+        "sp://menu/map_pin"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": "coffeehouse"
+    },
+    {
+      "from_uri": "sp://menu/city_trends",
+      "to_uri": "sp://menu/map_pin@scarlet_gambit",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [525, 400],
+        "anchor": "center",
+        "via_affairs_xy": [639, 267],
+        "spot": "scarlet_gambit"
+      },
+      "expected_uris": [
+        "sp://menu/map_pin"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": "scarlet_gambit"
+    },
+    {
+      "from_uri": "sp://menu/map_pin@coffeehouse",
+      "to_uri": "sp://world/idle@coffeehouse",
+      "trigger_kind": "fast_travel",
+      "cost_key": "cost_fast_travel",
+      "trigger_param": {
+        "xy": [1077, 658],
+        "anchor": "right",
+        "spot": "coffeehouse"
+      },
+      "expected_uris": [
+        "sp://boot/loading",
+        "sp://world/idle"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": true,
+      "grants_spot": "coffeehouse"
+    },
+    {
+      "from_uri": "sp://menu/map_pin@scarlet_gambit",
+      "to_uri": "sp://world/idle@scarlet_gambit",
+      "trigger_kind": "fast_travel",
+      "cost_key": "cost_fast_travel",
+      "trigger_param": {
+        "xy": [1077, 658],
+        "anchor": "right",
+        "spot": "scarlet_gambit"
+      },
+      "expected_uris": [
+        "sp://boot/loading",
+        "sp://world/idle"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": true,
+      "grants_spot": "scarlet_gambit"
+    },
+    {
+      "from_uri": "sp://menu/todo",
+      "to_uri": "sp://combat/trial_menu",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [425, 156],
+        "anchor": "center"
+      },
+      "expected_uris": [
+        "sp://combat/trial_menu"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://combat/trial_menu",
+      "to_uri": "sp://world/idle@trial.fund_raising",
+      "trigger_kind": "fast_travel",
+      "cost_key": "cost_fast_travel",
+      "trigger_param": {
+        "xy": [1077, 658],
+        "anchor": "right",
+        "spot": "trial.fund_raising"
+      },
+      "expected_uris": [
+        "sp://boot/loading",
+        "sp://world/idle"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": true,
+      "grants_spot": "trial.fund_raising"
+    },
+    {
+      "from_uri": "sp://world/idle@coffeehouse",
+      "to_uri": "sp://minigame/coffeehouse",
+      "trigger_kind": "c3_approach",
+      "cost_key": "cost_3c_approach",
+      "trigger_param": {
+        "skill": "coffeehouse_entry",
+        "interact_key": "F"
+      },
+      "expected_uris": [
+        "sp://minigame/coffeehouse"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://world/idle@scarlet_gambit",
+      "to_uri": "sp://minigame/scarlet_gambit",
+      "trigger_kind": "c3_approach",
+      "cost_key": "cost_3c_approach",
+      "trigger_param": {
+        "skill": "scarlet_gambit_entry",
+        "interact_key": "F"
+      },
+      "expected_uris": [
+        "sp://minigame/scarlet_gambit"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://world/idle@trial.fund_raising",
+      "to_uri": "sp://combat/arena",
+      "trigger_kind": "c3_approach",
+      "cost_key": "cost_3c_approach",
+      "trigger_param": {
+        "skill": "trial_fund_raising_entry",
+        "interact_key": "F"
+      },
+      "expected_uris": [
+        "sp://combat/arena"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://minigame/coffeehouse",
+      "to_uri": "sp://world/idle",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [1230, 40],
+        "anchor": "right",
+        "allow_redline": true
+      },
+      "expected_uris": [
+        "sp://boot/loading",
+        "sp://world/idle"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": true,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://minigame/scarlet_gambit",
+      "to_uri": "sp://world/idle",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [1230, 40],
+        "anchor": "right",
+        "allow_redline": true
+      },
+      "expected_uris": [
+        "sp://boot/loading",
+        "sp://world/idle"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": true,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://combat/arena",
+      "to_uri": "sp://world/idle",
+      "trigger_kind": "home_shortcut",
+      "cost_key": "cost_home_shortcut",
+      "trigger_param": {
+        "xy": [1179, 42],
+        "anchor": "right"
+      },
+      "expected_uris": [
+        "sp://world/idle"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": true,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://world/idle",
+      "to_uri": "sp://menu/todo",
+      "trigger_kind": "key",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "key": "F2"
+      },
+      "expected_uris": [
+        "sp://combat/trial_menu",
+        "sp://menu/todo"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://combat/trial_menu",
+      "to_uri": "sp://world/idle",
+      "trigger_kind": "home_shortcut",
+      "cost_key": "cost_home_shortcut",
+      "trigger_param": {
+        "xy": [1179, 42],
+        "anchor": "right"
+      },
+      "expected_uris": [
+        "sp://world/idle"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": true,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://menu/root/p1",
+      "to_uri": "sp://menu/estate",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [905, 385],
+        "anchor": "center"
+      },
+      "expected_uris": [
+        "sp://menu/estate"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://menu/root/p1",
+      "to_uri": "sp://menu/events",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [280, 305],
+        "anchor": "center"
+      },
+      "expected_uris": [
+        "sp://menu/events"
+      ],
+      "pushes_history": true,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    },
+    {
+      "from_uri": "sp://combat/trial_menu",
+      "to_uri": "sp://menu/todo",
+      "trigger_kind": "click",
+      "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [250, 157],
+        "anchor": "center"
+      },
+      "expected_uris": [
+        "sp://menu/todo"
+      ],
+      "pushes_history": false,
+      "replaces_stack_to_world": false,
+      "grants_spot": null
+    }
+  ]
+}
