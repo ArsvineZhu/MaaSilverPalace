@@ -1,32 +1,64 @@
-"""Stage and launch MaaSilverPalace inside the official MXU (PI v2) desktop GUI."""
+"""Stage, launch, and bundle MaaSilverPalace with the official MXU (PI v2) desktop GUI."""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
 import subprocess
 import sys
 import zipfile
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_GUI_DIR = ROOT / "dist" / "gui"
+DEFAULT_RELEASE_DIR = ROOT / "dist" / "release"
 MXU_REPO = "MaaXYZ/MXU"
 MXU_TAG = "v2.13.1"
 MXU_ASSET = f"MXU-win-x86_64-{MXU_TAG}.zip"
 EXE_NAME = "MaaSilverPalace.exe"
 _PROJECT_DIR_PREFIX = "{PROJECT_DIR}/"
+_STDLIB_EXCLUDE = frozenset(
+    {"Doc", "include", "libs", "test", "idlelib", "tkinter", "ensurepip", "turtledemo", "pydoc_data"}
+)
+_SITE_PACKAGES = (
+    "maa",
+    "MaaAgentBinary",
+    "cv2",
+    "numpy",
+    "numpy.libs",
+    "PIL",
+    "jsonschema",
+    "jsonschema_specifications",
+    "referencing",
+    "rpds",
+    "attr",
+    "attrs",
+    "strenum",
+    "colorama",
+    "packaging",
+)
+_README_TXT = (
+    "MaaSilverPalace (Windows Portable GUI)\n"
+    "=====================================\n\n"
+    "1. Unzip this folder to a short path (for example D:\\MaaSilverPalace).\n"
+    "2. Launch Silver Palace (《白银之城》) in 16:9 windowed mode (1280x720 or 1920x1080).\n"
+    "3. Run MaaSilverPalace.exe as Administrator (required for Win32 background input).\n"
+    "4. Select Win32 Background, choose the SilverPalace window, select CN or Global-EN, and click Start.\n\n"
+    "Safety Defaults: zero stamina, zero Free Time, and free-only claims.\n"
+    "Docs & Issues: https://github.com/ArsvineZhu/MaaSilverPalace\n"
+)
 
 
-def _download_mxu(gui_dir: Path, *, force: bool) -> Path:
-    exe_path = gui_dir / EXE_NAME
+def _download_mxu(cache_root: Path, exe_path: Path, *, force: bool) -> Path:
     if exe_path.is_file() and not force:
         return exe_path
-    gui_dir.mkdir(parents=True, exist_ok=True)
-    cache_dir = gui_dir / ".cache"
+    exe_path.parent.mkdir(parents=True, exist_ok=True)
+    cache_dir = cache_root / ".cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     archive = cache_dir / MXU_ASSET
     if force or not archive.is_file():
@@ -54,39 +86,32 @@ def _download_mxu(gui_dir: Path, *, force: bool) -> Path:
     return exe_path
 
 
-def _sync_maafw(gui_dir: Path) -> Path:
+def _sync_maafw(target_dir: Path) -> Path:
     src_bin = ROOT / ".venv" / "Lib" / "site-packages" / "maa" / "bin"
     if not src_bin.is_dir():
         raise FileNotFoundError(f"MaaFramework bin directory not found: {src_bin}")
-    dst_bin = gui_dir / "maafw"
+    dst_bin = target_dir / "maafw"
     shutil.copytree(src_bin, dst_bin, dirs_exist_ok=True)
-    agent_bin_src = ROOT / ".venv" / "Lib" / "site-packages" / "maa_agent_binary"
-    if agent_bin_src.is_dir():
-        shutil.copytree(agent_bin_src, dst_bin / "MaaAgentBinary", dirs_exist_ok=True)
     return dst_bin
 
 
-def _link_resource_dir(gui_dir: Path) -> Path:
-    src_res = ROOT / "assets" / "resource"
-    dst_res = gui_dir / "resource"
-    if dst_res.exists() or dst_res.is_symlink():
-        if dst_res.resolve() == src_res.resolve():
-            return dst_res
-        if dst_res.is_dir() and not dst_res.is_symlink():
-            subprocess.run(["cmd", "/c", "rmdir", str(dst_res)], check=True)
+def _ignore_pycache(_dir: str, names: list[str]) -> set[str]:
+    return {n for n in names if n == "__pycache__" or n.endswith(".pyc")}
+
+
+def _link_dir(src_dir: Path, dst_dir: Path) -> Path:
+    if dst_dir.exists() or dst_dir.is_symlink():
+        if dst_dir.resolve() == src_dir.resolve():
+            return dst_dir
+        if dst_dir.is_dir() and not dst_dir.is_symlink():
+            subprocess.run(["cmd", "/c", "rmdir", str(dst_dir)], check=True)
         else:
-            dst_res.unlink()
-    subprocess.run(["cmd", "/c", "mklink", "/J", str(dst_res), str(src_res)], check=True)
-    return dst_res
+            dst_dir.unlink()
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(dst_dir), str(src_dir)], check=True)
+    return dst_dir
 
 
-def _write_runtime_interface(gui_dir: Path) -> Path:
-    src_iface = ROOT / "assets" / "interface.json"
-    doc: dict[str, Any] = json.loads(src_iface.read_text(encoding="utf-8"))
-    venv_py = str((ROOT / ".venv" / "Scripts" / "python.exe").resolve())
-    agent_main = str((ROOT / "agent" / "main.py").resolve())
-    pretask_main = str((ROOT / "agent" / "pretask_launch.py").resolve())
-
+def _rewrite_resource_paths(doc: dict[str, Any]) -> None:
     for res in doc.get("resource", []):
         if isinstance(res, dict) and isinstance(res.get("path"), list):
             res["path"] = [
@@ -96,24 +121,122 @@ def _write_runtime_interface(gui_dir: Path) -> Path:
                 for p in res["path"]
             ]
 
-    doc["agent"] = {"child_exec": venv_py, "child_args": [agent_main]}
+
+def _write_runtime_interface(
+    out_dir: Path, *, python_exec: str, agent_main: str, pretask_main: str, version: str | None = None
+) -> Path:
+    doc: dict[str, Any] = json.loads((ROOT / "assets" / "interface.json").read_text(encoding="utf-8"))
+    if version:
+        doc["version"] = version
+    _rewrite_resource_paths(doc)
+    doc["agent"] = {"child_exec": python_exec, "child_args": [agent_main]}
     if isinstance(doc.get("pretask"), list):
         for pt in doc["pretask"]:
             if isinstance(pt, dict):
                 pt.pop("child_exec", None)
                 pt.pop("child_args", None)
-                pt["exec"] = venv_py
+                pt["exec"] = python_exec
                 pt["args"] = [pretask_main]
-
-    out_path = gui_dir / "interface.json"
+    out_path = out_dir / "interface.json"
     out_path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     return out_path
 
 
+def _copy_embedded_python(bundle_dir: Path) -> Path:
+    base = Path(sys.base_prefix)
+    py_dir = bundle_dir / "python"
+    py_dir.mkdir(parents=True, exist_ok=True)
+    for fname in (
+        "python.exe",
+        "pythonw.exe",
+        "python3.dll",
+        "python314.dll",
+        "vcruntime140.dll",
+        "vcruntime140_1.dll",
+    ):
+        src = base / fname
+        if src.is_file():
+            shutil.copy2(src, py_dir / fname)
+    shutil.copytree(base / "DLLs", py_dir / "DLLs", ignore=_ignore_pycache, dirs_exist_ok=True)
+
+    def _ignore_lib(directory: str, names: list[str]) -> set[str]:
+        skip = {n for n in names if n == "__pycache__" or n.endswith(".pyc")}
+        if Path(directory).resolve() == (base / "Lib").resolve():
+            skip.update(_STDLIB_EXCLUDE | {"site-packages"})
+        return skip
+
+    shutil.copytree(base / "Lib", py_dir / "Lib", ignore=_ignore_lib, dirs_exist_ok=True)
+    dst_sp = py_dir / "Lib" / "site-packages"
+    dst_sp.mkdir(parents=True, exist_ok=True)
+    src_sp = Path(sys.prefix) / "Lib" / "site-packages"
+    for pkg in _SITE_PACKAGES:
+        sp_item = src_sp / pkg
+        if not sp_item.exists():
+            continue
+        if sp_item.is_dir():
+
+            def _ignore_pkg(d: str, names: list[str], target_pkg: str = pkg) -> set[str]:
+                drop = {n for n in names if n == "__pycache__" or n.endswith(".pyc")}
+                if target_pkg == "maa" and Path(d).resolve() == (src_sp / "maa").resolve():
+                    drop.add("bin")
+                return drop
+
+            shutil.copytree(sp_item, dst_sp / pkg, ignore=_ignore_pkg, dirs_exist_ok=True)
+        else:
+            shutil.copy2(sp_item, dst_sp / pkg)
+    return py_dir
+
+
+def _build_release_bundle(release_dir: Path, version: str, *, force_download: bool) -> tuple[Path, Path]:
+    stem = f"MaaSilverPalace-win-x86_64-{version}"
+    bundle_dir = release_dir / stem
+    if bundle_dir.exists():
+        shutil.rmtree(bundle_dir)
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+
+    _download_mxu(DEFAULT_GUI_DIR, bundle_dir / EXE_NAME, force=force_download)
+    _sync_maafw(bundle_dir)
+    _copy_embedded_python(bundle_dir)
+    shutil.copytree(ROOT / "assets" / "resource", bundle_dir / "resource", ignore=_ignore_pycache)
+    shutil.copytree(ROOT / "assets" / "locales", bundle_dir / "locales", ignore=_ignore_pycache)
+    (bundle_dir / "agent").mkdir(parents=True, exist_ok=True)
+    for fn in ("main.py", "pretask_launch.py"):
+        shutil.copy2(ROOT / "agent" / fn, bundle_dir / "agent" / fn)
+    shutil.copytree(ROOT / "src" / "maasp", bundle_dir / "src" / "maasp", ignore=_ignore_pycache)
+    shutil.copytree(ROOT / "data", bundle_dir / "data", ignore=_ignore_pycache)
+    shutil.copytree(ROOT / "schemas", bundle_dir / "schemas", ignore=_ignore_pycache)
+    (bundle_dir / "config").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "config" / "registry.toml", bundle_dir / "config" / "registry.toml")
+    for doc_name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        src_doc = ROOT / doc_name
+        if src_doc.is_file():
+            shutil.copy2(src_doc, bundle_dir / doc_name)
+    (bundle_dir / "README.txt").write_text(_README_TXT, encoding="utf-8", newline="\n")
+    _write_runtime_interface(
+        bundle_dir,
+        python_exec="python/python.exe",
+        agent_main="agent/main.py",
+        pretask_main="agent/pretask_launch.py",
+        version=version,
+    )
+
+    zip_path = release_dir / f"{stem}.zip"
+    if zip_path.exists():
+        zip_path.unlink()
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for file_path in sorted(bundle_dir.rglob("*")):
+            if file_path.is_file():
+                zf.write(file_path, arcname=file_path.relative_to(release_dir).as_posix())
+    sha256 = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+    sums_path = release_dir / "SHA256SUMS.txt"
+    sums_path.write_text(f"{sha256}  {zip_path.name}\n", encoding="utf-8", newline="\n")
+    return zip_path, sums_path
+
+
 def _launch_exe(exe_path: Path, gui_dir: Path) -> int:
-    flags = 0
-    if sys.platform == "win32":
-        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    flags = (
+        subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+    )
     proc = subprocess.Popen(
         [str(exe_path)],
         cwd=str(gui_dir),
@@ -128,18 +251,35 @@ def _launch_exe(exe_path: Path, gui_dir: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Stage and launch MaaSilverPalace MXU desktop GUI.")
+    parser = argparse.ArgumentParser(description="Stage, launch, or package MaaSilverPalace MXU GUI.")
     parser.add_argument("--gui-dir", type=Path, default=DEFAULT_GUI_DIR)
+    parser.add_argument("--release-dir", type=Path, default=DEFAULT_RELEASE_DIR)
+    parser.add_argument("--release", action="store_true")
+    parser.add_argument("--version", default=datetime.now().strftime("%Y%m%d"))
     parser.add_argument("--stage-only", action="store_true")
     parser.add_argument("--no-launch", action="store_true")
     parser.add_argument("--force-download", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.release:
+        zip_path, sums_path = _build_release_bundle(
+            args.release_dir.resolve(), str(args.version), force_download=bool(args.force_download)
+        )
+        size_mb = zip_path.stat().st_size / (1024 * 1024)
+        print(f"[release] built {zip_path} ({size_mb:.1f} MB) sums={sums_path}")
+        return 0
+
     gui_dir = args.gui_dir.resolve()
-    exe_path = _download_mxu(gui_dir, force=bool(args.force_download))
+    exe_path = _download_mxu(gui_dir, gui_dir / EXE_NAME, force=bool(args.force_download))
     _sync_maafw(gui_dir)
-    _link_resource_dir(gui_dir)
-    iface_path = _write_runtime_interface(gui_dir)
+    _link_dir(ROOT / "assets" / "resource", gui_dir / "resource")
+    _link_dir(ROOT / "assets" / "locales", gui_dir / "locales")
+    iface_path = _write_runtime_interface(
+        gui_dir,
+        python_exec=str((ROOT / ".venv" / "Scripts" / "python.exe").resolve()),
+        agent_main=str((ROOT / "agent" / "main.py").resolve()),
+        pretask_main=str((ROOT / "agent" / "pretask_launch.py").resolve()),
+    )
     print(f"[gui] staged MXU {MXU_TAG}: exe={exe_path} interface={iface_path}")
     if args.stage_only or args.no_launch:
         return 0

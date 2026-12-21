@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _SRC_DIR = _REPO_ROOT / "src"
+_MAAFW_DIR = _REPO_ROOT / "maafw"
+if _MAAFW_DIR.is_dir():
+    os.environ.setdefault("MAAFW_BINARY_PATH", str(_MAAFW_DIR))
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 

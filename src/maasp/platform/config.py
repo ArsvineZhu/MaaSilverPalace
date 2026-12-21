@@ -9,8 +9,19 @@ from maa.define import (
     MaaWin32ScreencapMethodEnum,
 )
 
+
+def _resolve_resource_root(project_root: Path) -> Path:
+    repo_res = project_root / "assets" / "resource"
+    if repo_res.is_dir():
+        return repo_res
+    portable_res = project_root / "resource"
+    if portable_res.is_dir():
+        return portable_res
+    return repo_res
+
+
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_ASSETS_RESOURCE_ROOT = PROJECT_ROOT / "assets" / "resource"
+DEFAULT_ASSETS_RESOURCE_ROOT = _resolve_resource_root(PROJECT_ROOT)
 DEFAULT_RESOURCE_DIR = DEFAULT_ASSETS_RESOURCE_ROOT / "base"
 DEFAULT_BILINGUAL_OCR_OVERLAY = DEFAULT_RESOURCE_DIR
 DEFAULT_ZH_CN_OVERLAY = DEFAULT_ASSETS_RESOURCE_ROOT / "zh_cn"
