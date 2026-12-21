@@ -105,18 +105,18 @@
     }
   },
   "SP_Boot_MonthlyCardInterrupt": {
-    "doc": "/boot/monthly_card 兜底中断：识别「新月的特许」或「点击空白处继续」弹窗并点击继续（由 StartGame_MonthlyCard 控制 enabled）",
+    "doc": "/boot/monthly_card 兜底中断：识别首登月卡「剩余天数:XX」/「新月的特许」或领后「点击空白区域关闭」并点击继续（由 StartGame_MonthlyCard 控制 enabled）",
     "recognition": {
       "type": "Or",
       "param": {
         "any_of": [
           {
-            "sub_name": "monthly_card_title",
+            "sub_name": "monthly_card_days",
             "recognition": {
               "type": "OCR",
               "param": {
-                "expected": "新月的特许",
-                "roi": [380, 140, 520, 240 ]
+                "expected": "剩余天数|新月的特许",
+                "roi": [460, 160, 360, 120 ]
               }
             }
           },
@@ -125,7 +125,7 @@
             "recognition": {
               "type": "OCR",
               "param": {
-                "expected": "点击空白处继续",
+                "expected": "点击空白区域关闭|点击空白处继续",
                 "roi": [420, 520, 440, 170 ]
               }
             }
@@ -136,7 +136,7 @@
     "action": {
       "type": "Click",
       "param": {
-        "target": [620, 590, 40, 40 ]
+        "target": [620, 555, 40, 25 ]
       }
     },
     "enabled": true,
@@ -202,7 +202,7 @@
             "recognition": {
               "type": "OCR",
               "param": {
-                "expected": "编译着色器|加载|登录",
+                "expected": "正在检查资源完整性|检查资源|编译着色器|加载|登录",
                 "roi": [350, 560, 580, 120 ]
               }
             }

@@ -50,12 +50,12 @@
       "param": {
         "any_of": [
           {
-            "sub_name": "monthly_card_title",
+            "sub_name": "monthly_card_days",
             "recognition": {
               "type": "OCR",
               "param": {
-                "expected": "New Moon Charter|Monthly Card",
-                "roi": [380, 140, 520, 240 ]
+                "expected": "Days Remaining|New Moon Charter|Monthly Card",
+                "roi": [460, 160, 360, 120 ]
               }
             }
           },
@@ -64,7 +64,7 @@
             "recognition": {
               "type": "OCR",
               "param": {
-                "expected": "Tap blank space to continue|Tap to continue",
+                "expected": "Tap blank space to close|Tap blank space to continue|Tap to continue",
                 "roi": [420, 520, 440, 170 ]
               }
             }
@@ -122,7 +122,7 @@
             "recognition": {
               "type": "OCR",
               "param": {
-                "expected": "Compiling Shaders|Loading|Logging in",
+                "expected": "Checking resource|Verifying|Compiling Shaders|Loading|Logging in",
                 "roi": [350, 560, 580, 120 ]
               }
             }

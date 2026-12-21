@@ -14,12 +14,12 @@
 | `L4` | `src/maasp/host` | 4 | 291 |
 | `L4` | `src/maasp/cli` | 6 | 873 |
 
-## MaaFramework Pipelines (50 files, 413 nodes, 0 dangling)
+## MaaFramework Pipelines (50 files, 415 nodes, 0 dangling)
 | Pipeline | Nodes |
 | --- | ---: |
 | `assets/resource/base/pipeline/domains/combat/arena_entry.json` | 7 |
 | `assets/resource/base/pipeline/domains/combat/trials_select.json` | 19 |
-| `assets/resource/base/pipeline/domains/dailies/estate.json` | 19 |
+| `assets/resource/base/pipeline/domains/dailies/estate.json` | 20 |
 | `assets/resource/base/pipeline/domains/dailies/events.json` | 15 |
 | `assets/resource/base/pipeline/domains/dailies/mail.json` | 10 |
 | `assets/resource/base/pipeline/domains/dailies/pass_entry.json` | 11 |
@@ -39,7 +39,7 @@
 | `assets/resource/base/pipeline/navigation/world.json` | 14 |
 | `assets/resource/en_us/pipeline/domains/combat/arena_entry.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/combat/trials_select.json` | 13 |
-| `assets/resource/en_us/pipeline/domains/dailies/estate.json` | 10 |
+| `assets/resource/en_us/pipeline/domains/dailies/estate.json` | 11 |
 | `assets/resource/en_us/pipeline/domains/dailies/events.json` | 7 |
 | `assets/resource/en_us/pipeline/domains/dailies/mail.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/dailies/pass_entry.json` | 3 |

@@ -39,8 +39,8 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "\\d+/\\d+",
-        "roi": [1170, 80, 100, 90 ]
+        "expected": "Assist Complete|Claim Rewards",
+        "roi": [1010, 90, 220, 45 ]
       }
     }
   },
@@ -49,7 +49,16 @@
       "type": "OCR",
       "param": {
         "expected": "Quick Assist|Claim All|Assist Again",
-        "roi": [780, 560, 420, 140 ]
+        "roi": [680, 620, 260, 75 ]
+      }
+    }
+  },
+  "SP_Estate_Assist_StillOverview": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "City Estate|Estate",
+        "roi": [45, 18, 160, 55 ]
       }
     }
   },

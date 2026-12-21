@@ -64,14 +64,17 @@
     {
       "uri": "sp://boot/monthly_card",
       "kind": "overlay",
-      "roi": [460, 540, 360, 140],
+      "roi": [460, 170, 360, 440],
       "anchor": "center",
       "keywords": {
         "zh_cn": [
-          "新月的特许",
-          "点击领取"
+          "剩余天数",
+          "点击领取",
+          "点击空白区域关闭",
+          "新月的特许"
         ],
         "en_us": [
+          "Days Remaining",
           "Monthly Pass",
           "Claim"
         ]
@@ -84,12 +87,15 @@
       "anchor": "proportional",
       "keywords": {
         "zh_cn": [
+          "正在检查资源完整性",
+          "检查资源",
           "连接中",
           "重归白银城",
           "编译着色器",
           "加载中"
         ],
         "en_us": [
+          "Checking resource",
           "Connecting",
           "Loading",
           "Compiling Shaders"
@@ -136,12 +142,13 @@
       "anchor": "center",
       "keywords": {
         "zh_cn": [
-          "脱离卡死",
-          "城中大事"
+          "城中大事",
+          "待办事项",
+          "侦探行令"
         ],
         "en_us": [
-          "Unstuck",
-          "City Events"
+          "City Events",
+          "To-Do"
         ]
       }
     },
@@ -152,12 +159,13 @@
       "anchor": "center",
       "keywords": {
         "zh_cn": [
-          "脱离卡死",
-          "侦探联盟"
+          "侦探联盟",
+          "悬赏缉录",
+          "雀鸟邮件"
         ],
         "en_us": [
-          "Unstuck",
-          "Detective League"
+          "Detective League",
+          "Bounty"
         ]
       }
     },
