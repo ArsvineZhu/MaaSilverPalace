@@ -1,12 +1,12 @@
-# 《白银之城》3C 控制、镜头闭环标定与设置保护（Layer 1）
+# 《白银之城》3C 控制、镜头闭环标定与设置保护（L1 `c3` / L2 `ariadne`）
 
-本文档记录 MaaSilverPalace (MaaSP) **Layer 1（`src/maasp/game/`）** 面向 3D 战斗与有限场景移动的底层基础设施：
+本文档记录 MaaSilverPalace (MaaSP) 面向 3D 战斗与有限场景移动的底层基础设施（已按 5 层 DAG 拆分落地）：
 
-- **设置保护（Settings Guard）**：`src/maasp/game/settings_guard.py` — `snapshot -> apply -> restore` 临时接管与确定性还原。
-- **镜头闭环标定（`/world/camera_calibrated`）**：`src/maasp/game/camera.py` — 北向固定小地图视锥角提取、抗人工鼠标干扰的对称灵敏度标定与闭环转向。
-- **3C 基础操作原语**：`src/maasp/game/controls_3c.py` — 基于 `键鼠` 默认键位与 `简化模式` 的安全移动/技能/战斗原语。
+- **设置保护（Settings Guard）**：`src/maasp/ariadne/settings_guard.py`（L2）— `snapshot -> apply -> restore` 临时接管与确定性还原。
+- **镜头闭环标定（`/world/camera_calibrated`）**：`src/maasp/c3/minimap.py` 与 `src/maasp/c3/servo.py`（L1）— 北向固定小地图视锥角提取、抗人工鼠标干扰的对称灵敏度标定与闭环转向。
+- **3C 基础操作与战斗原语**：`src/maasp/c3/`（`actuators.py`、`sensors.py`、`qte.py`、`homing.py`、`combat_kernel.py`、`skills.py`）— 基于 `键鼠` 默认键位与 `简化模式` 的安全移动/技能/战斗原语。
 
-所有模块严格遵守 Layer 1 AST 边界：仅依赖 `maasp.platform`、Python 标准库及 OpenCV/NumPy/ctypes，严禁导入 `maasp.domains` 或 `maasp.cli`。
+所有模块严格遵守 `scripts/archgate.py` 边界：L1 `c3` 仅依赖 `maasp.platform` 与 `maasp.vision`；L2 `ariadne` 仅依赖 L0/L1；严禁导入 `maasp.domains` 或 `maasp.cli`。
 
 ---
 
@@ -17,8 +17,8 @@
 | 玩法模块 | 场景特征 | 规划状态 |
 | :--- | :--- | :--- |
 | **`历练` 精力副本**（日常筹备 / 潜质探索 / 手法积累 / 行装整顿 / 重案回顾） | 传送直达、有界战斗场地、自动锁敌与简化连招全覆盖 | **核心目标** |
-| **希尔伯特旅馆（`希尔伯特旅馆`）** | 封闭房间波次战斗 | **纳入规划** |
-| **悬赏缉录（`悬赏缉录`，2 小 1 大）** | 小范围目标追踪与有界清剿 | **延后规划**（精力副本稳定后接入） |
+| **希尔伯特旅馆（`希尔伯特旅馆`）** | 封闭房间波次战斗 | **已实现隔离插件**（`maasp.domains.hilbert`） |
+| **悬赏缉录（`悬赏缉录`，2 小 1 大）** | 小范围目标追踪与有界清剿 | **已实现隔离插件**（`maasp.domains.bounties`） |
 | **皇家骑术竞技赛（`赛马`）及大世界长距跑图** | 开放世界高速寻路、障碍规避与赛道竞速 | **明确排除** |
 
 ---
@@ -149,7 +149,7 @@ back_in_world_idle     = True
 
 ## 7. `/world/camera_calibrated` 契约总结
 
-所有未来的 Layer 2 3D 战斗与有限移动子树进入前须满足以下前置契约：
+所有 L3 `domains/` 的 3D 战斗与有限移动子树进入前须满足以下前置契约：
 
 1. 当前处于 `/world/idle`（锚点 `功能轮盘` 可见）。
 2. 通过 `with SettingsGuard(...)` 确保 `操作模式 = 简化模式` 且 `小地图锁定 = 锁定方向`，退出作用域时自动还原用户原设置。

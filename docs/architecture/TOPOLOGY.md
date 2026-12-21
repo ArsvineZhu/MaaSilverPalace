@@ -6,14 +6,16 @@
 
 ---
 
-## 1. 四层架构总览
+> **注**：当前代码已演进至 **5 层严格单向 DAG**（`L0 platform <- L1 vision/c3 <- L2 ariadne <- L3 domains <- L4 catalog/host/cli`），权威统计与门禁以 [AGENTS.md](../../AGENTS.md) 与 [ARCHITECTURE_MAP.md](../../ARCHITECTURE_MAP.md) 为准。
+
+## 1. 架构总览（早期 4 层草图与现行 5 层映射）
 
 ```mermaid
 flowchart TB
     subgraph L3["Layer 3 - 用户界面与分发打包"]
         UI_GUI["通用 MaaFW GUI 宿主\n(MXU / MFAAvalonia / MaaPiCli)"]
         UI_PI["assets/interface.json\nassets/tasks/*.json & locales/"]
-        UI_CLI["开发者 CLI\n(maasp daily / game / task / probe / capture / bench)"]
+        UI_CLI["开发者 CLI\n(maasp daily / game / minigame / combat / dev)"]
         UI_RES["分层资源包\nassets/resource/{base,zh_cn,en_us}"]
     end
 
@@ -35,7 +37,7 @@ flowchart TB
         P_CTRL["Win32 / UnrealWindow 控制器\nFramePool + SendMessageWithCursorPos / 临时 Seize\n720p 坐标归一化 / 未来 ChildSession & Adb"]
         P_MAA["MaaFramework 6.0 运行时\nTasker / Resource / AgentServer 共享注册"]
         P_OCR["双语 OCR 基础设施\nppocr_v6/small + NFKD/空白归一化"]
-        P_QA["Schema & 离线回放工具链\nDraft 2020-12 / check.py / StaticImageController"]
+        P_QA["Schema & 离线回放工具链\nDraft 2020-12 / verify_repo.py / StaticImageController"]
         P_OBS["可观测与防卡死框架\nRunTelemetry / StuckStateTracker / 零体力护栏"]
     end
 
@@ -50,7 +52,7 @@ flowchart TB
 
 | 层级 | 目录标识 | 核心职责 | 禁止包含的内容 |
 | :--- | :--- | :--- | :--- |
-| **Layer 0：平台与运行时** | `platform/` | Win32/`UnrealWindow` 截屏与输入策略、MaaFramework 6.0 `Tasker`/`Resource`/`AgentServer` 集成、双语 OCR 与文本归一化、Draft 2020-12 Schema 与低噪校验（`scripts/check.py`）、`StaticImageController` 离线回放、`RunTelemetry` 与 `StuckStateTracker` 通用恢复框架、默认零体力护栏基线 | 任何特定游戏页面坐标、任何日常任务步骤、任何小游戏规则/卡牌/商店/求解器细节 |
+| **Layer 0：平台与运行时** | `platform/` | Win32/`UnrealWindow` 截屏与输入策略、MaaFramework 6.0 `Tasker`/`Resource`/`AgentServer` 集成、双语 OCR 与文本归一化、Draft 2020-12 Schema 与低噪校验（`scripts/verify_repo.py`）、`StaticImageController` 离线回放、`RunTelemetry` 与 `StuckStateTracker` 通用恢复框架、默认零体力护栏基线 | 任何特定游戏页面坐标、任何日常任务步骤、任何小游戏规则/卡牌/商店/求解器细节 |
 | **Layer 1：游戏外壳与全局导航** | `game/` | 《白银之城》目录树式全局 HSM 骨架（`/boot/*`、`/world/*`、`/menu/root`）、标准复位锚定点、3D 镜头预校准状态（`/world/camera_calibrated`）、全局 `[JumpBack]` 中断处理器、各域子树的挂载与回退契约 | 单一日常任务的内部领奖逻辑、小游戏内部状态机与数值目录 |
 | **Layer 2：领域玩法模块** | `domains/` | 按玩法范式横向隔离的挂载子树：`dailies/`（线性菜单，纯声明式 JSON 优先）、`minigames/`（有状态界面，外置 JSON 目录 + Python 求解器）、`combat/` 与 `world/`（规划扩展层） | 跨域直接耦合（例如日常模块引用小游戏状态机，或两个小游戏共享私有模型） |
 | **Layer 3：用户界面与分发** | `assets/`、`agent/` | MaaFramework Project Interface v2 清单（`assets/interface.json`）、按域拆分的任务片段（`assets/tasks/*.json`）、界面多语言文案（`assets/locales/`）、`base + zh_cn + en_us` 分层资源叠层、薄 IPC 入口（`agent/main.py`）与开发者 CLI | 业务逻辑、规则计算或未外置的界面像素坐标 |
@@ -159,7 +161,7 @@ flowchart LR
 docs/
 ├── INDEX.md                              # 全仓库统一文档入口（按架构层与任务索引）
 ├── architecture/                         # 顶层架构、生态定位与工具链规格
-│   ├── TOPOLOGY.md                       # 本文件：四层架构、HSM 目录树标准与代码演进蓝图
+│   ├── TOPOLOGY.md                       # 本文件：分层架构、HSM 目录树标准与演进蓝图
 │   ├── ecosystem.md                      # 《白银之城》自动化生态与 MaaFW 6.x PI v2 路线
 │   ├── tooling.md                        # Schema / check.py / MaaDebugger / MaaSupport 工具链
 │   └── upstream-assets.md                # MIT 开源许可合规矩阵与上游资产盘点
@@ -199,21 +201,20 @@ docs/
 
 ## 5. 代码与资源的分层映射及演进路径
 
-仓库已完成按四层架构向 `src/maasp/` 的正式分包重构（零遗留兼容垫片，并通过 `tests/` AST 层级边界测试锁定严格单向向下依赖），同步落地了 `gh` 风格分层 CLI（`maasp daily`、`maasp game`、`maasp task/probe/capture/bench/agent`）与 5 项零体力简中日常实机验收闭环。
+仓库已完成按 5 层严格单向 DAG 向 `src/maasp/` 的正式分包重构（零遗留兼容垫片，并通过 `scripts/archgate.py` 锁定严格单向向下依赖），同步落地了 `gh` 风格分层 CLI（`maasp daily/game/minigame/combat/dev`）与 MXU 桌面 GUI 便携分发。
 
-### 当前仓库映射与后续演进目标
+### 当前仓库映射
 
-| 架构层 | 当前已落地路径 | 后续演进目标 | 对应文档层 |
-| :--- | :--- | :--- | :--- |
-| **Layer 0 平台运行时** | `src/maasp/platform/{config,controller,runtime,telemetry}.py`、`schemas/maa_pipeline_v2.schema.json`、`schemas/ui_layout.schema.json`、`scripts/check.py`、`assets/resource/base/model/ocr/` | 按需拆分 `schemas/platform/*.schema.json`、补充 `Win32-ChildSession` 与移动端适配 | [docs/platform/](../platform/PLAYBOOK.md) |
-| **Layer 1 游戏外壳与 3C 导航** | `src/maasp/game/{navigation,actions,settings_guard,camera,controls_3c}.py`、`assets/resource/zh_cn/pipeline/common.json`（含启动、月卡中断、主页复位、红藤/咖啡工坊往返与关游） | 补齐 `assets/resource/{base,en_us}/pipeline/common.json` | [navigation-topology.md](../game/navigation-topology.md) / [3c-and-camera.md](../game/3c-and-camera.md) |
-| **Layer 2 日常域** | `src/maasp/domains/dailies/{registry,profile}.py`、`schemas/daily_profile.schema.json`、`assets/resource/zh_cn/pipeline/{mail,events,estate,todo,pass}.json` | 补齐 `en_us` 叠加层日常 Pipeline 与地产协助完成态回归 | [docs/domains/dailies/README.md](../domains/dailies/README.md) |
-| **Layer 2 战斗域（历练精力）** | `src/maasp/domains/combat/{models,catalog,arena,actions}.py`、`schemas/stamina_stages.schema.json`、`resource/data/stamina_stages.json`、`assets/resource/zh_cn/pipeline/stamina.json` | 接入实机战斗结算校准与 `希尔伯特旅馆` / `假想实验` 波次挂钩 | [docs/domains/combat/README.md](../domains/combat/README.md) |
-| **Layer 2 小游戏域（红藤秘弈 & 咖啡工坊）** | `src/maasp/domains/minigames/scarlet_gambit/`（`resource/{data,image,pipeline}/`）与 `src/maasp/domains/minigames/coffeehouse/`（`assets/resource/zh_cn/pipeline/coffeehouse.json`） | 将 `resource/` 统一合入 `assets/resource/{base,zh_cn,en_us}/` 并扩展其余休闲小游戏 | [scarlet-gambit/](../domains/minigames/scarlet-gambit/rules.md) / [coffeehouse/](../domains/minigames/coffeehouse/rules.md) |
-| **Layer 3 界面与分发** | `assets/interface.json`、`agent/main.py`、`src/maasp/composition.py`、`src/maasp/cli/{main,common,daily,game,dev}.py` | 按需拆出 `assets/tasks/*.json` 片段与 `assets/locales/interface/{zh_cn,en_us}.json` 国际化文案表 | [docs/architecture/ecosystem.md](ecosystem.md) |
+| 架构层 | 当前已落地路径 | 对应文档层 |
+| :--- | :--- | :--- |
+| **L0 平台运行时** | `src/maasp/platform/`、`scripts/verify_repo.py`、`assets/resource/base/model/ocr/` | [docs/platform/](../platform/PLAYBOOK.md) |
+| **L1 视觉与 3C 原语** | `src/maasp/vision/`、`src/maasp/c3/`（含 `minimap`、`qte`、`homing`、`combat_kernel`） | [3c-and-camera.md](../game/3c-and-camera.md) |
+| **L2 路由与导航** | `src/maasp/ariadne/`（`AriadneRouter`、`StateURI`、`SettingsGuard`） | [navigation-topology.md](../game/navigation-topology.md) |
+| **L3 隔离领域插件** | `src/maasp/domains/{dailies,combat,bounties,hilbert,minigames/coffeehouse,minigames/scarlet_gambit}/`、`data/{combat,bounties,hilbert,scarlet_gambit}/` | [docs/domains/](../domains/dailies/README.md) |
+| **L4 表面层与分发** | `src/maasp/{catalog,host,cli}/`、`assets/interface.json`、`assets/locales/`、`agent/`、`scripts/launch_gui.py` | [docs/cli-and-agent.md](../cli-and-agent.md) |
 
 ### 演进阶段路线
 
-1. **已完成（四层 `src/maasp/` 分包、`maasp` CLI 与零体力日常实机验收）**：完成 `src/maasp/{platform,game,domains,cli}` 与 `composition.py`（双端共享 `register_components` 注册）重组，5 项零体力简中日常、可重排 `DailyProfile` 与红藤秘弈 HSM 挂载/卸载均已实机通过并锁定离线回归。
-2. **已完成（Layer 1 3C/镜头校准、`咖啡工坊` 实机闭环与 `domains/combat/` 历练精力域）**：落地 `SettingsGuard`、小地图闭环标定与 `Controls3C`；完成 `咖啡工坊` 零 OCR 高速配料匹配实机闭环（0 空闲行程）；完成 24 座外置 `历练` 目录、`BoundedArenaController`、`SP_StaminaCombatRun` 与 `interface.json`/CLI 双层零体力护栏接线。
-3. **下一阶段（资源叠层合拢、`en_us` 叠加层与周期战斗扩展）**：将 `resource/` 统一合入 `assets/resource/{base,zh_cn,en_us}/`，补齐 `en_us` 国际服日常叠加层，并基于 `ArenaExtensionHook` 接入 `希尔伯特旅馆` 与 `假想实验`；当任务数继续增长时按 `assets/tasks/*.json` 拆出 `import[]` 片段与 `assets/locales/interface/{zh_cn,en_us}.json`。
+1. **已完成（5 层 `src/maasp/` DAG、零体力日常与双小游戏验收）**：完成 `AG-01..05` / `RG-01..04` 门禁、12 份 Draft 2020-12 Schema、5 项零体力简中日常、红藤秘弈与咖啡工坊实机闭环。
+2. **已完成（统一 L1 3C/高速 `CombatKernel`、历练/悬赏/希尔伯特与 MXU 便携版发布）**：完成小地图雷达、零 OCR QTE、防跑偏寻路、`SettingsGuard`、24 座历练副本、零体力悬赏缉录、希尔伯特旅馆隔离插件、纯单语 `zh_cn`/`en_us` PI v2 国际化与 Windows 便携 GUI 发布。
+3. **后续方向**：补齐国际服 `en_us` 日常与战斗叠加层、持续完善悬赏对话与高阶肉鸽房间事件覆盖。

@@ -1,0 +1,80 @@
+<!-- markdownlint-disable MD033 MD041 -->
+<p align="center">
+  <img alt="MaaSilverPalace Logo" src="./assets/branding/logo-512.png" width="256" height="256" />
+</p>
+
+<div align="center">
+
+# MaaSilverPalace
+
+Open-source automation assistant for Silver Palace, built on image recognition and non-intrusive background control
+
+[![Release](https://img.shields.io/github/v/release/ArsvineZhu/MaaSilverPalace?label=release)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/ArsvineZhu/MaaSilverPalace/total?label=downloads)](https://github.com/ArsvineZhu/MaaSilverPalace/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-blueviolet)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-blue)](./LICENSE)
+[![Stars](https://img.shields.io/github/stars/ArsvineZhu/MaaSilverPalace?style=flat)](https://github.com/ArsvineZhu/MaaSilverPalace/stargazers)
+
+Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https://github.com/MaaXYZ/MXU)
+
+[简体中文](./README.md) | English
+
+</div>
+
+> **Experimental Release Notice**: Releases use build-stamp versions (such as `20261221`) during active development and ship as a portable Windows x64 GUI bundle. Report bugs or ideas on [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues).
+
+## Quick Start (Windows GUI)
+
+No Python installation or developer tooling required:
+
+1. Download `MaaSilverPalace-win-x86_64-<version>.zip` from [Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest) and extract it to a short path such as `D:\MaaSilverPalace`.
+2. Launch Silver Palace in 16:9 windowed mode (`1280×720` or `1920×1080`) and keep the window unminimized.
+3. **Run `MaaSilverPalace.exe` as Administrator**:
+   - Keep **Win32 Background (Recommended)** selected, pick the `SilverPalace` window (click Refresh if needed).
+   - Select **CN (Simplified Chinese)** or **Global (English)** resources, and switch the UI language in the left `Settings` panel.
+   - Check the tasks you want and click **Start Tasks**.
+
+## Features
+
+- **Daily Routine**: Start Game (with daily monthly card popup), Claim Mail, Estate income, Roam Todo tasks and 20-100 milestones, and free Detective Pass rewards, with drag-and-drop ordering and preset tabs.
+- **Bounties**: Navigates the bounty board, clears prerequisite sub-nodes, defeats the Big Bounty, claims rewards, and returns to the Main World.
+- **Hilbert Hotel**: Checks in, clears rooms with fast simplified combat, picks catalysts and courtesy cards, advances through doors, saves progress, and returns cleanly.
+- **Scarlet Gambit**: Full strategy solver covering Difficulties I-VIII, 6 character decks, and Scarlet Finale, defaulting to Skip & Exit (0 Free Time).
+- **Coffeehouse**: High-speed template-based order serving that returns to the Main World and defaults to Skip & Exit (0 Free Time).
+- **Trials Combat (Opt-in)**: Covers 24 stamina stages across 5 categories; snapshots settings before combat, switches to Simplified Mode and North-up Minimap, and restores them on exit.
+- **Limited Event Check-ins (Opt-in)**: Separate toggles for rotating event sign-in tabs, collapsed and excluded from the default daily preset.
+- **Safety Defaults**: Zero stamina, zero Free Time, and free-only claims by default. Never clicks Delete Mail, paid pass unlocks, top-right `+` top-up buttons, or stamina refill confirmations.
+
+## Interface Preview
+
+![MaaSilverPalace GUI preview](./docs/images/gui-preview-en.png)
+
+## Notes & FAQ
+
+- **Administrator Rights**: Required by Windows UIPI so background input can reach the elevated Silver Palace game window.
+- **Resolution & Window State**: Supports 16:9 windowed modes (`1280×720`, `1920×1080`, etc.) with automatic coordinate projection. Do not minimize the game window while tasks run.
+- **Background vs 3D Combat**: Menus, claims, and minigames run in non-intrusive background mode. 3D combat and camera alignment briefly acquire foreground focus only when needed and clear `TOPMOST` on exit.
+- **Opt-in Resource Spending**: Trials Combat, Bounties, Hilbert Hotel, Close Game, and Event Check-ins default to unchecked. Scarlet Gambit and Coffeehouse default to Skip & Exit until you explicitly opt into claiming rewards.
+- **Antivirus False Positives**: The archive bundles an embedded Python runtime, MaaFramework binaries, and MXU. Add the extracted directory to your antivirus exclusion list if flagged.
+
+## CLI & Developer Documentation
+
+The desktop GUI is the primary entrypoint for players. The `maasp` CLI targets automation agents, offline diagnostics, and contributors:
+
+- **CLI & Agent Guide**: [docs/cli-and-agent.md](./docs/cli-and-agent.md)
+- **Documentation Index**: [docs/INDEX.md](./docs/INDEX.md)
+- **Repository & Layer Map**: [INDEX.md](./INDEX.md) / [ARCHITECTURE_MAP.md](./ARCHITECTURE_MAP.md)
+- **Contributor & Agent Rules**: [AGENTS.md](./AGENTS.md)
+- **Third-Party Notices**: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
+
+## License
+
+This project is licensed under [MITNC-1.0](./LICENSE) (`LicenseRef-MITNC-1.0`), preserving MIT permissions while excluding Anthropic and Claude from participating in or using the Work. Upstream third-party components remain under their respective licenses as listed in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+
+## Acknowledgements
+
+- [MaaFramework](https://github.com/MaaXYZ/MaaFramework) — image-recognition automation framework
+- [MXU](https://github.com/MaaXYZ/MXU) — universal PI v2 desktop GUI client
+- Additional upstream notices are listed in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
+
+[![Contributors](https://contrib.rocks/image?repo=ArsvineZhu/MaaSilverPalace&max=100)](https://github.com/ArsvineZhu/MaaSilverPalace/graphs/contributors)

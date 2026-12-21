@@ -71,4 +71,4 @@ bool(Controller.connected.__get__(controller, Controller))
 - **根因**：MaaFramework 资源叠层对同节点名的顶层键执行整块替换，不合并数组字段；`[JumpBack]` 语义仅在 `next` 中生效，不适用于 `on_error`。
 - **解法**：
   1. 语种覆写层仅覆写 `recognition.param.expected` 或特定 ROI/模板字段，尽量避免在覆写层重复声明完整 `next` 状态机流转。
-  2. 瞬态弹窗处理统一写在 `next` 的 `[JumpBack]` 分支，且所有节点改动后执行 `uv run python scripts/check.py --schemas` 校验无悬空引用。
+  2. 瞬态弹窗处理统一写在 `next` 的 `[JumpBack]` 分支，且所有节点改动后执行 `uv run python scripts/verify_repo.py schemas pipelines` 校验无悬空引用。

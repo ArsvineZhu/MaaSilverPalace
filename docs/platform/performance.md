@@ -45,7 +45,7 @@
 
 ## 4. 平台通用健壮性与安全护栏架构
 
-以下机制作为 Layer 0 通用原语提供给所有上层模块复用：
+以下机制作为 L0（`src/maasp/platform/`）通用原语提供给所有上层模块复用：
 
 ### 4.1 有界防卡死状态机（`StuckStateTracker`）
 - **输入**：每次轮询观测 `(state, frame_fp)` 及可选 `animating: bool` 标记。
@@ -65,4 +65,4 @@
 | **后台非侵入 vs 前台操作冲突** | 输入模式分级：默认 `SendMessageWithCursorPos` 后台执行；仅在需要滚轮、拖拽或 3D 操控的受限步骤临时启用 `Seize`，结束后立即 `post_inactive()` | Win32 控制器工厂与 `assets/interface.json` 双控制器配置 |
 | **双语 OCR 粘连与变音噪点** | 全平台统一执行 NFKD 变音剥离、空白折叠与小写归一化，兼容 `ppocr_v6/small` 在紧字距与多语种字符集下的输出波动 | OCR 文本匹配器与 `ui_layout.json` 双语锚点 |
 | **常驻 IPC 进程状态串扰** | 入口节点强制读取 `pipeline_override` 参数并执行 `session.reset()`，保证多次 GUI 任务运行完全隔离 | `agent/main.py` 与各模块入口节点 |
-| **离线回归缺失导致的线上退化** | 借助 `CustomController` 内存帧回放与分层 `pytest` marker（`unit`/`schema`/`ocr`/`slow`），将实机故障帧固化进 CI 门禁 | `scripts/check.py` 与 `tests/` |
+| **离线回归缺失导致的线上退化** | 借助 `CustomController` 内存帧回放与分层 `pytest` marker（`unit`/`schema`/`ocr`/`slow`），将实机故障帧固化进 CI 门禁 | `scripts/verify_repo.py` 与 `tests/` |

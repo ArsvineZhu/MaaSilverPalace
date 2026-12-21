@@ -1,6 +1,6 @@
 # MaaSilverPalace 文档索引
 
-MaaSilverPalace (MaaSP) 是面向《白银之城》(`SilverPalace`) 的 MaaFramework 6.0 双语模块化自动化平台。全仓库文档遵循 [TOPOLOGY.md](architecture/TOPOLOGY.md) 的四层隔离架构，禁止玩法细节渗透至平台层。
+MaaSilverPalace (MaaSP) 是面向《白银之城》(`SilverPalace`) 的 MaaFramework 6.0 双语模块化自动化平台。全仓库文档遵循 [AGENTS.md](../AGENTS.md) 与 [TOPOLOGY.md](architecture/TOPOLOGY.md) 的五层严格单向 DAG 架构（`L0 platform <- L1 vision/c3 <- L2 ariadne <- L3 domains <- L4 catalog/host/cli`），禁止玩法细节渗透至平台层。
 
 ---
 
@@ -8,12 +8,13 @@ MaaSilverPalace (MaaSP) 是面向《白银之城》(`SilverPalace`) 的 MaaFrame
 
 | 文档 | 受众 | 内容概要 |
 | :--- | :--- | :--- |
-| [README.md](../README.md) | 用户与贡献者 | 平台定位、系统前提、快速开始、模块矩阵与仓库结构 |
-| [AGENTS.md](../AGENTS.md) | 协作者与 Agents | 分层架构红线、数据驱动与双语规范、低噪校验命令、安全不变量与 PR 门禁 |
+| [README.md](../README.md) / [README.en.md](../README.en.md) | 玩家与社区 | Windows 便携版图形界面快速上手、功能概览、界面预览与常见问题 |
+| [docs/cli-and-agent.md](cli-and-agent.md) | Agent 与进阶用户 | `maasp` 命令行速查、打包脚本 `scripts/launch_gui.py` 与 `AgentServer` 集成 |
+| [AGENTS.md](../AGENTS.md) | 协作者与 Agents | 五层架构红线、`AG-01..05` / `RG-01..04` 门禁、安全不变量与校验命令 |
 | [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | 法务与维护者 | 已吸收 MIT 上游项目（`Gloaming02/silverpalace-auto`、`MaaCommonAssets`、`YXHXianYu/MaaSP`）的版权与文件清单 |
-| [docs/architecture/TOPOLOGY.md](architecture/TOPOLOGY.md) | 全员必读 | 四层架构拓扑、目录树式 HSM 建模标准、标准复位锚点、反渗透契约与 `src/maasp/` 四层分包映射 |
+| [docs/architecture/TOPOLOGY.md](architecture/TOPOLOGY.md) | 全员必读 | 分层架构拓扑、目录树式 HSM 建模标准、标准复位锚点与反渗透契约 |
 | [docs/architecture/ecosystem.md](architecture/ecosystem.md) | 架构与规划 | 《白银之城》开源自动化生态调研、MaaFramework 6.x PI v2 最佳实践与演进路线 |
-| [docs/architecture/tooling.md](architecture/tooling.md) | 工程与工具链 | `scripts/check.py`、Draft 2020-12 Schemas、`MaaDebugger` / `MaaSupport` / `MaaPipelineEditor` |
+| [docs/architecture/tooling.md](architecture/tooling.md) | 工程与工具链 | `scripts/verify_repo.py`、`archgate.py`、`resgate.py`、12 份 Draft 2020-12 Schemas 与调试工具 |
 | [docs/architecture/upstream-assets.md](architecture/upstream-assets.md) | 开源合规 | 许可合规矩阵、`YXHXianYu/MaaSP` 对齐清单、MIT 目录资产与 OCR 模型评测 |
 
 ---
@@ -53,7 +54,9 @@ MaaSilverPalace (MaaSP) 是面向《白银之城》(`SilverPalace`) 的 MaaFrame
 
 | 文档 | 命名空间 | 内容概要 |
 | :--- | :--- | :--- |
-| [docs/domains/combat/README.md](domains/combat/README.md) | `SP_Stamina*` / `SP_Combat_*` | 有界竞技场 3D 战斗架构、双层零体力护栏、`SettingsGuard` + `Controls3C` 集成、24 座外置 `历练` 目录（`resource/data/stamina_stages.json`）与 `希尔伯特旅馆` 扩展挂钩 |
+| [docs/domains/combat/README.md](domains/combat/README.md) | `SP_Stamina*` / `SP_Combat_*` | 有界竞技场 3D 战斗架构、双层零体力护栏、`SettingsGuard` + `CombatKernel` 集成与 24 座外置 `历练` 目录（`data/combat/`） |
+| [docs/domains/bounties/README.md](domains/bounties/README.md) | `SP_RunBounties` / `SP_Bounty_*` | 零体力悬赏缉录（前置子节点 -> 大悬赏 -> 自动领奖，数据位于 `data/bounties/layout.json`） |
+| [docs/domains/hilbert/README.md](domains/hilbert/README.md) | `SP_RunHilbert` / `SP_Hilbert_*` | 零体力希尔伯特旅馆有界肉鸽（数据位于 `data/hilbert/layout.json`） |
 
 ### 小游戏域：咖啡工坊（`docs/domains/minigames/coffeehouse/`）
 

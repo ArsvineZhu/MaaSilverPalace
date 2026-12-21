@@ -2,7 +2,7 @@
 
 本手册面向项目协作者与 Coding Agents，定义在 MaaSilverPalace (MaaSP) 平台上开发任意游戏域模块（日常、小游戏、战斗、大世界等）的端到端工程流程。
 
-所有模块必须遵守 [TOPOLOGY.md](../architecture/TOPOLOGY.md) 的四层边界与目录树式分层状态机（HSM）契约，并坚守三项平台基线：**声明式数据驱动**、**`en_us` / `zh_cn` 双语原生支持**、**默认零体力与零付费资源消耗护栏**。
+所有模块必须遵守 [TOPOLOGY.md](../architecture/TOPOLOGY.md) 的五层单向 DAG 边界（`L0 platform <- L1 vision/c3 <- L2 ariadne <- L3 domains <- L4 catalog/host/cli`）与目录树式分层状态机（HSM）契约，并坚守三项平台基线：**声明式数据驱动**、**`en_us` / `zh_cn` 双语原生支持**、**默认零体力与零付费资源消耗护栏**。
 
 ---
 
@@ -11,8 +11,8 @@
 动手前明确新模块的架构归属、状态树挂载点与实现范式：
 
 1. **确定所属架构层**：
-   - 全局启动、大世界主界面、ESC 菜单、镜头校准与通用中断恢复属于 **Layer 1 (`game/`)**。
-   - 具体玩法模块属于 **Layer 2 (`domains/`)**，按范式归入 `dailies/`、`minigames/`、`combat/` 或 `world/`，禁止与兄弟域互相依赖。
+   - 全局视觉与 3C 原语（小地图、QTE、寻路、简化战斗内核）属于 **L1 (`src/maasp/vision/`、`src/maasp/c3/`)**；全局启动、大世界主界面、ESC 菜单、设置守卫与路由属于 **L2 (`src/maasp/ariadne/`)**。
+   - 具体玩法模块属于 **L3 (`src/maasp/domains/`)**，按范式归入 `dailies/`、`combat/`、`bounties/`、`hilbert/`、`minigames/coffeehouse/` 或 `minigames/scarlet_gambit/`，严禁兄弟域交叉导入。
 2. **规划 HSM 子树与标准复位锚点**：
    - 严禁把新模块塞入一张全局扁平状态机；必须作为独立目录子树挂载到父锚点之下（例如 `/menu/<daily>`、`/minigames/<module>/*` 或 `/world/<task>`）。
    - 明确声明三条边界契约：
@@ -46,7 +46,7 @@
 
 禁止在 Python 代码中硬编码游戏词条、数值表、像素 ROI、点击坐标或语言文案。所有结构化事实先定义 Schema，再写数据文件：
 
-1. **定义 JSON Schema**：在 `schemas/*.schema.json` 中使用 JSON Schema Draft 2020-12 声明数据契约，并注册进 `scripts/check.py` 的校验列表。
+1. **定义 JSON Schema**：在 `schemas/*.schema.json` 中使用 JSON Schema Draft 2020-12 声明数据契约，并注册进 `scripts/verify_repo.py` 的 `schemas` 校验流程。
 2. **编写双语数据目录**：
    - 全部逻辑仅认语言无关的 `snake_case` 规范 `id`，不依赖展示文本。
    - 词条同时提供 `names: {"en_us": "...", "zh_cn": "..."}`、`descriptions`、`aliases` 与 OCR 容错 `patterns`。
@@ -55,7 +55,7 @@
 4. **执行 Schema 校验**：
 
 ```powershell
-uv run python scripts/check.py --schemas
+uv run python scripts/verify_repo.py schemas pipelines
 ```
 
 确保 Schema 元校验、跨文件 ID 引用、ROI 越界检查、Pipeline v2 语法及悬空节点检查均为 0 错误。
@@ -74,8 +74,8 @@ uv run python scripts/check.py --schemas
 4. **高频内循环验证**：
 
 ```powershell
-# 约 1–2s：schemas + ruff + basedpyright + 纯单元测试
-uv run python scripts/check.py --fast
+# 契约、AG/RG 门禁、lint、typecheck
+uv run python scripts/verify_repo.py contracts archgate resgate lint typecheck
 ```
 
 ---
@@ -85,8 +85,8 @@ uv run python scripts/check.py --fast
 1. **遵循 MaaFramework 6.0 Pipeline v2 与后置校验规范**：
    - 显式声明 `recognition: {"type": "...", "param": {...}}` 与 `action: {"type": "...", "param": {...}}`。
    - 每次点击或按键后在 `next` 中显式列出 `expected_states[]` 与作用域 `[JumpBack]` 中断处理器（如 `/boot/monthly_card`、通用确认/教程弹窗），弃用旧式 `interrupt`，且不在 `on_error` 中依赖 `[JumpBack]`。
-   - `on_error` 必须收敛至本子树根锚点或父级标准复位锚点（`/menu/root`、`/world/idle`），对接 Layer 1 导航契约（详见 [docs/game/navigation-topology.md](../game/navigation-topology.md)）。
-2. **双端共享注册**：所有自定义识别器与动作通过单一 `register_components(target, session=...)` 注册，同时服务于：
+   - `on_error` 必须收敛至本子树根锚点或父级标准复位锚点（`/menu/root`、`/world/idle`），对接 L2 `Ariadne` 导航契约（详见 [docs/game/navigation-topology.md](../game/navigation-topology.md)）。
+2. **双端共享注册**：所有自定义识别器与动作通过 L4 `src/maasp/host/` 组合根统一注册，同时服务于：
    - 本地 CLI 与离线回放测试：`maa.resource.Resource`
    - 通用 GUI 宿主（MXU / MFAAvalonia / MaaPiCli）：`maa.agent.agent_server.AgentServer`（经由 `agent/main.py`）
 3. **参数驱动与会话隔离**：任务配置通过 `assets/interface.json` 的 `pipeline_override` 注入入口节点；在入口动作中彻底重置会话状态，避免常驻 `AgentServer` 在多次任务间残留旧状态。
@@ -111,13 +111,12 @@ uv run python scripts/check.py --fast
 1. 自动格式化与全量验证必须以退出码 `0` 通过：
 
 ```powershell
-uv run ruff check --fix src scripts tests
-uv run ruff format src scripts tests
-uv run python scripts/check.py --all
+uv run ruff format src agent scripts tests
+uv run python scripts/verify_repo.py --final
 ```
 
 2. 按架构层同步文档（禁止跨层混写）：
    - 新域模块在 `docs/domains/<category>/<module>/` 下维护自身的规格、用法、专属配方与避坑文档。
    - 通用平台级新发现追加到 [GOTCHAS.md](GOTCHAS.md)、[COOKBOOK.md](COOKBOOK.md) 或 [performance.md](performance.md)。
-   - Layer 1 全局路径变更同步更新 [docs/game/navigation-topology.md](../game/navigation-topology.md)。
+   - L2 全局路径变更同步更新 [docs/game/navigation-topology.md](../game/navigation-topology.md)。
    - 同步更新 [docs/INDEX.md](../INDEX.md) 导航索引，确认全仓库无失效链接。

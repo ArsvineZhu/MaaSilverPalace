@@ -1,4 +1,4 @@
-# 有界竞技场 3D 战斗与历练精力域（Layer 2）
+# 有界竞技场 3D 战斗与历练精力域（L3 `domains/combat`）
 
 本文档说明 MaaSilverPalace (MaaSP) **L3 战斗域（`src/maasp/domains/combat/`）** 的架构设计、零体力安全护栏、L1 `c3` + L2 `SettingsGuard` 集成方式、24 座 `历练` 精力副本外置目录，以及面向 `希尔伯特旅馆` 等未来有界战斗模式的扩展挂钩。
 
@@ -16,7 +16,7 @@
 
 ## 2. 零体力默认护栏（0-Stamina Opt-In Guardrail）
 
-`CombatConfig` 与 `assets/resource/zh_cn/pipeline/stamina.json` 双层强制零体力基线：
+`CombatConfig` 与 `assets/resource/base/pipeline/domains/combat/` 双层强制零体力基线：
 
 1. **显式开启（`enabled=False` 默认）**：`CombatConfig.enabled` 与 `SP_Stamina_CombatRun.attach.enabled` 默认均为 `false`；未显式开启或 `max_runs == 0` 时立即以 `CombatStopReason.OPT_IN_DISABLED` 无操作退出（零点击、零体力消耗）。
 2. **自然精力保留下限（`min_stamina_reserve`）**：每次开战前与胜利结算后决定点击 `再次挑战` 还是 `退出` 前，均执行 `can_afford_next_run(current, cost, reserve)` 检查，确保 `current - cost >= min_stamina_reserve`。
@@ -30,9 +30,9 @@
 | 文件 | 核心符号 | 职责 |
 | :--- | :--- | :--- |
 | `models.py` | `CombatCategoryId`, `EntryRoute`, `ArenaState`, `CombatStopReason`, `StaminaCategoryEntry`, `StaminaStageEntry`, `CombatConfig`, `CombatRunResult` | 纯数据契约与安全参数解析（`CombatConfig.from_params`） |
-| `catalog.py` | `StaminaStageCatalog`, `load_stamina_catalog` | 加载 `resource/data/stamina_stages.json`，提供按规范 ID、本地化名、别名与掉落标签的无硬编码查询 |
-| `arena.py` | `BoundedArenaController`, `ArenaExtensionHook`, `classify_arena_state`, `parse_stamina_counter`, `can_afford_next_run` | 编排 `SettingsGuard` -> 状态分类 -> `Controls3C.simplified_combat_cycle()` -> 胜负/重试/退出判定与超时/卡死恢复 |
-| `actions.py` | `StaminaCombatAction` (`SP_StaminaCombatRun`), `create_combat_actions`, `describe_module_anchors` | MaaFramework 6.0 `CustomAction` 适配器，供 Layer 3 `composition.py` 注册 |
+| `catalog.py` | `StaminaStageCatalog`, `load_stamina_catalog` | 加载 `data/combat/` 分片目录，提供按规范 ID、本地化名、别名与掉落标签的无硬编码查询 |
+| `arena.py` | `BoundedArenaController`, `ArenaExtensionHook`, `classify_arena_state`, `parse_stamina_counter`, `can_afford_next_run` | 编排 `SettingsGuard` -> 状态分类 -> L1 `c3` 简化战斗内核 -> 胜负/重试/退出判定与超时/卡死恢复 |
+| `actions.py` | `StaminaCombatAction` (`SP_StaminaCombatRun`), `create_combat_actions`, `describe_module_anchors` | MaaFramework 6.0 `CustomAction` 适配器，供 L4 `src/maasp/host/` 组合根注册 |
 
 ```mermaid
 flowchart TD
@@ -61,16 +61,16 @@ flowchart TD
     LOOP --> ABORT
 ```
 
-### 与 Layer 1 `SettingsGuard` 与 `Controls3C` 的协作
+### 与 L1 `c3` 与 L2 `SettingsGuard` 的协作
 
 - 进入战斗前，`BoundedArenaController` 在 `use_settings_guard=True` 时通过 `with SettingsGuard(...)` 确保 `设置 -> 战斗 -> 操作模式 = 简化模式` 且 `设置 -> 其他 -> 小地图锁定 = 锁定方向`；无论正常结束、超时、卡死还是任务取消，退出 `with` 块时都确定性还原用户原设置（受 `restore_settings_on_exit` 控制）。
-- 战斗循环首帧执行 `Controls3C.lock_on()`，随后循环调用 `Controls3C.simplified_combat_cycle()`（短按/长按 `LMB` 触发简化连招、自动处决、自动大招与自动切人，辅以低频 `E`/`Q` 兜底），并在每次轮询周期检查 `combat_timeout_s`、`StuckStateTracker` 与 `Tasker.stopping`。
+- 战斗循环首帧执行锁定，随后调用 L1 `src/maasp/c3/combat_kernel.py` 与 `actuators.py` 驱动简化连招、闪避/化解 QTE、主 C 回切与自动处决/大招，并在每次轮询周期检查 `combat_timeout_s`、`StuckStateTracker` 与 `Tasker.stopping`。
 
 ---
 
 ## 4. 24 座 `历练` 精力副本目录总览
 
-全部条目由 [resource/data/stamina_stages.json](../../../resource/data/stamina_stages.json) 声明并由 `scripts/check.py --schemas` 校验：
+全部条目由 [data/combat/](../../../data/combat/meta_and_categories.json) 分片声明并由 `scripts/verify_repo.py schemas pipelines` 校验：
 
 | 分类 ID | 中文页签 | 副本数 | 单次精力 | 入口路由 | 副本规范 ID 列表 |
 | :--- | :--- | :---: | :---: | :--- | :--- |
@@ -80,7 +80,7 @@ flowchart TD
 | `skill_accum` | 手法积累 | `6` | `30` | 世界地图快速移动 | `hero_path`、`guardian_resilience`、`killer_obsession`、`oracle_of_the_dead`、`savior_aid`、`witness_verdict` |
 | `major_case_review` | 重案回顾 | `2` | `60` | 难度页直入历练 | `eternity_and_instant`（永恒与瞬息）、`farewell_and_immolation`（告别与焚毁） |
 
-新增副本只需向 `resource/data/stamina_stages.json` 追加条目并运行 `uv run python scripts/check.py --schemas`，无需修改 Python 代码。
+新增副本只需向 `data/combat/` 对应分片追加条目并运行 `uv run python scripts/verify_repo.py schemas pipelines`，无需修改 Python 代码。
 
 ---
 
@@ -97,7 +97,7 @@ flowchart TD
 
 ## 6. 实机 30 精力标定记录（`资金筹集·四阶`，`1280×720`）
 
-2026-12-20 实机完整跑通一局 `日常筹备 -> 资金筹集·四阶`（消耗 `30` 精力，双倍掉落获 `153,000` 盎司 + `300` 声望），确认以下 720p 实机机制与精确坐标（已同步至 [resource/data/stamina_stages.json](../../../resource/data/stamina_stages.json) 与 [src/maasp/game/controls_3c.py](../../../src/maasp/game/controls_3c.py)）：
+2026-12-20 实机完整跑通一局 `日常筹备 -> 资金筹集·四阶`（消耗 `30` 精力，双倍掉落获 `153,000` 盎司 + `300` 声望），确认以下 720p 实机机制与精确坐标（已同步至 [data/combat/](../../../data/combat/meta_and_categories.json) 与 [src/maasp/c3/](../../../src/maasp/c3/actuators.py)）：
 
 | 阶段 | 实机发现与精确坐标 (`1280×720`) |
 | :--- | :--- |

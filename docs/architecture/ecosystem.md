@@ -177,7 +177,7 @@ MaaSP/
 1. **Target-agnostic registration (`src/maasp/composition.py`):** `register_components(target, session=...)` serves both local `Resource` and IPC `AgentServer`.
 2. **`custom_action_param`-driven & session-safe Scarlet Gambit:** `SG_Init` resets `RunSession` per task entry and reads options via `pipeline_override` so CLI and `interface.json` share one configuration path.
 3. **`agent/main.py` & `assets/interface.json`:** `AgentServer` IPC entrypoint reading `PI_USER_DATA_DIR`, `PI_RESOURCE`, and `sys.argv[-1]`, with `Win32-Background` (`FramePool` + `SendMessageWithCursorPos`) and `Win32-Front` (`FramePool` + `Seize`).
-4. **JSON Schema CI:** Continuous validation of `assets/interface.json`, `resource/data/*.json`, and `pipeline/*.json` via `uv run python scripts/check.py --schemas`.
+4. **JSON Schema CI:** Continuous validation of `assets/interface.json`, `data/**/*.json`, and `assets/resource/**/pipeline/**/*.json` via `uv run python scripts/verify_repo.py schemas pipelines resgate`.
 
 ### Phase 2: Layered `maasp` Package, Dailies, 3C Camera, and Additional Domains *(In Progress)*
 

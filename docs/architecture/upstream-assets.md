@@ -88,7 +88,7 @@ YXHXianYu/MaaSP/
 
 - **License**: MIT License (`Copyright (c) 2026 Gloaming02`), [LICENSE](https://github.com/Gloaming02/silverpalace-auto/blob/main/LICENSE).
 - **Tech Stack**: Standalone Python 3.11 + WinRT OCR (`ocr_server.ps1`) + OpenCV + `app.pyw` GUI, CN `1920×1080` only.
-- **Value to Our Project**: Contains MIT-licensed CN Scarlet Gambit game data & mathematical scoring references, already adapted (with MIT attribution in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)) into our bilingual JSON catalogs under `resource/data/`.
+- **Value to Our Project**: Contains MIT-licensed CN Scarlet Gambit game data & mathematical scoring references, already adapted (with MIT attribution in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)) into our bilingual JSON catalogs under `data/scarlet_gambit/`.
 
 ### 3.1 Usable MIT Catalog Files & Exact Coverage
 
@@ -98,7 +98,7 @@ YXHXianYu/MaaSP/
 | [cards.json](https://github.com/Gloaming02/silverpalace-auto/blob/main/cards.json) | `dict[cn_name, {price, knower, desc, seen, pri, arch}]` (87 entries) | Adds **3 more Informants** (`偏爱之冠`, `投机者`, `蛰伏者`) + **9 Drinks** + observed shop prices (`price`) & archetype tags (`arch`). *(Contains 2 OCR-typo duplicates: `强盗`/`强盜`, `结晶`/`结品`.)* | **High** — Net combined catalog across `ref_desc.json` + `cards.json` = **66 unique Informants**, **9 Drinks**, **17 Wax Seals** (92 unique shop items total, CN). Prefer `ref_desc.json` for clean text. |
 | [score.py](https://github.com/Gloaming02/silverpalace-auto/blob/main/score.py) | `BASE` dict of Lv.1 `(chips, integrity)` | **All 9 Hand Types** (`族中秘闻` → `散证`) | **High** — Exact CN hand names; Lv.1 values match our EN verification 100%. |
 | [market.py](https://github.com/Gloaming02/silverpalace-auto/blob/main/market.py) | `LAGER` dict: `cn_drink -> (cn_hand, chips_delta, integrity_delta)` | **All 9 Drinks (Lagers)** with exact per-level upgrade deltas | **High** — Completes all 9 Drink upgrade deltas (`完美拉格` Straight Flush `+40/+5`, `四彩拉格` Four of a Kind `+40/+4`, `琥珀拉格` One Pair `+15/+2`). |
-| [advise.py](https://github.com/Gloaming02/silverpalace-auto/blob/main/advise.py) & [es_value.py](https://github.com/Gloaming02/silverpalace-auto/blob/main/es_value.py) | Exact scoring evaluator (`evaluate()`) + `MODELED` (37 Informants) + `GROWTH` rates | **37 Informants** mathematically modeled (per-card slot order, `同盟` suit-merge, `跳跃` gapped straight, `辐射` score-all, scaling `双射之冠 +8`, `饱和集 +4`, `苦修 +0.3x`, editions `恐惧 +50`, `狡猾 +10`, `愉悦 ×1.5`, `宿命` unsellable) | **High** — Directly translated into declarative JSON effect specs (`trigger`, `chips`, `integrity`, `x_integrity`, `scaling`) in `resource/data/informants.json`. |
+| [advise.py](https://github.com/Gloaming02/silverpalace-auto/blob/main/advise.py) & [es_value.py](https://github.com/Gloaming02/silverpalace-auto/blob/main/es_value.py) | Exact scoring evaluator (`evaluate()`) + `MODELED` (37 Informants) + `GROWTH` rates | **37 Informants** mathematically modeled (per-card slot order, `同盟` suit-merge, `跳跃` gapped straight, `辐射` score-all, scaling `双射之冠 +8`, `饱和集 +4`, `苦修 +0.3x`, editions `恐惧 +50`, `狡猾 +10`, `愉悦 ×1.5`, `宿命` unsellable) | **High** — Directly translated into declarative JSON effect specs (`trigger`, `chips`, `integrity`, `x_integrity`, `scaling`) in `data/scarlet_gambit/informants/`. |
 | [name_check.py](https://github.com/Gloaming02/silverpalace-auto/blob/main/name_check.py) | Description-disambiguated OCR matching (`shop_name()`, `by_description()`, `ALIAS`, `EDITION` regex) | Tested on 710 live shop reads; resolves near-homograph OCR collisions (`双射之冠` vs `双子之冠`, `孪生之冠` vs `李生之冠`, `烟熏拉格` vs `烟中拉格`) | **High** — Adaptable pattern for bilingual OCR disambiguation. |
 | [simulate.py](https://github.com/Gloaming02/silverpalace-auto/blob/main/simulate.py) & [afu_shop_screens.json](https://github.com/Gloaming02/silverpalace-auto/blob/main/afu_shop_screens.json) | Offline Monte Carlo run simulator + 30+ captured 4-slot shop screens | Sample 14-round target curve (`TARGETS`), edition odds, sell-price rules (`floor(price/2)`), interest cap | **Medium** — Useful benchmark/test fixtures for solver tuning. |
 | [templates/*.png](https://github.com/Gloaming02/silverpalace-auto/tree/main/templates) | 20 binary/crop rank glyphs (`A`..`K`, `40×36px`) | Captured at `1920×1080` client resolution | **Low** — Resolution mismatch with MaaFramework `1280×720`; use native 720p rank templates. |
@@ -107,7 +107,7 @@ YXHXianYu/MaaSP/
 1. **CN-Only (Zero EN Strings)**: Contains no English names or descriptions. EN names come from our live EN captures and `logs/unknown_items.jsonl` auto-discovery.
 2. **No Boss / Chamber Effects Catalog**: Does not catalog Difficulty I–VIII stage names or Chamber Effects.
 3. **Minimal Character Catalog**: Only notes `02 Alf` (`阿芙`, 6 Informant slots) and a `no_face` flag for `03 Lorin`; our live captures (`40..52`) provide the full 6-character table (`01`..`06`).
-4. **29 Remaining Informants Unmodeled in `advise.py`**: Documented in `ref_desc.json`/`cards.json` and now captured as declarative JSON entries in `resource/data/informants.json`.
+4. **29 Remaining Informants Unmodeled in `advise.py`**: Documented in `ref_desc.json`/`cards.json` and now captured as declarative JSON entries in `data/scarlet_gambit/informants/`.
 
 ### 3.3 Verified CN ↔ EN Seed Mapping
 
@@ -142,7 +142,7 @@ YXHXianYu/MaaSP/
 | **Utility Seals (2)** | `decay`, `overflow` | *(TBD EN)* | 衰变, 溢流 | Destroy up to 2 cards; Double Insider Info (max `+20`) |
 
 #### Sample Confirmed Informants (EN ↔ CN)
-`Trio Crown` ↔ `众者之冠` | `Pair Crown` ↔ `双子之冠` | `Twin Crown` ↔ `双射之冠` | `Family Crown` ↔ `同族之冠` | `Flow Crown` ↔ `流淌之冠` | `Consecutive Crown` ↔ `承继之冠` | `Grand Debut` ↔ `首秀` | `Frost Crown` ↔ `霜雪之冠` | `Bloodrose Crown` ↔ `血蔷之冠` | `Diversity Set` ↔ `互斥集` | `Sacrificial Crown` ↔ `弃子之冠` | `Horned Crown` ↔ `独角之冠` | `Miser` ↔ `守财奴` *(plus 54 additional MIT CN Informants populated in `resource/data/informants.json`)*.
+`Trio Crown` ↔ `众者之冠` | `Pair Crown` ↔ `双子之冠` | `Twin Crown` ↔ `双射之冠` | `Family Crown` ↔ `同族之冠` | `Flow Crown` ↔ `流淌之冠` | `Consecutive Crown` ↔ `承继之冠` | `Grand Debut` ↔ `首秀` | `Frost Crown` ↔ `霜雪之冠` | `Bloodrose Crown` ↔ `血蔷之冠` | `Diversity Set` ↔ `互斥集` | `Sacrificial Crown` ↔ `弃子之冠` | `Horned Crown` ↔ `独角之冠` | `Miser` ↔ `守财奴` *(plus 54 additional MIT CN Informants populated in `data/scarlet_gambit/informants/`)*.
 
 ---
 
@@ -165,7 +165,7 @@ Direct check of [MaaXYZ/MaaCommonAssets/OCR](https://github.com/MaaXYZ/MaaCommon
 2. **Primary Recommendation — Unified `ppocr_v6/small` in `assets/resource/base/model/ocr/`**:
    - Adopt `MaaCommonAssets/OCR/ppocr_v6/small` via `git submodule` + `tools/configure.py` to keep `.onnx` binaries out of git history.
    - Normalize whitespace (`re.sub(r"\s+", "", text).lower()` / NFKC) in all OCR anchor & catalog matchers so missing ASCII spaces never break matching.
-   - Gate the switch on the full offline screenshot replay suite (`uv run python scripts/check.py --all`).
+   - Gate the switch on the full offline screenshot replay suite (`uv run python scripts/verify_repo.py --final`).
 3. **Zero-Cost Fallback Overlay**: If any EN screen requires strict space-separated tokens, keep `ppocr_v6/small` in `assets/resource/base/model/ocr/` and override only `rec.onnx` + `keys.txt` with `ppocr_v4/en_us` inside `assets/resource/en_us/model/ocr/`.
 
 ---

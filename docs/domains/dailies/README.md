@@ -1,8 +1,8 @@
 # 《白银之城》日常域清单与 Pipeline 实机验收矩阵
 
-本文档属于 MaaSilverPalace (MaaSP) **Layer 2（领域玩法模块 · 日常域）**，盘点《白银之城》全部日常与周期性玩法系统，记录 8 份声明式简体中文 Pipeline（`assets/resource/zh_cn/pipeline/*.json`；叠加红藤秘弈 `scarlet_gambit.json` 全仓 9 份 Pipeline、202 个节点、0 悬空）针对实机 `1280×720` 与 `maafw==6.0.0` + `ppocr_v6/small` 的修复与验收结果，以及 CLI / `DailyProfile` 用法和演进待办。
+本文档属于 MaaSilverPalace (MaaSP) **L3（`src/maasp/domains/dailies/`）**，盘点《白银之城》全部日常与周期性玩法系统，记录声明式日常 Pipeline（现位于 `assets/resource/{base,zh_cn}/pipeline/domains/dailies/`）针对实机 `1280×720` 与 `maafw==6.0.0` + `ppocr_v6/small` 的修复与验收结果，以及 `maasp` CLI / `DailyProfile` 用法和演进待办。
 
-完整 24 座 `历练` 副本与 `咖啡工坊` 实机目录见 [stamina-and-freetime.md](stamina-and-freetime.md)；有界战斗域见 [docs/domains/combat/README.md](../combat/README.md)；咖啡工坊规则见 [docs/domains/minigames/coffeehouse/rules.md](../minigames/coffeehouse/rules.md)；全局 HSM 见 [docs/game/navigation-topology.md](../../game/navigation-topology.md)；四层架构边界见 [docs/architecture/TOPOLOGY.md](../../architecture/TOPOLOGY.md)。
+完整 24 座 `历练` 副本与 `咖啡工坊` 实机目录见 [stamina-and-freetime.md](stamina-and-freetime.md)；有界战斗域见 [docs/domains/combat/README.md](../combat/README.md)；咖啡工坊规则见 [docs/domains/minigames/coffeehouse/rules.md](../minigames/coffeehouse/rules.md)；全局 HSM 见 [docs/game/navigation-topology.md](../../game/navigation-topology.md)；五层单向 DAG 架构边界见 [docs/architecture/TOPOLOGY.md](../../architecture/TOPOLOGY.md)。
 
 ---
 
@@ -45,7 +45,7 @@
 
 | Pipeline 文件 | 节点数 | 状态 | 实机验收耗时 / 节点 | 关键修复与实机验证要点 |
 | :--- | :---: | :--- | :---: | :--- |
-| `common.json` | 45 | **Fixed & Live-Verified** | `SP_EnsureMainWorld` `3.76s`（3 节点）<br>`SP_Goto_ScarletGambit` `28.48s`（9 节点）<br>`SP_Exit_ScarletGambit` `7.24s`（3 节点） | 修复 `SP_EscMenu_Page2_Back` 宽 ROI `[170,290,920,130]`、`SP_StartGame_WaitLoading`（补齐 `连接中`/`重归白银城`/`\d+%`）、新增 `SP_Boot_MonthlyCardInterrupt` 与 `SP_ReturnWorld_HomeIcon`（`(1179,42)` O(1) 复位）、`SP_EscMenu_FromMainWorld` `post_delay` 提至 `2000ms`、新增 `SP_SG_WalkToTable`（`LongPressKey W 1200ms` -> `[F]`）、双端实现并注册 `SP_CloseGamePC`（`src/maasp/game/actions.py` + `src/maasp/composition.py`） |
+| `common.json` | 45 | **Fixed & Live-Verified** | `SP_EnsureMainWorld` `3.76s`（3 节点）<br>`SP_Goto_ScarletGambit` `28.48s`（9 节点）<br>`SP_Exit_ScarletGambit` `7.24s`（3 节点） | 修复 `SP_EscMenu_Page2_Back` 宽 ROI `[170,290,920,130]`、`SP_StartGame_WaitLoading`（补齐 `连接中`/`重归白银城`/`\d+%`）、新增 `SP_Boot_MonthlyCardInterrupt` 与 `SP_ReturnWorld_HomeIcon`（`(1179,42)` O(1) 复位）、`SP_EscMenu_FromMainWorld` `post_delay` 提至 `2000ms`、新增 `SP_SG_WalkToTable`（`LongPressKey W 1200ms` -> `[F]`）、双端实现并注册 `SP_CloseGamePC`（`src/maasp/ariadne/actions.py` + `src/maasp/host/` 组合根） |
 | `mail.json` | 7 | **Fixed & Live-Verified** | `13.84s`（8 节点） | 打开 ESC -> 信封 `(944, 219)` -> `领取全部` `(282, 648)` -> ESC 退出 |
 | `events.json` | 11 | **Fixed & Live-Verified** | `9.68s`（8 节点） | 新增 `SP_Events_Check14DayActive` 实机命中默认亮金选中态右标题 `[1073, 142, 140, 32]`，精准跳过 `明日可领`/`待签到` 并核查 `开幕签到` |
 | `estate.json` | 16 | **Fixed & Live-Verified** | `18.57s`（7 节点） | 稳定等待 3D 切镜 -> 收取普通收益 `(169, 111)`；为禁用骨架 `SP_Estate_StagePlan_Entry` 补齐 `SP_Estate_StagePlan_ToastGuard` 与 `SP_Estate_StagePlan_StillOverview` 防误发 `ESC` 护栏 |
@@ -74,47 +74,40 @@
 | `common.json` ESC 第 2 页窄 ROI 越界 | 高进度账号解锁 `合成`/`悬赏缉录` 将 `侦探联盟` 推至 `[344, 311]` | `SP_EscMenu_Page2_Back` ROI 扩展至 `[170, 290, 920, 130]` 匹配 `合成\|悬赏缉录\|侦探联盟\|教程百科\|成就` |
 | `common.json` 快速移动落点在 `[F]` 范围外 | `SP_SG_MapPin_FastTravel` 传送后角色位于牌桌后方 2–3 步 | 新增 `SP_SG_WalkToTable` 识别 3D 悬浮标识 `红藤秘弈`，非侵入发送 `LongPressKey W 1200ms` 靠近后触发 `[F]` |
 | `estate.json` `计划阶段` 无弹窗误退 | 经验不足仅原地弹 Toast 不切页，后续 `ESC` 会误关地产界面 | 保持默认禁用并新增 `SP_Estate_StagePlan_ToastGuard` + `SP_Estate_StagePlan_StillOverview` 双重防误退护栏 |
-| `common.json` 缺少 `SP_CloseGamePC` 注册 | 仅有声明节点、缺少 Python 动作 | 在 `src/maasp/game/actions.py` 实现 `CloseGamePCAction` 并经 `src/maasp/composition.py` 双端注册到 `Resource` 与 `AgentServer` |
+| `common.json` 缺少 `SP_CloseGamePC` 注册 | 仅有声明节点、缺少 Python 动作 | 在 `src/maasp/ariadne/actions.py` 实现并经 L4 `src/maasp/host/` 组合根双端注册到 `Resource` 与 `AgentServer` |
 
 ---
 
 ## 4. 命令行（`maasp` CLI）与日常编排用法
 
-所有日常任务与 Layer 1 全局导航现已统一接入 `maasp` 分层 CLI（源码位于 `src/maasp/cli/` 与 `src/maasp/domains/dailies/registry.py`）：
+所有日常任务与 L2 全局导航现已统一接入 `maasp` 分层 CLI（完整参考见 [docs/cli-and-agent.md](../../cli-and-agent.md)）：
 
 ```powershell
 # 查看已注册的零体力日常任务与安全元数据（支持 --json）
-uv run maasp daily --list
+uv run maasp daily inspect
 
-# 离线干跑校验资源包与入口节点（不触碰实机游戏窗口）
-uv run maasp daily --tasks mail,events,estate,todo,pass --return-world --dry-run
-
-# 在管理员权限终端运行零体力日常套件并复位 /world/idle（导出遥测 JSON）
-uv run maasp daily --tasks mail,events,estate,todo,pass --return-world --telemetry-out logs/live_telemetry_dailies.json
+# 规划日常执行顺序（不触碰实机游戏窗口）
+uv run maasp daily plan --tasks mail,estate,todo,pass --return-world --json
 
 # 生成并干跑可重排日常配置文件（支持全套任务自由排序与子项配置）
-uv run maasp daily --init-profile config/daily_profile.json
-uv run maasp daily --profile config/daily_profile.json --dry-run
+uv run maasp daily init-profile config/daily_profile.json
+uv run maasp daily run --profile config/daily_profile.json --dry-run --json
 
-# 查看 24 座历练副本清单并离线干跑（实机消耗精力需显式传 --allow-spend-stamina）
-uv run maasp daily stamina list
-uv run maasp daily stamina run --category daily_prep --stage fund_raising --max-runs 2 --min-reserve 30 --dry-run
+# 查看历练副本清单、悬赏与希尔伯特旅馆（实机消耗精力需显式传 --allow-stamina）
+uv run maasp combat list --json
+uv run maasp combat run --category daily_prep --stage fund_raising --dry-run --json
+uv run maasp combat bounties --dry-run --json
+uv run maasp combat hilbert --dry-run --json
 
-# 运行或分析咖啡工坊 / 红藤秘弈（默认 0 空闲行程）
-uv run maasp daily minigame coffeehouse run --stage 1 --runs 1 --dry-run
-uv run maasp daily minigame sg run --difficulty 1 --runs 1 --dry-run
+# 运行咖啡工坊 / 红藤秘弈（默认 0 空闲行程；领奖需显式传 --allow-free-time）
+uv run maasp minigame coffeehouse --stage 1 --runs 1 --dry-run --json
+uv run maasp minigame scarlet-gambit --difficulty 1 --runs 1 --dry-run --json
 
-# Layer 1 游戏生命周期与全局 HSM 导航
-uv run maasp game start --dry-run
-uv run maasp game home
-uv run maasp game goto scarlet-gambit
-uv run maasp game exit scarlet-gambit
-uv run maasp game goto coffeehouse
-uv run maasp game exit coffeehouse
-uv run maasp game close --close-launcher --dry-run
-
-# 直接执行任意单条 MaaFramework Pipeline 节点（SP_* 或 SG_*）
-uv run maasp task SP_EnsureMainWorld --dry-run
+# L2 游戏生命周期与 Ariadne 状态路由
+uv run maasp game observe --json
+uv run maasp game goto sp://world/idle --dry-run --json
+uv run maasp game launch --mode check --json
+uv run maasp game close --dry-run --json
 ```
 
 ### 推荐日常串联顺序（基于 HSM 锚点）
@@ -132,7 +125,7 @@ uv run maasp task SP_EnsureMainWorld --dry-run
 
 | 优先级 | 任务项 | 涉及资产/模块 | 验收标准 |
 | :---: | :--- | :--- | :--- |
-| **P1** | **有界战斗结算实机校准与 `希尔伯特旅馆` 波次接入** | `src/maasp/domains/combat/`、`resource/data/stamina_stages.json`、`docs/captures/stamina/` | 采集实机战斗结算与 `再次挑战`/`退出` 720p 帧校准 `arena_ui` 坐标，并基于 `ArenaExtensionHook` 接入 `希尔伯特旅馆` 周期积分挑战 |
-| **P2** | **地产 `协助总览` 完成态与次日首登 `/boot/monthly_card` 实机帧补采** | `docs/captures/world/`、`assets/resource/zh_cn/pipeline/estate.json`、`common.json` | 离线回放同时锁定派遣进行中（严禁误点 `召回`）与派遣完成领奖态，并补齐真实月卡弹窗帧回归 |
-| **P2** | **构建 `en_us` 国际服日常叠加层** | `assets/resource/en_us/pipeline/*.json` | 在英文客户端采图校验，确保 `Global-EN` 与 `CN` 资源栈均可运行全套日常任务 |
-| **P3** | **扩展 `银城漫步` 好感与其余城市活动模块** | `src/maasp/domains/` | 按四层边界独立挂载子树，保持默认零精力与零付费货币消耗 |
+| **P1** | **持续校准战斗结算、悬赏对话与 `希尔伯特旅馆` 高阶事件** | `src/maasp/domains/{combat,bounties,hilbert}/`、`data/{combat,bounties,hilbert}/` | 隔离插件已落地；持续补充实机异常帧回归、悬赏前置对话分支与肉鸽高阶房间事件 |
+| **P2** | **地产 `协助总览` 完成态与次日首登 `/boot/monthly_card` 实机帧补采** | `assets/resource/{base,zh_cn}/pipeline/domains/dailies/` | 离线回放同时锁定派遣进行中（严禁误点 `召回`）与派遣完成领奖态，并补齐真实月卡弹窗帧回归 |
+| **P2** | **构建 `en_us` 国际服日常叠加层** | `assets/resource/en_us/pipeline/` | 在英文客户端采图校验，确保 `Global-EN` 与 `CN` 资源栈均可运行全套日常任务 |
+| **P3** | **扩展 `银城漫步` 好感与其余城市活动模块** | `src/maasp/domains/` | 按五层单向 DAG 边界独立挂载子树，保持默认零精力与零付费货币消耗 |

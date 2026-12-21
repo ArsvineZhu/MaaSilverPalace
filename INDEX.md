@@ -24,6 +24,9 @@ MaaSilverPalace 采用 **5 层严格单向 DAG（`L0 platform <- L1 vision/c3 <-
   - `minigames/coffeehouse/`（`COFFEEHOUSE_PLUGIN`）：零 OCR 咖啡工坊。
   - `minigames/scarlet_gambit/`（`SCARLET_GAMBIT_PLUGIN`）：红藤秘弈策略求解器与识别器。
 
+- 玩家入口与多语言界面：[README.md](README.md) / [README.en.md](README.en.md) / [docs/cli-and-agent.md](docs/cli-and-agent.md)
+- 品牌与 GUI 国际化资产：`assets/branding/`（`logo-512.png`、`logo.ico`）、`assets/locales/`（`logo.png`、`interface/{zh_cn,en_us}.json`）
+
 ## L4 表面层与入口（`src/maasp/` & `agent/`）
 
 - `src/maasp/catalog/` — 单一能力目录（`descriptors.py`、`builtin.py`）与 PI v2 确定性编译器（`interface_compiler.py`）。

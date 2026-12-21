@@ -48,7 +48,7 @@ assets/resource/
 ### 双语锚点与归一化匹配要点
 
 1. 在 `ui_layout.json` 中为每个状态维护 `ocr_anchors.en_us` 与 `ocr_anchors.zh_cn`，通过 `roi_ref` 引用顶层 `rois` 坐标表，避免重复硬编码像素坐标。
-2. 仅需覆写个别语种坐标或锚点时，在语种覆写层放置精简 `ui_layout.json` 并标记 `"overlay": true`，`scripts/check.py --schemas` 原生支持校验该模式。
+2. 仅需覆写个别语种坐标或锚点时，在语种覆写层放置精简 `ui_layout.json` 并标记 `"overlay": true`，`scripts/verify_repo.py schemas pipelines` 原生支持校验；分片领域数据统一置于仓库根 `data/{combat,bounties,hilbert,scarlet_gambit}/`。
 3. 使用 `ppocr_v6/small` 等多语种模型时，英文紧字距文本可能粘连或偶发变音符。所有 OCR 锚点与文本检索必须先执行 **NFKD 变音剥离 + 去空白 + 小写归一化**：
 
 ```python
@@ -160,7 +160,7 @@ def main() -> int:
 编辑后立即执行低噪校验，确认零语法错误、零悬空节点、零缺失模板路径：
 
 ```powershell
-uv run python scripts/check.py --schemas
+uv run python scripts/verify_repo.py schemas pipelines
 ```
 
 ---
@@ -198,7 +198,7 @@ ctrl.post_connection().wait()
 assert bool(Controller.connected.__get__(ctrl, Controller))
 ```
 
-将故障现场截图固化为离线测试用例，用 `uv run python scripts/check.py --fast`（纯逻辑）与 `--all`（含 OCR 离线回放）锁定回归。
+将故障现场截图固化为离线测试用例，用 `uv run python scripts/verify_repo.py --final` 执行全量门禁与离线回放锁定回归。
 
 ### 2. 开启 MaaFramework 调试日志与识别标注图
 

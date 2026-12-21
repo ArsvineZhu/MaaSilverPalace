@@ -1,96 +1,80 @@
-# MaaSilverPalace (MaaSP)
+<!-- markdownlint-disable MD033 MD041 -->
+<p align="center">
+  <img alt="MaaSilverPalace Logo" src="./assets/branding/logo-512.png" width="256" height="256" />
+</p>
 
-基于 **MaaFramework 6.0** 的《白银之城》(`SilverPalace`) 分层模块化、双语（`zh_cn` / `en_us`）自动化平台。
+<div align="center">
 
-平台采用**四层隔离架构**与**目录树式分层状态机（HSM）**设计：底层统一封装非侵入式 Win32 后台交互（`FramePool` + `SendMessageWithCursorPos`）、`1280×720` 坐标归一化、`ppocr_v6/small` 双语 OCR 与 JSON Schema 校验；上层按玩法域横向隔离日常例程、小游戏及未来战斗/大世界模块，且默认坚守**零体力（`精力` / `空闲行程` / `Free Time`）消耗护栏**。
+# MaaSilverPalace
 
-## 环境要求
+《白银之城》开源自动化小助手，基于图像识别与非侵入式后台交互，一键托管日常与小游戏
 
-- **操作系统**：Windows 10/11（向实机游戏窗口注入输入需以**管理员权限**启动终端）
-- **运行环境**：Python 3.14+ 与 [`uv`](https://docs.astral.sh/uv/)
-- **游戏客户端**：《白银之城》PC 客户端（窗口类 `UnrealWindow`，标题前缀 `SilverPalace`），保持窗口未最小化（任意 16:9 分辨率自动归一化至 `1280×720`）
-- **运行方式**：通过 [assets/interface.json](assets/interface.json) 与 [agent/main.py](agent/main.py) 原生对接 **MXU**、**MFAAvalonia** 与 **MaaPiCli**，亦提供 `maasp` 分层命令行工具
+[![Release](https://img.shields.io/github/v/release/ArsvineZhu/MaaSilverPalace?label=release)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/ArsvineZhu/MaaSilverPalace/total?label=downloads)](https://github.com/ArsvineZhu/MaaSilverPalace/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-blueviolet)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-blue)](./LICENSE)
+[![Stars](https://img.shields.io/github/stars/ArsvineZhu/MaaSilverPalace?style=flat)](https://github.com/ArsvineZhu/MaaSilverPalace/stargazers)
 
-## 快速开始
+Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https://github.com/MaaXYZ/MXU)
 
-```powershell
-# 安装依赖并同步 maasp 命令行入口
-uv sync
+简体中文 | [English](./README.en.md)
 
-# 查看分组命令与子命令帮助
-uv run maasp --help
+</div>
 
-# 探测运行中的 SilverPalace 窗口（只读，不发送输入）
-uv run maasp probe
+> **实验性正式版说明**：当前版本采用构建戳命名（如 `20261221`），处于快速迭代期，已可开箱运行日常与主要玩法，仅提供 Windows x64 便携版图形界面。遇到问题欢迎提交 [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues)。
 
-# 查看零体力日常任务清单、生成可重排日常配置并干跑校验
-uv run maasp daily --list
-uv run maasp daily --init-profile config/daily_profile.json
-uv run maasp daily --profile config/daily_profile.json --dry-run
+## 快速上手（Windows 图形界面）
 
-# 查看 24 座历练精力副本目录并离线干跑（实机消耗精力需显式传 --allow-spend-stamina）
-uv run maasp daily stamina list
-uv run maasp daily stamina run --category daily_prep --stage fund_raising --dry-run
+普通用户无需安装 Python 或任何运行环境，三步即可启动：
 
-# 离线分析与干跑小游戏（红藤秘弈 / 咖啡工坊，默认 0 空闲行程）
-uv run maasp daily minigame sg analyze docs/captures/06_match_board.png --json
-uv run maasp daily minigame sg run --difficulty 1 --runs 1 --dry-run
-uv run maasp daily minigame coffeehouse run --stage 1 --runs 1 --dry-run
+1. 前往 [Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest) 下载 `MaaSilverPalace-win-x86_64-<版本>.zip` 并解压到简短英文路径（例如 `D:\MaaSilverPalace`）。
+2. 启动《白银之城》PC 客户端并保持 16:9 窗口化运行（推荐 `1280×720` 或 `1920×1080`，切勿最小化）。
+3. **以管理员身份运行**解压目录中的 `MaaSilverPalace.exe`：
+   - 右侧连接设置保持**后台窗口（推荐）**，点击下拉框选择 `SilverPalace` 窗口（若未出现请点右侧刷新按钮）。
+   - 资源选择**国服（简体中文）**或**国际服（English）**，界面语言可在左侧 `设置` 中切换为纯简体中文或纯英文。
+   - 勾选需要的任务，点击**开始任务**即可。
 
-# Layer 1 全局导航与 HSM 子树往返干跑
-uv run maasp game goto scarlet-gambit --dry-run
-uv run maasp game goto coffeehouse --dry-run
+## 功能一览
 
-# 运行快速工程校验（JSON Schemas + ruff + basedpyright + 纯单元测试）
-uv run python scripts/check.py --fast
+- **日常一条龙**：启动进游（含首登月卡弹窗）、领取邮件、产业收益、城中漫游活跃与 20 至 100 档位奖励、侦探行令免费档位奖励；支持拖拽排序、独立开关与多实例预设标签页。
+- **悬赏缉录**：自动经万事公契栏接取并完成前置子节点、解锁大悬赏、战斗领奖后返回大世界。
+- **希尔伯特旅馆**：自动传送并登记入住，使用高速简化战斗清理房间、选择催化剂与礼宾卡、通过门扉推进并安全保存进度退出。
+- **红藤秘弈**：完整对局求解器，支持难度 I 至 VIII、多角色卡组及「红藤之末」，默认跳过领奖（零空闲行程消耗）。
+- **咖啡工坊**：高速零 OCR 模板识别配料，自动营业目标局数后返回大世界，默认跳过领奖（零空闲行程消耗）。
+- **历练清体力（可选）**：覆盖 5 大分类 24 座精力副本，进战前自动快照设置并切换「简化模式」与「小地图锁定方向」，退出时自动还原。
+- **版本活动签到（可选）**：按需勾选「城中大事」中的十四日推演与开幕签到，默认折叠且不纳入基础日常预设。
+- **默认安全护栏**：默认配置**零精力消耗、零空闲行程消耗、零付费触碰**；严禁点击删除邮件、付费解锁行令、右上角 `+` 充值入口及补体确认弹窗。
 
-# 提交前全量校验（含全截图离线 OCR 回放测试与微基准）
-uv run python scripts/check.py --all --bench
-```
+## 界面预览
 
-## 架构分层与域模块矩阵
+![MaaSilverPalace 图形界面预览](./docs/images/gui-preview.png)
 
-完整分层设计与目录树式 HSM 契约见 **[docs/architecture/TOPOLOGY.md](docs/architecture/TOPOLOGY.md)**。
+## 使用须知与常见问题
 
-| 层级 / 域 | 代码与命名空间 | 当前状态 | 文档入口 |
-| :--- | :--- | :--- | :--- |
-| **Layer 0 · 平台与运行时** | `src/maasp/platform/` | 已落地（Win32 后台输入、双语 OCR、Schema CI、离线回放与 `RunTelemetry`/`StuckStateTracker`） | [开发手册](docs/platform/PLAYBOOK.md) / [避坑指南](docs/platform/GOTCHAS.md) |
-| **Layer 1 · 游戏外壳与 3C 导航** | `src/maasp/game/` · `SP_Common_*` / `SP_*` | 已落地并实机验收（全局 HSM、月卡中断、`O(1)` 复位、小游戏往返、`SettingsGuard`、小地图闭环标定与 `Controls3C`） | [全局导航拓扑](docs/game/navigation-topology.md) / [3C 与镜头](docs/game/3c-and-camera.md) |
-| **Layer 2 · 日常例程域** | `src/maasp/domains/dailies/` · `SP_*` | 5 项零体力简中日常已实机验收，支持可重排 `DailyProfile` 与细粒度子项开关 | [日常域验收与清单](docs/domains/dailies/README.md) / [双体力目录](docs/domains/dailies/stamina-and-freetime.md) |
-| **Layer 2 · 有界战斗与历练精力** | `src/maasp/domains/combat/` · `SP_Stamina*` | 已落地（24 座外置 `历练` 目录、`BoundedArenaController`、`SettingsGuard` + 简化模式、双层零体力默认护栏） | [战斗域文档](docs/domains/combat/README.md) |
-| **Layer 2 · 小游戏：红藤秘弈** | `src/maasp/domains/minigames/scarlet_gambit/` · `SG_*` | 已落地（双语 68 知情者目录、6 角色适配、红藤终局与全离线回放） | [使用指南](docs/domains/minigames/scarlet-gambit/usage.md) / [规则规格](docs/domains/minigames/scarlet-gambit/rules.md) |
-| **Layer 2 · 小游戏：咖啡工坊** | `src/maasp/domains/minigames/coffeehouse/` · `SP_Coffee_*` | 已落地并实机验收（`<4ms` 零 OCR 高速配料识别、0 空闲行程闭环与自动进退） | [规则与校准](docs/domains/minigames/coffeehouse/rules.md) |
-| **Layer 2 · 大世界与周期战斗扩展** | `SP_Combat_*` / `SP_World_*` | 规划扩展（`希尔伯特旅馆`、`假想实验` 与大世界探索） | [架构拓扑](docs/architecture/TOPOLOGY.md) |
+- **为什么需要管理员权限**：《白银之城》客户端运行在较高权限级别，Windows UIPI 机制要求自动化程序同样以管理员身份运行才能正常发送后台输入。
+- **窗口与分辨率**：支持 `1280×720`、`1920×1080` 等 16:9 窗口化分辨率，程序会自动归一化坐标；运行期间请勿最小化游戏窗口。
+- **后台模式与 3D 战斗**：日常收取、邮件、通行证与小游戏全程走后台截图与点击，不抢占鼠标；进入 3D 战斗或镜头校准时仅在必要瞬间短暂接管前景并自动解除窗口置顶。
+- **资源安全默认**：`历练清体力`、`悬赏缉录`、`希尔伯特旅馆`、`关闭游戏` 与 `版本活动签到` 默认未勾选；`红藤秘弈` 与 `咖啡工坊` 默认设为「跳过并退出」，需要消耗空闲行程领奖请手动切换选项。
+- **杀毒软件误报**：压缩包内置便携 Python 运行时、MaaFramework 与 MXU 可执行文件，如被拦截请将解压目录加入白名单。
 
-## 仓库结构
+## 命令行与开发者文档
 
-```text
-.
-├── assets/
-│   ├── interface.json            # MaaFramework Project Interface v2 清单
-│   └── resource/                 # 分层双语资源（base/model/ocr ppocr_v6/small、zh_cn/pipeline）
-├── agent/main.py                 # 通用 GUI 宿主的 AgentServer IPC 入口（委托 maasp.composition）
-├── resource/                     # 外置 JSON 目录（含红藤秘弈与 stamina_stages.json）及基础 Pipeline
-├── schemas/                      # 全部数据目录、DailyProfile 与 Pipeline v2 的 JSON Schema (Draft 2020-12)
-├── scripts/                      # check.py（低噪校验）与 catalog_diff.py
-├── src/maasp/                    # AST 校验单向依赖的四层 Python 包
-│   ├── platform/                 # Layer 0: Win32/Static 控制器、配置、MaaSPRuntime、遥测
-│   ├── game/                     # Layer 1: 全局 HSM 导航、SettingsGuard、镜头标定、3C 与关游动作
-│   ├── domains/                  # Layer 2: 水平隔离的 dailies/、combat/ 与 minigames/{scarlet_gambit,coffeehouse}/
-│   ├── composition.py            # Layer 3: Resource 与 AgentServer 共享注册入口
-│   └── cli/                      # Layer 3: maasp 分层 CLI（daily / game / task / probe / capture / bench / agent）
-├── tests/                        # 纯单元测试、AST 层级边界测试、Schema 校验与全截图离线回放测试
-└── docs/                         # 四层文档体系（architecture / platform / game / domains / captures）
-```
+日常玩家只需使用图形界面；`maasp` 命令行面向 Agent 集成、离线排查与进阶用户：
 
-## 文档导航
+- **CLI 与 Agent 接入指南**：[docs/cli-and-agent.md](./docs/cli-and-agent.md)
+- **文档总索引**：[docs/INDEX.md](./docs/INDEX.md)
+- **仓库与分层拓扑**：[INDEX.md](./INDEX.md) / [ARCHITECTURE_MAP.md](./ARCHITECTURE_MAP.md)
+- **协作者与 Agent 规范**：[AGENTS.md](./AGENTS.md)
+- **第三方许可声明**：[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
 
-完整文档地图请访问 **[docs/INDEX.md](docs/INDEX.md)**：
+## 开源协议
 
-- **全项目分层拓扑与 HSM 规范**：[docs/architecture/TOPOLOGY.md](docs/architecture/TOPOLOGY.md)
-- **协作者与 Coding Agents 规范**：[AGENTS.md](AGENTS.md)
-- **平台开发手册与工程配方**：[docs/platform/PLAYBOOK.md](docs/platform/PLAYBOOK.md) / [docs/platform/COOKBOOK.md](docs/platform/COOKBOOK.md)
-- **平台避坑指南与性能架构**：[docs/platform/GOTCHAS.md](docs/platform/GOTCHAS.md) / [docs/platform/performance.md](docs/platform/performance.md)
-- **游戏导航拓扑与 3C 镜头基建**：[docs/game/navigation-topology.md](docs/game/navigation-topology.md) / [docs/game/3c-and-camera.md](docs/game/3c-and-camera.md)
-- **领域模块文档**：[日常域](docs/domains/dailies/README.md) / [战斗与历练精力](docs/domains/combat/README.md) / [红藤秘弈](docs/domains/minigames/scarlet-gambit/usage.md) / [咖啡工坊](docs/domains/minigames/coffeehouse/rules.md)
-- **开源许可与致谢**：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+本项目基于 [MITNC-1.0](./LICENSE)（`LicenseRef-MITNC-1.0`）开源：保留 MIT 自由使用条款，并排除 Anthropic 与 Claude 相关方的参与、抓取、训练或使用；引入的上游第三方组件仍遵循各自原许可协议，详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+
+## 致谢
+
+- [MaaFramework](https://github.com/MaaXYZ/MaaFramework)：基于图像识别的新一代自动化框架
+- [MXU](https://github.com/MaaXYZ/MXU)：基于 MaaFramework PI v2 协议的通用桌面 GUI 客户端
+- 社区开源资产与致谢清单见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
+
+[![Contributors](https://contrib.rocks/image?repo=ArsvineZhu/MaaSilverPalace&max=100)](https://github.com/ArsvineZhu/MaaSilverPalace/graphs/contributors)

@@ -6,19 +6,20 @@ Practical developer guide covering MaaFramework 6.x ecosystem tools, conventions
 
 ## 1. Local Engineering Toolchain
 
-All checks are unified behind `scripts/check.py` and configured in `pyproject.toml`.
+All checks are unified behind `scripts/verify_repo.py` (with `archgate.py`, `resgate.py`, `loc.py`, and `gen_architecture_map.py`) and configured in `pyproject.toml`.
 
 ### Core Commands
 
-| Command | Scope | Target Latency | When to Run |
-| :--- | :--- | ---: | :--- |
-| `uv run python scripts/check.py --fast` | Schemas + `ruff` + `basedpyright` + pure-unit `pytest` | ~1–2s | Default edit/verify loop |
-| `uv run python scripts/check.py --all` | Schemas + `ruff` + `basedpyright` + full OCR/replay `pytest` | ~15–25s | Before committing or opening a PR |
-| `uv run python scripts/check.py --schemas` | JSON Schema meta-validation, catalog schemas, cross-refs, MaaFW v2 pipeline dangling-node check | <0.2s | After any `schemas/`, `resource/data/`, `pipeline/`, or `assets/interface.json` edit |
-| `uv run python scripts/check.py --lint` | `ruff check` + `ruff format --check` | <0.3s | Style and import hygiene |
-| `uv run python scripts/check.py --typecheck` | `basedpyright` (`standard` mode, Python 3.14) | ~1.5s | Static type safety |
-| `uv run python scripts/check.py --bench` | 100x `choose_board_action` latency micro-benchmark | <1s | After solver changes |
-| `uv run python scripts/catalog_diff.py logs/unknown_items.jsonl` | Diff runtime-discovered unknown shop items against JSON catalogs | <0.2s | After live runs that encounter new shop items |
+| Command | Scope | When to Run |
+| :--- | :--- | :--- |
+| `uv run python scripts/verify_repo.py contracts archgate resgate` | `interface.json` / `ARCHITECTURE_MAP.md` drift + `AG-01..05` + `RG-01..04` | After module, pipeline, or catalog edits |
+| `uv run python scripts/verify_repo.py schemas pipelines` | 12 Draft 2020-12 schemas (incl. `data/` shard reassembly) + recursive DAG | After any `schemas/`, `data/`, or `pipeline/` edit |
+| `uv run python scripts/verify_repo.py lint typecheck` | `ruff check` + `ruff format --check` + `basedpyright` | Style and static type safety |
+| `uv run python scripts/loc.py --budget` | Production LOC budget and layer breakdown | Before committing |
+| `uv run python scripts/verify_repo.py --final` | All 11 gates including offline `pytest` | Before pushing or cutting a release |
+| `uv run python scripts/launch_gui.py` | Stage & launch local MXU desktop GUI (`dist/gui/`) | Interactive testing |
+| `uv run python scripts/launch_gui.py --release --version <stamp>` | Build portable Windows x64 zip + `SHA256SUMS.txt` (`dist/release/`) | Official Windows release |
+| `uv run python scripts/catalog_diff.py logs/unknown_items.jsonl` | Diff runtime-discovered unknown shop items against `data/scarlet_gambit/` | After live runs encountering new items |
 
 Output stays quiet on passing checks (a single compact summary table) and prints detailed diagnostics only for failures. Pass `--verbose` to disable failure-line truncation.
 
@@ -74,7 +75,7 @@ Running `catalog_diff.py` deduplicates against existing catalogs, synthesizes sc
 uv run python scripts/catalog_diff.py logs/unknown_items.jsonl
 ```
 
-Paste the reviewed entries into `resource/data/*.json`, flip `"verified": true`, and validate with `uv run python scripts/check.py --schemas`. For the full Scarlet Gambit catalog expansion recipe, see [docs/domains/minigames/scarlet-gambit/cookbook.md](../domains/minigames/scarlet-gambit/cookbook.md).
+Paste the reviewed entries into `data/scarlet_gambit/*.json`, flip `"verified": true`, and validate with `uv run python scripts/verify_repo.py schemas`. For the full Scarlet Gambit catalog expansion recipe, see [docs/domains/minigames/scarlet-gambit/cookbook.md](../domains/minigames/scarlet-gambit/cookbook.md).
 
 ---
 
@@ -109,7 +110,7 @@ MaaDebugger --port 8011
 
 Patterns shared across `MaaPracticeBoilerplate`, `MaaEnd`, `M9A`, `MaaGF2Exilium`, and `MaaZZZ`:
 
-- **Official Schemas**: `MaaXYZ/MaaFramework` maintains `tools/pipeline.schema.json` and `tools/interface.schema.json`. Our local `schemas/maa_pipeline_v2.schema.json` mirrors `maafw==6.0.0`'s `maa.pipeline` dataclasses directly and adds cross-file dangling-node, `[Anchor]`, and `TemplateMatch` image existence checks in `scripts/check.py`.
+- **Official Schemas**: `MaaXYZ/MaaFramework` maintains `tools/pipeline.schema.json` and `tools/interface.schema.json`. Our local `schemas/maa_pipeline_v2.schema.json` mirrors `maafw==6.0.0`'s `maa.pipeline` dataclasses directly and adds cross-file dangling-node, `[Anchor]`, and `TemplateMatch` image existence checks in `scripts/verify_repo.py` and `scripts/resgate.py`.
 - **`@nekosu/maa-tools` (`maatools.config.mts`)**: Used by `MaaPracticeBoilerplate` and `MaaEnd` when packaging multi-platform releases and syncing `MaaCommonAssets` OCR models.
 - **Headless & GUI Runners**:
   - `MaaPiCli`: Headless Project Interface v2 runner for scripted execution and CI smoke tests against `assets/interface.json`.
