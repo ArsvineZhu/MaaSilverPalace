@@ -26,8 +26,8 @@ BUILTIN_GROUPS: tuple[GroupDescriptor, ...] = (
 BUILTIN_PRETASKS: tuple[PretaskDescriptor, ...] = (
     PretaskDescriptor(
         name="LaunchGamePC",
-        label="启动客户端预检 / Launch Game PC (Pretask)",
-        description="Checks UIPI elevation, discovers SilverPalace install path, and optionally launches detached client before pipeline tasks.",
+        label="$pretask.LaunchGamePC.label",
+        description="$pretask.LaunchGamePC.description",
         module="agent.pretask_launch",
         args=(),
         default_enabled=False,

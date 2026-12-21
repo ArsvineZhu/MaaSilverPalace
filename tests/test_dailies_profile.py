@@ -239,3 +239,31 @@ def test_reorderable_daily_profile_compilation_and_overrides(tmp_path: Path) -> 
     ):
         with pytest.raises(ValueError, match=err):
             compile_daily_profile(bad_doc)
+
+
+def test_interface_i18n_purity_and_logo() -> None:
+    import re
+
+    doc = json.loads((PROJECT_ROOT / "assets" / "interface.json").read_text(encoding="utf-8"))
+    assert doc["icon"] == "locales/logo.png"
+    assert (PROJECT_ROOT / "assets" / doc["icon"]).is_file()
+    zh = json.loads((PROJECT_ROOT / "assets" / doc["languages"]["zh_cn"]).read_text(encoding="utf-8"))
+    en = json.loads((PROJECT_ROOT / "assets" / doc["languages"]["en_us"]).read_text(encoding="utf-8"))
+
+    refs: set[str] = set()
+
+    def _walk(node: object) -> None:
+        if isinstance(node, dict):
+            for v in node.values():
+                _walk(v)
+        elif isinstance(node, list):
+            for item in node:
+                _walk(item)
+        elif isinstance(node, str) and node.startswith("$"):
+            refs.add(node[1:])
+
+    _walk(doc)
+    assert refs and refs.issubset(zh) and refs.issubset(en)
+    cjk = re.compile(r"[\u4e00-\u9fff]")
+    assert all(" / " not in v for v in (*zh.values(), *en.values()))
+    assert all(not cjk.search(v) for v in en.values())
