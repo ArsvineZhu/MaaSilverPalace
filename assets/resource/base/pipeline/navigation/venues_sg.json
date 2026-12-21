@@ -1,0 +1,277 @@
+{
+  "SP_Goto_ScarletGambit": {
+    "doc": "HSM 子树挂载边：首选 SP_AriadneGoto 导航至 sp://minigame/scarlet_gambit，保留城中动向 -> 万能事务 -> 快速移动 -> 走近牌桌声明式节点链作兜底",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 45000,
+    "next": [
+      "SP_SG_LobbyReached",
+      "[JumpBack]SP_Ariadne_GotoSG",
+      "SP_SG_InteractPrompt",
+      "SP_SG_WalkToTable",
+      "SP_SG_MapPin_FastTravel",
+      "SP_SG_Affairs_ClickSG",
+      "SP_SG_Trends_ClickAffairs",
+      "SP_SG_Menu_ClickCityTrends",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_EscMenu_Page2_Back",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_EscMenu_PressEscFallback"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始导航至「红藤秘弈」大厅"
+    }
+  },
+  "SP_SG_LobbyReached": {
+    "doc": "已抵达 /minigames/scarlet-gambit/lobby（可在联合任务中通过 pipeline_override 将 next 指向 SG_Init）",
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "sg_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "红藤秘弈",
+                "roi": [45, 15, 180, 55]
+              }
+            }
+          },
+          {
+            "sub_name": "sg_lobby_footer",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "挑战|已通关|红藤漫游",
+                "roi": [50, 540, 1210, 160]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已进入「红藤秘弈」大厅"
+    }
+  },
+  "SP_SG_InteractPrompt": {
+    "doc": "位于红藤牌桌前识别交互提示 [F] 红藤秘弈，按 F (vk=70) 进入大厅",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "红藤秘弈",
+        "roi": [660, 345, 140, 55]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 70
+      }
+    },
+    "post_delay": 4000,
+    "max_hit": 3,
+    "timeout": 15000,
+    "next": [
+      "SP_SG_LobbyReached",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_SG_InteractPrompt"
+    ],
+    "on_error": [
+      "SP_Goto_ScarletGambit"
+    ]
+  },
+  "SP_SG_WalkToTable": {
+    "doc": "快速移动落地于红藤秘弈牌桌后方 2-3 步时识别 3D 悬浮标识「红藤秘弈」，通过 LongPressKey W (vk=87, 1200ms) 走近 [F] 交互范围",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "红藤秘弈",
+        "roi": [480, 90, 300, 190]
+      }
+    },
+    "action": {
+      "type": "LongPressKey",
+      "param": {
+        "key": 87,
+        "duration": 1200
+      }
+    },
+    "post_delay": 500,
+    "max_hit": 3,
+    "timeout": 8000,
+    "next": [
+      "SP_SG_InteractPrompt",
+      "SP_SG_WalkToTable"
+    ],
+    "on_error": [
+      "SP_Goto_ScarletGambit"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已向前走近「红藤秘弈」牌桌，等待 [F] 交互提示"
+    }
+  },
+  "SP_SG_Menu_ClickCityTrends": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城中动向",
+        "roi": [220, 365, 150, 65]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [290, 389, 20, 20]
+      }
+    },
+    "post_delay": 2200,
+    "next": [
+      "SP_SG_Trends_ClickAffairs"
+    ]
+  },
+  "SP_SG_Trends_ClickAffairs": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "万能事务",
+        "roi": [560, 230, 170, 75]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [629, 257, 20, 20]
+      }
+    },
+    "post_delay": 1600,
+    "next": [
+      "SP_SG_Affairs_ClickSG"
+    ]
+  },
+  "SP_SG_Affairs_ClickSG": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "红藤秘弈",
+        "roi": [440, 470, 180, 90]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [515, 390, 20, 20]
+      }
+    },
+    "post_delay": 1400,
+    "next": [
+      "SP_SG_MapPin_FastTravel"
+    ]
+  },
+  "SP_SG_MapPin_FastTravel": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "快速移动",
+        "roi": [1010, 625, 140, 60]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1067, 648, 20, 20]
+      }
+    },
+    "post_delay": 4000,
+    "timeout": 20000,
+    "next": [
+      "SP_SG_InteractPrompt",
+      "SP_SG_WalkToTable",
+      "[JumpBack]SP_StartGame_WaitLoading"
+    ],
+    "on_error": [
+      "SP_Goto_ScarletGambit"
+    ]
+  },
+  "SP_Exit_ScarletGambit": {
+    "doc": "HSM 子树卸载边：从 /minigames/scarlet-gambit/lobby 点击右上 X (1230,42) 返回 /world/idle",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 30000,
+    "next": [
+      "SP_MainWorld_Reached",
+      "[JumpBack]SP_Ariadne_ExitSG",
+      "SP_SG_ClickExitX",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_EnsureMainWorld"
+    ],
+    "focus": {
+      "Node.Action.Starting": "准备退出「红藤秘弈」返回大世界"
+    }
+  },
+  "SP_SG_ClickExitX": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "红藤秘弈",
+        "roi": [45, 15, 180, 55]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1220, 32, 20, 20]
+      }
+    },
+    "post_delay": 3500,
+    "next": [
+      "SP_MainWorld_Reached",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_EnsureMainWorld"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击红藤秘弈退出按钮 (1230,42)"
+    }
+  },
+  "SP_Ariadne_GotoSG": {
+    "doc": "首选动态路由：调用 AriadneRouter 2D 优先最短路导航至 sp://minigame/scarlet_gambit；未达则经 max_hit=1 自动回退声明式兜底链",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "max_hit": 1,
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_AriadneGoto",
+        "custom_action_param": {
+          "target": "sp://minigame/scarlet_gambit",
+          "fallback_on_failure": true
+        }
+      }
+    },
+    "next": [],
+    "on_error": []
+  },
+  "SP_Ariadne_ExitSG": {
+    "doc": "首选动态路由：调用 AriadneRouter 退出红藤秘弈返回 sp://world/idle；未达经 max_hit=1 回退声明式 X 退出链",
+    "recognition": {"type": "DirectHit"},
+    "max_hit": 1,
+    "action": {"type": "Custom", "param": {"custom_action": "SP_AriadneGoto", "custom_action_param": {"target": "sp://world/idle", "fallback_on_failure": true}}},
+    "next": [],
+    "on_error": []
+  }
+}

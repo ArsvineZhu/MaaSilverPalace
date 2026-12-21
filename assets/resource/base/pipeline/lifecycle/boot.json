@@ -1,0 +1,246 @@
+{
+  "SP_StartGame": {
+    "doc": "从标题页进入大世界（已在主世界或主菜单时直接跳过；冷启加载超时余量 45s，含 /boot/monthly_card [JumpBack] 中断）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 45000,
+    "next": [
+      "SP_InMainWorld_Check",
+      "SP_InEscMenu_Check",
+      "[JumpBack]SP_StartGame_ClickMonthlyCard",
+      "[JumpBack]SP_Boot_MonthlyCardInterrupt",
+      "[JumpBack]SP_Boot_Ariadne_EnterWorld",
+      "[JumpBack]SP_StartGame_DismissOverlay",
+      "[JumpBack]SP_StartGame_ClickToStart",
+      "[JumpBack]SP_StartGame_TitleIdleWake",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_Launch_TryDirectClient",
+      "SP_Launch_TryLauncher"
+    ]
+  },
+  "SP_InMainWorld_Check": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45 ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": ["SP_StartGame_Done" ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已处于大世界主界面"
+    }
+  },
+  "SP_InEscMenu_Check": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "脱离卡死",
+        "roi": [980, 420, 130, 50 ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": ["SP_StartGame_Done" ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已处于游戏主菜单"
+    }
+  },
+  "SP_StartGame_ClickToStart": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "CLICK",
+        "roi": [420, 460, 440, 100 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 3500,
+    "focus": {
+      "Node.Action.Succeeded": "点击 CLICK TO START，正在进入游戏..."
+    }
+  },
+  "SP_StartGame_TitleIdleWake": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "退出",
+        "roi": [1190, 630, 80, 55 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [640, 440, 40, 40 ]
+      }
+    },
+    "post_delay": 1500
+  },
+  "SP_StartGame_ClickMonthlyCard": {
+    "doc": "/boot/monthly_card 每日首次登录「新月的特许」小月卡领取按钮中断（由 StartGame_MonthlyCard 控制 enabled）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "点击领取",
+        "roi": [460, 540, 360, 140 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "enabled": true,
+    "post_delay": 1500,
+    "focus": {
+      "Node.Action.Succeeded": "已点击领取小月卡奖励"
+    }
+  },
+  "SP_Boot_MonthlyCardInterrupt": {
+    "doc": "/boot/monthly_card 兜底中断：识别「新月的特许」或「点击空白处继续」弹窗并点击继续（由 StartGame_MonthlyCard 控制 enabled）",
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "monthly_card_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "新月的特许",
+                "roi": [380, 140, 520, 240 ]
+              }
+            }
+          },
+          {
+            "sub_name": "monthly_card_continue",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "点击空白处继续",
+                "roi": [420, 520, 440, 170 ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [620, 590, 40, 40 ]
+      }
+    },
+    "enabled": true,
+    "post_delay": 1500,
+    "focus": {
+      "Node.Action.Succeeded": "已处理 /boot/monthly_card 首登月卡弹窗"
+    }
+  },
+  "SP_StartGame_DismissOverlay": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "点击空白|点击任意处",
+        "roi": [420, 300, 440, 380 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [640, 660, 40, 20 ]
+      }
+    },
+    "post_delay": 1200
+  },
+  "SP_StartGame_WaitLoading": {
+    "doc": "覆盖冷启动连接中、场景加载（重归白银城 + 右下角百分比）与着色器编译（支持 ~27s 冷启）",
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "connecting",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "连接中",
+                "roi": [540, 70, 200, 70 ]
+              }
+            }
+          },
+          {
+            "sub_name": "scene_lore",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "重归白银城",
+                "roi": [0, 560, 260, 140 ]
+              }
+            }
+          },
+          {
+            "sub_name": "progress_pct",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "\\d+%",
+                "roi": [1195, 630, 75, 55 ]
+              }
+            }
+          },
+          {
+            "sub_name": "shader_or_login",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "编译着色器|加载|登录",
+                "roi": [350, 560, 580, 120 ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "post_delay": 2500,
+    "focus": {
+      "Node.PipelineNode.Succeeded": "正在等待连接或场景资源加载..."
+    }
+  },
+  "SP_StartGame_Done": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    }
+  },
+  "SP_NoOp": {
+    "doc": "空操作回退节点，用于可选弹窗关闭后的立即返回",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    }
+  },
+  "SP_Boot_Ariadne_EnterWorld": {
+    "doc": "首选动态路由：调用 AriadneRouter 从标题/加载/菜单导航至 sp://world/idle；未达经 max_hit=1 回退声明式启动链",
+    "recognition": {"type": "DirectHit"},
+    "max_hit": 1,
+    "action": {"type": "Custom", "param": {"custom_action": "SP_AriadneGoto", "custom_action_param": {"target": "sp://world/idle", "fallback_on_failure": true}}},
+    "next": [],
+    "on_error": []
+  }
+}

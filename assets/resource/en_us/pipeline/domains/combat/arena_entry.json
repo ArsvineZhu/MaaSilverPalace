@@ -1,0 +1,29 @@
+{
+  "SP_Stamina_RefillGuard": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Refill Stamina|Insufficient Stamina|Restore Stamina",
+        "roi": [340, 170, 600, 380 ]
+      }
+    }
+  },
+  "SP_Stamina_MapPin_FastTravel": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Fast Travel",
+        "roi": [1000, 635, 160, 42 ]
+      }
+    }
+  },
+  "SP_Stamina_Weekly_EnterTrial": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Enter Trial",
+        "roi": [1020, 635, 180, 42 ]
+      }
+    }
+  }
+}

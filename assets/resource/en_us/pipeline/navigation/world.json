@@ -1,0 +1,65 @@
+{
+  "SP_MainWorld_Reached": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Function Wheel|Menu",
+        "roi": [1120, 665, 155, 45]
+      }
+    }
+  },
+  "SP_EscMenu_ExitToWorld": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Unstuck|Escape",
+        "roi": [980, 420, 130, 50]
+      }
+    }
+  },
+  "SP_ReturnWorld_HomeIcon": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Mail|City Events|City Trends|All-Purpose Affairs|Todo|To-Do|City Roam|Trials|Detective Pass|Estate|Stage Plan|Commission|World Map|Settings",
+        "roi": [20, 15, 220, 65]
+      }
+    }
+  },
+  "SP_Overlay_Dismiss": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Tap blank space|Tap anywhere|Rewards Obtained|Obtained",
+        "roi": [360, 220, 560, 460]
+      }
+    }
+  },
+  "SP_EscMenu_Page1_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "City Events|Events",
+        "roi": [240, 295, 110, 45]
+      }
+    }
+  },
+  "SP_EscMenu_Page2_Back": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Synthesis|Bounty|Detective Alliance|Encyclopedia|Achievements",
+        "roi": [170, 290, 920, 130]
+      }
+    }
+  },
+  "SP_EscMenu_FromMainWorld": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Function Wheel|Menu",
+        "roi": [1120, 665, 155, 45]
+      }
+    }
+  }
+}

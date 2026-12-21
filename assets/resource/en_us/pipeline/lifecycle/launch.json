@@ -1,0 +1,11 @@
+{
+  "SP_Launch_ClickStartInLauncher": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Start Game|Play",
+        "roi": [920, 520, 320, 120 ]
+      }
+    }
+  }
+}

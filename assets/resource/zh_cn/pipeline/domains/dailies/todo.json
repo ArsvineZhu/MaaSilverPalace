@@ -1,0 +1,38 @@
+{
+  "SP_Todo_PressF2FromWorld": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45 ]
+      }
+    }
+  },
+  "SP_Todo_SwitchToRoamTab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城中漫游",
+        "roi": [170, 135, 160, 45 ]
+      }
+    }
+  },
+  "SP_Todo_RoamReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城中漫游",
+        "roi": [55, 35, 130, 35 ]
+      }
+    }
+  },
+  "SP_Todo_ClaimTaskRow": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "^领取$",
+        "roi": [960, 195, 135, 390 ]
+      }
+    }
+  }
+}

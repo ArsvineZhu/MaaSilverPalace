@@ -1,0 +1,134 @@
+{
+  "SP_ClaimMail": {
+    "doc": "领取邮箱全部附件并返回",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": ["SP_ClaimMail_Loop" ],
+    "focus": {
+      "Node.Action.Starting": "开始检查邮箱附件"
+    }
+  },
+  "SP_ClaimMail_Loop": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Mail_PageReady",
+      "[JumpBack]SP_Mail_Ariadne_Enter",
+      "SP_Mail_EnterFromMenu",
+      "[JumpBack]SP_EscMenu_Page2_Back",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_StartGame_ClickMonthlyCard",
+      "[JumpBack]SP_StartGame_ClickToStart",
+      "[JumpBack]SP_StartGame_TitleIdleWake",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_EscMenu_PressEscFallback"
+    ]
+  },
+  "SP_Mail_EnterFromMenu": {
+    "doc": "在 ESC 主菜单点击顶部邮件信封图标 (943, 216)",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城中大事",
+        "roi": [240, 295, 110, 45 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [934, 206, 20, 20 ]
+      }
+    },
+    "next": ["SP_Mail_PageReady" ],
+    "post_delay": 1800
+  },
+  "SP_Mail_PageReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "邮件",
+        "roi": [45, 18, 120, 50 ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": ["SP_Mail_ClaimAll_Entry", "SP_Mail_Exit" ],
+    "timeout": 5000
+  },
+  "SP_Mail_ClaimAll_Entry": {
+    "doc": "一键领取全部邮件开关节点（由 interface.json Mail_Actions / Daily Profile 控制 enabled）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "next": ["SP_Mail_ClickClaimAll", "SP_Mail_Exit" ]
+  },
+  "SP_Mail_ClickClaimAll": {
+    "doc": "点击左下角领取全部",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "领取全部",
+        "roi": [160, 620, 190, 65 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": ["[JumpBack]SP_Overlay_Dismiss", "SP_Mail_Exit" ],
+    "post_delay": 1500,
+    "focus": {
+      "Node.Action.Succeeded": "已尝试一键领取全部邮件"
+    }
+  },
+  "SP_Mail_Exit": {
+    "recognition": {"type": "DirectHit"},
+    "action": {"type": "DoNothing"},
+    "next": [
+      "[JumpBack]SP_Mail_Ariadne_Exit",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_ReturnWorld_HomeIcon",
+      "[JumpBack]SP_EscMenu_ExitToWorld",
+      "SP_Mail_Done"
+    ]
+  },
+  "SP_Mail_Done": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "focus": {
+      "Node.PipelineNode.Succeeded": "邮件检查完成"
+    }
+  },
+  "SP_Mail_Ariadne_Enter": {
+    "doc": "首选动态路由：调用 AriadneRouter 导航至 sp://menu/mail；未达经 max_hit=1 回退声明式菜单路径",
+    "recognition": {"type": "DirectHit"},
+    "max_hit": 1,
+    "action": {"type": "Custom", "param": {"custom_action": "SP_AriadneGoto", "custom_action_param": {"target": "sp://menu/mail", "fallback_on_failure": true}}},
+    "next": [],
+    "on_error": []
+  },
+  "SP_Mail_Ariadne_Exit": {
+    "doc": "首选动态路由：调用 AriadneRouter 返回 sp://world/idle；未达经 max_hit=1 回退主页图标/ESC 兜底",
+    "recognition": {"type": "DirectHit"},
+    "max_hit": 1,
+    "action": {"type": "Custom", "param": {"custom_action": "SP_AriadneGoto", "custom_action_param": {"target": "sp://world/idle", "fallback_on_failure": true}}},
+    "next": [],
+    "on_error": []
+  }
+}

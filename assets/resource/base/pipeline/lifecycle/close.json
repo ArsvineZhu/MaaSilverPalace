@@ -1,0 +1,36 @@
+{
+  "SP_CloseGame_Cfg": {
+    "doc": "关闭游戏选项配置节点（由 interface.json CloseGameCloseLauncher 覆写）",
+    "attach": {
+      "close_launcher": false
+    }
+  },
+  "SP_CloseGame": {
+    "doc": "通过 Agent 向游戏窗口发送 WM_CLOSE 并校验进程退出（解决 ESC 电源键仅退回登录页的问题）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": ["SP_CloseGame_Run" ],
+    "focus": {
+      "Node.Action.Starting": "准备关闭《白银之城》客户端..."
+    }
+  },
+  "SP_CloseGame_Run": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_CloseGamePC"
+      }
+    },
+    "next": [],
+    "focus": {
+      "Node.Action.Succeeded": "已关闭《白银之城》客户端"
+    }
+  }
+}

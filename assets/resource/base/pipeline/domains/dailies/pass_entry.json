@@ -1,0 +1,145 @@
+{
+  "SP_ClaimPass": {
+    "doc": "侦探行令：先领纪事（当日/本周/本期）经验，再领行录免费档位奖励；严格避开付费/买等级按钮",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": ["SP_ClaimPass_Loop" ],
+    "focus": {
+      "Node.Action.Starting": "开始检查「侦探行令」"
+    }
+  },
+  "SP_ClaimPass_Loop": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Pass_PageReady",
+      "[JumpBack]SP_Pass_Ariadne_Enter",
+      "SP_Pass_EnterFromMenu",
+      "[JumpBack]SP_EscMenu_Page2_Back",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_StartGame_ClickMonthlyCard",
+      "[JumpBack]SP_StartGame_ClickToStart",
+      "[JumpBack]SP_StartGame_TitleIdleWake",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_EscMenu_PressEscFallback"
+    ]
+  },
+  "SP_Pass_EnterFromMenu": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "侦探行令",
+        "roi": [925, 265, 110, 80 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": ["SP_Pass_PageReady" ],
+    "post_delay": 3500
+  },
+  "SP_Pass_PageReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "侦探行令",
+        "roi": [50, 15, 150, 55 ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "[JumpBack]SP_Pass_Chronicles_Entry",
+      "SP_Pass_Rewards_Entry",
+      "SP_Pass_Exit"
+    ],
+    "timeout": 8000
+  },
+  "SP_Pass_Chronicles_Entry": {
+    "doc": "侦探行令「纪事」页签总开关节点（任一纪事范围启用时开启）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "max_hit": 1,
+    "next": ["SP_Pass_GoChroniclesTab" ]
+  },
+  "SP_Pass_GoChroniclesTab": {
+    "doc": "切换到顶部第2个页签：纪事 (592, 42)",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [584, 34, 16, 16 ]
+      }
+    },
+    "next": ["SP_Pass_ChroniclesReady" ],
+    "on_error": ["SP_NoOp" ],
+    "post_delay": 1200
+  },
+  "SP_Pass_ChroniclesReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "纪事",
+        "roi": [50, 35, 120, 45 ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "[JumpBack]SP_Pass_Daily_Entry",
+      "[JumpBack]SP_Pass_Weekly_Entry",
+      "[JumpBack]SP_Pass_Season_Entry",
+      "SP_NoOp"
+    ],
+    "timeout": 4000
+  },
+  "SP_Pass_Exit": {
+    "recognition": {"type": "DirectHit"},
+    "action": {"type": "DoNothing"},
+    "next": [
+      "[JumpBack]SP_Pass_Ariadne_Exit",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_ReturnWorld_HomeIcon",
+      "[JumpBack]SP_EscMenu_ExitToWorld",
+      "SP_Pass_Done"
+    ]
+  },
+  "SP_Pass_Done": {
+    "recognition": {"type": "DirectHit"},
+    "action": {"type": "DoNothing"},
+    "focus": {"Node.PipelineNode.Succeeded": "侦探行令检查完成"}
+  },
+  "SP_Pass_Ariadne_Enter": {
+    "doc": "首选动态路由：调用 AriadneRouter 导航至 sp://menu/detective_pass；未达经 max_hit=1 回退声明式菜单路径",
+    "recognition": {"type": "DirectHit"},
+    "max_hit": 1,
+    "action": {"type": "Custom", "param": {"custom_action": "SP_AriadneGoto", "custom_action_param": {"target": "sp://menu/detective_pass", "fallback_on_failure": true}}},
+    "next": [],
+    "on_error": []
+  },
+  "SP_Pass_Ariadne_Exit": {
+    "doc": "首选动态路由：调用 AriadneRouter 返回 sp://world/idle；未达经 max_hit=1 回退主页图标/ESC 兜底",
+    "recognition": {"type": "DirectHit"},
+    "max_hit": 1,
+    "action": {"type": "Custom", "param": {"custom_action": "SP_AriadneGoto", "custom_action_param": {"target": "sp://world/idle", "fallback_on_failure": true}}},
+    "next": [],
+    "on_error": []
+  }
+}

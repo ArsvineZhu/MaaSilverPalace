@@ -1,0 +1,317 @@
+{
+  "SP_Goto_Coffeehouse": {
+    "doc": "HSM 子树挂载边：首选 SP_AriadneGoto 导航至 sp://minigame/coffeehouse，保留规则弹窗关闭与城中动向 -> 万能事务 -> 快速移动 -> 柜台交互声明式节点链作兜底",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 45000,
+    "next": [
+      "SP_Coffee_LobbyReached",
+      "[JumpBack]SP_Ariadne_GotoCoffee",
+      "[JumpBack]SP_Coffee_DismissRulesModal",
+      "SP_Coffee_InteractPrompt",
+      "SP_Coffee_WalkToCounter",
+      "SP_Coffee_MapPin_FastTravel",
+      "SP_Coffee_Affairs_ClickCoffeehouse",
+      "SP_Coffee_Trends_ClickAffairs",
+      "SP_Coffee_Menu_ClickCityTrends",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_EscMenu_Page2_Back",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_EscMenu_PressEscFallback"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始导航至「咖啡工坊」大厅"
+    }
+  },
+  "SP_Coffee_LobbyReached": {
+    "doc": "已抵达 /minigames/coffeehouse/lobby（左上标题「咖啡工坊」+ 顶栏「日常营业 / 峰值营业」）",
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "coffee_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "咖啡工坊",
+                "roi": [45, 15, 140, 50]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_mode_tabs",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "日常营业|峰值营业",
+                "roi": [50, 55, 290, 50]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已进入「咖啡工坊」大厅"
+    }
+  },
+  "SP_Coffee_DismissRulesModal": {
+    "doc": "作用域 [JumpBack] 中断：关闭「咖啡工坊规则说明」弹窗（右上 X 实测中心 903,224）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "咖啡工坊规则说明",
+        "roi": [340, 190, 260, 60]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [893, 214, 22, 22]
+      }
+    },
+    "post_delay": 800,
+    "focus": {
+      "Node.Action.Succeeded": "已关闭「咖啡工坊规则说明」弹窗"
+    }
+  },
+  "SP_Coffee_InteractPrompt": {
+    "doc": "位于咖啡柜台前识别交互提示 [F] 咖啡工坊（And 校验大世界锚点防止 2D 菜单误触发），按 F (vk=70) 进入大厅",
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "in_world_hud",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "功能轮盘",
+                "roi": [1120, 665, 155, 45]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_f_prompt",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "咖啡工坊",
+                "roi": [660, 345, 140, 55]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 70
+      }
+    },
+    "post_delay": 3500,
+    "max_hit": 3,
+    "timeout": 15000,
+    "next": [
+      "SP_Coffee_LobbyReached",
+      "[JumpBack]SP_Coffee_DismissRulesModal",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_Coffee_InteractPrompt"
+    ],
+    "on_error": [
+      "SP_Goto_Coffeehouse"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已在柜台按 [F] 进入「咖啡工坊」"
+    }
+  },
+  "SP_Coffee_WalkToCounter": {
+    "doc": "快速移动落地于咖啡柜台前方 1-2 步时识别大世界 HUD + 3D 悬浮标识「咖啡工坊」，通过 LongPressKey W (vk=87, 900ms) 走近 [F] 交互范围",
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "in_world_hud",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "功能轮盘",
+                "roi": [1120, 665, 155, 45]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_floating_marker",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "咖啡工坊",
+                "roi": [400, 170, 260, 170]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "LongPressKey",
+      "param": {
+        "key": 87,
+        "duration": 900
+      }
+    },
+    "post_delay": 500,
+    "max_hit": 3,
+    "timeout": 8000,
+    "next": [
+      "SP_Coffee_InteractPrompt",
+      "SP_Coffee_WalkToCounter"
+    ],
+    "on_error": [
+      "SP_Goto_Coffeehouse"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已向前走近「咖啡工坊」柜台，等待 [F] 交互提示"
+    }
+  },
+  "SP_Coffee_Menu_ClickCityTrends": {
+    "doc": "在 /menu/root/page1 点击「城中动向」",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城中动向",
+        "roi": [220, 365, 150, 65]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [290, 389, 20, 20]
+      }
+    },
+    "post_delay": 2200,
+    "next": [
+      "SP_Coffee_Trends_ClickAffairs"
+    ]
+  },
+  "SP_Coffee_Trends_ClickAffairs": {
+    "doc": "在 /menu/city_trends 点击「万能事务」",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "万能事务",
+        "roi": [560, 230, 170, 75]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [629, 257, 20, 20]
+      }
+    },
+    "post_delay": 1600,
+    "next": [
+      "SP_Coffee_Affairs_ClickCoffeehouse"
+    ]
+  },
+  "SP_Coffee_Affairs_ClickCoffeehouse": {
+    "doc": "在 /menu/city_trends/universal_affairs 点击第 1 竖版横幅「咖啡工坊」(121,400)",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "咖啡工坊",
+        "roi": [50, 480, 150, 75]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [111, 390, 20, 20]
+      }
+    },
+    "post_delay": 1400,
+    "next": [
+      "SP_Coffee_MapPin_FastTravel"
+    ]
+  },
+  "SP_Coffee_MapPin_FastTravel": {
+    "doc": "在 /menu/map_pin 确认定位「咖啡工坊」(爵区莫戈街临河区) 并点击「快速移动」(1077,658)",
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "coffee_pin_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "咖啡工坊",
+                "roi": [880, 15, 220, 55]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_fast_travel",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "快速移动",
+                "roi": [1010, 625, 140, 60]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1067, 648, 20, 20]
+      }
+    },
+    "post_delay": 4000,
+    "timeout": 20000,
+    "next": [
+      "SP_Coffee_InteractPrompt",
+      "SP_Coffee_WalkToCounter",
+      "[JumpBack]SP_StartGame_WaitLoading"
+    ],
+    "on_error": [
+      "SP_Goto_Coffeehouse"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击「快速移动」前往咖啡工坊柜台"
+    }
+  },
+  "SP_Ariadne_GotoCoffee": {
+    "doc": "首选动态路由：调用 AriadneRouter 2D 优先最短路导航至 sp://minigame/coffeehouse；未达则经 max_hit=1 自动回退声明式兜底链",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "max_hit": 1,
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_AriadneGoto",
+        "custom_action_param": {
+          "target": "sp://minigame/coffeehouse",
+          "fallback_on_failure": true
+        }
+      }
+    },
+    "next": [],
+    "on_error": []
+  }
+}

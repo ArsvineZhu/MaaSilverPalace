@@ -1,0 +1,38 @@
+{
+  "SP_Todo_PressF2FromWorld": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Function Wheel|Menu",
+        "roi": [1120, 665, 155, 45 ]
+      }
+    }
+  },
+  "SP_Todo_SwitchToRoamTab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "City Roam|Roam",
+        "roi": [170, 135, 160, 45 ]
+      }
+    }
+  },
+  "SP_Todo_RoamReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "City Roam|Roam",
+        "roi": [55, 35, 130, 35 ]
+      }
+    }
+  },
+  "SP_Todo_ClaimTaskRow": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "^Claim$",
+        "roi": [960, 195, 135, 390 ]
+      }
+    }
+  }
+}

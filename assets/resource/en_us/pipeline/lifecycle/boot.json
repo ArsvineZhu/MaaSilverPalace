@@ -1,0 +1,134 @@
+{
+  "SP_InMainWorld_Check": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Function Wheel|Menu",
+        "roi": [1120, 665, 155, 45 ]
+      }
+    }
+  },
+  "SP_InEscMenu_Check": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Unstuck|Escape",
+        "roi": [980, 420, 130, 50 ]
+      }
+    }
+  },
+  "SP_StartGame_ClickToStart": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "CLICK",
+        "roi": [420, 460, 440, 100 ]
+      }
+    }
+  },
+  "SP_StartGame_TitleIdleWake": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Exit|Quit",
+        "roi": [1190, 630, 80, 55 ]
+      }
+    }
+  },
+  "SP_StartGame_ClickMonthlyCard": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Claim|Tap to Claim",
+        "roi": [460, 540, 360, 140 ]
+      }
+    }
+  },
+  "SP_Boot_MonthlyCardInterrupt": {
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "monthly_card_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "New Moon Charter|Monthly Card",
+                "roi": [380, 140, 520, 240 ]
+              }
+            }
+          },
+          {
+            "sub_name": "monthly_card_continue",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Tap blank space to continue|Tap to continue",
+                "roi": [420, 520, 440, 170 ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "SP_StartGame_DismissOverlay": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Tap blank space|Tap anywhere",
+        "roi": [420, 300, 440, 380 ]
+      }
+    }
+  },
+  "SP_StartGame_WaitLoading": {
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "connecting",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Connecting",
+                "roi": [540, 70, 200, 70 ]
+              }
+            }
+          },
+          {
+            "sub_name": "scene_lore",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Return to Silver Palace|Silver Palace",
+                "roi": [0, 560, 260, 140 ]
+              }
+            }
+          },
+          {
+            "sub_name": "progress_pct",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "\\d+%",
+                "roi": [1195, 630, 75, 55 ]
+              }
+            }
+          },
+          {
+            "sub_name": "shader_or_login",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Compiling Shaders|Loading|Logging in",
+                "roi": [350, 560, 580, 120 ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

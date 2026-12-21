@@ -1,0 +1,40 @@
+{
+  "SP_Coffee_ConfirmExit": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "coffee_exit_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "结束经营|是否退出咖啡工坊",
+                "roi": [520, 240, 240, 140 ]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_exit_confirm_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "退出",
+                "roi": [660, 395, 190, 60 ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "SP_Coffee_ClickExitX": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "咖啡工坊",
+        "roi": [45, 15, 140, 50 ]
+      }
+    }
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "SP_SG_LobbyReached": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "sg_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Scarlet Gambit",
+                "roi": [45, 15, 180, 55 ]
+              }
+            }
+          },
+          {
+            "sub_name": "sg_lobby_footer",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Challenge|Cleared|Scarlet Roam",
+                "roi": [50, 540, 1210, 160 ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "SP_SG_InteractPrompt": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Scarlet Gambit",
+        "roi": [660, 345, 140, 55 ]
+      }
+    }
+  },
+  "SP_SG_WalkToTable": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Scarlet Gambit",
+        "roi": [480, 90, 300, 190 ]
+      }
+    }
+  },
+  "SP_SG_Menu_ClickCityTrends": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "City Trends",
+        "roi": [220, 365, 150, 65 ]
+      }
+    }
+  },
+  "SP_SG_Trends_ClickAffairs": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "All-Purpose Affairs|Affairs",
+        "roi": [560, 230, 170, 75 ]
+      }
+    }
+  },
+  "SP_SG_Affairs_ClickSG": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Scarlet Gambit",
+        "roi": [440, 470, 180, 90 ]
+      }
+    }
+  },
+  "SP_SG_MapPin_FastTravel": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Fast Travel",
+        "roi": [1010, 625, 140, 60 ]
+      }
+    }
+  },
+  "SP_SG_ClickExitX": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Scarlet Gambit",
+        "roi": [45, 15, 180, 55 ]
+      }
+    }
+  }
+}

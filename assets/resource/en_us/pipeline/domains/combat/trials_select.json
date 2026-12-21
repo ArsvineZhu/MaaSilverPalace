@@ -1,0 +1,119 @@
+{
+  "SP_Stamina_PressF2FromWorld": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Function Wheel|Menu",
+        "roi": [1120, 665, 155, 45 ]
+      }
+    }
+  },
+  "SP_Stamina_SwitchToTrialsTab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Trials",
+        "roi": [350, 132, 150, 48 ]
+      }
+    }
+  },
+  "SP_Stamina_TrialsReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Trials",
+        "roi": [55, 18, 120, 50 ]
+      }
+    }
+  },
+  "SP_Stamina_Cat_DailyPrep": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Daily Prep|Daily Preparation",
+        "roi": [180, 260, 150, 55 ]
+      }
+    }
+  },
+  "SP_Stamina_Cat_PotentialExplore": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Potential Exploration",
+        "roi": [180, 326, 150, 55 ]
+      }
+    }
+  },
+  "SP_Stamina_Cat_EquipmentPrep": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Equipment Prep",
+        "roi": [180, 390, 150, 55 ]
+      }
+    }
+  },
+  "SP_Stamina_Cat_SkillAccum": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Skill Accumulation",
+        "roi": [180, 456, 150, 55 ]
+      }
+    }
+  },
+  "SP_Stamina_Cat_MajorCaseReview": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Major Case Review",
+        "roi": [180, 520, 150, 55 ]
+      }
+    }
+  },
+  "SP_Stamina_DailyPrep_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Combat Drill|Motive Analysis|Fundraising",
+        "roi": [490, 195, 620, 135 ]
+      }
+    }
+  },
+  "SP_Stamina_Potential_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Combustion Lab|Condensation Lab|Electro Lab|Gravity Lab|Radiation Lab|Purification Lab|Corruption Lab",
+        "roi": [490, 195, 620, 330 ]
+      }
+    }
+  },
+  "SP_Stamina_Equipment_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Wolf King's Hunt|Inspector's Control|Rebel Unrest|Rolling Barrage|Foreign Challenge|Knight's Duel",
+        "roi": [355, 192, 760, 45 ]
+      }
+    }
+  },
+  "SP_Stamina_Skill_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Hero's Path|Guardian's Resolve|Culprit's Intent|Oracle of the Dead|Savior's Hand|Witness's Verdict",
+        "roi": [490, 195, 620, 200 ]
+      }
+    }
+  },
+  "SP_Stamina_Weekly_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Eternity and Instant|Farewell and Incineration",
+        "roi": [355, 192, 400, 45 ]
+      }
+    }
+  }
+}

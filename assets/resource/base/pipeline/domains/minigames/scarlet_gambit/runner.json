@@ -1,0 +1,164 @@
+{
+  "SP_Run_ScarletGambit": {
+    "doc": "自包含「红藤秘弈」单任务入口：自动检测是否已在红藤秘弈中，否则自动从大世界/ESC 导航前往 -> 执行 SG_Init 对局 -> 完成后按 SG_AutoNavigate 开关自动退出返回 /world/idle",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "[JumpBack]SP_RunSG_AutoEnter",
+      "[JumpBack]SP_RunSG_PlayOnce",
+      "SP_RunSG_PostExit",
+      "SP_RunSG_Done"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始执行自包含「红藤秘弈」任务"
+    }
+  },
+  "SP_RunSG_AutoEnter": {
+    "doc": "自动进入红藤秘弈阶段（由 interface.json SG_AutoNavigate 覆写 enabled）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "max_hit": 1,
+    "next": [
+      "SP_SG_LobbyReached",
+      "SP_RunSG_AlreadyInSG",
+      "SP_Goto_ScarletGambit"
+    ]
+  },
+  "SP_RunSG_AlreadyInSG": {
+    "doc": "若已处于红藤秘弈任意界面（大厅/选关/牌局/商店/结算），跳过大世界导航直接进入 SG_Init",
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": [
+            "lobby",
+            "level_select",
+            "round_start",
+            "match_board",
+            "round_success",
+            "table_service_shop",
+            "scarlet_finale_prompt",
+            "victory_summary",
+            "reward_claim",
+            "defeat_summary",
+            "defeat_actions"
+          ]
+        }
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已处于「红藤秘弈」界面，跳过导航直接开局"
+    }
+  },
+  "SP_RunSG_PlayOnce": {
+    "doc": "执行一次完整的红藤秘弈核心对局流程 SG_Init，达标后在 SG_Stop 洁净返回上层",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "max_hit": 1,
+    "next": ["SG_Init" ]
+  },
+  "SP_RunSG_PostExit": {
+    "doc": "对局完成后自动退出红藤秘弈返回 /world/idle（由 interface.json SG_AutoNavigate 覆写 enabled）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "next": ["SP_Exit_ScarletGambit" ]
+  },
+  "SP_RunSG_Done": {
+    "doc": "红藤秘弈自包含任务结束（关闭自动退出时停留在红藤大厅）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "「红藤秘弈」任务完成"
+    }
+  },
+  "SG_Init": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGNavigationAction",
+        "custom_action_param": {
+          "command": "init"
+        }
+      }
+    },
+    "attach": {
+      "difficulty": 1,
+      "character": "auto",
+      "runs": 1,
+      "finale_mode": "auto",
+      "claim_rewards": false,
+      "reorder_informants": false,
+      "dry_run": false
+    },
+    "pre_delay": 0,
+    "post_delay": 0,
+    "next": ["SG_Entry" ]
+  },
+  "SG_Entry": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "pre_delay": 0,
+    "post_delay": 0,
+    "next": [
+      "SG_State_MatchBoard",
+      "SG_State_Shop",
+      "SG_State_ScarletFinalePrompt",
+      "SG_State_RoundSuccess",
+      "SG_State_RoundStart",
+      "SG_State_VictorySummary",
+      "SG_State_RewardClaim",
+      "SG_State_DefeatSummary",
+      "SG_State_DefeatActions",
+      "SG_State_LevelSelect",
+      "SG_State_Lobby",
+      "SG_State_OverlayDismiss",
+      "SG_State_Loading",
+      "SG_State_UnknownRecover"
+    ]
+  },
+  "SG_Stop": {
+    "doc": "Terminal node for Scarlet Gambit core loop (DoNothing with empty next so wrapper tasks like SP_Run_ScarletGambit can continue to auto-exit)",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": []
+  }
+}

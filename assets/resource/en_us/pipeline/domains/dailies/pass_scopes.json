@@ -1,0 +1,65 @@
+{
+  "SP_Pass_ClickClaimAllSafe": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Claim All",
+        "roi": [780, 600, 280, 110 ]
+      }
+    }
+  },
+  "SP_Pass_Weekly_Tab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Weekly Chronicles|Weekly",
+        "roi": [30, 320, 240, 140 ]
+      }
+    }
+  },
+  "SP_Pass_ClickClaimAllSafe_Weekly": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Claim All",
+        "roi": [780, 600, 280, 110 ]
+      }
+    }
+  },
+  "SP_Pass_Season_Tab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Season Chronicles|Season",
+        "roi": [30, 390, 240, 140 ]
+      }
+    }
+  },
+  "SP_Pass_ClickClaimAllSafe_Season": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Claim All",
+        "roi": [780, 600, 280, 110 ]
+      }
+    }
+  },
+  "SP_Pass_RewardsReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Records|Rewards",
+        "roi": [50, 35, 120, 45 ]
+      }
+    }
+  },
+  "SP_Pass_ClickClaimAllSafe_Rewards": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Claim All",
+        "roi": [780, 600, 280, 110 ]
+      }
+    }
+  }
+}

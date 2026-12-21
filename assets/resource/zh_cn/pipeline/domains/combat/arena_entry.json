@@ -1,0 +1,29 @@
+{
+  "SP_Stamina_RefillGuard": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "补充精力|精力不足|恢复精力",
+        "roi": [340, 170, 600, 380 ]
+      }
+    }
+  },
+  "SP_Stamina_MapPin_FastTravel": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "快速移动",
+        "roi": [1000, 635, 160, 42 ]
+      }
+    }
+  },
+  "SP_Stamina_Weekly_EnterTrial": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "进入历练",
+        "roi": [1020, 635, 180, 42 ]
+      }
+    }
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "SP_Stamina_PressF2FromWorld": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45 ]
+      }
+    }
+  },
+  "SP_Stamina_SwitchToTrialsTab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "历练",
+        "roi": [350, 132, 150, 48 ]
+      }
+    }
+  },
+  "SP_Stamina_TrialsReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "历练",
+        "roi": [55, 18, 120, 50 ]
+      }
+    }
+  },
+  "SP_Stamina_Cat_DailyPrep": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "日常筹备",
+        "roi": [180, 260, 150, 55 ]
+      }
+    }
+  },
+  "SP_Stamina_Cat_PotentialExplore": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "潜质探索",
+        "roi": [180, 326, 150, 55 ]
+      }
+    }
+  },
+  "SP_Stamina_Cat_EquipmentPrep": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "行装整顿",
+        "roi": [180, 390, 150, 55 ]
+      }
+    }
+  },
+  "SP_Stamina_Cat_SkillAccum": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "手法积累",
+        "roi": [180, 456, 150, 55 ]
+      }
+    }
+  },
+  "SP_Stamina_Cat_MajorCaseReview": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "重案回顾",
+        "roi": [180, 520, 150, 55 ]
+      }
+    }
+  },
+  "SP_Stamina_DailyPrep_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "实战锻炼|动机分析|资金筹集",
+        "roi": [490, 195, 620, 135 ]
+      }
+    }
+  },
+  "SP_Stamina_Potential_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "燃烧实验|凝结实验|电激实验|重力实验|辐射实验|纯化实验|腐化实验",
+        "roi": [490, 195, 620, 330 ]
+      }
+    }
+  },
+  "SP_Stamina_Equipment_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "狼王的狩猎|督察的管制|乱党的骚动|滚石的炮火|异国的挑战|骑士的决斗",
+        "roi": [355, 192, 760, 45 ]
+      }
+    }
+  },
+  "SP_Stamina_Skill_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "英雄的道路|护卫的刚韧|凶手的执意|亡者的谕示|救星的援手|证人的裁决",
+        "roi": [490, 195, 620, 200 ]
+      }
+    }
+  },
+  "SP_Stamina_Weekly_Ready": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "永恒与瞬息|告别与焚毁",
+        "roi": [355, 192, 400, 45 ]
+      }
+    }
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "SP_Coffee_Lobby_DailyReady": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "coffee_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Coffeehouse|Coffee Workshop",
+                "roi": [45, 15, 140, 50 ]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_start_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Start Brewing|Start",
+                "roi": [1000, 585, 220, 70 ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "SP_Coffee_Lobby_PeakLocked": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "coffee_peak_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Peak Business",
+                "roi": [800, 120, 240, 80 ]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_peak_locked_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Clear Classic Mode",
+                "roi": [980, 595, 220, 60 ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "SP_Coffee_Tab_Daily": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Daily Business",
+        "roi": [50, 55, 130, 50 ]
+      }
+    }
+  },
+  "SP_Coffee_Tab_Peak": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Peak Business",
+        "roi": [210, 55, 130, 50 ]
+      }
+    }
+  },
+  "SP_Coffee_Stage_1": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Beginner's Guide",
+        "roi": [35, 128, 195, 65 ]
+      }
+    }
+  },
+  "SP_Coffee_Stage_2": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Small|Medium|Large",
+        "roi": [35, 198, 210, 65 ]
+      }
+    }
+  },
+  "SP_Coffee_Stage_3": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Milk and Coffee",
+        "roi": [35, 268, 195, 65 ]
+      }
+    }
+  },
+  "SP_Coffee_Stage_4": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Sweetness in Bitterness",
+        "roi": [35, 340, 195, 65 ]
+      }
+    }
+  },
+  "SP_Coffee_Stage_5": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Bold New Attempt",
+        "roi": [35, 412, 195, 65 ]
+      }
+    }
+  },
+  "SP_Coffee_Stage_6": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "A Little Challenge",
+        "roi": [35, 484, 210, 65 ]
+      }
+    }
+  },
+  "SP_Coffee_Stage_7": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Theory and Practice",
+        "roi": [35, 555, 195, 65 ]
+      }
+    }
+  },
+  "SP_Coffee_ClickStart": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Start Brewing|Start",
+        "roi": [1000, 585, 220, 70 ]
+      }
+    }
+  }
+}

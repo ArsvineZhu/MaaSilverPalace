@@ -1,0 +1,65 @@
+{
+  "SP_Events_EnterFromMenu": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "City Events|Events",
+        "roi": [200, 260, 160, 90 ]
+      }
+    }
+  },
+  "SP_Events_PageReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "City Events|Events",
+        "roi": [40, 15, 160, 55 ]
+      }
+    }
+  },
+  "SP_Events_Check14DayActive": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "14-Day Deduction",
+        "roi": [1020, 120, 220, 80 ]
+      }
+    }
+  },
+  "SP_Events_Tab14Day": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "14-Day Deduction|14-Day",
+        "roi": [30, 80, 210, 580 ]
+      }
+    }
+  },
+  "SP_Events_Claim14Day": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "^(Claimable|Claim|Check In|Tap to Claim)$",
+        "roi": [620, 200, 620, 440 ]
+      }
+    }
+  },
+  "SP_Events_TabOpening": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Opening Check-In|Opening Sign-In",
+        "roi": [30, 80, 210, 580 ]
+      }
+    }
+  },
+  "SP_Events_ClaimOpening": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "^(Claimable|Claim|Check In|Tap to Claim)$",
+        "roi": [340, 340, 900, 330 ]
+      }
+    }
+  }
+}

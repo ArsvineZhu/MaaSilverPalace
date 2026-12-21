@@ -1,0 +1,261 @@
+{
+  "SP_Coffee_StageSelect_Entry": {
+    "doc": "大厅选关入口骨架：确保位于「日常营业」页签并就绪（待实机验收后通过 interface.json 选择关卡与模式）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "[JumpBack]SP_Coffee_DismissRulesModal",
+      "SP_Coffee_Lobby_DailyReady",
+      "SP_Coffee_Tab_Daily"
+    ]
+  },
+  "SP_Coffee_Lobby_DailyReady": {
+    "doc": "确认处于「咖啡工坊 -> 日常营业」且右下角可见「开始制作」",
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "coffee_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "咖啡工坊",
+                "roi": [45, 15, 140, 50 ]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_start_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "开始制作",
+                "roi": [1000, 585, 220, 70 ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": []
+  },
+  "SP_Coffee_Lobby_PeakLocked": {
+    "doc": "识别「峰值营业」未解锁态（右下角显示「需要通关经典模式」）",
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "coffee_peak_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "峰值营业",
+                "roi": [800, 120, 240, 80 ]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_peak_locked_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "需要通关经典模式",
+                "roi": [980, 595, 220, 60 ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": []
+  },
+  "SP_Coffee_Tab_Daily": {
+    "doc": "切换至顶栏「日常营业」页签",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "日常营业",
+        "roi": [50, 55, 130, 50 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 800,
+    "next": ["SP_Coffee_Lobby_DailyReady" ]
+  },
+  "SP_Coffee_Tab_Peak": {
+    "doc": "切换至顶栏「峰值营业」页签",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "峰值营业",
+        "roi": [210, 55, 130, 50 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 800,
+    "next": ["SP_Coffee_Lobby_PeakLocked", "SP_Coffee_LobbyReached" ]
+  },
+  "SP_Coffee_Stage_1": {
+    "doc": "日常营业第 1 关「入门指南」选卡节点",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "入门指南",
+        "roi": [35, 128, 195, 65 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [143, 155, 20, 20 ]
+      }
+    },
+    "post_delay": 500,
+    "next": ["SP_Coffee_ClickStart" ]
+  },
+  "SP_Coffee_Stage_2": {
+    "doc": "日常营业第 2 关「小杯、中杯、大杯？」选卡节点",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "小杯|中杯|大杯",
+        "roi": [35, 198, 210, 65 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [143, 226, 20, 20 ]
+      }
+    },
+    "post_delay": 500,
+    "next": ["SP_Coffee_ClickStart" ]
+  },
+  "SP_Coffee_Stage_3": {
+    "doc": "日常营业第 3 关「奶与咖的交织」选卡节点",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "奶与咖的交织",
+        "roi": [35, 268, 195, 65 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [143, 298, 20, 20 ]
+      }
+    },
+    "post_delay": 500,
+    "next": ["SP_Coffee_ClickStart" ]
+  },
+  "SP_Coffee_Stage_4": {
+    "doc": "日常营业第 4 关「苦中亦有甜」选卡节点",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "苦中亦有甜",
+        "roi": [35, 340, 195, 65 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [143, 369, 20, 20 ]
+      }
+    },
+    "post_delay": 500,
+    "next": ["SP_Coffee_ClickStart" ]
+  },
+  "SP_Coffee_Stage_5": {
+    "doc": "日常营业第 5 关「大胆的新尝试」选卡节点",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "大胆的新尝试",
+        "roi": [35, 412, 195, 65 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [143, 440, 20, 20 ]
+      }
+    },
+    "post_delay": 500,
+    "next": ["SP_Coffee_ClickStart" ]
+  },
+  "SP_Coffee_Stage_6": {
+    "doc": "日常营业第 6 关「一点小小的挑战」选卡节点",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "一点小小的挑战",
+        "roi": [35, 484, 210, 65 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [143, 511, 20, 20 ]
+      }
+    },
+    "post_delay": 500,
+    "next": ["SP_Coffee_ClickStart" ]
+  },
+  "SP_Coffee_Stage_7": {
+    "doc": "日常营业第 7 关「理论与实践」选卡节点",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "理论与实践",
+        "roi": [35, 555, 195, 65 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [143, 582, 20, 20 ]
+      }
+    },
+    "post_delay": 500,
+    "next": ["SP_Coffee_ClickStart" ]
+  },
+  "SP_Coffee_ClickStart": {
+    "doc": "点击日常营业右下角「开始制作」(1111,621)",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "开始制作",
+        "roi": [1000, 585, 220, 70 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1100, 610, 24, 24 ]
+      }
+    },
+    "post_delay": 2000,
+    "next": [],
+    "focus": {
+      "Node.Action.Succeeded": "已点击「开始制作」进入咖啡工坊对局"
+    }
+  }
+}

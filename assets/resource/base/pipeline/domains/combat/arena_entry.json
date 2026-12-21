@@ -1,0 +1,152 @@
+{
+  "SP_Stamina_EnterTargetStage": {
+    "doc": "点击目标副本的「前往」按钮（默认资金筹集 [1066, 293, 40, 25]，可由 pipeline_override 覆写为任意 24 座副本坐标）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1066, 293, 40, 25]
+      }
+    },
+    "post_delay": 1500,
+    "next": [
+      "SP_Stamina_RouteToArena"
+    ]
+  },
+  "SP_Stamina_RouteToArena": {
+    "doc": "根据副本类型处理世界地图「快速移动」、周本「进入历练」或补体弹窗护栏",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 20000,
+    "next": [
+      "SP_Stamina_RefillGuard",
+      "SP_Stamina_MapPin_FastTravel",
+      "SP_Stamina_Weekly_EnterTrial",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_Overlay_Dismiss"
+    ],
+    "on_error": [
+      "SP_Stamina_ReturnWorld"
+    ]
+  },
+  "SP_Stamina_RefillGuard": {
+    "doc": "零补体安全护栏：检测到补充精力或精力不足弹窗时立即按 ESC 关闭并终止，严禁消耗体力道具或付费货币",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "补充精力|精力不足|恢复精力",
+        "roi": [340, 170, 600, 380]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 27
+      }
+    },
+    "post_delay": 1000,
+    "next": [
+      "SP_Stamina_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "检测到补体弹窗，已触发零补体护栏安全中止"
+    }
+  },
+  "SP_Stamina_MapPin_FastTravel": {
+    "doc": "常规 22 座历练副本：在世界地图右侧详情栏点击「快速移动」传送至副本入口",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "快速移动",
+        "roi": [1000, 635, 160, 42]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1052, 648, 64, 20]
+      }
+    },
+    "post_delay": 2500,
+    "next": [
+      "SP_Stamina_WaitArenaEntry"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击「快速移动」，正在前往历练副本"
+    }
+  },
+  "SP_Stamina_Weekly_EnterTrial": {
+    "doc": "重案回顾 2 座周本：在阶数选择页点击右下「进入历练」直入战斗场地",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "进入历练",
+        "roi": [1020, 635, 180, 42]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1081, 648, 63, 19]
+      }
+    },
+    "post_delay": 2500,
+    "next": [
+      "SP_Stamina_WaitArenaEntry"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击「进入历练」，正在加载周本场地"
+    }
+  },
+  "SP_Stamina_WaitArenaEntry": {
+    "doc": "等待传送或副本加载结束后移交 Layer 2 有界竞技场战斗控制器",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_Stamina_CombatRun"
+    ]
+  },
+  "SP_Stamina_CombatRun": {
+    "doc": "Layer 2 有界竞技场 3D 简化战斗 CustomAction（默认 enabled=false 严格守卫零体力基线）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_StaminaCombatRun"
+      }
+    },
+    "attach": {
+      "enabled": false,
+      "category": "daily_prep",
+      "stage_id": "fund_raising",
+      "max_runs": 1,
+      "min_stamina_reserve": 0,
+      "use_settings_guard": true,
+      "restore_settings_on_exit": true,
+      "simplified_combat": true,
+      "dry_run": false
+    },
+    "next": [
+      "SP_Stamina_ReturnWorld"
+    ],
+    "on_error": [
+      "SP_Stamina_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Starting": "移交 SP_StaminaCombatRun 执行有界竞技场简化战斗"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "SP_Pass_EnterFromMenu": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Detective Pass",
+        "roi": [925, 265, 110, 80 ]
+      }
+    }
+  },
+  "SP_Pass_PageReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Detective Pass",
+        "roi": [50, 15, 150, 55 ]
+      }
+    }
+  },
+  "SP_Pass_ChroniclesReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Chronicles",
+        "roi": [50, 35, 120, 45 ]
+      }
+    }
+  }
+}

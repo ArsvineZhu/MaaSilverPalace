@@ -1,0 +1,29 @@
+{
+  "SP_Mail_EnterFromMenu": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "City Events|Events",
+        "roi": [240, 295, 110, 45 ]
+      }
+    }
+  },
+  "SP_Mail_PageReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Mail",
+        "roi": [45, 18, 120, 50 ]
+      }
+    }
+  },
+  "SP_Mail_ClickClaimAll": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Claim All",
+        "roi": [160, 620, 190, 65 ]
+      }
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "SP_Run_Coffeehouse": {
+    "doc": "自包含「咖啡工坊」单任务入口：自动检测是否已在大厅，否则导航前往 -> 执行 SP_Coffee_PlayMatch 零 OCR 对局 -> 完成后按 Coffee_AutoNavigate 自动退出返回 /world/idle",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "[JumpBack]SP_RunCoffee_AutoEnter",
+      "[JumpBack]SP_RunCoffee_PlayOnce",
+      "SP_RunCoffee_PostExit",
+      "SP_RunCoffee_Done"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始执行自包含「咖啡工坊」任务"
+    }
+  },
+  "SP_RunCoffee_AutoEnter": {
+    "doc": "自动进入咖啡工坊大厅（由 interface.json Coffee_AutoNavigate 覆写 enabled）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "max_hit": 1,
+    "next": ["SP_Coffee_LobbyReached", "SP_Goto_Coffeehouse" ]
+  },
+  "SP_RunCoffee_PlayOnce": {
+    "doc": "执行一次完整的咖啡工坊零 OCR 局内循环 SP_Coffee_PlayMatch",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "max_hit": 1,
+    "next": ["SP_Coffee_PlayMatch" ]
+  },
+  "SP_RunCoffee_PostExit": {
+    "doc": "对局完成后自动退出咖啡工坊返回 /world/idle（由 interface.json Coffee_AutoNavigate 覆写 enabled）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "next": ["SP_Exit_Coffeehouse" ]
+  },
+  "SP_RunCoffee_Done": {
+    "doc": "咖啡工坊自包含任务结束（关闭自动退出时停留在咖啡工坊大厅）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "「咖啡工坊」任务完成"
+    }
+  },
+  "SP_Coffee_PlayMatch": {
+    "doc": "Layer 2 零 OCR 局内高速循环自定义动作入口（默认 claim_rewards=false 零空闲行程护栏）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_Coffee_MatchLoop"
+      }
+    },
+    "attach": {
+      "mode": "daily",
+      "stage_index": 0,
+      "runs": 1,
+      "claim_rewards": false,
+      "allow_extra_ingredients": true
+    },
+    "next": []
+  }
+}

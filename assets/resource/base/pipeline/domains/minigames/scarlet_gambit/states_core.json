@@ -1,0 +1,234 @@
+{
+  "SG_State_Lobby": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "lobby"
+        }
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGNavigationAction",
+        "custom_action_param": {
+          "command": "lobby"
+        }
+      }
+    },
+    "pre_delay": 100,
+    "post_delay": 600,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_LevelSelect": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "level_select"
+        }
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGNavigationAction",
+        "custom_action_param": {
+          "command": "level_select"
+        }
+      }
+    },
+    "pre_delay": 450,
+    "post_delay": 800,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_Loading": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "loading"
+        }
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGNavigationAction",
+        "custom_action_param": {
+          "command": "loading",
+          "wait_s": 0.5
+        }
+      }
+    },
+    "pre_delay": 0,
+    "post_delay": 300,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_RoundStart": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "round_start"
+        }
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGNavigationAction",
+        "custom_action_param": {
+          "command": "round_start"
+        }
+      }
+    },
+    "pre_delay": 150,
+    "post_delay": 1000,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_MatchBoard": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "match_board",
+          "allow_animating": true
+        }
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGCardAction",
+        "custom_action_param": {
+          "mode": "auto"
+        }
+      }
+    },
+    "pre_delay": 100,
+    "post_delay": 300,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_ScarletFinalePrompt": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "scarlet_finale_prompt"
+        }
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGNavigationAction",
+        "custom_action_param": {
+          "command": "scarlet_finale_prompt"
+        }
+      }
+    },
+    "pre_delay": 200,
+    "post_delay": 1000,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_RoundSuccess": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "round_success"
+        }
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGNavigationAction",
+        "custom_action_param": {
+          "command": "round_success"
+        }
+      }
+    },
+    "pre_delay": 200,
+    "post_delay": 1000,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_Shop": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "table_service_shop"
+        }
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGShopAction",
+        "custom_action_param": {
+          "mode": "auto"
+        }
+      }
+    },
+    "pre_delay": 150,
+    "post_delay": 300,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_VictorySummary": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "victory_summary"
+        }
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGNavigationAction",
+        "custom_action_param": {
+          "command": "victory_summary"
+        }
+      }
+    },
+    "pre_delay": 200,
+    "post_delay": 900,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_RewardClaim": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "reward_claim"
+        }
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGNavigationAction",
+        "custom_action_param": {
+          "command": "reward_claim"
+        }
+      }
+    },
+    "pre_delay": 200,
+    "post_delay": 1200,
+    "next": ["SG_Entry" ]
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "SP_Pass_Daily_Entry": {
+    "doc": "当日纪事经验一键收取开关节点（由 interface.json Pass_Scopes / Daily Profile 控制 enabled）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "max_hit": 1,
+    "next": ["[JumpBack]SP_Pass_ClickClaimAllSafe", "SP_NoOp" ]
+  },
+  "SP_Pass_ClickClaimAllSafe": {
+    "doc": "仅在底部黑色一键收取按钮宽 ROI [780,600,280,110] 内点击（右边界 1060 严格位于付费按钮 x=1081 左侧），绝不触碰右侧解锁付费或顶部等级购买按钮",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "一键收取|键收取",
+        "roi": [780, 600, 280, 110 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": ["[JumpBack]SP_Overlay_Dismiss", "SP_NoOp" ],
+    "post_delay": 1400,
+    "max_hit": 2,
+    "focus": {
+      "Node.Action.Succeeded": "已一键收取当日纪事经验"
+    }
+  },
+  "SP_Pass_Weekly_Entry": {
+    "doc": "本周纪事经验一键收取开关节点（由 interface.json Pass_Scopes / Daily Profile 控制 enabled）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "max_hit": 1,
+    "next": ["SP_Pass_Weekly_Tab", "SP_NoOp" ]
+  },
+  "SP_Pass_Weekly_Tab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "本周纪事",
+        "roi": [30, 320, 240, 140 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": ["[JumpBack]SP_Pass_ClickClaimAllSafe_Weekly", "SP_NoOp" ],
+    "post_delay": 1000
+  },
+  "SP_Pass_ClickClaimAllSafe_Weekly": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "一键收取|键收取",
+        "roi": [780, 600, 280, 110 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": ["[JumpBack]SP_Overlay_Dismiss", "SP_NoOp" ],
+    "post_delay": 1400,
+    "max_hit": 2,
+    "focus": {
+      "Node.Action.Succeeded": "已一键收取本周纪事经验"
+    }
+  },
+  "SP_Pass_Season_Entry": {
+    "doc": "本期纪事经验一键收取开关节点（由 interface.json Pass_Scopes / Daily Profile 控制 enabled）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "max_hit": 1,
+    "next": ["SP_Pass_Season_Tab", "SP_NoOp" ]
+  },
+  "SP_Pass_Season_Tab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "本期纪事",
+        "roi": [30, 390, 240, 140 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": ["[JumpBack]SP_Pass_ClickClaimAllSafe_Season", "SP_NoOp" ],
+    "post_delay": 1000
+  },
+  "SP_Pass_ClickClaimAllSafe_Season": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "一键收取|键收取",
+        "roi": [780, 600, 280, 110 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": ["[JumpBack]SP_Overlay_Dismiss", "SP_NoOp" ],
+    "post_delay": 1400,
+    "max_hit": 2,
+    "focus": {
+      "Node.Action.Succeeded": "已一键收取本期纪事经验"
+    }
+  },
+  "SP_Pass_Rewards_Entry": {
+    "doc": "行录免费档位奖励一键收取开关节点（由 interface.json Pass_Scopes / Daily Profile 控制 enabled）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "enabled": true,
+    "next": ["SP_Pass_GoRewardsTab" ]
+  },
+  "SP_Pass_GoRewardsTab": {
+    "doc": "切回顶部第1个页签：行录 (531, 42)",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [523, 34, 16, 16 ]
+      }
+    },
+    "next": ["SP_Pass_RewardsReady" ],
+    "on_error": ["SP_Pass_Exit" ],
+    "post_delay": 1200
+  },
+  "SP_Pass_RewardsReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "行录",
+        "roi": [50, 35, 120, 45 ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "[JumpBack]SP_Pass_ClickClaimAllSafe_Rewards",
+      "SP_Pass_Exit"
+    ],
+    "timeout": 4000
+  },
+  "SP_Pass_ClickClaimAllSafe_Rewards": {
+    "doc": "仅在黑色一键收取按钮宽 ROI [780,600,280,110] 内点击领取免费档位奖励（严格位于付费按钮左侧）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "一键收取|键收取",
+        "roi": [780, 600, 280, 110 ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": ["[JumpBack]SP_Overlay_Dismiss", "SP_NoOp" ],
+    "post_delay": 1600,
+    "max_hit": 2,
+    "focus": {
+      "Node.Action.Succeeded": "已一键领取行录免费档位奖励"
+    }
+  }
+}
