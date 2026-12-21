@@ -1,0 +1,99 @@
+{
+  "reference_resolution": [1280, 720],
+  "keymap": {
+    "forward": 87,
+    "backward": 83,
+    "left": 65,
+    "right": 68,
+    "walk_toggle": 17,
+    "sprint": 16,
+    "jump": 32,
+    "skill": 69,
+    "ult": 81,
+    "interact": 70,
+    "quest_track": 71,
+    "mount": 86,
+    "unlock_cursor": 18,
+    "party": [49, 50, 51, 52],
+    "attack_button": "left",
+    "parry_button": "right",
+    "lock_on_button": "middle"
+  },
+  "minimap": {
+    "center": [128, 95],
+    "crop_radius": 28,
+    "mask_rect": [0, 0, 220, 220],
+    "anchor": "left",
+    "frustum": {
+      "half_angle_deg": 45.0,
+      "inner_radius_px": 6.0,
+      "outer_depth_px": 20.0,
+      "arrow_mask_radius_px": 13.5,
+      "white_luma_min": 180,
+      "white_chroma_max": 45
+    }
+  },
+  "hud_rois": {
+    "world_wheel": {
+      "box": [1100, 650, 180, 70],
+      "anchor": "right",
+      "terms": {
+        "zh_cn": ["功能轮盘"],
+        "en_us": ["Function Wheel", "Wheel"]
+      }
+    },
+    "stamina_counter": {
+      "box": [1120, 75, 145, 45],
+      "anchor": "right",
+      "terms": {}
+    },
+    "center_interact": {
+      "box": [510, 250, 540, 230],
+      "anchor": "center",
+      "terms": {}
+    },
+    "combat_status": {
+      "box": [20, 160, 320, 160],
+      "anchor": "left",
+      "terms": {
+        "zh_cn": ["击败"],
+        "en_us": ["Defeat"]
+      }
+    },
+    "combat_banner": {
+      "box": [380, 30, 520, 120],
+      "anchor": "center",
+      "terms": {}
+    },
+    "center_combat_cue": {
+      "box": [330, 180, 620, 360],
+      "anchor": "center",
+      "terms": {},
+      "ignore_x_gte_ref": 950,
+      "parry_terms": {
+        "zh_cn": ["化解"],
+        "en_us": ["Parry", "Counter"]
+      },
+      "dodge_terms": {
+        "zh_cn": ["闪避"],
+        "en_us": ["Dodge", "Evade"]
+      }
+    }
+  },
+  "timing": {
+    "interact_hold_ms": 50,
+    "party_switch_hold_ms": 50,
+    "skill_hold_ms": 45,
+    "ult_hold_ms": 50,
+    "parry_hold_ms": 50,
+    "dodge_hold_ms": 45,
+    "lock_on_hold_ms": 35,
+    "vault_jump_delay_ms": 80,
+    "vault_jump_hold_ms": 80,
+    "unstuck_back_ms": 350,
+    "calibration_settle_s": 0.06,
+    "turn_settle_s": 0.05,
+    "approach_poll_s": 0.05,
+    "combat_poll_s": 0.05
+  }
+}
