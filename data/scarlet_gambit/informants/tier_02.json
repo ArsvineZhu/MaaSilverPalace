@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "informants": [
+    {
+      "id": "upper_class",
+      "names": {
+        "zh_cn": "上流阶层"
+      },
+      "descriptions": {
+        "zh_cn": "计分时，人物传闻+30传闻"
+      },
+      "aliases": ["上流阶层"],
+      "patterns": ["上流阶层"],
+      "rarity": "unknown",
+      "base_cost": 4,
+      "shop_base_power": 48.0,
+      "tags": ["on_card", "face_cards", "chips"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "rank_filter": ["face"],
+          "chips": 30
+        }
+      ]
+    },
+    {
+      "id": "binary_crown",
+      "names": {
+        "zh_cn": "二进之冠"
+      },
+      "descriptions": {
+        "zh_cn": "若打出的传闻只有2张参与计分+15可信度"
+      },
+      "aliases": ["二进之冠"],
+      "patterns": ["二进之冠"],
+      "rarity": "common",
+      "base_cost": 4,
+      "shop_base_power": 66.0,
+      "tags": ["integrity", "one_pair", "two_scoring_cards"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "min_scoring_cards": 2,
+          "max_scoring_cards": 2,
+          "integrity": 15
+        }
+      ]
+    },
+    {
+      "id": "kinship_and_love",
+      "names": {
+        "zh_cn": "亲与爱"
+      },
+      "descriptions": {
+        "zh_cn": "如果打出的传闻包含同族类型，则给予x2可信度"
+      },
+      "aliases": ["亲与爱"],
+      "patterns": ["亲与爱"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 58.0,
+      "tags": ["x_integrity", "flush"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["flush"]
+          },
+          "x_integrity": 2.0
+        }
+      ]
+    },
+    {
+      "id": "favoritism_crown",
+      "names": {
+        "zh_cn": "偏爱之冠"
+      },
+      "descriptions": {
+        "zh_cn": "每打出4次双发类型传闻，提升1次双发类型等级"
+      },
+      "aliases": ["偏爱之冠"],
+      "patterns": ["偏爱之冠"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 26.0,
+      "tags": ["utility", "two_pair", "hand_upgrade"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "exact",
+            "hand_types": ["two_pair"]
+          },
+          "note": "Every 4 Two Pair hands played, permanently upgrades Two Pair level by +1."
+        }
+      ]
+    },
+    {
+      "id": "even_crown",
+      "names": {
+        "zh_cn": "偶合之冠"
+      },
+      "descriptions": {
+        "zh_cn": "偶数传闻(10、8、6、4、2)计分时+4可信度"
+      },
+      "aliases": ["偶合之冠"],
+      "patterns": ["偶合之冠"],
+      "rarity": "unknown",
+      "base_cost": 4,
+      "shop_base_power": 48.0,
+      "tags": ["on_card", "even_ranks", "integrity"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "rank_filter": ["even"],
+          "integrity": 4
+        }
+      ]
+    },
+    {
+      "id": "even_supremacy",
+      "names": {
+        "zh_cn": "偶数至上"
+      },
+      "descriptions": {
+        "zh_cn": "计分时，打出的偶数传闻（10、8、6、4、2)将额外触发1次"
+      },
+      "aliases": ["偶数至上"],
+      "patterns": ["偶数至上"],
+      "rarity": "rare",
+      "base_cost": 6,
+      "shop_base_power": 46.0,
+      "tags": ["on_card", "even_ranks", "retrigger"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "rank_filter": ["even"],
+          "retriggers": 1
+        }
+      ]
+    },
+    {
+      "id": "crown_prince",
+      "names": {
+        "zh_cn": "储君之冠"
+      },
+      "descriptions": {
+        "zh_cn": "计分时，每有1张未强化的传闻+3传闻+2可信度"
+      },
+      "aliases": ["储君之冠"],
+      "patterns": ["储君之冠"],
+      "rarity": "common",
+      "base_cost": 5,
+      "shop_base_power": 46.0,
+      "tags": ["on_card", "chips", "integrity", "unenhanced"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "chips": 3,
+          "integrity": 2,
+          "note": "Applies to each scored card without an Insignia/enhancement."
+        }
+      ]
+    },
+    {
+      "id": "completionist",
+      "names": {
+        "zh_cn": "全成就者"
+      },
+      "descriptions": {
+        "zh_cn": "初始完整牌组中每有一种不同的印记传闻类型，这名知情者获得x0.3可信度当前可信度x1"
+      },
+      "aliases": ["全成就者"],
+      "patterns": ["全成就者"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 42.0,
+      "tags": ["x_integrity", "insignia_synergy"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "scaling": {
+            "stat": "x_integrity",
+            "delta": 0.3,
+            "initial": 1.0,
+            "scope": "run",
+            "reset_on": "never"
+          },
+          "note": "Gains +0.3x Integrity per distinct Insignia type present in full deck."
+        }
+      ]
+    },
+    {
+      "id": "credibility_crown",
+      "names": {
+        "zh_cn": "公信之冠"
+      },
+      "descriptions": {
+        "zh_cn": "将当前传闻类型等级总和x2增加至可信度当前可信度+0"
+      },
+      "aliases": ["公信之冠"],
+      "patterns": ["公信之冠"],
+      "rarity": "unknown",
+      "base_cost": 6,
+      "shop_base_power": 50.0,
+      "tags": ["integrity", "hand_levels"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "note": "Adds 2x the sum of all hand type levels to Integrity."
+        }
+      ]
+    },
+    {
+      "id": "assassin",
+      "names": {
+        "zh_cn": "刺客"
+      },
+      "descriptions": {
+        "zh_cn": "当前牌组每比完整牌组少1张+10可信度当前可信度+0"
+      },
+      "aliases": ["刺客"],
+      "patterns": ["刺客"],
+      "rarity": "unknown",
+      "base_cost": 6,
+      "shop_base_power": 34.0,
+      "tags": ["integrity", "deck_thinning"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "note": "Grants +10 Integrity for each card below full starting deck size (52)."
+        }
+      ]
+    },
+    {
+      "id": "coronation",
+      "names": {
+        "zh_cn": "加冕"
+      },
+      "descriptions": {
+        "zh_cn": "计分时，K与Qx2可信度"
+      },
+      "aliases": ["加冕"],
+      "patterns": ["加冕"],
+      "rarity": "unknown",
+      "base_cost": 8,
+      "shop_base_power": 74.0,
+      "tags": ["on_card", "face_cards", "x_integrity"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "rank_filter": ["K", "Q"],
+          "x_integrity": 2.0
+        }
+      ]
+    },
+    {
+      "id": "philanthropy",
+      "names": {
+        "zh_cn": "博爱"
+      },
+      "descriptions": {
+        "zh_cn": "每向牌组中添加1张传闻，这名知情者获得x0.2可信度当前可信度x1"
+      },
+      "aliases": ["博爱"],
+      "patterns": ["博爱"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 36.0,
+      "tags": ["scaling", "x_integrity", "deck_growth"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "scaling": {
+            "stat": "x_integrity",
+            "delta": 0.2,
+            "initial": 1.0,
+            "scope": "run",
+            "reset_on": "never"
+          },
+          "note": "Gains +0.2x Integrity permanently whenever a card is added to the deck."
+        }
+      ]
+    },
+    {
+      "id": "family_crown",
+      "names": {
+        "en_us": "Family Crown",
+        "zh_cn": "同乐之冠"
+      },
+      "descriptions": {
+        "en_us": "Gain +10 Integrity if the cards played include a Flush.",
+        "zh_cn": "打出的传闻包含同族类型+10可信度"
+      },
+      "aliases": ["Family Crown", "同乐之冠"],
+      "patterns": ["family\\s*crown", "同乐之冠"],
+      "rarity": "common",
+      "base_cost": 4,
+      "shop_base_power": 40.0,
+      "tags": ["integrity", "flush"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["flush"]
+          },
+          "integrity": 10
+        }
+      ]
+    },
+    {
+      "id": "alliance",
+      "names": {
+        "zh_cn": "同盟"
+      },
+      "descriptions": {
+        "zh_cn": "月牙和蔷薇视为同一花色，雪花和羽毛视为同一花色。"
+      },
+      "aliases": ["同盟"],
+      "patterns": ["同盟"],
+      "rarity": "unknown",
+      "base_cost": 7,
+      "shop_base_power": 62.0,
+      "tags": ["passive", "flush", "suit_merge"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "note": "Moon and Rose count as the same suit; Snowflake and Feather count as the same suit."
+        }
+      ]
+    }
+  ]
+}

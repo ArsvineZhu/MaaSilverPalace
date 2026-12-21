@@ -6,9 +6,8 @@ from typing import Any
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from maasp.game.navigation import ANCHOR_CAMERA_CALIBRATED, ANCHOR_MAIN_WORLD
-from maasp.game.settings_guard import OcrReader, make_tasker_ocr_fn
-from maasp.platform.runtime import PlatformCustomAction
+from maasp.ariadne import ANCHOR_CAMERA_CALIBRATED, ANCHOR_MAIN_WORLD
+from maasp.platform import OcrReader, PlatformCustomAction, create_context_ocr_reader
 
 from .arena import ArenaExtensionHook, BoundedArenaController
 from .catalog import StaminaStageCatalog, load_stamina_catalog
@@ -21,7 +20,7 @@ class StaminaCombatAction(PlatformCustomAction):
     """Layer 2 MaaFramework CustomAction (`SP_StaminaCombatRun`) for `历练` bounded-arena combat.
 
     Strictly isolated inside Layer 2 (`src/maasp/domains/combat/`):
-    - Imports ONLY `maasp.platform` and `maasp.game` (zero sibling-domain coupling).
+    - Imports ONLY `maasp.platform`, `maasp.c3`, and `maasp.ariadne` (zero sibling-domain coupling).
     - Enforces MaaSP's 0-Stamina default guardrail (`enabled=False` unless explicitly opted in).
     - Delegates settings protection (`SettingsGuard`) and simplified combat (`Controls3C`)
       to `BoundedArenaController`.
@@ -79,15 +78,15 @@ class StaminaCombatAction(PlatformCustomAction):
 
     def run(
         self,
-        context: Context,
-        argv: CustomAction.RunArg,
+        context: Context | Any,
+        argv: CustomAction.RunArg | Any,
     ) -> CustomAction.RunResult:
         """Entrypoint invoked by MaaFramework `SP_Stamina_CombatRun` pipeline node."""
         params = self.merged_params(context, argv)
         config = self._build_config(params)
         stage = self._catalog.resolve_stage(config.category, config.stage_id)
 
-        ocr_fn = self._ocr_fn_override or make_tasker_ocr_fn(context.tasker)
+        ocr_fn = self._ocr_fn_override or create_context_ocr_reader(context)
         factory = self._arena_factory or BoundedArenaController
         arena = factory(
             context.tasker.controller,

@@ -7,8 +7,8 @@ import numpy as np
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from maasp.game.navigation import ANCHOR_MAIN_WORLD
-from maasp.platform.runtime import PlatformCustomAction
+from maasp.ariadne import ANCHOR_MAIN_WORLD
+from maasp.platform import PlatformCustomAction
 
 from .models import (
     CoffeehouseMode,
@@ -31,10 +31,10 @@ class CoffeehouseMatchAction(PlatformCustomAction):
     """Layer 2 zero-OCR fast-loop CustomAction for the Coffeehouse (`咖啡工坊`) minigame.
 
     Strictly isolated inside Layer 2 (`domains/minigames/coffeehouse/`):
-    - Imports ONLY `maasp.platform` and `maasp.game` (zero cross-domain coupling).
+    - Imports ONLY `maasp.platform` and `maasp.ariadne` (zero cross-domain coupling).
     - Default `claim_rewards=False` enforces the MaaSP 0-Stamina (0 Free Time) guardrail
       by always clicking `跳过并退出` (Skip & Exit) on settlement.
-    - Registered under `SP_Coffee_MatchLoop` via `maasp.composition.register_components`.
+    - Registered under `SP_Coffee_MatchLoop` via `COFFEEHOUSE_PLUGIN`.
     """
 
     NAME = "SP_Coffee_MatchLoop"

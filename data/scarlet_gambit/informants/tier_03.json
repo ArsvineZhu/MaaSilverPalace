@@ -1,0 +1,352 @@
+{
+  "schema_version": 1,
+  "informants": [
+    {
+      "id": "accomplice",
+      "names": {
+        "zh_cn": "同谋"
+      },
+      "descriptions": {
+        "zh_cn": "每有1名知情者，这名知情者获得+3可信度当前可信度+0"
+      },
+      "aliases": ["同谋"],
+      "patterns": ["同谋"],
+      "rarity": "unknown",
+      "base_cost": 4,
+      "shop_base_power": 52.0,
+      "tags": ["integrity", "informant_count"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "note": "Grants +3 Integrity per owned Informant (including itself)."
+        }
+      ]
+    },
+    {
+      "id": "odd_chips_crown",
+      "names": {
+        "zh_cn": "奇巧之冠"
+      },
+      "descriptions": {
+        "zh_cn": "奇数传闻（A、9、7、5、3)计分时+31传闻"
+      },
+      "aliases": ["奇巧之冠"],
+      "patterns": ["奇巧之冠"],
+      "rarity": "common",
+      "base_cost": 4,
+      "shop_base_power": 44.0,
+      "tags": ["on_card", "odd_ranks", "chips"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "rank_filter": ["odd"],
+          "chips": 31
+        }
+      ]
+    },
+    {
+      "id": "odd_supremacy",
+      "names": {
+        "zh_cn": "奇数至上"
+      },
+      "descriptions": {
+        "zh_cn": "计分时，打出的奇数传闻（A、9、7、5、3)将额外触发1次"
+      },
+      "aliases": ["奇数至上"],
+      "patterns": ["奇数至上"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 46.0,
+      "tags": ["on_card", "odd_ranks", "retrigger"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "rank_filter": ["odd"],
+          "retriggers": 1
+        }
+      ]
+    },
+    {
+      "id": "mole",
+      "names": {
+        "zh_cn": "奸细"
+      },
+      "descriptions": {
+        "zh_cn": "每摧毁一张人物传闻，该知情者获得x0.3可信度当前可信度x1"
+      },
+      "aliases": ["奸细"],
+      "patterns": ["奸细"],
+      "rarity": "legendary",
+      "base_cost": null,
+      "shop_base_power": 34.0,
+      "tags": ["scaling", "x_integrity", "destroy", "face_cards"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "rank_filter": ["face"],
+          "scaling": {
+            "stat": "x_integrity",
+            "delta": 0.3,
+            "initial": 1.0,
+            "scope": "run",
+            "reset_on": "never"
+          },
+          "note": "Gains +0.3x Integrity permanently whenever a Face card is destroyed."
+        }
+      ]
+    },
+    {
+      "id": "solitary_crown",
+      "names": {
+        "zh_cn": "孤行之冠"
+      },
+      "descriptions": {
+        "zh_cn": "每打出1张未被计分的传闻，这名知情者获得+4可信度当前可信度+5"
+      },
+      "aliases": ["孤行之冠"],
+      "patterns": ["孤行之冠"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 54.0,
+      "tags": ["scaling", "integrity", "non_scoring"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "per_non_scoring_card",
+          "scaling": {
+            "stat": "integrity",
+            "delta": 4,
+            "initial": 5,
+            "scope": "run",
+            "reset_on": "never"
+          }
+        }
+      ]
+    },
+    {
+      "id": "twin_chips_crown",
+      "names": {
+        "zh_cn": "孪生之冠"
+      },
+      "descriptions": {
+        "zh_cn": "打出的传闻包含成对类型+50传闻"
+      },
+      "aliases": ["孪生之冠", "李生之冠"],
+      "patterns": ["[孪李]生之冠"],
+      "rarity": "unknown",
+      "base_cost": 3,
+      "shop_base_power": 54.0,
+      "tags": ["chips", "one_pair"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["one_pair"]
+          },
+          "chips": 50
+        }
+      ]
+    },
+    {
+      "id": "encore",
+      "names": {
+        "zh_cn": "安可"
+      },
+      "descriptions": {
+        "zh_cn": "计分时，人物传闻将额外触发1次"
+      },
+      "aliases": ["安可"],
+      "patterns": ["安可"],
+      "rarity": "unknown",
+      "base_cost": 6,
+      "shop_base_power": 54.0,
+      "tags": ["on_card", "face_cards", "retrigger"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "rank_filter": ["face"],
+          "retriggers": 1
+        }
+      ]
+    },
+    {
+      "id": "leniency",
+      "names": {
+        "zh_cn": "宽容"
+      },
+      "descriptions": {
+        "zh_cn": "同族类型和连环类型可以由4张传闻组成"
+      },
+      "aliases": ["宽容"],
+      "patterns": ["宽容"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 48.0,
+      "tags": ["passive", "flush", "straight"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "note": "Flush and Straight can be formed with only 4 cards."
+        }
+      ]
+    },
+    {
+      "id": "peoples_history",
+      "names": {
+        "zh_cn": "平民史观"
+      },
+      "descriptions": {
+        "zh_cn": "若在一次弃牌中舍弃2张及以上的印记传闻，获得5则秘密线索"
+      },
+      "aliases": ["平民史观"],
+      "patterns": ["平民史观"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 22.0,
+      "tags": ["economy", "discard", "insignia_synergy"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_discard",
+          "insider_info": 5,
+          "note": "Triggers when discarding 2 or more Insignia cards in a single discard."
+        }
+      ]
+    },
+    {
+      "id": "lucky_crown",
+      "names": {
+        "zh_cn": "幸运之冠"
+      },
+      "descriptions": {
+        "zh_cn": "有25%概率提升打出的传闻类型等级"
+      },
+      "aliases": ["幸运之冠"],
+      "patterns": ["幸运之冠"],
+      "rarity": "unknown",
+      "base_cost": 5,
+      "shop_base_power": 36.0,
+      "tags": ["utility", "rng", "hand_upgrade"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "probability": 0.25,
+          "note": "25% chance to permanently level up the played hand type."
+        }
+      ]
+    },
+    {
+      "id": "bandit",
+      "names": {
+        "zh_cn": "强盗"
+      },
+      "descriptions": {
+        "zh_cn": "每摧毁一张传闻，该知情者获得+20传闻当前传闻+0"
+      },
+      "aliases": ["强盗", "强盜"],
+      "patterns": ["强[盗盜]"],
+      "rarity": "unknown",
+      "base_cost": 6,
+      "shop_base_power": 26.0,
+      "tags": ["scaling", "chips", "destroy"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "scaling": {
+            "stat": "chips",
+            "delta": 20,
+            "initial": 0,
+            "scope": "run",
+            "reset_on": "never"
+          },
+          "note": "Gains +20 Chips permanently whenever any card is destroyed."
+        }
+      ]
+    },
+    {
+      "id": "speculator",
+      "names": {
+        "zh_cn": "投机者"
+      },
+      "descriptions": {
+        "zh_cn": "每成功触发1次契机印记，这名知情者获得x0.2可信度当前可信度x1"
+      },
+      "aliases": ["投机者"],
+      "patterns": ["投机者"],
+      "rarity": "unknown",
+      "base_cost": 6,
+      "shop_base_power": 28.0,
+      "tags": ["scaling", "x_integrity", "opportune_chance"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "insignia_filter": ["opportune_chance"],
+          "scaling": {
+            "stat": "x_integrity",
+            "delta": 0.2,
+            "initial": 1.0,
+            "scope": "run",
+            "reset_on": "never"
+          },
+          "note": "Gains +0.2x Integrity permanently each time an Opportune Chance Insignia triggers."
+        }
+      ]
+    },
+    {
+      "id": "picky",
+      "names": {
+        "zh_cn": "挑剔"
+      },
+      "descriptions": {
+        "zh_cn": "弃牌次数+1"
+      },
+      "aliases": ["挑剔"],
+      "patterns": ["挑剔"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 36.0,
+      "tags": ["utility", "discards"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "extra_discards": 1
+        }
+      ]
+    },
+    {
+      "id": "last_stand",
+      "names": {
+        "zh_cn": "最后一战"
+      },
+      "descriptions": {
+        "zh_cn": "每回合的最后一次出牌x3可信度"
+      },
+      "aliases": ["最后一战"],
+      "patterns": ["最后一战"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 60.0,
+      "tags": ["x_integrity", "final_play"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "x_integrity": 3.0,
+          "note": "Triggers on the final Play of each round (plays_left == 1)."
+        }
+      ]
+    }
+  ]
+}

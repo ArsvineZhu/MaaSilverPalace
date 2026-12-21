@@ -1,0 +1,245 @@
+{
+  "$schema": "../../schemas/ui_layout.schema.json",
+  "schema_version": 1,
+  "overlay": false,
+  "coordinate_space": {
+    "width": 1280,
+    "height": 720,
+    "roi_format": "xywh"
+  },
+  "states": {
+    "lobby": {
+      "hit_box": [990, 608, 255, 57],
+      "click_points": {
+        "challenge": [1110, 635],
+        "rules": [1032, 42],
+        "exit": [1230, 42],
+        "prev_deck": [47, 355],
+        "next_deck": [1232, 355]
+      },
+      "rois": {
+        "title": [65, 25, 155, 33],
+        "challenge": [1025, 610, 200, 40],
+        "cleared": [1050, 650, 140, 25],
+        "free_time": [1075, 28, 80, 28],
+        "deck_info": [85, 200, 315, 130]
+      }
+    },
+    "rules_modal": {
+      "hit_box": [884, 206, 36, 36],
+      "click_points": {
+        "close": [902, 224]
+      },
+      "rois": {
+        "header": [350, 200, 270, 55]
+      }
+    },
+    "level_select": {
+      "hit_box": [973, 640, 277, 42],
+      "click_points": {
+        "begin": [1111, 661],
+        "back": [1230, 42]
+      },
+      "rois": {
+        "header": [65, 42, 145, 26],
+        "difficulty_header": [955, 85, 220, 50],
+        "info_panel": [960, 70, 300, 560],
+        "begin": [1065, 645, 100, 33]
+      }
+    },
+    "loading": {
+      "hit_box": [1180, 620, 90, 70],
+      "rois": {
+        "progress_badge": [1200, 625, 65, 60],
+        "lore_area": [15, 560, 920, 130]
+      }
+    },
+    "round_start": {
+      "hit_box": [540, 320, 200, 80],
+      "click_points": {
+        "continue": [640, 360]
+      },
+      "rois": {
+        "banner": [215, 315, 210, 95],
+        "scarlet_finale_badge": [245, 398, 105, 26],
+        "opponent_name": [825, 275, 195, 35],
+        "target_score": [1030, 335, 105, 33],
+        "victory_reward": [1050, 385, 85, 33],
+        "continue_prompt": [540, 635, 200, 30]
+      }
+    },
+    "match_board": {
+      "hit_box": [352, 537, 590, 113],
+      "click_points": {
+        "pause": [46, 36],
+        "hand_types": [95, 36],
+        "speed_toggle": [138, 36],
+        "discard": [460, 460],
+        "play": [820, 460],
+        "reset": [220, 540],
+        "sort_toggle": [220, 598],
+        "deck_toggle": [1055, 595]
+      },
+      "rois": {
+        "informants_meta": [162, 78, 120, 30],
+        "wax_seals_meta": [1015, 215, 115, 28],
+        "action_buttons": [350, 435, 580, 50],
+        "hand_area": [352, 537, 590, 113]
+      }
+    },
+    "hand_types_overlay": {
+      "hit_box": [590, 160, 110, 40],
+      "click_points": {
+        "dismiss": [640, 660]
+      },
+      "rois": {
+        "header": [360, 185, 360, 115]
+      }
+    },
+    "deck_view_popup": {
+      "hit_box": [1000, 530, 115, 155],
+      "click_points": {
+        "close": [1055, 595]
+      },
+      "rois": {
+        "header": [700, 445, 220, 65]
+      }
+    },
+    "wax_seal_target": {
+      "hit_box": [430, 645, 85, 30],
+      "click_points": {
+        "cancel": [473, 661],
+        "confirm": [806, 661]
+      },
+      "rois": {
+        "prompt": [450, 390, 380, 70],
+        "cancel": [430, 645, 85, 30],
+        "confirm": [765, 645, 85, 30]
+      }
+    },
+    "round_success": {
+      "hit_box": [540, 320, 200, 80],
+      "click_points": {
+        "continue": [640, 360]
+      },
+      "rois": {
+        "banner": [215, 315, 210, 95],
+        "obtained_header": [850, 295, 210, 30],
+        "continue_prompt": [540, 635, 200, 30]
+      }
+    },
+    "scarlet_finale_prompt": {
+      "hit_box": [360, 628, 212, 38],
+      "click_points": {
+        "tally": [466, 647],
+        "scarlet_finale": [814, 647]
+      },
+      "rois": {
+        "bottom_bar": [295, 605, 960, 82]
+      }
+    },
+    "table_service_shop": {
+      "hit_box": [696, 628, 210, 38],
+      "click_points": {
+        "reroll": [477, 647],
+        "next_round": [801, 647]
+      },
+      "rois": {
+        "header": [285, 155, 140, 35],
+        "insider_info": [220, 20, 80, 36],
+        "reroll_cost": [408, 634, 24, 26],
+        "informants_count": [160, 140, 120, 32],
+        "wax_seals_count": [1015, 280, 120, 35]
+      }
+    },
+    "paused_modal": {
+      "hit_box": [40, 520, 180, 42],
+      "click_points": {
+        "continue": [120, 540],
+        "leave_for_now": [120, 600],
+        "end_and_tally": [120, 660],
+        "close": [1225, 44],
+        "rules": [1125, 44]
+      },
+      "rois": {
+        "header": [40, 40, 155, 55],
+        "button_column": [30, 515, 225, 175]
+      }
+    },
+    "tutorial_modal": {
+      "hit_box": [534, 655, 212, 37],
+      "click_points": {
+        "confirm": [640, 673],
+        "dismiss": [640, 673]
+      },
+      "rois": {
+        "header": [350, 98, 340, 42],
+        "body": [345, 495, 580, 70],
+        "confirm": [534, 655, 212, 37]
+      }
+    },
+    "victory_summary": {
+      "hit_box": [540, 320, 200, 80],
+      "click_points": {
+        "continue": [640, 360]
+      },
+      "rois": {
+        "header": [530, 110, 220, 70],
+        "crest": [560, 40, 160, 80],
+        "stats": [360, 325, 560, 110]
+      }
+    },
+    "reward_claim": {
+      "hit_box": [307, 640, 213, 38],
+      "click_points": {
+        "minus": [529, 349],
+        "plus": [751, 349],
+        "skip_and_exit": [414, 659],
+        "try_again": [640, 659],
+        "claim_rewards": [866, 659],
+        "post_claim_exit": [471, 659],
+        "post_claim_try_again": [808, 659]
+      },
+      "rois": {
+        "header": [530, 110, 220, 70],
+        "mid": [360, 250, 560, 140],
+        "claim_count": [605, 385, 70, 30]
+      }
+    },
+    "defeat_summary": {
+      "hit_box": [540, 320, 200, 80],
+      "click_points": {
+        "continue": [640, 360]
+      },
+      "rois": {
+        "header": [530, 110, 220, 70],
+        "crest": [560, 40, 160, 80],
+        "stats": [360, 325, 560, 110]
+      }
+    },
+    "defeat_actions": {
+      "hit_box": [365, 640, 213, 38],
+      "click_points": {
+        "exit": [471, 659],
+        "try_again": [808, 659]
+      },
+      "rois": {
+        "header": [530, 110, 220, 70],
+        "mid": [360, 250, 560, 140]
+      }
+    }
+  },
+  "timings_ms": {
+    "card_click_delay": 180,
+    "discard_poll_timeout": 4000,
+    "play_poll_timeout": 11000,
+    "poll_interval": 450,
+    "drink_settle_timeout": 5500,
+    "shop_buy_delay": 450,
+    "shop_reroll_delay": 550,
+    "shop_next_round_delay": 800,
+    "level_select_delay": 400,
+    "informant_drag_duration": 600,
+    "modal_settle_delay": 500
+  }
+}

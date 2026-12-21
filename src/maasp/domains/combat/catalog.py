@@ -6,11 +6,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from maasp.platform.config import DEFAULT_RESOURCE_DIR
+from maasp.platform.config import DEFAULT_DATA_DIR
 
 from .models import Box, EntryRoute, Point, StaminaCategoryEntry, StaminaStageEntry
 
-DEFAULT_STAMINA_CATALOG_PATH = DEFAULT_RESOURCE_DIR / "data" / "stamina_stages.json"
+DEFAULT_STAMINA_CATALOG_PATH = DEFAULT_DATA_DIR / "combat"
 
 
 def _to_box(raw: Any, label: str) -> Box:
@@ -25,8 +25,60 @@ def _to_point(raw: Any, label: str) -> Point:
     return (int(raw[0]), int(raw[1]))
 
 
+def load_raw_stamina_catalog_doc(path: Path | str | None = None) -> dict[str, Any]:
+    """Load the raw stamina stages JSON document from a sharded directory or single JSON file.
+
+    When ``path`` is a directory (default: ``DEFAULT_DATA_DIR / "combat"``), reads
+    ``meta_and_categories.json`` and merges all ``stages/*.json`` shards, preserving the
+    category order declared in ``categories``.
+    """
+    target = Path(path) if path is not None else DEFAULT_STAMINA_CATALOG_PATH
+    if target.is_file():
+        raw = json.loads(target.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise ValueError(f"Stamina catalog root must be a JSON object: {target}")
+        return raw
+
+    meta_path = target / "meta_and_categories.json"
+    if not target.is_dir() or not meta_path.is_file():
+        raise FileNotFoundError(
+            f"Stamina catalog not found at {target} (expected JSON file or sharded combat/ directory)."
+        )
+
+    raw_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if not isinstance(raw_meta, dict):
+        raise ValueError(f"Stamina catalog metadata root must be a JSON object: {meta_path}")
+
+    merged: dict[str, Any] = dict(raw_meta)
+    stages: list[dict[str, Any]] = []
+    stages_dir = target / "stages"
+    if stages_dir.is_dir():
+        for shard_path in sorted(stages_dir.glob("*.json")):
+            shard_raw = json.loads(shard_path.read_text(encoding="utf-8"))
+            if not isinstance(shard_raw, Mapping):
+                raise ValueError(f"Stamina stages shard must be a JSON object: {shard_path}")
+            shard_stages = shard_raw.get("stages", [])
+            if isinstance(shard_stages, list):
+                for item in shard_stages:
+                    if isinstance(item, Mapping):
+                        stages.append(dict(item))
+
+    # Preserve canonical category order from meta_and_categories.json
+    cat_order = {
+        str(c["id"]): idx
+        for idx, c in enumerate(merged.get("categories", []))
+        if isinstance(c, Mapping) and "id" in c
+    }
+    if cat_order:
+        fallback = len(cat_order)
+        stages.sort(key=lambda s: cat_order.get(str(s.get("category_id", "")), fallback))
+
+    merged["stages"] = stages
+    return merged
+
+
 class StaminaStageCatalog:
-    """Data-driven bilingual loader & lookup index for `resource/data/stamina_stages.json`.
+    """Data-driven bilingual loader & lookup index for ``data/combat/`` stamina stage shards.
 
     Zero hardcoded stage tables, pixel ROIs, click coordinates, or locale keywords live in Python.
     """
@@ -126,9 +178,7 @@ class StaminaStageCatalog:
     @classmethod
     def from_file(cls, path: Path | str = DEFAULT_STAMINA_CATALOG_PATH) -> StaminaStageCatalog:
         src = Path(path)
-        raw = json.loads(src.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict):
-            raise ValueError(f"Stamina catalog root must be a JSON object: {src}")
+        raw = load_raw_stamina_catalog_doc(src)
         return cls(raw, source_path=src)
 
     @property

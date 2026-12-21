@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "stages": [
+    {
+      "id": "burn_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "燃烧实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·燃烧"
+      },
+      "aliases": ["燃烧实验", "潜质突破材料·燃烧", "burn_experiment"],
+      "patterns": ["燃烧实验"],
+      "stamina_cost": 30,
+      "drop_tags": ["potential_burn"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [365, 198, 248, 126],
+      "goto_click_xy": [580, 305],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "condense_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "凝结实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·凝结"
+      },
+      "aliases": ["凝结实验", "潜质突破材料·凝结", "condense_experiment"],
+      "patterns": ["凝结实验"],
+      "stamina_cost": 30,
+      "drop_tags": ["potential_condense"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [618, 198, 248, 126],
+      "goto_click_xy": [834, 305],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "shock_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "电激实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·电激"
+      },
+      "aliases": ["电激实验", "潜质突破材料·电激", "shock_experiment"],
+      "patterns": ["电激实验"],
+      "stamina_cost": 30,
+      "drop_tags": ["potential_shock"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [872, 198, 248, 126],
+      "goto_click_xy": [1086, 305],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "gravity_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "重力实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·重力"
+      },
+      "aliases": ["重力实验", "潜质突破材料·重力", "gravity_experiment"],
+      "patterns": ["重力实验"],
+      "stamina_cost": 30,
+      "drop_tags": ["potential_gravity"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [365, 336, 248, 126],
+      "goto_click_xy": [580, 443],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "radiation_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "辐射实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·辐射"
+      },
+      "aliases": ["辐射实验", "潜质突破材料·辐射", "radiation_experiment"],
+      "patterns": ["辐射实验"],
+      "stamina_cost": 30,
+      "drop_tags": ["potential_radiation"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [618, 336, 248, 126],
+      "goto_click_xy": [834, 443],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "purify_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "纯化实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·纯化"
+      },
+      "aliases": ["纯化实验", "潜质突破材料·纯化", "purify_experiment"],
+      "patterns": ["纯化实验"],
+      "stamina_cost": 30,
+      "drop_tags": ["potential_purify"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [872, 336, 248, 126],
+      "goto_click_xy": [1085, 443],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "corrupt_experiment",
+      "category_id": "potential_explore",
+      "names": {
+        "zh_cn": "腐化实验"
+      },
+      "descriptions": {
+        "zh_cn": "潜质突破材料·腐化"
+      },
+      "aliases": ["腐化实验", "潜质突破材料·腐化", "corrupt_experiment"],
+      "patterns": ["腐化实验"],
+      "stamina_cost": 30,
+      "drop_tags": ["potential_corrupt"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [365, 405, 248, 126],
+      "goto_click_xy": [579, 515],
+      "scroll_steps": 1,
+      "verified": true
+    }
+  ]
+}

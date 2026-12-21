@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from maasp.game.settings_guard import normalize_ocr_text
+from maasp.platform import normalize_ocr_text
 
 Box = tuple[int, int, int, int]
 Point = tuple[int, int]

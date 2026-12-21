@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+from maasp.platform import ComponentRegistryTarget, RuntimeConfig
+
 from .profile import (
     DEFAULT_INTERFACE_PATH,
     DEFAULT_PROFILE_SCHEMA_PATH,
@@ -23,7 +27,20 @@ from .registry import (
     parse_daily_tasks,
 )
 
+
+@dataclass(frozen=True, slots=True)
+class _DailiesPlugin:
+    domain_id: str = "dailies"
+
+    def register(self, target: ComponentRegistryTarget, config: RuntimeConfig) -> None:
+        # Dailies are declarative pipeline tasks; no custom recognizers/actions required.
+        _ = (target, config)
+
+
+DAILIES_PLUGIN = _DailiesPlugin()
+
 __all__ = [
+    "DAILIES_PLUGIN",
     "DAILY_TASKS",
     "DAILY_TASK_BY_KEY",
     "DEFAULT_DAILY_TASKS",

@@ -1,0 +1,380 @@
+{
+  "$schema": "../../schemas/informants.schema.json",
+  "schema_version": 1,
+  "informants": [
+    {
+      "id": "twin_crown",
+      "names": {
+        "en_us": "Twin Crown",
+        "zh_cn": "双射之冠"
+      },
+      "descriptions": {
+        "en_us": "Permanently gains +8 Integrity whenever the cards played include a One Pair.",
+        "zh_cn": "打出的传闻包含成对类型，这名知情者获得+8可信度当前可信度+0"
+      },
+      "aliases": ["Twin Crown", "双射之冠"],
+      "patterns": ["twin\\s*crown", "双射之冠"],
+      "rarity": "common",
+      "base_cost": 5,
+      "shop_base_power": 96.0,
+      "tags": ["scaling", "integrity", "one_pair", "core"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["one_pair"]
+          },
+          "scaling": {
+            "stat": "integrity",
+            "delta": 8,
+            "initial": 0,
+            "scope": "run",
+            "reset_on": "never"
+          }
+        }
+      ]
+    },
+    {
+      "id": "grand_debut",
+      "names": {
+        "en_us": "Grand Debut",
+        "zh_cn": "首秀"
+      },
+      "descriptions": {
+        "en_us": "Face cards played grant +6 Integrity during scoring.",
+        "zh_cn": "计分时，人物传闻+6可信度"
+      },
+      "aliases": ["Grand Debut", "首秀"],
+      "patterns": ["grand\\s*debut", "首秀"],
+      "rarity": "common",
+      "base_cost": 5,
+      "shop_base_power": 64.0,
+      "tags": ["on_card", "face_cards", "integrity"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "rank_filter": ["face"],
+          "integrity": 6
+        }
+      ]
+    },
+    {
+      "id": "pair_crown",
+      "names": {
+        "en_us": "Pair Crown",
+        "zh_cn": "双子之冠"
+      },
+      "descriptions": {
+        "en_us": "Gain +8 Integrity if the cards played include a One Pair.",
+        "zh_cn": "打出的传闻包含成对类型+8可信度"
+      },
+      "aliases": ["Pair Crown", "双子之冠"],
+      "patterns": ["pair\\s*crown", "双子之冠"],
+      "rarity": "common",
+      "base_cost": 3,
+      "shop_base_power": 56.0,
+      "tags": ["integrity", "one_pair"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["one_pair"]
+          },
+          "integrity": 8
+        }
+      ]
+    },
+    {
+      "id": "frost_crown",
+      "names": {
+        "en_us": "Frost Crown",
+        "zh_cn": "霜雪之冠"
+      },
+      "descriptions": {
+        "en_us": "Snowflake cards grant +3 Integrity during scoring.",
+        "zh_cn": "雪花花色传闻计分时+3可信度"
+      },
+      "aliases": ["Frost Crown", "霜雪之冠"],
+      "patterns": ["frost\\s*crown", "霜雪之冠"],
+      "rarity": "common",
+      "base_cost": 5,
+      "shop_base_power": 48.0,
+      "tags": ["on_card", "suit_snowflake", "integrity"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "suit_filter": ["snowflake"],
+          "integrity": 3
+        }
+      ]
+    },
+    {
+      "id": "bloodrose_crown",
+      "names": {
+        "en_us": "Bloodrose Crown",
+        "zh_cn": "血蔷之冠"
+      },
+      "descriptions": {
+        "en_us": "Rose cards grant +3 Integrity during scoring.",
+        "zh_cn": "蔷薇花色传闻计分时+3可信度"
+      },
+      "aliases": ["Bloodrose Crown", "血蔷之冠"],
+      "patterns": ["blood\\s*rose\\s*crown", "血蔷之冠"],
+      "rarity": "common",
+      "base_cost": 5,
+      "shop_base_power": 48.0,
+      "tags": ["on_card", "suit_rose", "integrity"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "suit_filter": ["rose"],
+          "integrity": 3
+        }
+      ]
+    },
+    {
+      "id": "trio_crown",
+      "names": {
+        "en_us": "Trio Crown",
+        "zh_cn": "众者之冠"
+      },
+      "descriptions": {
+        "en_us": "Gain +12 Integrity if the cards played include a Three of a Kind.",
+        "zh_cn": "打出的传闻包含三方类型+12可信度"
+      },
+      "aliases": ["Trio Crown", "众者之冠"],
+      "patterns": ["trio\\s*crown", "众者之冠"],
+      "rarity": "common",
+      "base_cost": 4,
+      "shop_base_power": 46.0,
+      "tags": ["integrity", "three_of_a_kind"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["three_of_a_kind"]
+          },
+          "integrity": 12
+        }
+      ]
+    },
+    {
+      "id": "diversity_set",
+      "names": {
+        "en_us": "Diversity Set",
+        "zh_cn": "互斥集"
+      },
+      "descriptions": {
+        "en_us": "Gain +60 Chips if at least 2 scoreable cards are played with distinct point values.",
+        "zh_cn": "若打出的可计分传闻不少于2张且点数各不相同时+60传闻"
+      },
+      "aliases": ["Diversity Set", "互斥集"],
+      "patterns": ["diversity\\s*set", "互斥集"],
+      "rarity": "common",
+      "base_cost": 3,
+      "shop_base_power": 44.0,
+      "tags": ["chips", "distinct_ranks"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "min_scoring_cards": 2,
+          "min_distinct_ranks": 2,
+          "chips": 60,
+          "note": "Requires all scored cards to have distinct ranks (no duplicate ranks among scored cards)."
+        }
+      ]
+    },
+    {
+      "id": "sacrificial_crown",
+      "names": {
+        "en_us": "Sacrificial Crown",
+        "zh_cn": "弃子之冠"
+      },
+      "descriptions": {
+        "en_us": "Gain +20 Chips during scoring for each non-scoring card played.",
+        "zh_cn": "计分时，每有1张不计分的传闻+20传闻"
+      },
+      "aliases": ["Sacrificial Crown", "弃子之冠"],
+      "patterns": ["sacrificial\\s*crown", "弃子之冠"],
+      "rarity": "common",
+      "base_cost": 3,
+      "shop_base_power": 44.0,
+      "tags": ["chips", "non_scoring"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "per_non_scoring_card",
+          "chips": 20
+        }
+      ]
+    },
+    {
+      "id": "flow_crown",
+      "names": {
+        "en_us": "Flow Crown",
+        "zh_cn": "流淌之冠"
+      },
+      "descriptions": {
+        "en_us": "Gain +12 Integrity if the cards played include a Straight.",
+        "zh_cn": "打出的传闻包含连环类型+12可信度"
+      },
+      "aliases": ["Flow Crown", "流淌之冠"],
+      "patterns": ["flow\\s*crown", "流淌之冠"],
+      "rarity": "common",
+      "base_cost": 4,
+      "shop_base_power": 34.0,
+      "tags": ["integrity", "straight"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["straight"]
+          },
+          "integrity": 12
+        }
+      ]
+    },
+    {
+      "id": "consecutive_crown",
+      "names": {
+        "en_us": "Consecutive Crown",
+        "zh_cn": "承继之冠"
+      },
+      "descriptions": {
+        "en_us": "Gain +60 Chips if the cards played include a Straight.",
+        "zh_cn": "打出的传闻包含连环类型+60传闻"
+      },
+      "aliases": ["Consecutive Crown", "承继之冠"],
+      "patterns": ["consecutive\\s*crown", "承继之冠"],
+      "rarity": "common",
+      "base_cost": 4,
+      "shop_base_power": 32.0,
+      "tags": ["chips", "straight"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["straight"]
+          },
+          "chips": 60
+        }
+      ]
+    },
+    {
+      "id": "horned_crown",
+      "names": {
+        "en_us": "Horned Crown",
+        "zh_cn": "独角之冠"
+      },
+      "descriptions": {
+        "en_us": "Adds a random Insignia to scored cards if a High Card is played (does not overwrite existing Insignias).",
+        "zh_cn": "若打出散证类型，为计分传闻添加随机印记效果(不覆盖当前已存在印记)"
+      },
+      "aliases": ["Horned Crown", "独角之冠"],
+      "patterns": ["horned\\s*crown", "独角之冠"],
+      "rarity": "epic",
+      "base_cost": 8,
+      "shop_base_power": 22.0,
+      "tags": ["utility", "insignia_generator", "high_card"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "exact",
+            "hand_types": ["high_card"]
+          },
+          "adds_random_insignia": true
+        }
+      ]
+    },
+    {
+      "id": "miser",
+      "names": {
+        "en_us": "Miser",
+        "zh_cn": "守财奴"
+      },
+      "descriptions": {
+        "en_us": "Maximum hand size +2. Plays per round -1.",
+        "zh_cn": "手牌上限+2，每回合出牌次数-1"
+      },
+      "aliases": ["Miser", "守财奴"],
+      "patterns": ["\\bmiser\\b", "守财奴"],
+      "rarity": "rare",
+      "base_cost": 6,
+      "shop_base_power": 20.0,
+      "tags": ["utility", "hand_size"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "passive",
+          "max_hand_size_delta": 2,
+          "extra_plays": -1
+        }
+      ]
+    },
+    {
+      "id": "the_deal",
+      "names": {
+        "en_us": "The Deal"
+      },
+      "descriptions": {
+        "en_us": "Maximum hand size: -1. Gain an extra +3 discards."
+      },
+      "aliases": ["The Deal"],
+      "patterns": ["the\\s*deal"],
+      "rarity": "rare",
+      "base_cost": null,
+      "shop_base_power": 18.0,
+      "tags": ["utility", "discards", "hand_size"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "passive",
+          "max_hand_size_delta": -1,
+          "extra_discards": 3
+        }
+      ]
+    },
+    {
+      "id": "three_of_a_kind_chips_crown",
+      "names": {
+        "zh_cn": "三位之冠"
+      },
+      "descriptions": {
+        "zh_cn": "打出的传闻包含三方类型+80传闻"
+      },
+      "aliases": ["三位之冠"],
+      "patterns": ["三位之冠"],
+      "rarity": "common",
+      "base_cost": 4,
+      "shop_base_power": 38.0,
+      "tags": ["chips", "three_of_a_kind"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["three_of_a_kind"]
+          },
+          "chips": 80
+        }
+      ]
+    }
+  ]
+}

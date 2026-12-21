@@ -8,7 +8,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-from maasp.game.navigation import SP_ENSURE_MAIN_WORLD
+from maasp.ariadne import SP_ENSURE_MAIN_WORLD
 from maasp.platform.config import PROJECT_ROOT
 
 DEFAULT_INTERFACE_PATH: Path = PROJECT_ROOT / "assets" / "interface.json"

@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from maasp.game.navigation import SP_ENSURE_MAIN_WORLD
+from maasp.ariadne import SP_ENSURE_MAIN_WORLD
 
 
 @dataclass(frozen=True)

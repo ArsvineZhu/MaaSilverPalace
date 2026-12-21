@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "stages": [
+    {
+      "id": "wolf_king_hunt",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "狼王的狩猎"
+      },
+      "descriptions": {
+        "zh_cn": "火与烬（燃烧战技输出）；城市的螺丝（战技压制）"
+      },
+      "aliases": ["狼王的狩猎", "火与烬", "城市的螺丝", "wolf_king_hunt"],
+      "patterns": ["狼王的狩猎"],
+      "stamina_cost": 30,
+      "drop_tags": ["equip_fire_and_embers", "equip_city_screws"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [358, 198, 178, 378],
+      "goto_click_xy": [447, 557],
+      "scroll_steps": 0,
+      "map_location": {
+        "zh_cn": "爵区 莫戈街 福荣区"
+      },
+      "verified": true
+    },
+    {
+      "id": "inspector_control",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "督察的管制"
+      },
+      "descriptions": {
+        "zh_cn": "嗨，方块杰克（重力战技压制）；狩猎与被猎（战技输出）"
+      },
+      "aliases": ["督察的管制", "方块杰克", "嗨，方块杰克", "狩猎与被猎", "inspector_control"],
+      "patterns": ["督察的管制"],
+      "stamina_cost": 30,
+      "drop_tags": ["equip_jack_of_diamonds", "equip_hunter_and_hunted"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [546, 198, 178, 378],
+      "goto_click_xy": [635, 557],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "rebel_unrest",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "乱党的骚动"
+      },
+      "descriptions": {
+        "zh_cn": "服务与保护（电激谐振输出）；精英主义（谐振压制）"
+      },
+      "aliases": ["乱党的骚动", "服务与保护", "精英主义", "rebel_unrest"],
+      "patterns": ["乱党的骚动"],
+      "stamina_cost": 30,
+      "drop_tags": ["equip_serve_and_protect", "equip_elitism"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [735, 198, 178, 378],
+      "goto_click_xy": [824, 557],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "rolling_stone_barrage",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "滚石的炮火"
+      },
+      "descriptions": {
+        "zh_cn": "天授君权（重力战技输出）；生命伪像（谐振输出）"
+      },
+      "aliases": ["滚石的炮火", "天授君权", "生命伪像", "rolling_stone_barrage"],
+      "patterns": ["滚石的炮火"],
+      "stamina_cost": 30,
+      "drop_tags": ["equip_divine_right", "equip_life_artifact"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [924, 198, 178, 378],
+      "goto_click_xy": [1013, 557],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "foreign_challenge",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "异国的挑战"
+      },
+      "descriptions": {
+        "zh_cn": "街头泥土联盟（凝结生存治疗）；侍从的准则（生存治疗）"
+      },
+      "aliases": ["异国的挑战", "街头泥土联盟", "侍从的准则", "foreign_challenge"],
+      "patterns": ["异国的挑战"],
+      "stamina_cost": 30,
+      "drop_tags": ["equip_street_mud_league", "equip_squire_code"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [770, 198, 178, 378],
+      "goto_click_xy": [859, 557],
+      "scroll_steps": 1,
+      "verified": true
+    },
+    {
+      "id": "knights_duel",
+      "category_id": "equipment_prep",
+      "names": {
+        "zh_cn": "骑士的决斗"
+      },
+      "descriptions": {
+        "zh_cn": "比银河更早的光（战技支援）；医者的宣誓（生存治疗）"
+      },
+      "aliases": ["骑士的决斗", "比银河更早的光", "医者的宣誓", "knights_duel"],
+      "patterns": ["骑士的决斗"],
+      "stamina_cost": 30,
+      "drop_tags": ["equip_light_before_galaxy", "equip_healer_oath"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [958, 198, 178, 378],
+      "goto_click_xy": [1049, 558],
+      "scroll_steps": 1,
+      "verified": true
+    },
+    {
+      "id": "hero_path",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "英雄的道路"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·英雄"
+      },
+      "aliases": ["英雄的道路", "手法钻研材料·英雄", "hero_path"],
+      "patterns": ["英雄的道路"],
+      "stamina_cost": 30,
+      "drop_tags": ["skill_hero"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [365, 198, 248, 126],
+      "goto_click_xy": [580, 305],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "guardian_resilience",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "护卫的刚韧"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·护卫"
+      },
+      "aliases": ["护卫的刚韧", "手法钻研材料·护卫", "guardian_resilience"],
+      "patterns": ["护卫的刚韧"],
+      "stamina_cost": 30,
+      "drop_tags": ["skill_guardian"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [618, 198, 248, 126],
+      "goto_click_xy": [833, 306],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "killer_obsession",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "凶手的执意"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·凶手"
+      },
+      "aliases": ["凶手的执意", "手法钻研材料·凶手", "killer_obsession"],
+      "patterns": ["凶手的执意"],
+      "stamina_cost": 30,
+      "drop_tags": ["skill_killer"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [872, 198, 248, 126],
+      "goto_click_xy": [1085, 305],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "oracle_of_the_dead",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "亡者的谕示"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·亡者"
+      },
+      "aliases": ["亡者的谕示", "手法钻研材料·亡者", "oracle_of_the_dead"],
+      "patterns": ["亡者的谕示"],
+      "stamina_cost": 30,
+      "drop_tags": ["skill_dead"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [365, 336, 248, 126],
+      "goto_click_xy": [579, 443],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "savior_aid",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "救星的援手"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·救星"
+      },
+      "aliases": ["救星的援手", "手法钻研材料·救星", "savior_aid"],
+      "patterns": ["救星的援手"],
+      "stamina_cost": 30,
+      "drop_tags": ["skill_savior"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [618, 336, 248, 126],
+      "goto_click_xy": [833, 443],
+      "scroll_steps": 0,
+      "verified": true
+    },
+    {
+      "id": "witness_verdict",
+      "category_id": "skill_accum",
+      "names": {
+        "zh_cn": "证人的裁决"
+      },
+      "descriptions": {
+        "zh_cn": "手法钻研材料·证人"
+      },
+      "aliases": ["证人的裁决", "手法钻研材料·证人", "witness_verdict"],
+      "patterns": ["证人的裁决"],
+      "stamina_cost": 30,
+      "drop_tags": ["skill_witness"],
+      "entry_route": "world_map_fast_travel",
+      "weekly_reward_limit": null,
+      "card_roi": [872, 336, 248, 126],
+      "goto_click_xy": [1085, 443],
+      "scroll_steps": 0,
+      "verified": true
+    }
+  ]
+}

@@ -1,0 +1,342 @@
+{
+  "schema_version": 1,
+  "informants": [
+    {
+      "id": "chaos_crown",
+      "names": {
+        "zh_cn": "混沌之冠"
+      },
+      "descriptions": {
+        "zh_cn": "牌组中每有1张混沌印记传闻+25传闻当前传闻+0"
+      },
+      "aliases": ["混沌之冠"],
+      "patterns": ["混沌之冠"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 26.0,
+      "tags": ["chips", "chaos"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "insignia_filter": ["chaos"],
+          "note": "Grants +25 Chips for each Chaos Insignia card in the full deck."
+        }
+      ]
+    },
+    {
+      "id": "chaos_summon",
+      "names": {
+        "zh_cn": "混沌召唤"
+      },
+      "descriptions": {
+        "zh_cn": "回合开始时，增加1张混沌印记传闻到牌组中"
+      },
+      "aliases": ["混沌召唤"],
+      "patterns": ["混沌召唤"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 24.0,
+      "tags": ["utility", "chaos", "deck_growth"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "note": "At the start of each round, adds 1 Chaos Insignia card to the deck."
+        }
+      ]
+    },
+    {
+      "id": "wax_seal_collector",
+      "names": {
+        "zh_cn": "火漆收藏家"
+      },
+      "descriptions": {
+        "zh_cn": "每使用1枚火漆印章，这名知情者获得x0.1可信度当前可信度x1"
+      },
+      "aliases": ["火漆收藏家"],
+      "patterns": ["火漆收藏家"],
+      "rarity": "unknown",
+      "base_cost": 6,
+      "shop_base_power": 38.0,
+      "tags": ["scaling", "x_integrity", "wax_seal_synergy"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "scaling": {
+            "stat": "x_integrity",
+            "delta": 0.1,
+            "initial": 1.0,
+            "scope": "run",
+            "reset_on": "never"
+          },
+          "note": "Gains +0.1x Integrity permanently each time a Wax Seal is used."
+        }
+      ]
+    },
+    {
+      "id": "privilege",
+      "names": {
+        "zh_cn": "特权"
+      },
+      "descriptions": {
+        "zh_cn": "手牌上限+1"
+      },
+      "aliases": ["特权"],
+      "patterns": ["特权"],
+      "rarity": "unknown",
+      "base_cost": 4,
+      "shop_base_power": 48.0,
+      "tags": ["utility", "hand_size"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "max_hand_size_delta": 1
+        }
+      ]
+    },
+    {
+      "id": "silver_growth",
+      "names": {
+        "zh_cn": "白银生长"
+      },
+      "descriptions": {
+        "zh_cn": "回合结束时获得4则秘密线索。"
+      },
+      "aliases": ["白银生长"],
+      "patterns": ["白银生长"],
+      "rarity": "common",
+      "base_cost": 6,
+      "shop_base_power": 44.0,
+      "tags": ["economy"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_round_end",
+          "insider_info": 4
+        }
+      ]
+    },
+    {
+      "id": "stable_structure",
+      "names": {
+        "zh_cn": "稳定结构"
+      },
+      "descriptions": {
+        "zh_cn": "计分时，若恰好仅有2张传闻不参与计分，这名知情者获得+10可信度当前可信度+0"
+      },
+      "aliases": ["稳定结构"],
+      "patterns": ["稳定结构"],
+      "rarity": "unknown",
+      "base_cost": 6,
+      "shop_base_power": 40.0,
+      "tags": ["scaling", "integrity", "non_scoring"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "scaling": {
+            "stat": "integrity",
+            "delta": 10,
+            "initial": 0,
+            "scope": "run",
+            "reset_on": "never"
+          },
+          "note": "Triggers when exactly 2 played cards are non-scoring."
+        }
+      ]
+    },
+    {
+      "id": "desperation_crown",
+      "names": {
+        "zh_cn": "穷途之冠"
+      },
+      "descriptions": {
+        "zh_cn": "剩余弃牌次数大于等于2时+15可信度"
+      },
+      "aliases": ["穷途之冠"],
+      "patterns": ["穷途之冠"],
+      "rarity": "unknown",
+      "base_cost": 5,
+      "shop_base_power": 64.0,
+      "tags": ["integrity", "discards"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "integrity": 15,
+          "note": "Grants +15 Integrity when remaining discards >= 2."
+        }
+      ]
+    },
+    {
+      "id": "win_over",
+      "names": {
+        "zh_cn": "笼络"
+      },
+      "descriptions": {
+        "zh_cn": "若打出的传闻包含连环类型且有3张相同族色的传闻时，这名知情者获得+50传闻当前传闻+50"
+      },
+      "aliases": ["笼络"],
+      "patterns": ["笼络"],
+      "rarity": "unknown",
+      "base_cost": 5,
+      "shop_base_power": 32.0,
+      "tags": ["scaling", "chips", "straight"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["straight"]
+          },
+          "scaling": {
+            "stat": "chips",
+            "delta": 50,
+            "initial": 50,
+            "scope": "run",
+            "reset_on": "never"
+          },
+          "note": "Also requires at least 3 played cards sharing the same suit."
+        }
+      ]
+    },
+    {
+      "id": "ensemble_cast",
+      "names": {
+        "zh_cn": "群像"
+      },
+      "descriptions": {
+        "zh_cn": "所有传闻均视为人物传闻"
+      },
+      "aliases": ["群像"],
+      "patterns": ["群像"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 42.0,
+      "tags": ["passive", "face_cards"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "note": "All cards are treated as Face cards."
+        }
+      ]
+    },
+    {
+      "id": "betrayer",
+      "names": {
+        "zh_cn": "背叛者"
+      },
+      "descriptions": {
+        "zh_cn": "每弃掉1张人物传闻，这名知情者获得+5传闻当前传闻+0"
+      },
+      "aliases": ["背叛者"],
+      "patterns": ["背叛者"],
+      "rarity": "unknown",
+      "base_cost": 6,
+      "shop_base_power": 30.0,
+      "tags": ["scaling", "chips", "discard", "face_cards"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_discard",
+          "rank_filter": ["face"],
+          "scaling": {
+            "stat": "chips",
+            "delta": 5,
+            "initial": 0,
+            "scope": "run",
+            "reset_on": "never"
+          }
+        }
+      ]
+    },
+    {
+      "id": "frugality",
+      "names": {
+        "zh_cn": "节俭"
+      },
+      "descriptions": {
+        "zh_cn": "每有1次剩余弃牌次数，这名知情者获得+25传闻当前传闻+0"
+      },
+      "aliases": ["节俭"],
+      "patterns": ["节俭"],
+      "rarity": "unknown",
+      "base_cost": 5,
+      "shop_base_power": 68.0,
+      "tags": ["chips", "discards"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "per_remaining_discard",
+          "chips": 25
+        }
+      ]
+    },
+    {
+      "id": "rhythm_crown",
+      "names": {
+        "zh_cn": "节律之冠"
+      },
+      "descriptions": {
+        "zh_cn": "若打出的传闻包含连环类型，这名知情者获得+15传闻当前传闻+0"
+      },
+      "aliases": ["节律之冠"],
+      "patterns": ["节律之冠"],
+      "rarity": "unknown",
+      "base_cost": 5,
+      "shop_base_power": 34.0,
+      "tags": ["scaling", "chips", "straight"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["straight"]
+          },
+          "scaling": {
+            "stat": "chips",
+            "delta": 15,
+            "initial": 0,
+            "scope": "run",
+            "reset_on": "never"
+          }
+        }
+      ]
+    },
+    {
+      "id": "asceticism",
+      "names": {
+        "zh_cn": "苦修"
+      },
+      "descriptions": {
+        "zh_cn": "回合结束时，若剩余弃牌次数大于等于3次，这名知情者获得x0.3可信度当前可信度x1"
+      },
+      "aliases": ["苦修"],
+      "patterns": ["苦修"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 74.0,
+      "tags": ["scaling", "x_integrity", "discards"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_round_end",
+          "scaling": {
+            "stat": "x_integrity",
+            "delta": 0.3,
+            "initial": 1.0,
+            "scope": "run",
+            "reset_on": "never"
+          },
+          "note": "Triggers at round end if remaining discards >= 3."
+        }
+      ]
+    }
+  ]
+}

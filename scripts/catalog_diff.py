@@ -1,8 +1,8 @@
-"""Diff an auto-discovery JSONL log of unknown shop items against resource/data/ catalogs.
+"""Diff an auto-discovery JSONL log of unknown shop items against data/scarlet_gambit/ catalogs.
 
 Reads runtime-emitted unknown item sightings (one JSON object per line), filters out
-items already present in `resource/data/{informants,drinks,wax_seals}.json` (or
-`assets/resource/base/data/`), synthesizes schema-validated draft JSON entries, and
+items already present in ``data/scarlet_gambit/{informants/*.json,drinks.json,wax_seals.json}``
+(or single-file ``informants.json``), synthesizes schema-validated draft JSON entries, and
 prints ready-to-paste snippets for catalog updates.
 
 Usage:
@@ -70,38 +70,51 @@ def _normalize_key(name: str) -> str:
 
 def _default_data_dir() -> Path:
     for candidate in (
+        REPO_ROOT / "data" / "scarlet_gambit",
         REPO_ROOT / "assets" / "resource" / "base" / "data",
         REPO_ROOT / "resource" / "base" / "data",
         REPO_ROOT / "resource" / "data",
     ):
         if candidate.is_dir():
             return candidate
-    return REPO_ROOT / "resource" / "data"
+    return REPO_ROOT / "data" / "scarlet_gambit"
+
+
+def _iter_catalog_docs(data_dir: Path, filename: str) -> list[dict[str, Any]]:
+    path = data_dir / filename
+    candidates = [path] if path.is_file() else []
+    if not candidates:
+        shard_dir = data_dir / path.stem
+        if shard_dir.is_dir():
+            candidates = sorted(shard_dir.glob("*.json"))
+    docs: list[dict[str, Any]] = []
+    for candidate in candidates:
+        try:
+            doc = json.loads(candidate.read_text(encoding="utf-8"))
+        except OSError, json.JSONDecodeError:
+            continue
+        if isinstance(doc, dict):
+            docs.append(doc)
+    return docs
 
 
 def _load_existing_keys(data_dir: Path, filename: str, list_key: str) -> set[str]:
-    path = data_dir / filename
-    if not path.is_file():
-        return set()
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except OSError, json.JSONDecodeError:
-        return set()
     keys: set[str] = set()
-    for entry in doc.get(list_key, []):
-        if not isinstance(entry, dict):
-            continue
-        entry_id = entry.get("id")
-        if isinstance(entry_id, str) and entry_id.strip():
-            keys.add(_normalize_key(entry_id))
-        names_obj = entry.get("names")
-        if isinstance(names_obj, dict):
-            for loc_name in names_obj.values():
-                if isinstance(loc_name, str) and loc_name.strip():
-                    keys.add(_normalize_key(loc_name))
-        for alias in entry.get("aliases", []):
-            if isinstance(alias, str) and alias.strip():
-                keys.add(_normalize_key(alias))
+    for doc in _iter_catalog_docs(data_dir, filename):
+        for entry in doc.get(list_key, []):
+            if not isinstance(entry, dict):
+                continue
+            entry_id = entry.get("id")
+            if isinstance(entry_id, str) and entry_id.strip():
+                keys.add(_normalize_key(entry_id))
+            names_obj = entry.get("names")
+            if isinstance(names_obj, dict):
+                for loc_name in names_obj.values():
+                    if isinstance(loc_name, str) and loc_name.strip():
+                        keys.add(_normalize_key(loc_name))
+            for alias in entry.get("aliases", []):
+                if isinstance(alias, str) and alias.strip():
+                    keys.add(_normalize_key(alias))
     return keys
 
 
@@ -360,7 +373,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--data-dir",
         type=Path,
         default=None,
-        help="Catalog data directory (auto-detects assets/resource/base/data or resource/data).",
+        help="Catalog data directory (auto-detects data/scarlet_gambit or resource/data).",
     )
     parser.add_argument(
         "--format",
@@ -396,7 +409,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"Found {total} new uncataloged item(s) not in {data_dir}:")
         file_map = {
-            "informant": "informants.json",
+            "informant": "informants/",
             "drink": "drinks.json",
             "wax_seal": "wax_seals.json",
         }

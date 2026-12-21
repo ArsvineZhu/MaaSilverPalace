@@ -1,0 +1,325 @@
+{
+  "schema_version": 1,
+  "informants": [
+    {
+      "id": "lurker",
+      "names": {
+        "zh_cn": "蛰伏者"
+      },
+      "descriptions": {
+        "zh_cn": "牌组中每有2张印记传闻，获得x0.15可信度当前可信度x1"
+      },
+      "aliases": ["蛰伏者"],
+      "patterns": ["蛰伏者"],
+      "rarity": "unknown",
+      "base_cost": 7,
+      "shop_base_power": 36.0,
+      "tags": ["x_integrity", "insignia_synergy"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "note": "Grants +0.15x Integrity per 2 Insignia cards in the deck."
+        }
+      ]
+    },
+    {
+      "id": "bloodline_crown",
+      "names": {
+        "zh_cn": "血亲之冠"
+      },
+      "descriptions": {
+        "zh_cn": "打出的传闻包含同族类型+60传闻"
+      },
+      "aliases": ["血亲之冠"],
+      "patterns": ["血亲之冠"],
+      "rarity": "unknown",
+      "base_cost": 4,
+      "shop_base_power": 42.0,
+      "tags": ["chips", "flush"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["flush"]
+          },
+          "chips": 60
+        }
+      ]
+    },
+    {
+      "id": "ouroboros_crown",
+      "names": {
+        "zh_cn": "衔尾之冠"
+      },
+      "descriptions": {
+        "zh_cn": "本回合内，每累计打出2张印记传闻剩余弃牌次数+1"
+      },
+      "aliases": ["衔尾之冠"],
+      "patterns": ["衔尾之冠"],
+      "rarity": "common",
+      "base_cost": 4,
+      "shop_base_power": 24.0,
+      "tags": ["utility", "discards", "insignia_synergy"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "note": "Within a round, every 2 Insignia cards played restores +1 remaining discard."
+        }
+      ]
+    },
+    {
+      "id": "leap",
+      "names": {
+        "zh_cn": "跳跃"
+      },
+      "descriptions": {
+        "zh_cn": "连环类型可以相隔一个点数组成"
+      },
+      "aliases": ["跳跃"],
+      "patterns": ["跳跃"],
+      "rarity": "rare",
+      "base_cost": 7,
+      "shop_base_power": 44.0,
+      "tags": ["passive", "straight"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "note": "Straights may be formed with 1-rank gaps between adjacent cards (Shortcut)."
+        }
+      ]
+    },
+    {
+      "id": "radiate",
+      "names": {
+        "zh_cn": "辐射"
+      },
+      "descriptions": {
+        "zh_cn": "每张打出的传闻都会被计分"
+      },
+      "aliases": ["辐射"],
+      "patterns": ["辐射"],
+      "rarity": "unknown",
+      "base_cost": 3,
+      "shop_base_power": 52.0,
+      "tags": ["passive", "all_cards_score"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "passive",
+          "note": "Every played card counts as a scoring card (Splash)."
+        }
+      ]
+    },
+    {
+      "id": "golden_moon_crown",
+      "names": {
+        "zh_cn": "金月之冠"
+      },
+      "descriptions": {
+        "zh_cn": "月牙花色传闻计分时+3可信度"
+      },
+      "aliases": ["金月之冠"],
+      "patterns": ["金月之冠"],
+      "rarity": "unknown",
+      "base_cost": 5,
+      "shop_base_power": 48.0,
+      "tags": ["on_card", "suit_moon", "integrity"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "suit_filter": ["moon"],
+          "integrity": 3
+        }
+      ]
+    },
+    {
+      "id": "mirror_crown",
+      "names": {
+        "zh_cn": "镜中之冠"
+      },
+      "descriptions": {
+        "zh_cn": "打出的传闻包含双发类型+10可信度"
+      },
+      "aliases": ["镜中之冠"],
+      "patterns": ["镜中之冠"],
+      "rarity": "common",
+      "base_cost": 5,
+      "shop_base_power": 48.0,
+      "tags": ["integrity", "two_pair"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["two_pair"]
+          },
+          "integrity": 10
+        }
+      ]
+    },
+    {
+      "id": "longwind_crown",
+      "names": {
+        "zh_cn": "长风之冠"
+      },
+      "descriptions": {
+        "zh_cn": "羽毛花色传闻计分时+3可信度"
+      },
+      "aliases": ["长风之冠"],
+      "patterns": ["长风之冠"],
+      "rarity": "unknown",
+      "base_cost": 5,
+      "shop_base_power": 48.0,
+      "tags": ["on_card", "suit_feather", "integrity"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_scored_card",
+          "suit_filter": ["feather"],
+          "integrity": 3
+        }
+      ]
+    },
+    {
+      "id": "order_and_obedience",
+      "names": {
+        "zh_cn": "顺与从"
+      },
+      "descriptions": {
+        "zh_cn": "打出的传闻包含连环类型x3可信度"
+      },
+      "aliases": ["顺与从"],
+      "patterns": ["顺与从"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 54.0,
+      "tags": ["x_integrity", "straight"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["straight"]
+          },
+          "x_integrity": 3.0
+        }
+      ]
+    },
+    {
+      "id": "saturated_set",
+      "names": {
+        "zh_cn": "饱和集"
+      },
+      "descriptions": {
+        "zh_cn": "若打出的5张传闻均参与计分获得+4可信度当前可信度+0"
+      },
+      "aliases": ["饱和集"],
+      "patterns": ["饱和集"],
+      "rarity": "unknown",
+      "base_cost": null,
+      "shop_base_power": 72.0,
+      "tags": ["scaling", "integrity", "five_scoring_cards", "core"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "min_scoring_cards": 5,
+          "max_scoring_cards": 5,
+          "scaling": {
+            "stat": "integrity",
+            "delta": 4,
+            "initial": 0,
+            "scope": "run",
+            "reset_on": "never"
+          }
+        }
+      ]
+    },
+    {
+      "id": "higher_education",
+      "names": {
+        "zh_cn": "高等教育"
+      },
+      "descriptions": {
+        "zh_cn": "打出的传闻类型每有1级，这名知情者+15传闻"
+      },
+      "aliases": ["高等教育"],
+      "patterns": ["高等教育"],
+      "rarity": "rare",
+      "base_cost": 5,
+      "shop_base_power": 38.0,
+      "tags": ["chips", "hand_levels"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "note": "Grants +15 Chips per current level of the played hand type."
+        }
+      ]
+    },
+    {
+      "id": "tacit_crown",
+      "names": {
+        "zh_cn": "默契之冠"
+      },
+      "descriptions": {
+        "zh_cn": "打出的传闻包含双发类型+60传闻"
+      },
+      "aliases": ["默契之冠"],
+      "patterns": ["默契之冠"],
+      "rarity": "common",
+      "base_cost": null,
+      "shop_base_power": 48.0,
+      "tags": ["chips", "two_pair"],
+      "verified": false,
+      "effects": [
+        {
+          "trigger": "on_hand_played",
+          "hand_condition": {
+            "mode": "includes",
+            "hand_types": ["two_pair"]
+          },
+          "chips": 60
+        }
+      ]
+    },
+    {
+      "id": "double_dealer",
+      "names": {
+        "zh_cn": "两面派"
+      },
+      "descriptions": {
+        "zh_cn": "若1次出牌即获得胜利，这名知情者获得 x0.1可信度 否则，获得3则秘密线索 当前可信度 x1"
+      },
+      "aliases": ["两面派"],
+      "patterns": ["两面派"],
+      "rarity": "common",
+      "base_cost": 5,
+      "shop_base_power": 52.0,
+      "tags": ["scaling", "x_integrity", "economy"],
+      "verified": true,
+      "effects": [
+        {
+          "trigger": "on_round_end",
+          "insider_info": 3,
+          "scaling": {
+            "stat": "x_integrity",
+            "delta": 0.1,
+            "initial": 1.0,
+            "scope": "run",
+            "reset_on": "never"
+          },
+          "note": "If the round is cleared in 1 play, permanently gains +0.1x Integrity; otherwise grants +3 Insider Info."
+        }
+      ]
+    }
+  ]
+}

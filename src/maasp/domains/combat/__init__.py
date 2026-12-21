@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+from maasp.platform import ComponentRegistryTarget, RuntimeConfig
+
 from .actions import (
     COMBAT_SUBTREE_ANCHOR,
     StaminaCombatAction,
@@ -18,6 +22,7 @@ from .arena import (
 from .catalog import (
     DEFAULT_STAMINA_CATALOG_PATH,
     StaminaStageCatalog,
+    load_raw_stamina_catalog_doc,
     load_stamina_catalog,
 )
 from .models import (
@@ -31,7 +36,22 @@ from .models import (
     StaminaStageEntry,
 )
 
+
+@dataclass(frozen=True, slots=True)
+class _CombatPlugin:
+    domain_id: str = "combat"
+
+    def register(self, target: ComponentRegistryTarget, config: RuntimeConfig) -> None:
+        _ = config
+        for name, action in create_combat_actions().items():
+            if not target.register_custom_action(name, action):
+                raise RuntimeError(f"Failed to register custom action {name!r}.")
+
+
+COMBAT_PLUGIN = _CombatPlugin()
+
 __all__ = [
+    "COMBAT_PLUGIN",
     "COMBAT_SUBTREE_ANCHOR",
     "DEFAULT_STAMINA_CATALOG_PATH",
     "ArenaExtensionHook",
@@ -51,6 +71,7 @@ __all__ = [
     "compute_frame_fingerprint",
     "create_combat_actions",
     "describe_module_anchors",
+    "load_raw_stamina_catalog_doc",
     "load_stamina_catalog",
     "parse_stamina_counter",
     "parse_weekly_attempts",
