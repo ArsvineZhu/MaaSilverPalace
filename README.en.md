@@ -37,6 +37,10 @@ No Python installation or developer tooling required:
 
 ## Features
 
+<p align="center">
+  <img alt="MaaSilverPalace Automation Broadsheet" src="./docs/images/feature-card.png" width="720" />
+</p>
+
 - **Daily Routine**: Start Game (with daily monthly card popup), Claim Mail, Estate income, Roam Todo tasks and 20-100 milestones, and free Detective Pass rewards, with drag-and-drop ordering and 4 presets (`Daily Routine`, `Quick Collect`, `Combat & Roguelike`, `Scarlet Gambit`).
 - **Bounties**: Navigates the bounty board, clears prerequisite sub-nodes (both combat and suspect clue-observation minigames), defeats the Big Bounty, claims rewards, and returns to the Main World.
 - **Hilbert Hotel**: Checks in, clears rooms with fast simplified combat, picks catalysts and courtesy cards, advances through doors, saves progress, and returns cleanly.
