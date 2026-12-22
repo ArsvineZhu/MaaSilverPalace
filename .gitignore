@@ -21,3 +21,6 @@ local.toml
 /captures/
 /docs/captures/
 /logs/
+
+# Editor
+.winc/

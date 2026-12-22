@@ -9,25 +9,29 @@
 
 《白银之城》开源自动化小助手，基于图像识别与非侵入式后台交互，一键托管日常与小游戏
 
+[![Website](https://img.shields.io/badge/website-maasp.arsvine.com-E85D2A)](https://maasp.arsvine.com)
 [![Release](https://img.shields.io/github/v/release/ArsvineZhu/MaaSilverPalace?label=release)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ArsvineZhu/MaaSilverPalace/total?label=downloads)](https://github.com/ArsvineZhu/MaaSilverPalace/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-blueviolet)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-blueviolet)](https://maasp.arsvine.com)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](./LICENSE)
 [![Stars](https://img.shields.io/github/stars/ArsvineZhu/MaaSilverPalace?style=flat)](https://github.com/ArsvineZhu/MaaSilverPalace/stargazers)
 
-Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https://github.com/MaaXYZ/MXU)
+官网直下：[maasp.arsvine.com](https://maasp.arsvine.com) · Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https://github.com/MaaXYZ/MXU)
 
 简体中文 | [English](./README.en.md)
 
 </div>
 
-> **实验性正式版说明**：当前版本采用构建戳命名（如 `20261221`），处于快速迭代期，已可开箱运行日常与主要玩法，仅提供 Windows x64 便携版图形界面。遇到问题欢迎提交 [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues)。
+> **实验版说明**：当前版本采用构建戳命名（如 `20261221`），处于快速迭代期，已可开箱运行日常与主要玩法，仅提供 Windows x64 便携版图形界面。遇到问题欢迎提交 [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues)。
 
 ## 快速上手（Windows 图形界面）
 
 普通用户无需安装 Python 或任何运行环境，三步即可启动：
 
-1. 前往 [Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest) 下载 `MaaSilverPalace-win-x86_64-<版本>.zip` 并解压到简短英文路径（例如 `D:\MaaSilverPalace`）。
+1. 前往官网 [maasp.arsvine.com](https://maasp.arsvine.com)（国内加速直连）或 [GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest) 下载便携包（完整版解压即用，在线瘦身版首次启动自动补全运行环境），解压到简短英文路径（例如 `D:\MaaSilverPalace`）。
+
+> 站点系统属于个人，流量有限，不保证能够支持过大下载流量。
+
 2. 启动《白银之城》PC 客户端并保持 16:9 窗口化运行（推荐 `1280×720` 或 `1920×1080`，切勿最小化）。
 3. **以管理员身份运行**解压目录中的 `MaaSilverPalace.exe`：
    - 右侧连接设置保持**后台窗口（推荐）**，点击下拉框选择 `SilverPalace` 窗口（若未出现请点右侧刷新按钮）。

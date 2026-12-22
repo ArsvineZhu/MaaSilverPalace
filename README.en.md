@@ -9,13 +9,14 @@
 
 Open-source automation assistant for Silver Palace, built on image recognition and non-intrusive background control
 
+[![Website](https://img.shields.io/badge/website-maasp.arsvine.com-E85D2A)](https://maasp.arsvine.com)
 [![Release](https://img.shields.io/github/v/release/ArsvineZhu/MaaSilverPalace?label=release)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ArsvineZhu/MaaSilverPalace/total?label=downloads)](https://github.com/ArsvineZhu/MaaSilverPalace/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-blueviolet)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-blueviolet)](https://maasp.arsvine.com)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](./LICENSE)
 [![Stars](https://img.shields.io/github/stars/ArsvineZhu/MaaSilverPalace?style=flat)](https://github.com/ArsvineZhu/MaaSilverPalace/stargazers)
 
-Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https://github.com/MaaXYZ/MXU)
+Official Site: [maasp.arsvine.com](https://maasp.arsvine.com) · Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https://github.com/MaaXYZ/MXU)
 
 [简体中文](./README.md) | English
 
@@ -27,7 +28,7 @@ Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https:
 
 No Python installation or developer tooling required:
 
-1. Download `MaaSilverPalace-win-x86_64-<version>.zip` from [Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest) and extract it to a short path such as `D:\MaaSilverPalace`.
+1. Download the portable archive (full bundle or slim online bootstrapper) from [maasp.arsvine.com](https://maasp.arsvine.com) or [GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest) and extract it to a short path such as `D:\MaaSilverPalace`.
 2. Launch Silver Palace in 16:9 windowed mode (`1280×720` or `1920×1080`) and keep the window unminimized.
 3. **Run `MaaSilverPalace.exe` as Administrator**:
    - Keep **Win32 Background (Recommended)** selected, pick the `SilverPalace` window (click Refresh if needed).
@@ -53,7 +54,7 @@ No Python installation or developer tooling required:
 
 - **Administrator Rights**: Required by Windows UIPI so background input can reach the elevated Silver Palace game window.
 - **Resolution & Window State**: Supports 16:9 windowed modes (`1280×720`, `1920×1080`, etc.) with automatic coordinate projection. Do not minimize the game window while tasks run.
-- **Background vs 3D Combat**: Menus, claims, and minigames run in non-intrusive background mode. 3D combat and camera alignment briefly acquire foreground focus only when needed and clear `TOPMOST` on exit.
+- **Background vs 3D Combat**: Menus, claims, and minigames run via Win32 background window messages (which still send cursor messages to the game window, so running while idle is recommended). 3D combat and camera alignment briefly acquire foreground focus and clear `TOPMOST` on exit.
 - **Opt-in Resource Spending**: Trials Combat, Bounties, Hilbert Hotel, Close Game, and Event Check-ins default to unchecked. Scarlet Gambit and Coffeehouse default to Skip & Exit until you explicitly opt into claiming rewards.
 - **Antivirus False Positives**: The archive bundles an embedded Python runtime, MaaFramework binaries, and MXU. Add the extracted directory to your antivirus exclusion list if flagged.
 
