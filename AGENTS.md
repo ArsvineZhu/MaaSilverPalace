@@ -39,8 +39,9 @@ MaaSilverPalace 面向《白银之城》（Silver Palace）交付基于 **Python
 
 - **玩家优先预设与付费隔离**：MXU 图形界面提供面向真实玩家的预设（`DailyRoutine` / `QuickCollect` / `CombatAndRoguelike` / `ScarletGambitOnly`，每个预设均列出全部 12 项任务），勾选任务即实际执行、不设无意义干跑开关；红藤秘弈与咖啡工坊默认领奖（仍保留跳过领奖选项供刷漫游活跃）。CLI 自动化脚本保留 `--dry-run` 与显式开关保护。
 - **严禁误触付费与右上角 `+` 充值入口**：识别 ROI 必须与付费解锁、购买等级、补体确认弹窗及右上角 `+` 按钮物理隔离。
-- **UIPI 与后台输入规范**：Win32 控制器在 `assets/interface.json` 必须声明 `permission_required: true`；默认截图 `FramePool`，默认输入 `SendMessageWithCursorPos`；仅在拖拽/滚动/3D 视角伺服时经 `ForegroundLease` 临时切换 `Seize` 并立即调用 `post_inactive()`。
+- **UIPI 与后台输入规范**：Win32 控制器在 `assets/interface.json` 必须声明 `permission_required: true`；默认截图 `FramePool`，默认输入 `SendMessageWithCursorPos`；仅在拖拽/滚动/3D 视角伺服时经 `ForegroundLease` 临时切换 `Seize` 并立即调用 `post_inactive()`。**严禁在 `AgentServer` 进程内动态调用 `MaaWin32ControllerCreate`（`create_win32_controller`）**——`AgentServer` 未实现该 API，必须复用宿主传入的 `context.tasker.controller`。
 - **资源与数据目录规范**：仅通过原子变更维护 `assets/resource/` 与 `data/`，并受 `RG-01..RG-04` 与 12 份 JSON Schema 约束。
+- **双语宣传图与打包图标**：`README.md` 与 `README.en.md` 分别引用独立的中英文功能卡（`docs/images/feature-card.png` 与 `docs/images/feature-card-en.png`）；便携版发布包通过 `scripts/launch_gui.py` 纯 Win32 PE 资源 API 将多尺寸 `assets/branding/logo.ico` 写入 `MaaSilverPalace.exe`。
 - **单一真相源**：所有能力、任务、选项与 CLI 动词统一定义于 `src/maasp/catalog/`；可调阈值与超时统一登记于 `config/registry.toml`。`assets/interface.json` 与 `ARCHITECTURE_MAP.md` 由编译器/生成器校验字节级零漂移。
 
 ## 调试界面与验证命令
