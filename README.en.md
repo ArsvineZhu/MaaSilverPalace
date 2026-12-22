@@ -38,7 +38,7 @@ No Python installation or developer tooling required:
 ## Features
 
 <p align="center">
-  <img alt="MaaSilverPalace Automation Broadsheet" src="./docs/images/feature-card.png" width="720" />
+  <img alt="MaaSilverPalace Automation Guide" src="./docs/images/feature-card-en.png" width="720" />
 </p>
 
 - **Daily Routine**: Start Game (with daily monthly card popup), Claim Mail, Estate income, Roam Todo tasks and 20-100 milestones, and free Detective Pass rewards, with drag-and-drop ordering and 4 presets (`Daily Routine`, `Quick Collect`, `Combat & Roguelike`, `Scarlet Gambit`).
