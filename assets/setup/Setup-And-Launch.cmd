@@ -1,6 +1,8 @@
 @echo off
 setlocal
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup\install_runtime.ps1" %*
+set "SETUP_PS1=%~dp0app\setup\install_runtime.ps1"
+if not exist "%SETUP_PS1%" set "SETUP_PS1=%~dp0setup\install_runtime.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SETUP_PS1%" %*
 set "EXIT_CODE=%ERRORLEVEL%"
 if not "%EXIT_CODE%"=="0" (
     echo.

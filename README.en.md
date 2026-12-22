@@ -22,7 +22,7 @@ Official Site: [maasp.arsvine.com](https://maasp.arsvine.com) · Powered by [Maa
 
 </div>
 
-> **Experimental Release Notice**: Releases use build-stamp versions (such as `20261222`) during active development and ship as a portable Windows x64 GUI bundle. Report bugs or ideas on [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues).
+> **Experimental Release Notice**: Releases use fine-grained build-stamp versions (`YYYYMMDD.HHMM-<sha7>`, e.g. `20261222.2355-a43c906` — UTC+8 date, minute, and short commit hash) during active development and ship as a portable Windows x64 GUI bundle. Report bugs or ideas on [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues).
 
 ## Quick Start (Windows GUI)
 

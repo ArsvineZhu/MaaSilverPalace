@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       build_label:
-        description: "Optional custom build label (default: dev-YYYYMMDD-<sha>)"
+        description: "Optional custom build label (default: dev-YYYYMMDD.HHMM-<sha>)"
         required: false
         default: ""
 
@@ -52,14 +52,14 @@ jobs:
           $shortSha = $env:GITHUB_SHA.Substring(0, 7)
           $tz = [TimeZoneInfo]::FindSystemTimeZoneById("China Standard Time")
           $now = [TimeZoneInfo]::ConvertTimeFromUtc([DateTime]::UtcNow, $tz)
-          $buildDate = $now.ToString("yyyyMMdd")
+          $buildStamp = $now.ToString("yyyyMMdd.HHmm")
           $buildTs = $now.ToString("yyyy-MM-ddTHH:mm:ss+08:00")
           $customLabel = "${{ inputs.build_label }}".Trim()
 
           if ($customLabel) {
             $buildVersion = $customLabel
           } else {
-            $buildVersion = "dev-$buildDate-$shortSha"
+            $buildVersion = "dev-$buildStamp-$shortSha"
           }
 
           @(
@@ -76,6 +76,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          MIRRORCHYAN_RID: ${{ vars.MIRRORCHYAN_RID }}
         run: |
           uv run python scripts/launch_gui.py --release --bundle both --version "${{ steps.meta.outputs.build_version }}" --channel dev
 
@@ -125,24 +126,34 @@ jobs:
           Expand-Archive -Path $archive -DestinationPath $smokeRoot -Force
           $pkg = Join-Path $smokeRoot "MaaSilverPalace-win-x86_64-${{ steps.meta.outputs.build_version }}-online"
 
-          foreach ($rel in @("BUILD_INFO.json", "LICENSE", "MaaSilverPalace.exe", "bin\uv.exe", "Setup-And-Launch.cmd", "setup\install_runtime.ps1", "setup\ocr_manifest.json", "setup\requirements.lock.txt", "pyproject.toml", "uv.lock", "locales\logo.png", "resource")) {
+          foreach ($rel in @("BUILD_INFO.json", "LICENSE", "MaaSilverPalace.exe", "Setup-And-Launch.cmd", "app\MaaSilverPalace.exe", "app\bin\uv.exe", "app\setup\install_runtime.ps1", "app\setup\ocr_manifest.json", "app\setup\requirements.lock.txt", "app\pyproject.toml", "app\uv.lock", "app\locales\logo.png", "app\resource")) {
             $p = Join-Path $pkg $rel
             if (-not (Test-Path $p)) {
               throw "Missing required online bundle entry: $rel"
             }
           }
 
+          $launcher = Join-Path $pkg "MaaSilverPalace.exe"
+          & $launcher --check
+          if ($LASTEXITCODE -ne 3) {
+            throw "Expected launcher --check exit code 3 before setup, got $LASTEXITCODE"
+          }
+
           $oldPath = $env:PATH
           $env:PATH = "C:\Windows\System32;C:\Windows\System32\WindowsPowerShell\v1.0;C:\Windows"
           try {
-            & "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File (Join-Path $pkg "setup\install_runtime.ps1") -NoLaunch -NoMirror
+            & "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File (Join-Path $pkg "app\setup\install_runtime.ps1") -NoLaunch -NoMirror
             if ($LASTEXITCODE -ne 0) {
               throw "install_runtime.ps1 exited with $LASTEXITCODE"
             }
-            foreach ($rel in @(".venv\Scripts\python.exe", "maafw\MaaFramework.dll", "resource\base\model\ocr\det.onnx", "resource\base\model\ocr\rec.onnx", "resource\base\model\ocr\keys.txt")) {
+            foreach ($rel in @("app\.venv\Scripts\python.exe", "app\maafw\MaaFramework.dll", "app\resource\base\model\ocr\det.onnx", "app\resource\base\model\ocr\rec.onnx", "app\resource\base\model\ocr\keys.txt", "app\setup\.runtime_ready")) {
               if (-not (Test-Path (Join-Path $pkg $rel))) {
                 throw "Missing bootstrapped artifact: $rel"
               }
+            }
+            & $launcher --check
+            if ($LASTEXITCODE -ne 0) {
+              throw "Expected launcher --check exit code 0 after setup, got $LASTEXITCODE"
             }
           } finally {
             $env:PATH = $oldPath

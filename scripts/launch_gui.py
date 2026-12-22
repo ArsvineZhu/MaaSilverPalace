@@ -13,7 +13,7 @@ import subprocess
 import sys
 import zipfile
 from ctypes import wintypes
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -50,11 +50,13 @@ _OCR_MIRRORS: dict[str, tuple[str, ...]] = {
         f"https://cdn.jsdelivr.net/gh/MaaXYZ/MaaCommonAssets@{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/det.onnx",
         f"https://fastly.jsdelivr.net/gh/MaaXYZ/MaaCommonAssets@{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/det.onnx",
         f"https://gh-proxy.org/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/det.onnx",
+        f"https://ghfast.top/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/det.onnx",
         f"https://gh-proxy.com/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/det.onnx",
         f"https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/det.onnx",
     ),
     "rec.onnx": (
         f"https://gh-proxy.org/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/rec.onnx",
+        f"https://ghfast.top/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/rec.onnx",
         f"https://hk.gh-proxy.org/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/rec.onnx",
         f"https://gh-proxy.com/https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/rec.onnx",
         f"https://raw.githubusercontent.com/MaaXYZ/MaaCommonAssets/{_OCR_ASSETS_COMMIT}/OCR/ppocr_v6/small/rec.onnx",
@@ -73,13 +75,13 @@ _README_TXT = (
 _ONLINE_README_TXT = (
     "MaaSilverPalace (Windows Online Bootstrapper)\n"
     "=============================================\n\n"
-    "1. Unzip this folder to a short path (for example D:\\MaaSilverPalace).\n"
-    "2. First run: double-click Setup-And-Launch.cmd to install the isolated Python 3.14 runtime,\n"
-    "   locked dependencies, and PaddleOCR models (CN mirrors first, official fallback).\n"
-    "3. Launch Silver Palace in 16:9 windowed mode (1280x720 or 1920x1080).\n"
-    "4. Run MaaSilverPalace.exe as Administrator (required for Win32 background input).\n"
-    "   Subsequent launches can open MaaSilverPalace.exe directly.\n\n"
-    "If you need to repair the environment, run: Setup-And-Launch.cmd -Repair\n"
+    "1. Unzip this folder to a short ASCII path (for example D:\\MaaSilverPalace).\n"
+    "2. Launch Silver Palace in 16:9 windowed mode (1280x720 or 1920x1080).\n"
+    "3. Double-click MaaSilverPalace.exe (run as Administrator for Win32 background input).\n"
+    "   On first launch it automatically downloads the isolated Python 3.14 runtime,\n"
+    "   locked dependencies, MaaFramework binaries, and PaddleOCR models (CN mirrors first).\n"
+    "   Subsequent launches open the GUI directly.\n\n"
+    "To repair the environment: MaaSilverPalace.exe --repair (or Setup-And-Launch.cmd -Repair)\n"
     "Website: https://maasp.arsvine.com\n"
     "Docs & Issues: https://github.com/ArsvineZhu/MaaSilverPalace\n"
 )
@@ -273,11 +275,20 @@ def _rewrite_resource_paths(doc: dict[str, Any]) -> None:
 
 
 def _write_runtime_interface(
-    out_dir: Path, *, python_exec: str, agent_main: str, pretask_main: str, version: str | None = None
+    out_dir: Path,
+    *,
+    python_exec: str,
+    agent_main: str,
+    pretask_main: str,
+    version: str | None = None,
+    mirrorchyan_rid: str = "",
 ) -> Path:
     doc: dict[str, Any] = json.loads((ROOT / "assets" / "interface.json").read_text(encoding="utf-8"))
     if version:
         doc["version"] = version
+    if mirrorchyan_rid:
+        doc["mirrorchyan_rid"] = mirrorchyan_rid
+        doc["mirrorchyan_multiplatform"] = False
     _rewrite_resource_paths(doc)
     doc["agent"] = {"child_exec": python_exec, "child_args": [agent_main]}
     if isinstance(doc.get("pretask"), list):
@@ -290,6 +301,12 @@ def _write_runtime_interface(
     out_path = out_dir / "interface.json"
     out_path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     return out_path
+
+
+def _default_build_stamp() -> str:
+    stamp = datetime.now(timezone(timedelta(hours=8))).strftime("%Y%m%d.%H%M")
+    sha = _resolve_git_commit()[:7]
+    return f"{stamp}-{sha}" if sha else stamp
 
 
 def _resolve_git_commit() -> str:
@@ -443,6 +460,39 @@ def _write_build_info(bundle_dir: Path, version: str, channel: str, bundle_kind:
     )
 
 
+def _find_csc() -> Path:
+    sys_root = Path(os.environ.get("SYSTEMROOT", r"C:\Windows"))
+    for fw in ("Framework64", "Framework"):
+        candidates = sorted((sys_root / "Microsoft.NET" / fw).glob("v4.*/csc.exe"))
+        if candidates:
+            return candidates[-1]
+    hit = shutil.which("csc.exe") or shutil.which("csc")
+    if hit:
+        return Path(hit)
+    raise FileNotFoundError(".NET Framework 4 csc.exe not found; required for online launcher.")
+
+
+def _compile_online_launcher(out_exe: Path) -> Path:
+    src_cs = ROOT / "assets" / "setup" / "OnlineLauncher.cs"
+    cmd = [
+        str(_find_csc()),
+        "/nologo",
+        "/target:winexe",
+        "/platform:x64",
+        "/optimize+",
+        "/utf8output",
+        f"/win32icon:{APP_ICON_PATH}",
+        "/r:System.dll",
+        "/r:System.Core.dll",
+        "/r:System.Drawing.dll",
+        "/r:System.Windows.Forms.dll",
+        f"/out:{out_exe}",
+        str(src_cs),
+    ]
+    subprocess.run(cmd, check=True)
+    return out_exe
+
+
 def _build_release_bundle(
     release_dir: Path,
     version: str,
@@ -450,28 +500,32 @@ def _build_release_bundle(
     force_download: bool,
     channel: str = "release",
     bundle_kind: str = "full",
+    mirrorchyan_rid: str = "",
 ) -> tuple[Path, str]:
-    if bundle_kind == "online":
-        stem = f"MaaSilverPalace-win-x86_64-{version}-online"
-    else:
-        stem = f"MaaSilverPalace-win-x86_64-{version}"
+    is_online = bundle_kind == "online"
+    stem = (
+        f"MaaSilverPalace-win-x86_64-{version}-online"
+        if is_online
+        else f"MaaSilverPalace-win-x86_64-{version}"
+    )
     bundle_dir = release_dir / stem
     if bundle_dir.exists():
         shutil.rmtree(bundle_dir)
-    bundle_dir.mkdir(parents=True, exist_ok=True)
+    app_dir = (bundle_dir / "app") if is_online else bundle_dir
+    app_dir.mkdir(parents=True, exist_ok=True)
 
-    _download_mxu(DEFAULT_GUI_DIR, bundle_dir / EXE_NAME, force=force_download)
-    _copy_common_payload(bundle_dir, exclude_ocr_models=(bundle_kind == "online"))
+    _download_mxu(DEFAULT_GUI_DIR, app_dir / EXE_NAME, force=force_download)
+    _copy_common_payload(app_dir, exclude_ocr_models=is_online)
 
-    if bundle_kind == "online":
+    if is_online:
         uv_bin = shutil.which("uv")
         if not uv_bin:
             raise FileNotFoundError("uv executable not found in PATH; required for online bootstrapper.")
-        (bundle_dir / "bin").mkdir(parents=True, exist_ok=True)
-        shutil.copy2(uv_bin, bundle_dir / "bin" / "uv.exe")
-        shutil.copy2(ROOT / "pyproject.toml", bundle_dir / "pyproject.toml")
-        shutil.copy2(ROOT / "uv.lock", bundle_dir / "uv.lock")
-        setup_dir = bundle_dir / "setup"
+        (app_dir / "bin").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(uv_bin, app_dir / "bin" / "uv.exe")
+        shutil.copy2(ROOT / "pyproject.toml", app_dir / "pyproject.toml")
+        shutil.copy2(ROOT / "uv.lock", app_dir / "uv.lock")
+        setup_dir = app_dir / "setup"
         setup_dir.mkdir(parents=True, exist_ok=True)
         subprocess.run(
             [
@@ -489,24 +543,30 @@ def _build_release_bundle(
             cwd=ROOT,
             check=True,
         )
-        shutil.copy2(ROOT / "assets" / "setup" / "Setup-And-Launch.cmd", bundle_dir / "Setup-And-Launch.cmd")
         shutil.copy2(ROOT / "assets" / "setup" / "install_runtime.ps1", setup_dir / "install_runtime.ps1")
-        _write_ocr_manifest(bundle_dir)
+        _write_ocr_manifest(app_dir)
+        shutil.copy2(ROOT / "assets" / "setup" / "Setup-And-Launch.cmd", bundle_dir / "Setup-And-Launch.cmd")
+        for doc_name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+            if (ROOT / doc_name).is_file():
+                shutil.copy2(ROOT / doc_name, bundle_dir / doc_name)
+        _write_build_info(bundle_dir, version, channel, bundle_kind)
+        _compile_online_launcher(bundle_dir / EXE_NAME)
         (bundle_dir / "README.txt").write_text(_ONLINE_README_TXT, encoding="utf-8", newline="\n")
         python_exec = ".venv/Scripts/python.exe"
     else:
-        _sync_maafw(bundle_dir)
-        _copy_embedded_python(bundle_dir)
+        _sync_maafw(app_dir)
+        _copy_embedded_python(app_dir)
         (bundle_dir / "README.txt").write_text(_README_TXT, encoding="utf-8", newline="\n")
         python_exec = "python/python.exe"
 
-    _write_build_info(bundle_dir, version, channel, bundle_kind)
+    _write_build_info(app_dir, version, channel, bundle_kind)
     _write_runtime_interface(
-        bundle_dir,
+        app_dir,
         python_exec=python_exec,
         agent_main="agent/main.py",
         pretask_main="agent/pretask_launch.py",
         version=version,
+        mirrorchyan_rid=mirrorchyan_rid,
     )
     return _archive_bundle(release_dir, bundle_dir, stem)
 
@@ -541,8 +601,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release-dir", type=Path, default=DEFAULT_RELEASE_DIR)
     parser.add_argument("--release", action="store_true")
     parser.add_argument("--bundle", choices=("full", "online", "both"), default="full")
-    parser.add_argument("--version", default=datetime.now().strftime("%Y%m%d"))
+    parser.add_argument("--version", default=None)
     parser.add_argument("--channel", default="release")
+    parser.add_argument("--mirrorchyan-rid", default=os.environ.get("MIRRORCHYAN_RID", "").strip())
     parser.add_argument("--stage-only", action="store_true")
     parser.add_argument("--no-launch", action="store_true")
     parser.add_argument("--force-download", action="store_true")
@@ -550,15 +611,17 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.release:
         release_dir = args.release_dir.resolve()
+        version = str(args.version).strip() if args.version else _default_build_stamp()
         kinds = ("full", "online") if args.bundle == "both" else (args.bundle,)
         built: list[tuple[Path, str]] = []
         for kind in kinds:
             zip_path, sha = _build_release_bundle(
                 release_dir,
-                str(args.version),
+                version,
                 force_download=bool(args.force_download),
                 channel=str(args.channel),
                 bundle_kind=kind,
+                mirrorchyan_rid=str(args.mirrorchyan_rid).strip(),
             )
             built.append((zip_path, sha))
             size_mb = zip_path.stat().st_size / (1024 * 1024)
