@@ -5,12 +5,12 @@
 ## 5-Layer Package Inventory (`L0 <- L1 <- L2 <- L3 <- L4`)
 | Layer | Package | Python Files | LOC |
 | --- | --- | ---: | ---: |
-| `L0` | `src/maasp/platform` | 11 | 2,823 |
+| `L0` | `src/maasp/platform` | 11 | 2,815 |
 | `L1` | `src/maasp/vision` | 3 | 407 |
-| `L1` | `src/maasp/c3` | 10 | 2,697 |
-| `L2` | `src/maasp/ariadne` | 6 | 1,480 |
-| `L3` | `src/maasp/domains` | 56 | 15,916 |
-| `L4` | `src/maasp/catalog` | 4 | 658 |
+| `L1` | `src/maasp/c3` | 10 | 2,744 |
+| `L2` | `src/maasp/ariadne` | 6 | 1,481 |
+| `L3` | `src/maasp/domains` | 56 | 16,040 |
+| `L4` | `src/maasp/catalog` | 4 | 656 |
 | `L4` | `src/maasp/host` | 4 | 295 |
 | `L4` | `src/maasp/cli` | 6 | 926 |
 

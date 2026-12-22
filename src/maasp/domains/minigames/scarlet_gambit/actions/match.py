@@ -5,9 +5,9 @@ from pathlib import Path
 from typing import Any
 
 from maa.context import Context
-from maa.controller import Win32Controller
 from maa.custom_action import CustomAction
-from maa.define import MaaWin32InputMethodEnum, MaaWin32ScreencapMethodEnum
+
+from maasp.platform import InputBus
 
 from .. import solver as solver_mod
 from ..models import BoardSnapshot, GameState
@@ -200,17 +200,16 @@ class CardAction(BaseCustomAction):
         if (
             isinstance(decision, PlayAction)
             and session.enable_informant_reorder
-            and session.win32_hwnd
             and needs_informant_reorder(ctx.informants)
         ):
-            self._reorder_informants_with_seize(session)
+            self._reorder_informants_with_seize(context, session)
 
         click_delay_s = self.param_float(
             params,
             "click_delay_s",
-            layout.timing_s("card_click_delay", 0.18),
+            layout.timing_s("card_click_delay", 0.07),
         )
-        verify_selection = bool(params.get("verify_selection", True))
+        verify_selection = bool(params.get("verify_selection", False))
         if not self._select_cards(
             context,
             board,
@@ -385,7 +384,7 @@ class CardAction(BaseCustomAction):
         layout = self._layout
         currently_selected = {c.slot_index for c in board.hand if c.selected}
         extra = currently_selected - desired
-        if len(extra) >= 2:
+        if extra:
             self.click(context, *layout.button("board_reset"))
             self.sleep_cancellable(context, click_delay_s)
             currently_selected = set()
@@ -436,7 +435,7 @@ class CardAction(BaseCustomAction):
         interval_s: float,
     ) -> None:
         """Poll until Play/Discard animation completes and board settles or transitions state."""
-        self.sleep_cancellable(context, min(0.6, timeout_s))
+        self.sleep_cancellable(context, min(0.35, timeout_s))
 
         def settled() -> bool:
             frame = self.capture(context)
@@ -447,28 +446,19 @@ class CardAction(BaseCustomAction):
                 return True
             if st.animating:
                 return False
-            board = self._board_reader.read_board(context, frame)
-            if not board.interactive or board.hand_count == 0:
+            plays, discards, score = self._board_reader.read_settle_counters(context, frame)
+            if plays is None and discards is None:
                 return False
-            changed = (
-                (prev_plays is not None and board.plays_left is not None and board.plays_left != prev_plays)
-                or (
-                    prev_discards is not None
-                    and board.discards_left is not None
-                    and board.discards_left != prev_discards
-                )
-                or (
-                    prev_score is not None
-                    and board.current_score is not None
-                    and board.current_score != prev_score
-                )
+            return (
+                (prev_plays is not None and plays is not None and plays != prev_plays)
+                or (prev_discards is not None and discards is not None and discards != prev_discards)
+                or (prev_score is not None and score is not None and score != prev_score)
             )
-            return changed
 
         self.poll_until(context, settled, timeout_s=timeout_s, interval_s=interval_s)
 
-    def _reorder_informants_with_seize(self, session: RunSession) -> None:
-        """Drag-reorder Informants using a temporary Seize Win32Controller and ui_layout.json slot points."""
+    def _reorder_informants_with_seize(self, context: Context, session: RunSession) -> None:
+        """Drag-reorder Informants using the existing controller under InputBus foreground lease."""
         informants = session.run_ctx.informants
         perm = recommend_informant_order(informants)
         slot_pts = self._layout.informant_slot_points_for_count(
@@ -480,29 +470,24 @@ class CardAction(BaseCustomAction):
 
         drag_ms = self._layout.timings_ms.get("informant_drag_duration", 600)
         try:
-            seize_ctrl = Win32Controller(
-                hWnd=session.win32_hwnd,
-                screencap_method=int(MaaWin32ScreencapMethodEnum.FramePool),
-                mouse_method=int(MaaWin32InputMethodEnum.Seize),
-                keyboard_method=int(MaaWin32InputMethodEnum.Seize),
-            )
-            seize_ctrl.set_screenshot_target_short_side(self._layout.height)
-            if not seize_ctrl.post_connection().wait().succeeded:
-                return
-            current = list(range(len(informants)))
-            for target_pos, desired_orig in enumerate(perm):
-                src_pos = current.index(desired_orig)
-                if src_pos == target_pos:
-                    continue
-                sx, sy = slot_pts[src_pos]
-                tx, ty = slot_pts[target_pos]
-                seize_ctrl.post_swipe(sx, sy, tx, ty, drag_ms).wait()
-                item = current.pop(src_pos)
-                current.insert(target_pos, item)
+            ctrl = context.tasker.controller
+            bus = InputBus(ctrl, hwnd=session.win32_hwnd or None)
+            with bus.foreground_lease():
+                current = list(range(len(informants)))
+                for target_pos, desired_orig in enumerate(perm):
+                    src_pos = current.index(desired_orig)
+                    if src_pos == target_pos:
+                        continue
+                    sx, sy = slot_pts[src_pos]
+                    tx, ty = slot_pts[target_pos]
+                    ctrl.post_swipe(sx, sy, tx, ty, drag_ms).wait()
+                    item = current.pop(src_pos)
+                    current.insert(target_pos, item)
             session.run_ctx.informants = [informants[i] for i in perm]
             for idx, inf in enumerate(session.run_ctx.informants):
                 inf.slot_index = idx
-            seize_ctrl.post_inactive().wait()
-            session.log(f"Reordered Informants via Seize: {[i.name for i in session.run_ctx.informants]}")
+            session.log(
+                f"Reordered Informants via foreground lease: {[i.name for i in session.run_ctx.informants]}"
+            )
         except Exception as exc:
             session.log(f"Informant reorder skipped: {exc}")

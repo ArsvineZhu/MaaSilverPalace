@@ -230,16 +230,16 @@
     }
   },
   "timings_ms": {
-    "card_click_delay": 180,
-    "discard_poll_timeout": 4000,
-    "play_poll_timeout": 11000,
-    "poll_interval": 450,
-    "drink_settle_timeout": 5500,
-    "shop_buy_delay": 450,
-    "shop_reroll_delay": 550,
-    "shop_next_round_delay": 800,
-    "level_select_delay": 400,
+    "card_click_delay": 70,
+    "discard_poll_timeout": 2800,
+    "play_poll_timeout": 8000,
+    "poll_interval": 250,
+    "drink_settle_timeout": 4200,
+    "shop_buy_delay": 260,
+    "shop_reroll_delay": 320,
+    "shop_next_round_delay": 450,
+    "level_select_delay": 300,
     "informant_drag_duration": 600,
-    "modal_settle_delay": 500
+    "modal_settle_delay": 300
   }
 }

@@ -29,6 +29,7 @@ class BountyState(StrEnum):
     TARGET_PANEL = "target_panel"
     MAP_FAST_TRAVEL = "map_fast_travel"
     WORLD_APPROACH = "world_approach"
+    CLUE_OBSERVE = "clue_observe"
     DIALOGUE = "dialogue"
     COMBAT_ACTIVE = "combat_active"
     CHALLENGE_SUCCESS = "challenge_success"

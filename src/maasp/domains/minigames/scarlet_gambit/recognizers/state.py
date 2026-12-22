@@ -291,6 +291,34 @@ class StateClassifierRecognition(BaseCustomRecognition):
             # Post-claim Victory Reward screen ("Exit" + "Try Again", no Claim Rewards button)
             return make(GameState.REWARD_CLAIM, defeat_btn_hits, has_claim_rewards=False)
 
+        # Fast-path MATCH_BOARD when unobstructed bright hand cards sit at the bottom
+        # (skips 6 irrelevant modal/banner OCR probes on active play frames).
+        hx, hy, hw, hh = layout.roi("state_hand_presence_band")
+        white_thr = layout.hand_geometry.white_rgb_threshold
+        hand_band = image[hy : hy + hh, hx : hx + hw]
+        white_cols = (
+            (hand_band[:, :, 0] > white_thr)
+            & (hand_band[:, :, 1] > white_thr)
+            & (hand_band[:, :, 2] > white_thr)
+        ).mean(axis=0)
+        has_hand_cards_fast = int((white_cols > 0.35).sum()) >= 50
+        if has_hand_cards_fast:
+            fast_meta = probe_roi("state_board_meta")
+            fast_meta_hits = layout.match_state_anchor(GameState.MATCH_BOARD, "state_board_meta", fast_meta)
+            if fast_meta_hits:
+                fast_deck = probe_roi("state_deck_header")
+                fast_deck_hits = layout.match_state_anchor(
+                    GameState.DECK_VIEW_POPUP, "state_deck_header", fast_deck
+                )
+                if fast_deck_hits:
+                    return make(GameState.DECK_VIEW_POPUP, fast_deck_hits)
+                fast_btns = probe_roi("state_board_buttons")
+                fast_btn_hits = layout.match_state_anchor(
+                    GameState.MATCH_BOARD, "state_board_buttons", fast_btns
+                )
+                if fast_btn_hits:
+                    return make(GameState.MATCH_BOARD, [*fast_meta_hits, *fast_btn_hits], animating=False)
+
         # 2. Paused modal (left button column)
         pause_col = probe_roi("state_pause_col")
         pause_hits = layout.match_state_anchor(GameState.PAUSED_MODAL, "state_pause_col", pause_col)
@@ -429,6 +457,19 @@ class StateClassifierRecognition(BaseCustomRecognition):
         load_hits = layout.match_state_anchor(GameState.LOADING, "state_loading_area", loading_area)
         if load_hits:
             return make(GameState.LOADING, load_hits)
+
+        # 10b. Center confirmation modal (e.g. "提示：将结算奖励并重置进度，是否继续？" / unfinished run resume)
+        confirm_texts = self._roi_texts(context, image, (360, 245, 560, 215), min_score=0.45)
+        if confirm_texts:
+            collected.extend(confirm_texts)
+            confirm_compact = compact_ocr_text(" ".join(confirm_texts))
+            has_confirm_btn = any(k in confirm_compact for k in ("确认", "confirm"))
+            has_confirm_body = any(
+                k in confirm_compact
+                for k in ("重置进度", "是否继续", "未完成", "结算奖励", "reset", "continue")
+            )
+            if has_confirm_btn and has_confirm_body:
+                return make(GameState.TUTORIAL_MODAL, ["confirm_modal", *confirm_texts[:3]])
 
         # 11. Custom test rules fallback
         if self._custom_rules:

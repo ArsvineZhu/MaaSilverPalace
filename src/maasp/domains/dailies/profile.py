@@ -150,7 +150,7 @@ def _resolve_task_name(raw_name: str, tasks: dict[str, dict[str, Any]]) -> str:
 
 def build_starter_profile(
     *,
-    preset_name: str = "ZeroStaminaDaily",
+    preset_name: str = "DailyRoutine",
     interface_path: Path = DEFAULT_INTERFACE_PATH,
     schema_ref: str = "../schemas/daily_profile.schema.json",
 ) -> dict[str, Any]:
@@ -214,7 +214,7 @@ def build_starter_profile(
 def write_starter_profile(
     out_path: Path,
     *,
-    preset_name: str = "ZeroStaminaDaily",
+    preset_name: str = "DailyRoutine",
     force: bool = False,
     interface_path: Path = DEFAULT_INTERFACE_PATH,
 ) -> Path:

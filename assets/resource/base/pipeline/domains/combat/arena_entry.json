@@ -118,7 +118,7 @@
     ]
   },
   "SP_Stamina_CombatRun": {
-    "doc": "Layer 2 有界竞技场 3D 简化战斗 CustomAction（默认 enabled=false 严格守卫零体力基线）",
+    "doc": "Layer 2 有界竞技场 3D 简化战斗 CustomAction",
     "recognition": {
       "type": "DirectHit"
     },
@@ -129,7 +129,7 @@
       }
     },
     "attach": {
-      "enabled": false,
+      "enabled": true,
       "category": "daily_prep",
       "stage_id": "fund_raising",
       "max_runs": 1,

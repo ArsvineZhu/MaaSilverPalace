@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import zipfile
+from ctypes import wintypes
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -17,6 +20,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_GUI_DIR = ROOT / "dist" / "gui"
 DEFAULT_RELEASE_DIR = ROOT / "dist" / "release"
+APP_ICON_PATH = ROOT / "assets" / "branding" / "logo.ico"
 MXU_REPO = "MaaXYZ/MXU"
 MXU_TAG = "v2.13.1"
 MXU_ASSET = f"MXU-win-x86_64-{MXU_TAG}.zip"
@@ -60,10 +64,10 @@ _README_TXT = (
     "MaaSilverPalace (Windows Portable GUI)\n"
     "=====================================\n\n"
     "1. Unzip this folder to a short path (for example D:\\MaaSilverPalace).\n"
-    "2. Launch Silver Palace (《白银之城》) in 16:9 windowed mode (1280x720 or 1920x1080).\n"
+    "2. Launch Silver Palace in 16:9 windowed mode (1280x720 or 1920x1080).\n"
     "3. Run MaaSilverPalace.exe as Administrator (required for Win32 background input).\n"
     "4. Select Win32 Background, choose the SilverPalace window, select CN or Global-EN, and click Start.\n\n"
-    "Safety Defaults: zero stamina, zero Free Time, and free-only claims.\n"
+    "Website: https://maasp.arsvine.com\n"
     "Docs & Issues: https://github.com/ArsvineZhu/MaaSilverPalace\n"
 )
 _ONLINE_README_TXT = (
@@ -72,13 +76,131 @@ _ONLINE_README_TXT = (
     "1. Unzip this folder to a short path (for example D:\\MaaSilverPalace).\n"
     "2. First run: double-click Setup-And-Launch.cmd to install the isolated Python 3.14 runtime,\n"
     "   locked dependencies, and PaddleOCR models (CN mirrors first, official fallback).\n"
-    "3. Launch Silver Palace (《白银之城》) in 16:9 windowed mode (1280x720 or 1920x1080).\n"
+    "3. Launch Silver Palace in 16:9 windowed mode (1280x720 or 1920x1080).\n"
     "4. Run MaaSilverPalace.exe as Administrator (required for Win32 background input).\n"
     "   Subsequent launches can open MaaSilverPalace.exe directly.\n\n"
     "If you need to repair the environment, run: Setup-And-Launch.cmd -Repair\n"
-    "Safety Defaults: zero stamina, zero Free Time, and free-only claims.\n"
+    "Website: https://maasp.arsvine.com\n"
     "Docs & Issues: https://github.com/ArsvineZhu/MaaSilverPalace\n"
 )
+
+
+def _embed_exe_icon(exe_path: Path, ico_path: Path) -> None:
+    """Replace the PE RT_GROUP_ICON / RT_ICON resources of ``exe_path`` with ``ico_path``."""
+    if sys.platform != "win32" or not ico_path.is_file():
+        return
+    data = ico_path.read_bytes()
+    if len(data) < 6:
+        raise ValueError(f"Invalid .ico file (too small): {ico_path}")
+    reserved, ico_type, count = struct.unpack_from("<HHH", data, 0)
+    if reserved != 0 or ico_type != 1 or count <= 0:
+        raise ValueError(f"Invalid .ico header in {ico_path}: {(reserved, ico_type, count)}")
+
+    entries: list[tuple[int, int, int, int, int, int, bytes]] = []
+    for idx in range(count):
+        w, h, cols, res, planes, bpp, size, off = struct.unpack_from("<BBBBHHII", data, 6 + idx * 16)
+        img = data[off : off + size]
+        if len(img) != size:
+            raise ValueError(f"Truncated icon entry {idx} in {ico_path}")
+        entries.append((w, h, cols, res, planes or 1, bpp or 32, img))
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.LoadLibraryExW.argtypes = [wintypes.LPCWSTR, wintypes.HANDLE, wintypes.DWORD]
+    kernel32.LoadLibraryExW.restype = wintypes.HMODULE
+    kernel32.FreeLibrary.argtypes = [wintypes.HMODULE]
+    kernel32.EnumResourceNamesW.argtypes = [
+        wintypes.HMODULE,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        wintypes.LPARAM,
+    ]
+    kernel32.EnumResourceLanguagesW.argtypes = [
+        wintypes.HMODULE,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        wintypes.LPARAM,
+    ]
+    kernel32.BeginUpdateResourceW.argtypes = [wintypes.LPCWSTR, wintypes.BOOL]
+    kernel32.BeginUpdateResourceW.restype = wintypes.HANDLE
+    kernel32.UpdateResourceW.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        wintypes.WORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+    ]
+    kernel32.UpdateResourceW.restype = wintypes.BOOL
+    kernel32.EndUpdateResourceW.argtypes = [wintypes.HANDLE, wintypes.BOOL]
+    kernel32.EndUpdateResourceW.restype = wintypes.BOOL
+
+    rt_icon, rt_group_icon = 3, 14
+    enum_names_t = ctypes.WINFUNCTYPE(
+        wintypes.BOOL, wintypes.HMODULE, ctypes.c_void_p, ctypes.c_void_p, wintypes.LPARAM
+    )
+    enum_langs_t = ctypes.WINFUNCTYPE(
+        wintypes.BOOL, wintypes.HMODULE, ctypes.c_void_p, ctypes.c_void_p, wintypes.WORD, wintypes.LPARAM
+    )
+
+    existing: dict[int, list[tuple[int | str, int]]] = {rt_group_icon: [], rt_icon: []}
+    hmod = kernel32.LoadLibraryExW(str(exe_path), None, 0x0002)
+    if hmod:
+        try:
+            for rtype in (rt_group_icon, rt_icon):
+
+                def _on_name(
+                    h: Any, t: Any, name: Any, _lp: Any, target: list[tuple[int | str, int]] = existing[rtype]
+                ) -> bool:
+                    rid: int | str = int(name) if int(name) < 0x10000 else ctypes.wstring_at(name)
+
+                    def _on_lang(_h2: Any, _t2: Any, _n2: Any, lang: int, _lp2: Any) -> bool:
+                        target.append((rid, int(lang)))
+                        return True
+
+                    kernel32.EnumResourceLanguagesW(
+                        h, ctypes.c_void_p(t), ctypes.c_void_p(name), enum_langs_t(_on_lang), 0
+                    )
+                    return True
+
+                kernel32.EnumResourceNamesW(hmod, ctypes.c_void_p(rtype), enum_names_t(_on_name), 0)
+        finally:
+            kernel32.FreeLibrary(hmod)
+
+    group_id: int | str = existing[rt_group_icon][0][0] if existing[rt_group_icon] else 32512
+    lang_id = existing[rt_group_icon][0][1] if existing[rt_group_icon] else 1033
+
+    def _name_arg(rid: int | str) -> Any:
+        return ctypes.c_void_p(rid) if isinstance(rid, int) else ctypes.c_wchar_p(rid)
+
+    hupd = kernel32.BeginUpdateResourceW(str(exe_path), False)
+    if not hupd:
+        raise OSError(f"BeginUpdateResourceW failed for {exe_path} (err={ctypes.get_last_error()})")
+    committed = False
+    try:
+        for rtype in (rt_group_icon, rt_icon):
+            for old_id, old_lang in existing[rtype]:
+                kernel32.UpdateResourceW(hupd, ctypes.c_void_p(rtype), _name_arg(old_id), old_lang, None, 0)
+
+        grp = bytearray(struct.pack("<HHH", 0, 1, len(entries)))
+        for idx, (w, h, cols, res, planes, bpp, img) in enumerate(entries, start=1):
+            if not kernel32.UpdateResourceW(
+                hupd, ctypes.c_void_p(rt_icon), ctypes.c_void_p(idx), lang_id, img, len(img)
+            ):
+                raise OSError(f"UpdateResourceW(RT_ICON, {idx}) failed (err={ctypes.get_last_error()})")
+            grp.extend(struct.pack("<BBBBHHIH", w, h, cols, res, planes, bpp, len(img), idx))
+
+        grp_bytes = bytes(grp)
+        if not kernel32.UpdateResourceW(
+            hupd, ctypes.c_void_p(rt_group_icon), _name_arg(group_id), lang_id, grp_bytes, len(grp_bytes)
+        ):
+            raise OSError(f"UpdateResourceW(RT_GROUP_ICON) failed (err={ctypes.get_last_error()})")
+        if not kernel32.EndUpdateResourceW(hupd, False):
+            raise OSError(f"EndUpdateResourceW failed (err={ctypes.get_last_error()})")
+        committed = True
+    finally:
+        if not committed:
+            kernel32.EndUpdateResourceW(hupd, True)
 
 
 def _download_mxu(cache_root: Path, exe_path: Path, *, force: bool) -> Path:
@@ -110,6 +232,7 @@ def _download_mxu(cache_root: Path, exe_path: Path, *, force: bool) -> Path:
         member = next((m for m in exe_members if Path(m).name.lower() == "mxu.exe"), exe_members[0])
         with zf.open(member) as src, exe_path.open("wb") as dst:
             shutil.copyfileobj(src, dst)
+    _embed_exe_icon(exe_path, APP_ICON_PATH)
     return exe_path
 
 

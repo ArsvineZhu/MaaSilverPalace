@@ -22,7 +22,7 @@ Official Site: [maasp.arsvine.com](https://maasp.arsvine.com) · Powered by [Maa
 
 </div>
 
-> **Experimental Release Notice**: Releases use build-stamp versions (such as `20261221`) during active development and ship as a portable Windows x64 GUI bundle. Report bugs or ideas on [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues).
+> **Experimental Release Notice**: Releases use build-stamp versions (such as `20261222`) during active development and ship as a portable Windows x64 GUI bundle. Report bugs or ideas on [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues).
 
 ## Quick Start (Windows GUI)
 
@@ -37,14 +37,13 @@ No Python installation or developer tooling required:
 
 ## Features
 
-- **Daily Routine**: Start Game (with daily monthly card popup), Claim Mail, Estate income, Roam Todo tasks and 20-100 milestones, and free Detective Pass rewards, with drag-and-drop ordering and preset tabs.
-- **Bounties**: Navigates the bounty board, clears prerequisite sub-nodes, defeats the Big Bounty, claims rewards, and returns to the Main World.
+- **Daily Routine**: Start Game (with daily monthly card popup), Claim Mail, Estate income, Roam Todo tasks and 20-100 milestones, and free Detective Pass rewards, with drag-and-drop ordering and 4 presets (`Daily Routine`, `Quick Collect`, `Combat & Roguelike`, `Scarlet Gambit`).
+- **Bounties**: Navigates the bounty board, clears prerequisite sub-nodes (both combat and suspect clue-observation minigames), defeats the Big Bounty, claims rewards, and returns to the Main World.
 - **Hilbert Hotel**: Checks in, clears rooms with fast simplified combat, picks catalysts and courtesy cards, advances through doors, saves progress, and returns cleanly.
-- **Scarlet Gambit**: Full strategy solver covering Difficulties I-VIII, 6 character decks, and Scarlet Finale, defaulting to Skip & Exit (0 Free Time).
-- **Coffeehouse**: High-speed template-based order serving that returns to the Main World and defaults to Skip & Exit (0 Free Time).
-- **Trials Combat (Opt-in)**: Covers 24 stamina stages across 5 categories; snapshots settings before combat, switches to Simplified Mode and North-up Minimap, and restores them on exit.
-- **Limited Event Check-ins (Opt-in)**: Separate toggles for rotating event sign-in tabs, collapsed and excluded from the default daily preset.
-- **Safety Defaults**: Zero stamina, zero Free Time, and free-only claims by default. Never clicks Delete Mail, paid pass unlocks, top-right `+` top-up buttons, or stamina refill confirmations.
+- **Scarlet Gambit**: Full strategy solver covering Difficulties I-VIII, 6 character decks, and Scarlet Finale; claims rewards by default (with an optional Skip & Exit mode for roaming activity).
+- **Coffeehouse**: High-speed template-based order serving that claims rewards and returns to the Main World (also supports Skip & Exit).
+- **Trials Combat**: Covers 24 stamina stages across 5 categories; switches to Simplified Mode and North-up Minimap before combat and restores them on exit.
+- **Limited Event Check-ins**: Separate toggles for rotating event sign-in tabs.
 
 ## Interface Preview
 
@@ -55,7 +54,7 @@ No Python installation or developer tooling required:
 - **Administrator Rights**: Required by Windows UIPI so background input can reach the elevated Silver Palace game window.
 - **Resolution & Window State**: Supports 16:9 windowed modes (`1280×720`, `1920×1080`, etc.) with automatic coordinate projection. Do not minimize the game window while tasks run.
 - **Background vs 3D Combat**: Menus, claims, and minigames run via Win32 background window messages (which still send cursor messages to the game window, so running while idle is recommended). 3D combat and camera alignment briefly acquire foreground focus and clear `TOPMOST` on exit.
-- **Opt-in Resource Spending**: Trials Combat, Bounties, Hilbert Hotel, Close Game, and Event Check-ins default to unchecked. Scarlet Gambit and Coffeehouse default to Skip & Exit until you explicitly opt into claiming rewards.
+- **Presets & Task Toggles**: Four presets (`Daily Routine`, `Quick Collect`, `Combat & Roguelike`, `Scarlet Gambit`) all expose the complete 12-task list so you can enable or disable any module directly. Scarlet Gambit and Coffeehouse claim rewards by default and offer a Skip & Exit option when farming roaming activity only.
 - **Antivirus False Positives**: The archive bundles an embedded Python runtime, MaaFramework binaries, and MXU. Add the extracted directory to your antivirus exclusion list if flagged.
 
 ## Contributing & Feedback

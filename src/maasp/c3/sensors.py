@@ -365,14 +365,17 @@ _GOLD_RING_MIN_PIXELS = 40
 
 
 def compute_adaptive_step_ms(distance_m: float | None, est_mps: float = 4.0) -> int:
-    """Compute a conservative non-overshooting forward hold duration in [140, 550] ms."""
+    """Compute a speed-calibrated forward hold duration (precision close-in, full stride far away)."""
     speed = max(1.5, min(10.0, float(est_mps)))
     if distance_m is None:
         return 340
     if distance_m <= 5.0:
         return max(140, min(260, round((distance_m * 0.45 / speed) * 1000.0)))
-    target_step_m = max(1.2, min(distance_m * 0.40, 2.2))
-    return max(160, min(550, round((target_step_m / speed) * 1000.0)))
+    if distance_m <= 14.0:
+        target_step_m = max(1.2, min(distance_m * 0.40, 2.2))
+        return max(160, min(550, round((target_step_m / speed) * 1000.0)))
+    target_step_m = max(3.5, min(distance_m * 0.55, 8.0))
+    return max(450, min(1600, round((target_step_m / speed) * 1000.0)))
 
 
 def sense_marker_approach(
@@ -415,7 +418,10 @@ def sense_marker_approach(
         if match is not None:
             dist_m = float(match.group(1))
     is_edge_clamped = (cy < 130) or (cx < 140) or (cx > w - 140)
-    in_front = (gold_px >= _GOLD_RING_MIN_PIXELS) or (not is_edge_clamped and dist_m is not None)
+    in_front = (gold_px >= _GOLD_RING_MIN_PIXELS) or (
+        not is_edge_clamped
+        and (dist_m is not None or (cy <= h - 140 and det.confidence >= min_confidence + 0.06))
+    )
     return MarkerApproachReading(True, in_front, (cx, cy), dist_m, gold_px, det.confidence)
 
 

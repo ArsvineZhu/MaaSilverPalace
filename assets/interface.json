@@ -263,13 +263,12 @@
         },
         "SP_Stamina_CombatRun": {
           "attach": {
-            "enabled": false,
-            "dry_run": true
+            "enabled": true,
+            "dry_run": false
           }
         }
       },
       "option": [
-        "Stamina_SpendGuard",
         "Stamina_Category",
         "Stamina_Stage",
         "Stamina_MaxRuns",
@@ -1031,7 +1030,7 @@
       "type": "select",
       "label": "$option.SG_ClaimRewards.label",
       "description": "$option.SG_ClaimRewards.description",
-      "default_case": "skip",
+      "default_case": "claim",
       "cases": [
         {
           "name": "skip",
@@ -1272,7 +1271,7 @@
       "type": "select",
       "label": "$option.Coffee_ClaimRewards.label",
       "description": "$option.Coffee_ClaimRewards.description",
-      "default_case": "skip",
+      "default_case": "claim",
       "cases": [
         {
           "name": "skip",
@@ -1292,38 +1291,6 @@
             "SP_Coffee_PlayMatch": {
               "attach": {
                 "claim_rewards": true
-              }
-            }
-          }
-        }
-      ]
-    },
-    "Stamina_SpendGuard": {
-      "type": "select",
-      "label": "$option.Stamina_SpendGuard.label",
-      "description": "$option.Stamina_SpendGuard.description",
-      "default_case": "dry_run_only",
-      "cases": [
-        {
-          "name": "dry_run_only",
-          "label": "$case.Stamina_SpendGuard.dry_run_only.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "enabled": false,
-                "dry_run": true
-              }
-            }
-          }
-        },
-        {
-          "name": "spend_natural_stamina",
-          "label": "$case.Stamina_SpendGuard.spend_natural_stamina.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "enabled": true,
-                "dry_run": false
               }
             }
           }
@@ -2463,9 +2430,79 @@
   },
   "preset": [
     {
-      "name": "ZeroStaminaDaily",
-      "label": "$preset.ZeroStaminaDaily.label",
-      "description": "$preset.ZeroStaminaDaily.description",
+      "name": "DailyRoutine",
+      "label": "$preset.DailyRoutine.label",
+      "description": "$preset.DailyRoutine.description",
+      "task": [
+        {
+          "name": "StartGame",
+          "enabled": true
+        },
+        {
+          "name": "ClaimMail",
+          "enabled": true
+        },
+        {
+          "name": "ClaimEstate",
+          "enabled": true
+        },
+        {
+          "name": "ScarletGambit",
+          "enabled": true,
+          "option": {
+            "SG_AutoNavigate": "auto_enter_exit",
+            "SG_Difficulty": "1",
+            "SG_Character": "auto",
+            "SG_Runs": "1",
+            "SG_FinaleMode": "auto",
+            "SG_ClaimRewards": "claim",
+            "SG_ReorderInformants": "off"
+          }
+        },
+        {
+          "name": "Coffeehouse",
+          "enabled": true,
+          "option": {
+            "Coffee_AutoNavigate": "auto_enter_exit",
+            "Coffee_Stage": "1",
+            "Coffee_Runs": "1",
+            "Coffee_ClaimRewards": "claim"
+          }
+        },
+        {
+          "name": "CombatStamina",
+          "enabled": true
+        },
+        {
+          "name": "RunBounties",
+          "enabled": true
+        },
+        {
+          "name": "RunHilbert",
+          "enabled": false
+        },
+        {
+          "name": "ClaimTodo",
+          "enabled": true
+        },
+        {
+          "name": "ClaimPass",
+          "enabled": true
+        },
+        {
+          "name": "CloseGame",
+          "enabled": false
+        },
+        {
+          "name": "ClaimEvents",
+          "enabled": false
+        }
+      ]
+    },
+    {
+      "name": "QuickCollect",
+      "label": "$preset.QuickCollect.label",
+      "description": "$preset.QuickCollect.description",
       "task": [
         {
           "name": "StartGame",
@@ -2518,9 +2555,9 @@
       ]
     },
     {
-      "name": "DailyWithGambitZeroStamina",
-      "label": "$preset.DailyWithGambitZeroStamina.label",
-      "description": "$preset.DailyWithGambitZeroStamina.description",
+      "name": "CombatAndRoguelike",
+      "label": "$preset.CombatAndRoguelike.label",
+      "description": "$preset.CombatAndRoguelike.description",
       "task": [
         {
           "name": "StartGame",
@@ -2528,24 +2565,15 @@
         },
         {
           "name": "ClaimMail",
-          "enabled": true
+          "enabled": false
         },
         {
           "name": "ClaimEstate",
-          "enabled": true
+          "enabled": false
         },
         {
           "name": "ScarletGambit",
-          "enabled": true,
-          "option": {
-            "SG_AutoNavigate": "auto_enter_exit",
-            "SG_Difficulty": "1",
-            "SG_Character": "auto",
-            "SG_Runs": "1",
-            "SG_FinaleMode": "tally",
-            "SG_ClaimRewards": "skip",
-            "SG_ReorderInformants": "off"
-          }
+          "enabled": false
         },
         {
           "name": "Coffeehouse",
@@ -2553,71 +2581,23 @@
         },
         {
           "name": "CombatStamina",
-          "enabled": false
+          "enabled": true
+        },
+        {
+          "name": "RunBounties",
+          "enabled": true
+        },
+        {
+          "name": "RunHilbert",
+          "enabled": true
         },
         {
           "name": "ClaimTodo",
-          "enabled": true
+          "enabled": false
         },
         {
           "name": "ClaimPass",
-          "enabled": true
-        },
-        {
-          "name": "CloseGame",
           "enabled": false
-        },
-        {
-          "name": "ClaimEvents",
-          "enabled": false
-        }
-      ]
-    },
-    {
-      "name": "DailyWithGambitFreeTime",
-      "label": "$preset.DailyWithGambitFreeTime.label",
-      "description": "$preset.DailyWithGambitFreeTime.description",
-      "task": [
-        {
-          "name": "StartGame",
-          "enabled": true
-        },
-        {
-          "name": "ClaimMail",
-          "enabled": true
-        },
-        {
-          "name": "ClaimEstate",
-          "enabled": true
-        },
-        {
-          "name": "ScarletGambit",
-          "enabled": true,
-          "option": {
-            "SG_AutoNavigate": "auto_enter_exit",
-            "SG_Difficulty": "1",
-            "SG_Character": "auto",
-            "SG_Runs": "1",
-            "SG_FinaleMode": "finale",
-            "SG_ClaimRewards": "claim",
-            "SG_ReorderInformants": "off"
-          }
-        },
-        {
-          "name": "Coffeehouse",
-          "enabled": false
-        },
-        {
-          "name": "CombatStamina",
-          "enabled": false
-        },
-        {
-          "name": "ClaimTodo",
-          "enabled": true
-        },
-        {
-          "name": "ClaimPass",
-          "enabled": true
         },
         {
           "name": "CloseGame",
@@ -2636,7 +2616,7 @@
       "task": [
         {
           "name": "StartGame",
-          "enabled": false
+          "enabled": true
         },
         {
           "name": "ClaimMail",
@@ -2654,8 +2634,8 @@
             "SG_Difficulty": "1",
             "SG_Character": "auto",
             "SG_Runs": "1",
-            "SG_FinaleMode": "tally",
-            "SG_ClaimRewards": "skip",
+            "SG_FinaleMode": "auto",
+            "SG_ClaimRewards": "claim",
             "SG_ReorderInformants": "off"
           }
         },
@@ -2665,6 +2645,14 @@
         },
         {
           "name": "CombatStamina",
+          "enabled": false
+        },
+        {
+          "name": "RunBounties",
+          "enabled": false
+        },
+        {
+          "name": "RunHilbert",
           "enabled": false
         },
         {

@@ -37,7 +37,7 @@ MaaSilverPalace 面向《白银之城》（Silver Palace）交付基于 **Python
 
 ## 安全红线与资产保护
 
-- **零精力（Stamina）与零空闲行程（Free Time）默认保护**：默认任务与选项不得消耗精力或空闲行程；`SG_ClaimRewards`、`Coffee_ClaimRewards` 默认必须为 `skip`，`Stamina_SpendGuard` 默认必须为 `dry_run_only`。CLI 写保护操作未显式传入 `--allow-free-time` / `--allow-stamina` 时以退出码 `4` 拒绝。
+- **玩家优先预设与付费隔离**：MXU 图形界面提供面向真实玩家的预设（`DailyRoutine` / `QuickCollect` / `CombatAndRoguelike` / `ScarletGambitOnly`，每个预设均列出全部 12 项任务），勾选任务即实际执行、不设无意义干跑开关；红藤秘弈与咖啡工坊默认领奖（仍保留跳过领奖选项供刷漫游活跃）。CLI 自动化脚本保留 `--dry-run` 与显式开关保护。
 - **严禁误触付费与右上角 `+` 充值入口**：识别 ROI 必须与付费解锁、购买等级、补体确认弹窗及右上角 `+` 按钮物理隔离。
 - **UIPI 与后台输入规范**：Win32 控制器在 `assets/interface.json` 必须声明 `permission_required: true`；默认截图 `FramePool`，默认输入 `SendMessageWithCursorPos`；仅在拖拽/滚动/3D 视角伺服时经 `ForegroundLease` 临时切换 `Seize` 并立即调用 `post_inactive()`。
 - **资源与数据目录规范**：仅通过原子变更维护 `assets/resource/` 与 `data/`，并受 `RG-01..RG-04` 与 12 份 JSON Schema 约束。

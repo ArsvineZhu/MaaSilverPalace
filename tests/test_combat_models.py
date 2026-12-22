@@ -158,7 +158,7 @@ def test_stamina_pipeline_v2_structural_guards() -> None:
 
     combat_node = doc["SP_Stamina_CombatRun"]
     assert combat_node["action"]["param"]["custom_action"] == StaminaCombatAction.NAME
-    assert combat_node["attach"]["enabled"] is False
+    assert combat_node["attach"]["enabled"] is True
     assert combat_node["attach"]["use_settings_guard"] is True
     assert combat_node["next"] == ["SP_Stamina_ReturnWorld"]
     assert doc["SP_Stamina_RouteToArena"]["next"][0] == "SP_Stamina_RefillGuard"

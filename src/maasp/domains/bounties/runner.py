@@ -24,6 +24,7 @@ from maasp.c3 import (
     load_marker_template,
 )
 from maasp.platform import InputBus, OcrEntry, OcrReader, normalize_ocr_text
+from maasp.platform.config import DEFAULT_RESOURCE_DIR
 from maasp.platform.controller import capture_frame
 from maasp.platform.telemetry import RunTelemetry, StuckStateTracker
 from maasp.vision import VisionEngine
@@ -33,6 +34,31 @@ from .models import BountyConfig, BountyRunResult, BountyScope, BountyState, Bou
 
 _VK_ESC = 0x1B
 _VK_SPACE = 0x20
+_CLUE_EYE_TEMPLATE_PATH = DEFAULT_RESOURCE_DIR / "image" / "bounties" / "clue_eye_marker.png"
+
+
+def _find_clue_reticle(frame_bgr: np.ndarray, template_bgr: np.ndarray | None) -> tuple[int, int] | None:
+    if template_bgr is None or frame_bgr.size == 0:
+        return None
+    fh, fw = frame_bgr.shape[:2]
+    th, tw = template_bgr.shape[:2]
+    if fh < th or fw < tw:
+        return None
+    res = cv2.matchTemplate(
+        cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY),
+        cv2.cvtColor(template_bgr, cv2.COLOR_BGR2GRAY),
+        cv2.TM_CCOEFF_NORMED,
+    )
+    hud_x = round(fw * 0.73)
+    hud_y = round(fh * 0.39)
+    ctl_x = round(fw * 0.84)
+    ctl_y = round(fh * 0.87)
+    res[:hud_y, hud_x:] = 0.0
+    res[ctl_y:, ctl_x:] = 0.0
+    _, max_v, _, max_loc = cv2.minMaxLoc(res)
+    if float(max_v) < 0.58:
+        return None
+    return (int(max_loc[0] + tw // 2), int(max_loc[1] + th // 2))
 
 
 def _entries_text(entries: list[OcrEntry]) -> str:
@@ -106,6 +132,11 @@ def classify_bounty_state(
     world = _entries_text(ocr_fn(frame_bgr, layout.roi("world_hud")))
     if _match_kw(world, layout.keywords("world_idle")):
         return BountyState.WORLD_APPROACH
+
+    clue_hud = _entries_text(ocr_fn(frame_bgr, layout.roi("clue_hud")))
+    clue_btn = _entries_text(ocr_fn(frame_bgr, layout.roi("clue_finish_btn")))
+    if _match_kw(f"{clue_hud} {clue_btn}", layout.keywords("clue_observe")):
+        return BountyState.CLUE_OBSERVE
 
     dlg_ctrl = _entries_text(ocr_fn(frame_bgr, layout.roi("dialogue_controls")))
     if _match_kw(dlg_ctrl, layout.keywords("dialogue_controls")):
@@ -286,6 +317,7 @@ class BountyRunner:
             )
 
         tpl = load_marker_template(self._layout.marker_template_path)
+        clue_tpl = load_marker_template(_CLUE_EYE_TEMPLATE_PATH)
         vision = VisionEngine(ocr_reader=self._ocr_fn)
         radar = MinimapRadarSensor(self._c3_layout)
         homing = WorldMarkerHomingSkill(
@@ -304,12 +336,15 @@ class BountyRunner:
             interact_hold_ms=80,
             interact_settle_s=1.2,
             use_minimap_bearing=False,
+            engage_attack_close=True,
         )
         small_done = 0
         big_done = 0
         sub_index = 0
         board_attempts = 0
         homing_failures = 0
+        unknown_streak = 0
+        clue_pan_step = 0
         big_unlocked = False
         opened_records = False
         pending_state: tuple[BountyState, np.ndarray | None] | None = None
@@ -349,6 +384,8 @@ class BountyRunner:
                     else:
                         self._click(self._layout.click_xy("neutral_dismiss"))
 
+                if state is not BountyState.UNKNOWN:
+                    unknown_streak = 0
                 if state is BountyState.LOADING:
                     self._sleep(0.6)
                     continue
@@ -436,6 +473,30 @@ class BountyRunner:
                         )
                     self._sleep(0.18)
                     continue
+                if state is BountyState.CLUE_OBSERVE:
+                    opened_records = True
+                    clue_hud = _entries_text(self._ocr_fn(frame, self._layout.roi("clue_hud")))
+                    clue_btn = _entries_text(self._ocr_fn(frame, self._layout.roi("clue_finish_btn")))
+                    if _match_kw(f"{clue_hud} {clue_btn}", self._layout.keywords("clue_complete")):
+                        self._log("bounty_clue_complete_finish")
+                        self._click(self._layout.click_xy("clue_finish"))
+                        clue_pan_step = 0
+                        self._sleep(1.5)
+                        continue
+                    reticle = _find_clue_reticle(frame, clue_tpl)
+                    if reticle is not None:
+                        self._log(f"bounty_clue_click xy={reticle}")
+                        self._click(reticle)
+                        self._sleep(0.25)
+                        self._click(reticle)
+                        self._sleep(0.55)
+                        continue
+                    pan_dir = MoveDirection.BACKWARD if (clue_pan_step % 5) < 2 else MoveDirection.FORWARD
+                    clue_pan_step += 1
+                    self._log(f"bounty_clue_pan dir={pan_dir.value} step={clue_pan_step}")
+                    self._controls.move(pan_dir, 620, sprint=False, cancel_check=self._is_cancelled)
+                    self._sleep(0.35)
+                    continue
                 if state is BountyState.DIALOGUE:
                     choices = self._ocr_fn(frame, self._layout.roi("dialogue_choice_roi"))
                     if choices:
@@ -446,7 +507,7 @@ class BountyRunner:
                     else:
                         self._log("bounty_advance_dialogue")
                         self._press_key(_VK_SPACE)
-                    self._sleep(0.6)
+                    self._sleep(0.35)
                     continue
                 if state is BountyState.COMBAT_ACTIVE:
                     opened_records = True
@@ -485,7 +546,14 @@ class BountyRunner:
                     self._sleep(1.5)
                     continue
 
+                unknown_streak += 1
                 self._telemetry.record_unknown_retry()
+                if opened_records and unknown_streak >= 3 and unknown_streak % 3 == 0:
+                    self._log(f"bounty_unknown_map_recover streak={unknown_streak}")
+                    self._press_key(_VK_ESC)
+                    self._sleep(0.8)
+                    self._open_bounty_records()
+                    continue
                 self._sleep(0.5)
 
         return self._build_result(

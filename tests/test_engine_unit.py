@@ -189,7 +189,7 @@ def test_session_telemetry_stuck_registry_interface_and_boundaries(tmp_path: Pat
     sg = {t["name"]: t for t in doc["task"]}["ScarletGambit"]
     assert sg["entry"] == "SP_Run_ScarletGambit"
     assert doc["option"]["SG_AutoNavigate"]["default_case"] == "auto_enter_exit"
-    assert doc["option"]["SG_ClaimRewards"]["default_case"] == "skip"
+    assert doc["option"]["SG_ClaimRewards"]["default_case"] == "claim"
     sg_opts = (
         "SG_AutoNavigate",
         "SG_Difficulty",

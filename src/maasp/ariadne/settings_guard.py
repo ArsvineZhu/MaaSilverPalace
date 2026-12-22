@@ -262,22 +262,23 @@ class SettingsGuard:
         tab = self._detect_tab_index(self._bus.capture())
         if tab is not None:
             return tab
-        # Only press ESC when not already on the ESC menu (otherwise ESC closes it).
-        probe_ctx = self._vision.bind_frame(self._bus.capture())
-        in_esc = bool(self._layout.esc_menu_terms) and self._vision.has_text(
-            probe_ctx, self._layout.esc_menu_terms
-        )
-        if not in_esc:
-            self._bus.tap_key(self._layout.vk_esc)
-            self._sleep(1.1)
         gx, gy = self._layout.esc_settings_gear_xy
-        self._bus.click(gx, gy, anchor=self._layout.esc_settings_gear_anchor)
-        self._sleep(1.2)
-        for _ in range(6):
-            tab = self._detect_tab_index(self._bus.capture())
-            if tab is not None:
-                return tab
-            self._sleep(0.35)
+        for _ in range(4):
+            # Only press ESC when not already on the ESC menu (otherwise ESC closes it).
+            probe_ctx = self._vision.bind_frame(self._bus.capture())
+            in_esc = bool(self._layout.esc_menu_terms) and self._vision.has_text(
+                probe_ctx, self._layout.esc_menu_terms
+            )
+            if not in_esc:
+                self._bus.tap_key(self._layout.vk_esc)
+                self._sleep(1.1)
+            self._bus.click(gx, gy, anchor=self._layout.esc_settings_gear_anchor)
+            self._sleep(1.1)
+            for _ in range(4):
+                tab = self._detect_tab_index(self._bus.capture())
+                if tab is not None:
+                    return tab
+                self._sleep(0.3)
         raise MaaSPError(
             ErrorCode.SETTINGS_GUARD_FAILED,
             "Failed to open Settings UI (tab header anchor not detected).",

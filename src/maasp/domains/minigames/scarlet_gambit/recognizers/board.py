@@ -489,6 +489,23 @@ class BoardReaderRecognition(BaseCustomRecognition):
         )
         return snapshot
 
+    def read_settle_counters(
+        self,
+        context: Context,
+        image: np.ndarray,
+    ) -> tuple[int | None, int | None, int | None]:
+        """Lightweight settle probe reading only plays, discards, and score (3 OCR calls vs 14)."""
+        layout = self._layout
+        play_res = self.run_ocr(context, image, roi=layout.roi("board_play_button_text"))
+        plays = self.extract_first_int([r.text.strip() for r in play_res if r.text.strip()])
+
+        discard_res = self.run_ocr(context, image, roi=layout.roi("board_discard_button_text"))
+        discards = self.extract_first_int([r.text.strip() for r in discard_res if r.text.strip()])
+
+        you_res = self.run_ocr_crop(context, image, layout.roi("board_you_score"), scale=2, only_rec=True)
+        score = self.extract_first_int([r.text.strip() for r in you_res if r.text.strip()])
+        return plays, discards, score
+
     def analyze(
         self,
         context: Context,

@@ -473,6 +473,9 @@ class NavigationAction(BaseCustomAction):
         if dry_run:
             return CustomAction.RunResult(success=True)
 
+        anchors = detail.get("matched_anchors", [])
+        if isinstance(anchors, list) and "confirm_modal" in anchors:
+            return CustomAction.RunResult(success=self.click(context, 755, 426))
         if state_name in (str(GameState.TUTORIAL_MODAL), "curio_exchange_tutorial"):
             return CustomAction.RunResult(success=self.click(context, *layout.button("tutorial_confirm")))
         if state_name == str(GameState.RULES_MODAL):

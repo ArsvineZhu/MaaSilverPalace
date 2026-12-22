@@ -523,6 +523,7 @@ def test_live_maafw_full_claim_mail_and_claim_stamina_end_to_end(nav_cpp_bundle:
     tasker = Tasker()
     assert tasker.bind(nav_cpp_bundle, ctrl)
     ov = _fast_overrides()
+    ov["SP_Stamina_CombatRun"] = {"attach": {"dry_run": True}}
     for task_name in (
         "SP_ClaimMail",
         "SP_ClaimEstate",

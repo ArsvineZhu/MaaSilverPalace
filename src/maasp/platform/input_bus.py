@@ -6,7 +6,7 @@ import ctypes
 import sys
 import time
 from collections.abc import Callable, Generator, Sequence
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
@@ -363,20 +363,9 @@ class InputBus:
         self._prev_hwnd: int = 0
 
     def _ensure_seize(self) -> Any | None:
-        if self._seize is not None:
-            return self._seize
-        if self._custom_win32 or self._hwnd <= 0 or sys.platform != "win32":
-            return None
-        from maa.define import MaaWin32InputMethodEnum
-
-        from maasp.platform.config import Win32ControllerConfig
-        from maasp.platform.controller import create_win32_controller
-
-        cfg = Win32ControllerConfig(
-            mouse_method=MaaWin32InputMethodEnum.Seize,
-            keyboard_method=MaaWin32InputMethodEnum.Seize,
-        )
-        self._seize = create_win32_controller(self._hwnd, cfg, connect=True)
+        # AgentServer (MXU GUI) does not implement MaaWin32ControllerCreate, and
+        # ForegroundLease already drives foreground focus + SendInput natively via
+        # self._win32. Only use a Seize controller when explicitly injected.
         return self._seize
 
     def capture(self) -> np.ndarray:
@@ -527,6 +516,9 @@ class InputBus:
                 self._active_lease = None
                 if seize is not None and hasattr(seize, "post_inactive"):
                     _await_maa_job(seize.post_inactive())
+                elif hasattr(self._controller, "post_inactive"):
+                    with suppress(Exception):
+                        _await_maa_job(self._controller.post_inactive())
                 if self._hwnd > 0:
                     self._win32.clear_topmost(self._hwnd)
                 if prev_hwnd and self._hwnd > 0 and prev_hwnd != self._hwnd:

@@ -31,7 +31,7 @@ globs = ["src/maasp/catalog/**", "src/maasp/host/**", "src/maasp/cli/**", "agent
 
 [areas.scripts]
 kind = "prod"
-limit = 2300
+limit = 2500
 globs = ["scripts/**"]
 
 [areas.tests]

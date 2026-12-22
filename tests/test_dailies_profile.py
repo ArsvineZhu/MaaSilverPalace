@@ -69,9 +69,9 @@ def test_parse_daily_tasks_and_interface_json_contract() -> None:
     ]
     for opt_out in ("Coffeehouse", "CombatStamina", "RunBounties", "RunHilbert", "ClaimEvents", "CloseGame"):
         assert tasks[opt_out]["default_check"] is False
-    assert doc["option"]["Coffee_ClaimRewards"]["default_case"] == "skip"
-    assert doc["option"]["SG_ClaimRewards"]["default_case"] == "skip"
-    assert doc["option"]["Stamina_SpendGuard"]["default_case"] == "dry_run_only"
+    assert doc["option"]["Coffee_ClaimRewards"]["default_case"] == "claim"
+    assert doc["option"]["SG_ClaimRewards"]["default_case"] == "claim"
+    assert "Stamina_SpendGuard" not in doc["option"]
     assert len(doc["option"]["Stamina_Stage"]["cases"]) == 25
 
     all_nodes: set[str] = set()
@@ -85,14 +85,17 @@ def test_parse_daily_tasks_and_interface_json_contract() -> None:
             assert set(case.get("pipeline_override", {})).issubset(all_nodes)
 
     presets = {p["name"]: {t["name"]: t for t in p["task"]} for p in doc["preset"]}
-    for pname in ("ZeroStaminaDaily", "DailyWithGambitZeroStamina", "DailyWithGambitFreeTime"):
-        for core in ("StartGame", "ClaimMail", "ClaimEstate", "ClaimTodo", "ClaimPass"):
-            assert presets[pname][core]["enabled"] is True
+    for pname in ("DailyRoutine", "QuickCollect", "CombatAndRoguelike", "ScarletGambitOnly"):
+        assert "RunBounties" in presets[pname] and "RunHilbert" in presets[pname]
         assert presets[pname]["ClaimEvents"]["enabled"] is False
         assert presets[pname]["CloseGame"]["enabled"] is False
-    assert presets["ZeroStaminaDaily"]["ScarletGambit"]["enabled"] is False
-    assert presets["DailyWithGambitZeroStamina"]["ScarletGambit"]["option"]["SG_ClaimRewards"] == "skip"
-    assert presets["DailyWithGambitFreeTime"]["ScarletGambit"]["option"]["SG_ClaimRewards"] == "claim"
+    for core in ("StartGame", "ClaimMail", "ClaimEstate", "ClaimTodo", "ClaimPass"):
+        assert presets["DailyRoutine"][core]["enabled"] is True
+        assert presets["QuickCollect"][core]["enabled"] is True
+    assert presets["DailyRoutine"]["CombatStamina"]["enabled"] is True
+    assert presets["DailyRoutine"]["ScarletGambit"]["option"]["SG_ClaimRewards"] == "claim"
+    assert presets["QuickCollect"]["ScarletGambit"]["enabled"] is False
+    assert presets["CombatAndRoguelike"]["RunHilbert"]["enabled"] is True
 
 
 @pytest.mark.unit
@@ -149,13 +152,13 @@ def test_all_modules_wired_to_ariadne_primary_with_declarative_fallback() -> Non
 
 @pytest.mark.unit
 def test_reorderable_daily_profile_compilation_and_overrides(tmp_path: Path) -> None:
-    starter = build_starter_profile(preset_name="ZeroStaminaDaily")
-    assert (starter["schema_version"], starter["name"]) == (1, "ZeroStaminaDaily")
+    starter = build_starter_profile(preset_name="DailyRoutine")
+    assert (starter["schema_version"], starter["name"]) == (1, "DailyRoutine")
     out_file = tmp_path / "daily_profile.json"
-    write_starter_profile(out_file, preset_name="ZeroStaminaDaily")
+    write_starter_profile(out_file, preset_name="DailyRoutine")
     with pytest.raises(FileExistsError):
-        write_starter_profile(out_file, preset_name="ZeroStaminaDaily", force=False)
-    write_starter_profile(out_file, preset_name="DailyWithGambitZeroStamina", force=True)
+        write_starter_profile(out_file, preset_name="DailyRoutine", force=False)
+    write_starter_profile(out_file, preset_name="QuickCollect", force=True)
 
     plan = compile_daily_profile(
         {
@@ -216,7 +219,6 @@ def test_reorderable_daily_profile_compilation_and_overrides(tmp_path: Path) -> 
                 {
                     "name": "stamina",
                     "options": {
-                        "Stamina_SpendGuard": "spend_natural_stamina",
                         "Stamina_Category": "equipment_prep",
                         "Stamina_Stage": "wolf_king_hunt",
                         "Stamina_MaxRuns": "3",

@@ -34,6 +34,7 @@ class HomingConfig:
     use_minimap_bearing: bool = False
     max_consecutive_misses: int = 3
     max_divergence_steps: int = 2
+    engage_attack_close: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +114,10 @@ class WorldMarkerHomingSkill:
         with self._actuators.foreground_lease() as lease:
             km = self._actuators.keymap
 
-            def _step_dir(direction: MoveDirection, duration_ms: int) -> None:
+            def _step_dir(direction: MoveDirection, duration_ms: int, *, sprint: bool = False) -> None:
+                if sprint:
+                    self._actuators.move(direction, duration_ms, sprint=True, cancel_check=cancel_check)
+                    return
                 if lease is not None:
                     vk = {
                         MoveDirection.FORWARD: km.forward,
@@ -125,6 +129,15 @@ class WorldMarkerHomingSkill:
                         lease.key_tap(vk, hold_ms=duration_ms)
                         return
                 self._actuators.move(direction, duration_ms, sprint=False, cancel_check=cancel_check)
+
+            def _try_engage_attack() -> bool:
+                if lease is not None:
+                    lease.mouse_button("left", hold_ms=90)
+                else:
+                    self._actuators.combat_burst(clicks=1, click_hold_ms=90, click_gap_ms=40)
+                self._sleep(0.45)
+                chk = _capture_non_black(self._controller, self._sleep)
+                return bool(abort_if_state_changed is not None and abort_if_state_changed(chk))
 
             for _ in range(step_cap):
                 if cancel_check is not None and cancel_check():
@@ -156,6 +169,13 @@ class WorldMarkerHomingSkill:
                     last_center = None
                     stuck_forward = 0
                     consecutive_misses += 1
+                    if (
+                        config.engage_attack_close
+                        and prev_dist_m is not None
+                        and prev_dist_m <= 8.0
+                        and _try_engage_attack()
+                    ):
+                        return HomingResult(True, True, steps_taken, prev_dist_m, est_mps)
                     if consecutive_misses >= max(1, config.max_consecutive_misses):
                         return HomingResult(False, False, steps_taken, prev_dist_m, est_mps)
                     if config.use_minimap_bearing and self._radar is not None:
@@ -194,35 +214,39 @@ class WorldMarkerHomingSkill:
                     last_center = None
                     prev_dist_m = None
                     stuck_forward = 0
+                    if lease is not None and not reading.in_front:
+                        turn_dx = 260 if bx >= 640 else -260
+                        lease.mouse_delta(turn_dx, 0, steps=8)
+                        self._sleep(0.18)
+                        continue
                     if bx < 450:
-                        _step_dir(MoveDirection.BACKWARD, 380)
-                        _step_dir(MoveDirection.LEFT, 420)
+                        _step_dir(MoveDirection.BACKWARD, 220)
+                        _step_dir(MoveDirection.LEFT, 240)
                     elif bx > 830:
-                        _step_dir(MoveDirection.BACKWARD, 380)
-                        _step_dir(MoveDirection.RIGHT, 420)
+                        _step_dir(MoveDirection.BACKWARD, 220)
+                        _step_dir(MoveDirection.RIGHT, 240)
                     else:
-                        _step_dir(MoveDirection.BACKWARD, 450)
-                    self._sleep(0.25)
+                        _step_dir(MoveDirection.BACKWARD, 220)
+                    self._sleep(0.20)
                     continue
 
-                if bx < 520:
+                if bx < 540 or bx > 740:
                     last_center = None
                     stuck_forward = 0
-                    _step_dir(MoveDirection.LEFT, 360)
-                    self._sleep(0.20)
-                    continue
-                if bx > 760:
-                    last_center = None
-                    stuck_forward = 0
-                    _step_dir(MoveDirection.RIGHT, 360)
-                    self._sleep(0.20)
+                    if lease is not None:
+                        yaw_dx = max(-180, min(180, round((bx - 640) * 0.45)))
+                        lease.mouse_delta(yaw_dx, 0, steps=6)
+                        self._sleep(0.14)
+                    else:
+                        _step_dir(MoveDirection.LEFT if bx < 540 else MoveDirection.RIGHT, 220)
+                        self._sleep(0.18)
                     continue
                 if by > 500:
                     last_center = None
                     prev_dist_m = None
                     stuck_forward = 0
-                    _step_dir(MoveDirection.BACKWARD, 350)
-                    self._sleep(0.20)
+                    _step_dir(MoveDirection.BACKWARD, 180)
+                    self._sleep(0.18)
                     continue
 
                 if (
@@ -239,22 +263,39 @@ class WorldMarkerHomingSkill:
                     stuck_forward = 0
                     detour_count += 1
                     side = MoveDirection.RIGHT if detour_count % 2 == 1 else MoveDirection.LEFT
-                    _step_dir(MoveDirection.BACKWARD, 450)
-                    _step_dir(side, 900)
-                    _step_dir(MoveDirection.FORWARD, 520)
+                    _step_dir(MoveDirection.BACKWARD, 320)
+                    _step_dir(side, 600)
+                    _step_dir(MoveDirection.FORWARD, 420)
                     prev_dist_m = None
-                    self._sleep(0.25)
+                    self._sleep(0.22)
                     continue
+
+                if (
+                    config.engage_attack_close
+                    and reading.distance_m is not None
+                    and reading.distance_m <= 6.0
+                    and _try_engage_attack()
+                ):
+                    return HomingResult(True, True, steps_taken, reading.distance_m, est_mps)
 
                 hold_ms = compute_adaptive_step_ms(reading.distance_m, est_mps)
                 old_dist = reading.distance_m
-                _step_dir(MoveDirection.FORWARD, hold_ms)
+                use_sprint = old_dist is not None and old_dist > 14.0
+                _step_dir(MoveDirection.FORWARD, hold_ms, sprint=use_sprint)
                 if old_dist is not None:
                     prev_dist_m = old_dist
-                self._sleep(0.22)
+                self._sleep(0.18)
+                post_frame = _capture_non_black(self._controller, self._sleep)
+                if _prompt_matches(post_frame, self._ocr_fn, config.prompt_roi, config.prompt_terms):
+                    if lease is not None:
+                        lease.key_tap(km.interact, hold_ms=config.interact_hold_ms)
+                    else:
+                        self._actuators.tap_interact()
+                    self._sleep(config.interact_settle_s)
+                    return HomingResult(True, True, steps_taken, prev_dist_m, est_mps)
                 if old_dist is not None and hold_ms > 0:
                     post = sense_marker_approach(
-                        _capture_non_black(self._controller, self._sleep),
+                        post_frame,
                         template_bgr,
                         self._layout,
                         self._vision,

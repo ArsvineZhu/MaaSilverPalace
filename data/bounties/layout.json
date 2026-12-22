@@ -25,6 +25,8 @@
     "menu_header": [40, 15, 260, 60],
     "banner": [300, 80, 680, 200],
     "settlement_actions": [300, 600, 680, 100],
+    "clue_hud": [920, 80, 320, 80],
+    "clue_finish_btn": [1020, 630, 240, 75],
     "loading": [0, 520, 1280, 200]
   },
   "click_points": {
@@ -38,6 +40,7 @@
     "left_reward_node": [62, 170],
     "panel_track": [1080, 658],
     "map_fast_travel": [1083, 658],
+    "clue_finish": [1152, 661],
     "victory_goto": [640, 658],
     "complete_return": [470, 658],
     "complete_other": [808, 658],
@@ -69,6 +72,8 @@
     "challenge_success": ["悬赏目标已发现", "前往", "targetdiscovered"],
     "bounty_complete": ["悬赏目标已达成", "查看其他悬赏", "bountycomplete"],
     "victory_banner": ["挑战成功", "challengecomplete"],
+    "clue_observe": ["点击收集线索", "收集线索", "线索已集齐", "结束观察", "collectclues", "endobservation"],
+    "clue_complete": ["线索已集齐", "结束观察", "endobservation"],
     "loading": ["重归白银城", "加载中", "连接中", "loading"]
   }
 }

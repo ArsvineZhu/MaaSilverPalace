@@ -76,9 +76,8 @@ def test_cli_daily_inspect_plan_observe_and_redlines(
     assert cli_main(["daily", "inspect", "--json"]) == 0
     insp = json.loads(capsys.readouterr().out)
     assert insp["ok"] is True and insp["data"]["redline_defaults"] == {
-        "SG_ClaimRewards": "skip",
-        "Coffee_ClaimRewards": "skip",
-        "Stamina_SpendGuard": "dry_run_only",
+        "SG_ClaimRewards": "claim",
+        "Coffee_ClaimRewards": "claim",
     }
     assert cli_main(["daily", "plan", "--tasks", "mail,todo", "--return-world", "--json"]) == 0
     plan = json.loads(capsys.readouterr().out)

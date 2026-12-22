@@ -88,7 +88,16 @@ class StaminaCombatAction(PlatformCustomAction):
         """Entrypoint invoked by MaaFramework `SP_Stamina_CombatRun` pipeline node."""
         params = self.merged_params(context, argv)
         config = self._build_config(params)
-        stage = self._catalog.resolve_stage(config.category, config.stage_id)
+        try:
+            stage = self._catalog.resolve_stage(config.category, config.stage_id)
+        except ValueError as exc:
+            stage = self._catalog.get_stage(config.stage_id)
+            print(
+                f"[maasp] SP_StaminaCombatRun category mismatch ({exc}); "
+                f"using stage {stage.id!r} ({stage.category_id!r}).",
+                file=sys.stderr,
+                flush=True,
+            )
 
         ocr_fn = self._ocr_fn_override or create_context_ocr_reader(context)
         factory = self._arena_factory or BoundedArenaController

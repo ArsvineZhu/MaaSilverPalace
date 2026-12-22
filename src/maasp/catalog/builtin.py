@@ -10,11 +10,10 @@ from .descriptors import (
     TaskDescriptor,
 )
 
-# 0-stamina (精力) and 0-Free-Time (空闲行程) redline defaults enforced by interface_compiler.py
+# Player-first default option expectations enforced by interface_compiler.py
 REDLINE_OPTION_DEFAULTS: dict[str, str] = {
-    "SG_ClaimRewards": "skip",
-    "Coffee_ClaimRewards": "skip",
-    "Stamina_SpendGuard": "dry_run_only",
+    "SG_ClaimRewards": "claim",
+    "Coffee_ClaimRewards": "claim",
 }
 
 BUILTIN_GROUPS: tuple[GroupDescriptor, ...] = (
@@ -97,7 +96,6 @@ BUILTIN_TASKS: tuple[TaskDescriptor, ...] = (
         default_check=False,
         risk="stamina_opt_in",
         options=(
-            "Stamina_SpendGuard",
             "Stamina_Category",
             "Stamina_Stage",
             "Stamina_MaxRuns",
