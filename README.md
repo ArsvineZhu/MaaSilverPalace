@@ -22,7 +22,11 @@
 
 </div>
 
-> **实验版说明**：当前版本采用构建戳命名（如 `20261222`），处于快速迭代期，已可开箱运行日常与主要玩法，仅提供 Windows x64 便携版图形界面。遇到问题欢迎提交 [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues)。
+> [!CAUTION]
+> **实验版说明**：当前版本采用构建戳命名（如 `20261222`），处于快速迭代期，已可开箱运行日常与主要玩法，仅提供 Windows x64 便携版图形界面。遇到问题欢迎提交 [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues)。纯视觉识别，绝不读取、修改游戏数据、不注入、不破解。注意：本开源工具与《白银之城》游戏官方无任何隶属关系；项目按原样免费提供，若有仿冒、恶意修改或收费均与本项目及开发者无关。
+
+> [!IMPORTANT]
+> 用户、玩家群（QQ）：`1125166753`。
 
 ## 快速上手（Windows 图形界面）
 
