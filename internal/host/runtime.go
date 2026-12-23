@@ -14,8 +14,12 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/bounties"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/coffeehouse"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/combat"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/gifting"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/hilbert"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/milestones"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/newspaper"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/scarletgambit"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/tradeport"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
 )
 
@@ -72,6 +76,10 @@ func (rt *Runtime) buildComponentRegistry() {
 		"SP_StaminaCombatRun": combat.NewStaminaCombatAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
 		"SP_BountyRun":        bounties.NewBountyRunAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
 		"SP_HilbertRun":       hilbert.NewHilbertRunAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_NewspaperPublish": newspaper.NewPublishAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_GiftingRun":       gifting.NewGiftingAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_MilestonesSweep":  milestones.NewSweepAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_TradePortBuy":     tradeport.NewBuyAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
 		"SP_Coffee_MatchLoop": coffeehouse.NewMatchAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
 		"SGCardAction":        scarletgambit.NewCardAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.sgTracker),
 		"SGShopAction":        scarletgambit.NewShopAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.sgTracker),

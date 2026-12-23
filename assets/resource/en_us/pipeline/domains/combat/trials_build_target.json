@@ -1,0 +1,32 @@
+{
+  "SP_Stamina_BuildTarget_Entry": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Build Target",
+        "roi": [170, 196, 180, 56]
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Switched to Trials -> Build Target"
+    }
+  },
+  "SP_Stamina_BuildTarget_GotoRow1": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Go",
+        "roi": [960, 275, 115, 42]
+      }
+    }
+  },
+  "SP_Stamina_BuildTarget_GotoRow2": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Go",
+        "roi": [960, 385, 115, 42]
+      }
+    }
+  }
+}

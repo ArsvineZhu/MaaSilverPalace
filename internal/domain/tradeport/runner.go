@@ -150,6 +150,10 @@ func attemptCardPurchase(drv Driver, lay Layout, cx, cy int, kws []string, minRe
 	if err != nil {
 		return err
 	}
+	if err := assertNoPaidRedline(drv, modalImg, lay, lay.ROIs["paid_guard_full"], contract.AnchorCenter); err != nil {
+		_ = drv.TapKey(platform.VKEscape)
+		return err
+	}
 	if err := assertNoPaidRedline(drv, modalImg, lay, lay.ROIs["modal_item_name"], contract.AnchorCenter); err != nil {
 		_ = drv.TapKey(platform.VKEscape)
 		return err

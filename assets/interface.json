@@ -282,6 +282,126 @@
         "ADB",
         "PlayCover"
       ],
+      "default_check": true,
+      "description": "$task.PublishNewspaper.description",
+      "entry": "SP_PublishNewspaper",
+      "group": [
+        "daily"
+      ],
+      "label": "$task.PublishNewspaper.label",
+      "name": "PublishNewspaper",
+      "option": [
+        "Newspaper_Strategy"
+      ],
+      "resource": [
+        "CN",
+        "Global-EN"
+      ]
+    },
+    {
+      "controller": [
+        "Win32-Background",
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": false,
+      "description": "$task.GiftAccomplices.description",
+      "entry": "SP_GiftAccomplices",
+      "group": [
+        "daily"
+      ],
+      "label": "$task.GiftAccomplices.label",
+      "name": "GiftAccomplices",
+      "option": [
+        "Gifting_Count",
+        "Gifting_Tier",
+        "Gifting_Target"
+      ],
+      "resource": [
+        "CN",
+        "Global-EN"
+      ]
+    },
+    {
+      "controller": [
+        "Win32-Background",
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": true,
+      "description": "$task.ClaimMilestones.description",
+      "entry": "SP_ClaimMilestones",
+      "group": [
+        "daily"
+      ],
+      "label": "$task.ClaimMilestones.label",
+      "name": "ClaimMilestones",
+      "option": [
+        "Milestones_Scopes"
+      ],
+      "pipeline_override": {
+        "SP_Milestones_Run": {
+          "attach": {
+            "achievements": false,
+            "exploration": false,
+            "stage_plan": false
+          }
+        }
+      },
+      "resource": [
+        "CN",
+        "Global-EN"
+      ]
+    },
+    {
+      "controller": [
+        "Win32-Background",
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": false,
+      "description": "$task.TradePortBuy.description",
+      "entry": "SP_TradePortBuy",
+      "group": [
+        "daily"
+      ],
+      "label": "$task.TradePortBuy.label",
+      "name": "TradePortBuy",
+      "option": [
+        "TradePort_Items",
+        "TradePort_MinSilverReserve"
+      ],
+      "resource": [
+        "CN",
+        "Global-EN"
+      ]
+    },
+    {
+      "controller": [
+        "Win32-Background",
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
       "default_check": false,
       "description": "$task.ScarletGambit.description",
       "entry": "SP_Run_ScarletGambit",
@@ -298,6 +418,10 @@
         "SG_FinaleMode",
         "SG_ClaimRewards",
         "SG_ReorderInformants"
+      ],
+      "resource": [
+        "CN",
+        "Global-EN"
       ]
     },
     {
@@ -321,6 +445,7 @@
       "name": "Coffeehouse",
       "option": [
         "Coffee_AutoNavigate",
+        "Coffee_Mode",
         "Coffee_Stage",
         "Coffee_Runs",
         "Coffee_ClaimRewards"
@@ -352,6 +477,7 @@
       "option": [
         "Stamina_Category",
         "Stamina_Stage",
+        "Stamina_CombatMode",
         "Stamina_MaxRuns",
         "Stamina_MinReserve",
         "Stamina_RewardMultiplier",
@@ -359,6 +485,9 @@
         "Stamina_SettingsGuard"
       ],
       "pipeline_override": {
+        "SP_Stamina_BuildTarget_Entry": {
+          "enabled": false
+        },
         "SP_Stamina_Cat_DailyPrep": {
           "enabled": false
         },
@@ -743,6 +872,36 @@
       "label": "$option.Coffee_ClaimRewards.label",
       "type": "select"
     },
+    "Coffee_Mode": {
+      "cases": [
+        {
+          "label": "$case.Coffee_Mode.daily.label",
+          "name": "daily",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "mode": "daily"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_Mode.peak.label",
+          "name": "peak",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "mode": "peak"
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "daily",
+      "description": "$option.Coffee_Mode.description",
+      "label": "$option.Coffee_Mode.label",
+      "type": "select"
+    },
     "Coffee_Runs": {
       "cases": [
         {
@@ -946,6 +1105,140 @@
       "label": "$option.Event_Tabs.label",
       "type": "checkbox"
     },
+    "Gifting_Count": {
+      "cases": [
+        {
+          "label": "$case.Gifting_Count.1.label",
+          "name": "1",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "count": 1
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Count.3.label",
+          "name": "3",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "count": 3
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Count.5.label",
+          "name": "5",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "count": 5
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "1",
+      "description": "$option.Gifting_Count.description",
+      "label": "$option.Gifting_Count.label",
+      "type": "select"
+    },
+    "Gifting_Target": {
+      "cases": [
+        {
+          "label": "$case.Gifting_Target.auto.label",
+          "name": "auto",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "auto"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.slot_1.label",
+          "name": "slot_1",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "slot_1"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.slot_2.label",
+          "name": "slot_2",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "slot_2"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.slot_3.label",
+          "name": "slot_3",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "slot_3"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.slot_4.label",
+          "name": "slot_4",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "slot_4"
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "auto",
+      "description": "$option.Gifting_Target.description",
+      "label": "$option.Gifting_Target.label",
+      "type": "select"
+    },
+    "Gifting_Tier": {
+      "cases": [
+        {
+          "label": "$case.Gifting_Tier.common_only.label",
+          "name": "common_only",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "tier": "common_only"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Tier.liked_any.label",
+          "name": "liked_any",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "tier": "liked_any"
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "common_only",
+      "description": "$option.Gifting_Tier.description",
+      "label": "$option.Gifting_Tier.label",
+      "type": "select"
+    },
     "Hilbert_Difficulty": {
       "cases": [
         {
@@ -1109,6 +1402,81 @@
       "description": "$option.Mail_Actions.description",
       "label": "$option.Mail_Actions.label",
       "type": "checkbox"
+    },
+    "Milestones_Scopes": {
+      "cases": [
+        {
+          "label": "$case.Milestones_Scopes.exploration.label",
+          "name": "exploration",
+          "pipeline_override": {
+            "SP_Milestones_Run": {
+              "attach": {
+                "exploration": true
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Milestones_Scopes.stage_plan.label",
+          "name": "stage_plan",
+          "pipeline_override": {
+            "SP_Milestones_Run": {
+              "attach": {
+                "stage_plan": true
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Milestones_Scopes.achievements.label",
+          "name": "achievements",
+          "pipeline_override": {
+            "SP_Milestones_Run": {
+              "attach": {
+                "achievements": true
+              }
+            }
+          }
+        }
+      ],
+      "default_case": [
+        "exploration",
+        "stage_plan",
+        "achievements"
+      ],
+      "description": "$option.Milestones_Scopes.description",
+      "label": "$option.Milestones_Scopes.label",
+      "type": "checkbox"
+    },
+    "Newspaper_Strategy": {
+      "cases": [
+        {
+          "label": "$case.Newspaper_Strategy.auto_synergy.label",
+          "name": "auto_synergy",
+          "pipeline_override": {
+            "SP_Newspaper_Run": {
+              "attach": {
+                "strategy": "auto_synergy"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Newspaper_Strategy.quick_fill.label",
+          "name": "quick_fill",
+          "pipeline_override": {
+            "SP_Newspaper_Run": {
+              "attach": {
+                "strategy": "quick_fill"
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "auto_synergy",
+      "description": "$option.Newspaper_Strategy.description",
+      "label": "$option.Newspaper_Strategy.label",
+      "type": "select"
     },
     "Pass_Scopes": {
       "cases": [
@@ -1580,6 +1948,20 @@
     "Stamina_Category": {
       "cases": [
         {
+          "label": "$case.Stamina_Category.build_target.label",
+          "name": "build_target",
+          "pipeline_override": {
+            "SP_Stamina_BuildTarget_Entry": {
+              "enabled": true
+            },
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "category": "build_target"
+              }
+            }
+          }
+        },
+        {
           "label": "$case.Stamina_Category.daily_prep.label",
           "name": "daily_prep",
           "pipeline_override": {
@@ -1653,6 +2035,36 @@
       "default_case": "daily_prep",
       "description": "$option.Stamina_Category.description",
       "label": "$option.Stamina_Category.label",
+      "type": "select"
+    },
+    "Stamina_CombatMode": {
+      "cases": [
+        {
+          "label": "$case.Stamina_CombatMode.simplified_assist.label",
+          "name": "simplified_assist",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "combat_mode": "simplified_assist"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_CombatMode.classic_rotation.label",
+          "name": "classic_rotation",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "combat_mode": "classic_rotation"
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "simplified_assist",
+      "description": "$option.Stamina_CombatMode.description",
+      "label": "$option.Stamina_CombatMode.label",
       "type": "select"
     },
     "Stamina_MainDpsSlot": {
@@ -2643,6 +3055,113 @@
       "description": "$option.Todo_Actions.description",
       "label": "$option.Todo_Actions.label",
       "type": "checkbox"
+    },
+    "TradePort_Items": {
+      "cases": [
+        {
+          "label": "$case.TradePort_Items.recommended.label",
+          "name": "recommended",
+          "pipeline_override": {
+            "SP_TradePort_Run": {
+              "attach": {
+                "items": [
+                  "reactor_crystals",
+                  "keys"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.TradePort_Items.all_mats.label",
+          "name": "all_mats",
+          "pipeline_override": {
+            "SP_TradePort_Run": {
+              "attach": {
+                "items": [
+                  "reactor_crystals",
+                  "keys",
+                  "exp_books"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.TradePort_Items.all_with_gifts.label",
+          "name": "all_with_gifts",
+          "pipeline_override": {
+            "SP_TradePort_Run": {
+              "attach": {
+                "items": [
+                  "reactor_crystals",
+                  "keys",
+                  "exp_books",
+                  "gifts"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.TradePort_Items.gifts_only.label",
+          "name": "gifts_only",
+          "pipeline_override": {
+            "SP_TradePort_Run": {
+              "attach": {
+                "items": [
+                  "gifts"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "recommended",
+      "description": "$option.TradePort_Items.description",
+      "label": "$option.TradePort_Items.label",
+      "type": "select"
+    },
+    "TradePort_MinSilverReserve": {
+      "cases": [
+        {
+          "label": "$case.TradePort_MinSilverReserve.0.label",
+          "name": "0",
+          "pipeline_override": {
+            "SP_TradePort_Run": {
+              "attach": {
+                "min_silver_reserve": 0
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.TradePort_MinSilverReserve.100000.label",
+          "name": "100000",
+          "pipeline_override": {
+            "SP_TradePort_Run": {
+              "attach": {
+                "min_silver_reserve": 100000
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.TradePort_MinSilverReserve.250000.label",
+          "name": "250000",
+          "pipeline_override": {
+            "SP_TradePort_Run": {
+              "attach": {
+                "min_silver_reserve": 250000
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "100000",
+      "description": "$option.TradePort_MinSilverReserve.description",
+      "label": "$option.TradePort_MinSilverReserve.label",
+      "type": "select"
     }
   },
   "preset": [
@@ -2662,6 +3181,27 @@
         {
           "enabled": true,
           "name": "ClaimEstate"
+        },
+        {
+          "enabled": true,
+          "name": "PublishNewspaper"
+        },
+        {
+          "enabled": true,
+          "name": "GiftAccomplices",
+          "option": {
+            "Gifting_Count": "1",
+            "Gifting_Target": "auto",
+            "Gifting_Tier": "common_only"
+          }
+        },
+        {
+          "enabled": true,
+          "name": "ClaimMilestones"
+        },
+        {
+          "enabled": false,
+          "name": "TradePortBuy"
         },
         {
           "enabled": true,
@@ -2732,6 +3272,22 @@
         {
           "enabled": true,
           "name": "ClaimEstate"
+        },
+        {
+          "enabled": true,
+          "name": "PublishNewspaper"
+        },
+        {
+          "enabled": false,
+          "name": "GiftAccomplices"
+        },
+        {
+          "enabled": true,
+          "name": "ClaimMilestones"
+        },
+        {
+          "enabled": false,
+          "name": "TradePortBuy"
         },
         {
           "enabled": false,

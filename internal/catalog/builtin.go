@@ -15,14 +15,15 @@ type PretaskDescriptor struct {
 }
 
 type TaskDescriptor struct {
-	Name           string   `json:"name"`
-	Group          string   `json:"group"`
-	Entry          string   `json:"entry"`
-	DefaultCheck   bool     `json:"default_check"`
-	Risk           string   `json:"risk"`
-	Options        []string `json:"options"`
-	SpendsStamina  bool     `json:"spends_stamina"`
-	SpendsFreeTime bool     `json:"spends_free_time"`
+	Name            string   `json:"name"`
+	Group           string   `json:"group"`
+	Entry           string   `json:"entry"`
+	DefaultCheck    bool     `json:"default_check"`
+	Risk            string   `json:"risk"`
+	Options         []string `json:"options"`
+	SpendsStamina   bool     `json:"spends_stamina"`
+	SpendsFreeTime  bool     `json:"spends_free_time"`
+	SpendsResources bool     `json:"spends_resources"`
 }
 
 var RedlineOptionDefaults = map[string]string{
@@ -62,9 +63,13 @@ var BuiltinTasks = []TaskDescriptor{
 	{Name: "StartGame", Group: "daily", Entry: "SP_StartGame", DefaultCheck: true, Risk: "lifecycle", Options: []string{"StartGame_Channel", "StartGame_LaunchMode", "StartGame_MonthlyCard"}},
 	{Name: "ClaimMail", Group: "daily", Entry: "SP_ClaimMail", DefaultCheck: true, Risk: "safe_daily", Options: []string{"Mail_Actions"}},
 	{Name: "ClaimEstate", Group: "daily", Entry: "SP_ClaimEstate", DefaultCheck: true, Risk: "safe_daily", Options: []string{"Estate_Actions"}},
+	{Name: "PublishNewspaper", Group: "daily", Entry: "SP_PublishNewspaper", DefaultCheck: true, Risk: "safe_daily", Options: []string{"Newspaper_Strategy"}},
+	{Name: "GiftAccomplices", Group: "daily", Entry: "SP_GiftAccomplices", DefaultCheck: false, Risk: "resource_opt_in", SpendsResources: true, Options: []string{"Gifting_Count", "Gifting_Tier", "Gifting_Target"}},
+	{Name: "ClaimMilestones", Group: "daily", Entry: "SP_ClaimMilestones", DefaultCheck: true, Risk: "safe_daily", Options: []string{"Milestones_Scopes"}},
+	{Name: "TradePortBuy", Group: "daily", Entry: "SP_TradePortBuy", DefaultCheck: false, Risk: "resource_opt_in", SpendsResources: true, Options: []string{"TradePort_Items", "TradePort_MinSilverReserve"}},
 	{Name: "ScarletGambit", Group: "daily", Entry: "SP_Run_ScarletGambit", DefaultCheck: false, Risk: "free_time_opt_in", SpendsFreeTime: true, Options: []string{"SG_AutoNavigate", "SG_Difficulty", "SG_Character", "SG_Runs", "SG_FinaleMode", "SG_ClaimRewards", "SG_ReorderInformants"}},
-	{Name: "Coffeehouse", Group: "daily", Entry: "SP_Run_Coffeehouse", DefaultCheck: false, Risk: "free_time_opt_in", SpendsFreeTime: true, Options: []string{"Coffee_AutoNavigate", "Coffee_Stage", "Coffee_Runs", "Coffee_ClaimRewards"}},
-	{Name: "CombatStamina", Group: "daily", Entry: "SP_ClaimStamina", DefaultCheck: false, Risk: "stamina_opt_in", SpendsStamina: true, Options: []string{"Stamina_Category", "Stamina_Stage", "Stamina_MaxRuns", "Stamina_MinReserve", "Stamina_RewardMultiplier", "Stamina_MainDpsSlot", "Stamina_SettingsGuard"}},
+	{Name: "Coffeehouse", Group: "daily", Entry: "SP_Run_Coffeehouse", DefaultCheck: false, Risk: "free_time_opt_in", SpendsFreeTime: true, Options: []string{"Coffee_AutoNavigate", "Coffee_Mode", "Coffee_Stage", "Coffee_Runs", "Coffee_ClaimRewards"}},
+	{Name: "CombatStamina", Group: "daily", Entry: "SP_ClaimStamina", DefaultCheck: false, Risk: "stamina_opt_in", SpendsStamina: true, Options: []string{"Stamina_Category", "Stamina_Stage", "Stamina_CombatMode", "Stamina_MaxRuns", "Stamina_MinReserve", "Stamina_RewardMultiplier", "Stamina_MainDpsSlot", "Stamina_SettingsGuard"}},
 	{Name: "RunBounties", Group: "daily", Entry: "SP_RunBounties", DefaultCheck: false, Risk: "safe_daily", Options: []string{"Bounty_Scope"}},
 	{Name: "RunHilbert", Group: "daily", Entry: "SP_RunHilbert", DefaultCheck: false, Risk: "safe_daily", Options: []string{"Hilbert_Tier", "Hilbert_Difficulty", "Hilbert_MaxRooms"}},
 	{Name: "ClaimTodo", Group: "daily", Entry: "SP_ClaimTodo", DefaultCheck: true, Risk: "safe_daily", Options: []string{"Todo_Actions"}},

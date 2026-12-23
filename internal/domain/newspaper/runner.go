@@ -43,6 +43,11 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 		}
 	}
 
+	if !hasKeywords(drv, img, lay.ROIs["candidate_header"], contract.AnchorRight, lay.OCRKeywords["candidate_header"]) {
+		closeBoard(drv, lay)
+		return RunResult{Succeeded: true, StopReason: "already_published"}, nil
+	}
+
 	dragDur := time.Duration(lay.TimingsMs.DragDuration) * time.Millisecond
 	var res RunResult
 	retries := max(lay.MaxSlotRetries, 1)
@@ -72,12 +77,14 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 		if err != nil {
 			return res, err
 		}
-		if !hasKeywords(drv, img, lay.ROIs["publish_cta"], contract.AnchorRight, lay.OCRKeywords["incomplete_cta"]) {
+		if !hasKeywords(drv, img, lay.ROIs["publish_cta"], contract.AnchorRight, lay.OCRKeywords["incomplete_cta"]) &&
+			hasKeywords(drv, img, lay.ROIs["publish_cta"], contract.AnchorRight, lay.OCRKeywords["publish_ready"]) {
 			break
 		}
 	}
 
-	if !hasKeywords(drv, img, lay.ROIs["publish_cta"], contract.AnchorRight, lay.OCRKeywords["incomplete_cta"]) {
+	if !hasKeywords(drv, img, lay.ROIs["publish_cta"], contract.AnchorRight, lay.OCRKeywords["incomplete_cta"]) &&
+		hasKeywords(drv, img, lay.ROIs["publish_cta"], contract.AnchorRight, lay.OCRKeywords["publish_ready"]) {
 		pubXY := lay.ClickPoints["publish_btn"]
 		if cErr := drv.ClickRef(pubXY[0], pubXY[1], contract.AnchorRight, false); cErr != nil {
 			return res, cErr
@@ -92,6 +99,11 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 		res.StopReason = "board_incomplete"
 	}
 
+	closeBoard(drv, lay)
+	return res, nil
+}
+
+func closeBoard(drv Driver, lay Layout) {
 	// Class C chrome: exit via Close ✦ (1230,42) with allowRedline=true, never Home.
 	closeXY := lay.ClickPoints["close_x"]
 	_ = drv.ClickRef(closeXY[0], closeXY[1], contract.AnchorRight, true)
@@ -103,7 +115,6 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 		_ = drv.ClickRef(confXY[0], confXY[1], contract.AnchorCenter, false)
 		_ = drv.Sleep(time.Duration(lay.TimingsMs.CloseSettle) * time.Millisecond)
 	}
-	return res, nil
 }
 
 func dismissRewardOverlay(drv Driver, lay Layout) {

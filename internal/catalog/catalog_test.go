@@ -72,6 +72,37 @@ func TestCompileOrCheckZeroDriftAndFlattenedReleaseMode(t *testing.T) {
 	if len(doc.Task) < len(BuiltinTasks) {
 		t.Fatalf("expected >= %d tasks in interface.json, got %d", len(BuiltinTasks), len(doc.Task))
 	}
+	for _, opt := range []string{"Coffee_Mode", "Stamina_CombatMode", "Newspaper_Strategy", "Gifting_Count", "Milestones_Scopes", "TradePort_Items"} {
+		if _, has := doc.Option[opt]; !has {
+			t.Fatalf("expected option %q in interface.json", opt)
+		}
+	}
+	if !strings.Contains(rawStr, `"build_target"`) {
+		t.Fatal("expected build_target case in Stamina_Category")
+	}
+}
+
+func TestValidateSafeDefaultsBlocksResourceSpendDefaultCheck(t *testing.T) {
+	doc := OrderedDoc{
+		Group: []map[string]any{{"name": "daily"}, {"name": "events"}, {"name": "tools"}},
+		Task: []map[string]any{
+			{"name": "GiftAccomplices", "entry": "SP_GiftAccomplices", "default_check": true},
+			{"name": "TradePortBuy", "entry": "SP_TradePortBuy", "default_check": true},
+		},
+	}
+	errs := ValidateSafeDefaults(doc)
+	foundGift, foundTrade := false, false
+	for _, e := range errs {
+		if strings.Contains(e, "GiftAccomplices") && strings.Contains(e, "redline") {
+			foundGift = true
+		}
+		if strings.Contains(e, "TradePortBuy") && strings.Contains(e, "redline") {
+			foundTrade = true
+		}
+	}
+	if !foundGift || !foundTrade {
+		t.Fatalf("expected SpendsResources redline errors for GiftAccomplices and TradePortBuy, got %v", errs)
+	}
 }
 
 func TestBuiltinControllersAndChannelOptions(t *testing.T) {

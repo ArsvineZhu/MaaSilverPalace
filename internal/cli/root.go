@@ -24,14 +24,18 @@ import (
 )
 
 var knownNouns = map[string]bool{
-	"daily":    true,
-	"game":     true,
-	"minigame": true,
-	"combat":   true,
-	"dev":      true,
-	"agent":    true,
-	"version":  true,
-	"help":     true,
+	"daily":      true,
+	"game":       true,
+	"minigame":   true,
+	"combat":     true,
+	"newspaper":  true,
+	"gifting":    true,
+	"milestones": true,
+	"tradeport":  true,
+	"dev":        true,
+	"agent":      true,
+	"version":    true,
+	"help":       true,
 }
 
 // Execute dispatches all three modes of the unified maasp binary:
@@ -88,6 +92,14 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 		return runMinigameNoun(args[1:], stdout, stderr)
 	case "combat":
 		return runCombatNoun(args[1:], stdout, stderr)
+	case "newspaper":
+		return runNewspaperNoun(args[1:], stdout, stderr)
+	case "gifting":
+		return runGiftingNoun(args[1:], stdout, stderr)
+	case "milestones":
+		return runMilestonesNoun(args[1:], stdout, stderr)
+	case "tradeport":
+		return runTradePortNoun(args[1:], stdout, stderr)
 	case "dev":
 		return runDevNoun(args[1:], stdout, stderr)
 	default:
@@ -642,6 +654,7 @@ Usage:
   maasp game <goto|observe|launch|close> [flags]
   maasp minigame <scarlet-gambit|coffeehouse> [flags]
   maasp combat <list|run|bounties|hilbert> [flags]
+  maasp <newspaper|gifting|milestones|tradeport> [flags]
   maasp dev <agent-server|compile-interface|diag> [flags]
 
 Exit Codes:

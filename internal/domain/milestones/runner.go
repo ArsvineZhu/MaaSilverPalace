@@ -18,6 +18,7 @@ type Driver interface {
 	Sleep(time.Duration) error
 	Goto(target ariadne.StateURI) error
 	ClickRef(x, y int, anchor contract.AnchorMode, allowRedline bool) error
+	ClickActual(x, y int, allowRedline bool) error
 	TapKey(vk int) error
 	OCR(img *image.RGBA, roi contract.Rect, anchor contract.AnchorMode) ([]vision.OCRLine, error)
 }
@@ -199,7 +200,7 @@ func claimMatchingLines(drv Driver, lay Layout, roi [4]int, anchor contract.Anch
 			}
 			if _, ok := vision.ContainsAnyNormalized(ln.Text, claimKWs); ok {
 				c := ln.Box.Center()
-				_ = drv.ClickRef(c.X, c.Y, anchor, false)
+				_ = drv.ClickActual(c.X, c.Y, false)
 				_ = drv.Sleep(time.Duration(lay.TimingsMs.ClickSettle) * time.Millisecond)
 				dismissOverlay(drv, lay)
 				claimed++

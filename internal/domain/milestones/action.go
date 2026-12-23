@@ -35,6 +35,10 @@ func (d *sessionDriver) ClickRef(x, y int, anchor contract.AnchorMode, allowRedl
 	return d.bus.ClickRef(d.sess, x, y, anchor, allowRedline)
 }
 
+func (d *sessionDriver) ClickActual(x, y int, allowRedline bool) error {
+	return d.sess.ClickActual(x, y, allowRedline)
+}
+
 func (d *sessionDriver) TapKey(vk int) error {
 	return d.bus.TapKey(d.sess, vk, 0)
 }

@@ -39,6 +39,10 @@ func (d *fakeMilestonesDriver) ClickRef(x, y int, _ contract.AnchorMode, _ bool)
 	}
 	return nil
 }
+func (d *fakeMilestonesDriver) ClickActual(x, y int, _ bool) error {
+	d.clicks = append(d.clicks, [2]int{x, y})
+	return nil
+}
 func (d *fakeMilestonesDriver) OCR(_ *image.RGBA, roi contract.Rect, _ contract.AnchorMode) ([]vision.OCRLine, error) {
 	switch {
 	case roi.X == 68 && roi.Y == 530:

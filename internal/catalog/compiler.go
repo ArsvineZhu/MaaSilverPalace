@@ -324,8 +324,8 @@ func ValidateSafeDefaults(doc OrderedDoc) []string {
 		if t["entry"] != spec.Entry {
 			errs = append(errs, fmt.Sprintf("task %q entry drift: got %v, want %s", spec.Name, t["entry"], spec.Entry))
 		}
-		if (spec.SpendsStamina || spec.SpendsFreeTime) && t["default_check"] == true {
-			errs = append(errs, fmt.Sprintf("safety redline: task %q spends stamina/free-time but default_check=true", spec.Name))
+		if (spec.SpendsStamina || spec.SpendsFreeTime || spec.SpendsResources) && t["default_check"] == true {
+			errs = append(errs, fmt.Sprintf("safety redline: task %q spends stamina/free-time/resources but default_check=true", spec.Name))
 		}
 	}
 

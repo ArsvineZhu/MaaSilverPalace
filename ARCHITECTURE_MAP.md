@@ -6,32 +6,37 @@
 | Layer | Package | Go Prod Files | Prod LOC |
 | --- | --- | ---: | ---: |
 | `L0` | `internal/contract` | 3 | 207 |
-| `L0` | `internal/config` | 2 | 236 |
-| `L0` | `internal/platform` | 14 | 2,611 |
-| `L1` | `internal/vision` | 6 | 856 |
-| `L1` | `internal/c3` | 5 | 1,372 |
-| `L2` | `internal/ariadne` | 5 | 1,193 |
-| `L3` | `internal/domain/dailies` | 2 | 241 |
-| `L3` | `internal/domain/combat` | 2 | 658 |
-| `L3` | `internal/domain/bounties` | 1 | 454 |
-| `L3` | `internal/domain/hilbert` | 1 | 400 |
+| `L0` | `internal/config` | 2 | 257 |
+| `L0` | `internal/platform` | 14 | 2,786 |
+| `L1` | `internal/vision` | 7 | 1,171 |
+| `L1` | `internal/c3` | 10 | 2,221 |
+| `L2` | `internal/ariadne` | 7 | 1,598 |
+| `L3` | `internal/domain/dailies` | 2 | 245 |
+| `L3` | `internal/domain/combat` | 3 | 853 |
+| `L3` | `internal/domain/bounties` | 1 | 464 |
+| `L3` | `internal/domain/hilbert` | 1 | 411 |
+| `L3` | `internal/domain/newspaper` | 3 | 297 |
+| `L3` | `internal/domain/gifting` | 3 | 419 |
+| `L3` | `internal/domain/milestones` | 3 | 404 |
+| `L3` | `internal/domain/tradeport` | 3 | 410 |
 | `L3` | `internal/domain/coffeehouse` | 3 | 1,005 |
 | `L3` | `internal/domain/scarletgambit` | 9 | 4,246 |
-| `L4` | `internal/catalog` | 2 | 449 |
-| `L4` | `internal/host` | 4 | 781 |
-| `L4` | `internal/cli` | 2 | 733 |
+| `L4` | `internal/catalog` | 2 | 454 |
+| `L4` | `internal/host` | 4 | 789 |
+| `L4` | `internal/cli` | 3 | 884 |
 | `L5` | `cmd/maasp` | 1 | 11 |
 | `L5` | `cmd/launcher` | 4 | 960 |
-| `L5` | `tools/configgen` | 1 | 365 |
+| `L5` | `tools/configgen` | 1 | 410 |
 | `L5` | `tools/archgate` | 3 | 625 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **20 Go packages** | **71** | **17,428** |
+| **Total** | **24 Go packages** | **93** | **21,152** |
 
-## MaaFramework Pipelines (54 files, 429 nodes, 0 dangling)
+## MaaFramework Pipelines (68 files, 475 nodes, 0 dangling)
 | Pipeline | Nodes |
 | --- | ---: |
 | `assets/resource/base/pipeline/domains/bounties/bounty_flow.json` | 4 |
 | `assets/resource/base/pipeline/domains/combat/arena_entry.json` | 7 |
+| `assets/resource/base/pipeline/domains/combat/trials_build_target.json` | 3 |
 | `assets/resource/base/pipeline/domains/combat/trials_select.json` | 19 |
 | `assets/resource/base/pipeline/domains/dailies/estate.json` | 20 |
 | `assets/resource/base/pipeline/domains/dailies/events.json` | 15 |
@@ -39,12 +44,16 @@
 | `assets/resource/base/pipeline/domains/dailies/pass_entry.json` | 11 |
 | `assets/resource/base/pipeline/domains/dailies/pass_scopes.json` | 12 |
 | `assets/resource/base/pipeline/domains/dailies/todo.json` | 18 |
+| `assets/resource/base/pipeline/domains/gifting/gifting_flow.json` | 4 |
 | `assets/resource/base/pipeline/domains/hilbert/hilbert_flow.json` | 4 |
+| `assets/resource/base/pipeline/domains/milestones/milestones_flow.json` | 4 |
 | `assets/resource/base/pipeline/domains/minigames/coffeehouse/runner.json` | 6 |
 | `assets/resource/base/pipeline/domains/minigames/coffeehouse/stage_select.json` | 13 |
 | `assets/resource/base/pipeline/domains/minigames/scarlet_gambit/runner.json` | 9 |
 | `assets/resource/base/pipeline/domains/minigames/scarlet_gambit/states_aux.json` | 7 |
 | `assets/resource/base/pipeline/domains/minigames/scarlet_gambit/states_core.json` | 10 |
+| `assets/resource/base/pipeline/domains/newspaper/newspaper_flow.json` | 4 |
+| `assets/resource/base/pipeline/domains/tradeport/tradeport_flow.json` | 4 |
 | `assets/resource/base/pipeline/lifecycle/boot.json` | 12 |
 | `assets/resource/base/pipeline/lifecycle/close.json` | 3 |
 | `assets/resource/base/pipeline/lifecycle/launch.json` | 10 |
@@ -54,6 +63,7 @@
 | `assets/resource/base/pipeline/navigation/world.json` | 14 |
 | `assets/resource/en_us/pipeline/domains/bounties/bounty_flow.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/combat/arena_entry.json` | 3 |
+| `assets/resource/en_us/pipeline/domains/combat/trials_build_target.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/combat/trials_select.json` | 13 |
 | `assets/resource/en_us/pipeline/domains/dailies/estate.json` | 11 |
 | `assets/resource/en_us/pipeline/domains/dailies/events.json` | 7 |
@@ -61,8 +71,12 @@
 | `assets/resource/en_us/pipeline/domains/dailies/pass_entry.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/dailies/pass_scopes.json` | 7 |
 | `assets/resource/en_us/pipeline/domains/dailies/todo.json` | 4 |
+| `assets/resource/en_us/pipeline/domains/gifting/gifting_flow.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/hilbert/hilbert_flow.json` | 3 |
+| `assets/resource/en_us/pipeline/domains/milestones/milestones_flow.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/minigames/coffeehouse/stage_select.json` | 12 |
+| `assets/resource/en_us/pipeline/domains/newspaper/newspaper_flow.json` | 3 |
+| `assets/resource/en_us/pipeline/domains/tradeport/tradeport_flow.json` | 3 |
 | `assets/resource/en_us/pipeline/lifecycle/boot.json` | 8 |
 | `assets/resource/en_us/pipeline/lifecycle/launch.json` | 1 |
 | `assets/resource/en_us/pipeline/navigation/venues_coffee_enter.json` | 8 |
@@ -77,7 +91,11 @@
 | `assets/resource/zh_cn/pipeline/domains/dailies/pass_entry.json` | 3 |
 | `assets/resource/zh_cn/pipeline/domains/dailies/pass_scopes.json` | 7 |
 | `assets/resource/zh_cn/pipeline/domains/dailies/todo.json` | 4 |
+| `assets/resource/zh_cn/pipeline/domains/gifting/gifting_flow.json` | 3 |
+| `assets/resource/zh_cn/pipeline/domains/milestones/milestones_flow.json` | 3 |
 | `assets/resource/zh_cn/pipeline/domains/minigames/coffeehouse/stage_select.json` | 12 |
+| `assets/resource/zh_cn/pipeline/domains/newspaper/newspaper_flow.json` | 3 |
+| `assets/resource/zh_cn/pipeline/domains/tradeport/tradeport_flow.json` | 3 |
 | `assets/resource/zh_cn/pipeline/lifecycle/boot.json` | 8 |
 | `assets/resource/zh_cn/pipeline/lifecycle/launch.json` | 1 |
 | `assets/resource/zh_cn/pipeline/navigation/venues_coffee_enter.json` | 8 |
@@ -85,14 +103,19 @@
 | `assets/resource/zh_cn/pipeline/navigation/venues_sg.json` | 8 |
 | `assets/resource/zh_cn/pipeline/navigation/world.json` | 7 |
 
-## Data Shards (21) & JSON Schemas (14)
+## Data Shards (27) & JSON Schemas (19)
 - Data: `data/bounties/layout.json`
 - Data: `data/coffeehouse/ui_layout.json`
 - Data: `data/combat/meta_and_categories.json`
+- Data: `data/combat/profiles/archetypes.json`
+- Data: `data/combat/profiles/characters.json`
 - Data: `data/combat/stages/daily_and_weekly.json`
 - Data: `data/combat/stages/equipment_and_skill.json`
 - Data: `data/combat/stages/potential_explore.json`
+- Data: `data/gifting/layout.json`
 - Data: `data/hilbert/layout.json`
+- Data: `data/milestones/layout.json`
+- Data: `data/newspaper/layout.json`
 - Data: `data/scarlet_gambit/chamber_effects.json`
 - Data: `data/scarlet_gambit/characters.json`
 - Data: `data/scarlet_gambit/drinks.json`
@@ -107,17 +130,23 @@
 - Data: `data/scarlet_gambit/ui_layout/ocr_anchors.json`
 - Data: `data/scarlet_gambit/ui_layout/states_and_timings.json`
 - Data: `data/scarlet_gambit/wax_seals.json`
+- Data: `data/tradeport/layout.json`
 - Schema: `schemas/bounties.schema.json`
 - Schema: `schemas/chamber_effects.schema.json`
 - Schema: `schemas/characters.schema.json`
 - Schema: `schemas/coffeehouse_layout.schema.json`
+- Schema: `schemas/combat_profiles.schema.json`
 - Schema: `schemas/daily_profile.schema.json`
 - Schema: `schemas/drinks.schema.json`
+- Schema: `schemas/gifting.schema.json`
 - Schema: `schemas/hand_types.schema.json`
 - Schema: `schemas/hilbert.schema.json`
 - Schema: `schemas/informants.schema.json`
 - Schema: `schemas/insignias.schema.json`
 - Schema: `schemas/maa_pipeline_v2.schema.json`
+- Schema: `schemas/milestones.schema.json`
+- Schema: `schemas/newspaper.schema.json`
 - Schema: `schemas/stamina_stages.schema.json`
+- Schema: `schemas/tradeport.schema.json`
 - Schema: `schemas/ui_layout.schema.json`
 - Schema: `schemas/wax_seals.schema.json`

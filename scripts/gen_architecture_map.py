@@ -19,6 +19,10 @@ LAYERS: tuple[tuple[str, str], ...] = (
     ("L3", "internal/domain/combat"),
     ("L3", "internal/domain/bounties"),
     ("L3", "internal/domain/hilbert"),
+    ("L3", "internal/domain/newspaper"),
+    ("L3", "internal/domain/gifting"),
+    ("L3", "internal/domain/milestones"),
+    ("L3", "internal/domain/tradeport"),
     ("L3", "internal/domain/coffeehouse"),
     ("L3", "internal/domain/scarletgambit"),
     ("L4", "internal/catalog"),
@@ -112,7 +116,7 @@ def render_map(root: Path = ROOT) -> str:
         total_files += fc
         total_loc += loc
         out.append(f"| `{layer}` | `{rel}` | {fc} | {loc:,} |")
-    out.append(f"| **Total** | **20 Go packages** | **{total_files}** | **{total_loc:,}** |")
+    out.append(f"| **Total** | **{len(LAYERS)} Go packages** | **{total_files}** | **{total_loc:,}** |")
 
     out.extend(
         [
