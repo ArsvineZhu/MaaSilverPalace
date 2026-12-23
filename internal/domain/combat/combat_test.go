@@ -57,12 +57,15 @@ func TestLoadProfiles_ValidatesArchetypesAndCharacters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadProfiles(%s) failed: %v", dataDir, err)
 	}
-	if len(reg.Archetypes) < 4 {
-		t.Fatalf("expected >=4 combat archetypes, got %d", len(reg.Archetypes))
+	if len(reg.Archetypes) < 4 || len(reg.Characters) < 19 {
+		t.Fatalf("expected >=4 archetypes & >=19 characters, got %d/%d", len(reg.Archetypes), len(reg.Characters))
 	}
-	ash, ok := reg.FindCharacter("ashley")
-	if !ok || ash.Archetype != "carry" {
-		t.Fatalf("expected ashley (厄什栗) carry profile, got (%+v, %v)", ash, ok)
+	ash, ok := reg.FindCharacter("厄什栗")
+	if !ok || ash.ID != "ashley" || ash.Combat.Archetype != "carry" {
+		t.Fatalf("expected 厄什栗 -> ashley carry profile, got (%+v, %v)", ash, ok)
+	}
+	if prios := reg.CarryPriorities(); prios["ashley"] <= prios["gratia"] {
+		t.Fatalf("expected ashley carry_priority > gratia: %v", prios)
 	}
 	roles := reg.BuildSquadRoles([]string{"ashley", "gratia", "cynthia_ii", "tinsley"})
 	if len(roles) != 4 || roles[0].Slot != 1 || roles[1].Archetype != "sustain" {

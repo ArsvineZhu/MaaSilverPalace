@@ -137,9 +137,18 @@ func NewWorldMarkerHomingSkill(eng *vision.Engine, act *Actuators, servo *Camera
 	}
 }
 
+func (h *WorldMarkerHomingSkill) SetActiveCharacter(charID string) {
+	if h != nil && h.calibrator != nil {
+		h.calibrator.SetActiveCharacter(charID)
+	}
+}
+
 func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions) (bool, error) {
 	h.unstuck.Reset()
 	h.estimator.Reset()
+	if h.servo != nil {
+		h.servo.ResetTracking()
+	}
 	maxSteps := opts.MaxSteps
 	if maxSteps <= 0 {
 		maxSteps = h.cfg.Locomotion.MaxApproachSteps
@@ -306,12 +315,15 @@ func (h *WorldMarkerHomingSkill) pickStep(baseMs, distM, targetY, frameH int, mo
 		return MoveRun, adaptiveApproachHoldMs(baseMs, distM, targetY, frameH)
 	}
 	if mounted {
-		return MoveMountGallop, h.calibrator.HoldMsForDistance(MoveMountGallop, float64(distM)-10.0, 500, 1400)
+		return MoveMountGallop, h.calibrator.HoldMsForDistance(MoveMountGallop, float64(distM)-8.0, 600, 1400)
 	}
 	if distM >= 14 {
-		return MoveSprint, h.calibrator.HoldMsForDistance(MoveSprint, float64(distM)-3.0, 450, 1000)
+		return MoveSprint, h.calibrator.HoldMsForDistance(MoveSprint, float64(distM)-3.0, 650, 1100)
 	}
-	return MoveRun, h.calibrator.HoldMsForDistance(MoveRun, float64(distM)-2.0, 180, 650)
+	if distM >= 6 {
+		return MoveRun, h.calibrator.HoldMsForDistance(MoveRun, float64(distM)-2.0, 450, 900)
+	}
+	return MoveRun, h.calibrator.HoldMsForDistance(MoveRun, float64(distM)-1.0, 260, 420)
 }
 
 func signedTurn(x, mid, mag int) int {
@@ -324,15 +336,15 @@ func signedTurn(x, mid, mag int) int {
 func adaptiveApproachHoldMs(baseMs, distM, targetY, frameH int) int {
 	switch {
 	case distM >= 10:
-		return max(baseMs, 500)
+		return max(baseMs, 650)
 	case distM >= 6:
-		return max(min(baseMs, 380), 300)
+		return max(baseMs, 450)
 	case distM >= 0:
-		return 210
+		return 280
 	case targetY < frameH*155/720:
-		return 220
+		return 240
 	default:
-		return min(baseMs, 320)
+		return max(baseMs, 450)
 	}
 }
 

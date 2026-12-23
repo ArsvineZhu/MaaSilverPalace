@@ -121,6 +121,7 @@ type CombatHUDSpec struct {
 	SkillROI        [4]int    `json:"skill_roi"`
 	SkillReadyVMin  int       `json:"skill_ready_v_min"`
 	RadialSlots     [4][2]int `json:"radial_slots"`
+	RadialCircles   [4][3]int `json:"radial_circles"`
 	AssistStripROI  [4]int    `json:"assist_strip_roi"`
 }
 

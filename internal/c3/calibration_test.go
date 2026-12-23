@@ -53,6 +53,8 @@ func TestMotionCalibrator_PersistenceAndEWMA(t *testing.T) {
 		t.Fatalf("EWMA run speed = %.4f, want %.4f", mc.SpeedFor(MoveRun), wantRun)
 	}
 	mc.SetYawDegPerPx(0.046)
+	mc.SetActiveCharacter("ashley")
+	mc.RecordLeg(MoveRun, 11.0, 2*time.Second)
 	if err := mc.Save(); err != nil {
 		t.Fatalf("Save() failed: %v", err)
 	}
@@ -63,6 +65,10 @@ func TestMotionCalibrator_PersistenceAndEWMA(t *testing.T) {
 	}
 	if math.Abs(reloaded.SpeedFor(MoveRun)-wantRun) > 0.02 {
 		t.Fatalf("reloaded run speed = %.4f, want %.4f", reloaded.SpeedFor(MoveRun), wantRun)
+	}
+	reloaded.SetActiveCharacter("ashley")
+	if reloaded.SpeedFor(MoveRun) <= wantRun {
+		t.Fatalf("reloaded per-char run speed = %.4f, want > global %.4f", reloaded.SpeedFor(MoveRun), wantRun)
 	}
 }
 

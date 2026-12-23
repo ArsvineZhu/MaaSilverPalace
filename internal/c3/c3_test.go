@@ -9,6 +9,7 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
 func TestCompassAndRadarMinimapSensors(t *testing.T) {
@@ -118,5 +119,22 @@ func TestShortestAngleDiffAndUnstuckProgression(t *testing.T) {
 	}
 	if !excludedTopRight || excludedCenter {
 		t.Fatalf("homingHUDExcludes wrong: topRight=%v center=%v", excludedTopRight, excludedCenter)
+	}
+}
+
+func TestStepScreenTracking2D_NoPitchCreepAndAnalyzeSquad(t *testing.T) {
+	def := config.Default()
+	bus := platform.NewInputBus(def.Input, "", "")
+	act := NewActuators(bus, def.C3, DefaultLayout())
+	servo := NewCameraServo(act, NewCompassSensor(DefaultLayout()), def.C3.Camera, t.TempDir())
+	aligned, err := servo.StepScreenTracking2D(nil, contract.Point{X: 610, Y: 150}, contract.Point{X: 610, Y: 310}, def.C3.Calibration)
+	if err != nil || !aligned || servo.pitchAccumPx != 0 {
+		t.Fatalf("floating marker at Y=150 must stay aligned with zero pitch creep: aligned=%v pitch=%d err=%v", aligned, servo.pitchAccumPx, err)
+	}
+	plan := AnalyzeSquad([4]vision.AvatarMatch{
+		{CharID: "gratia", Hit: true}, {CharID: "ashley", Hit: true}, {CharID: "tinsley", Hit: true},
+	}, map[string]int{"gratia": 20, "ashley": 98, "tinsley": 68})
+	if plan.ActiveCharID != "gratia" || plan.MainDPSSlot != 2 || plan.MainDPSCharID != "ashley" {
+		t.Fatalf("AnalyzeSquad unexpected: %+v", plan)
 	}
 }

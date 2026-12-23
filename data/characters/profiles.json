@@ -1,0 +1,177 @@
+{
+  "$schema": "../../schemas/character_profiles.schema.json",
+  "schema_version": 1,
+  "characters": [
+    {
+      "id": "ashley",
+      "names": { "zh_cn": "厄什栗", "en_us": "Ashley", "aliases": ["Cinderella", "灰姑娘"] },
+      "avatars": ["ashley/skin_blue_hair.png"],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "carry", "element": "ignis", "rarity": 5, "carry_priority": 98, "archetype": "carry", "skill_priority": "on_cd", "ult_priority": "on_break_or_cd", "prefer_on_field_sec": 10.0, "buff_interval_s": 0.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": ["rose", "floral"], "resident_hint": true, "priority": 95 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "burn_experiment", "material_tags": ["ignis", "carry"] }
+    },
+    {
+      "id": "alf",
+      "names": { "zh_cn": "阿芙", "en_us": "Alf", "aliases": [] },
+      "avatars": ["alf/default.png"],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "carry", "element": "ignis", "rarity": 4, "carry_priority": 80, "archetype": "carry", "skill_priority": "on_cd", "ult_priority": "on_break_or_cd", "prefer_on_field_sec": 8.0, "buff_interval_s": 0.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 70 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "burn_experiment", "material_tags": ["ignis", "carry"] }
+    },
+    {
+      "id": "feys",
+      "names": { "zh_cn": "菲斯", "en_us": "Feys", "aliases": [] },
+      "avatars": ["feys/default.png"],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "sustain", "element": "gravitas", "rarity": 5, "carry_priority": 20, "archetype": "sustain", "skill_priority": "emergency_or_cd", "ult_priority": "emergency", "prefer_on_field_sec": 2.0, "buff_interval_s": 30.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 65 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "gravity_experiment", "material_tags": ["gravitas", "sustain"] }
+    },
+    {
+      "id": "susan",
+      "names": { "zh_cn": "梭闪", "en_us": "Susan", "aliases": [] },
+      "avatars": ["susan/default.png"],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "support", "element": "gravitas", "rarity": 4, "carry_priority": 30, "archetype": "support", "skill_priority": "opener", "ult_priority": "opener", "prefer_on_field_sec": 2.5, "buff_interval_s": 32.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 55 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "gravity_experiment", "material_tags": ["gravitas", "support"] }
+    },
+    {
+      "id": "bentham",
+      "names": { "zh_cn": "边沁", "en_us": "Bentham", "aliases": [] },
+      "avatars": ["bentham/default.png"],
+      "motion": { "body_type": "tall", "speed_scale": 1.05 },
+      "combat": { "role": "carry", "element": "glacies", "rarity": 4, "carry_priority": 78, "archetype": "carry", "skill_priority": "on_cd", "ult_priority": "on_break_or_cd", "prefer_on_field_sec": 8.0, "buff_interval_s": 0.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 60 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "condense_experiment", "material_tags": ["glacies", "carry"] }
+    },
+    {
+      "id": "cordelia",
+      "names": { "zh_cn": "考狄莱", "en_us": "Cordelia", "aliases": [] },
+      "avatars": ["cordelia/default.png"],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "breaker", "element": "ignis", "rarity": 4, "carry_priority": 60, "archetype": "breaker", "skill_priority": "opener_and_cd", "ult_priority": "on_cd", "prefer_on_field_sec": 3.0, "buff_interval_s": 25.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 60 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "burn_experiment", "material_tags": ["ignis", "breaker"] }
+    },
+    {
+      "id": "lorin",
+      "names": { "zh_cn": "劳伦", "en_us": "Lorin", "aliases": [] },
+      "avatars": ["lorin/default.png"],
+      "motion": { "body_type": "tall", "speed_scale": 1.05 },
+      "combat": { "role": "breaker", "element": "fulmen", "rarity": 4, "carry_priority": 58, "archetype": "breaker", "skill_priority": "opener_and_cd", "ult_priority": "on_cd", "prefer_on_field_sec": 3.0, "buff_interval_s": 25.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 60 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "shock_experiment", "material_tags": ["fulmen", "breaker"] }
+    },
+    {
+      "id": "gratia",
+      "names": { "zh_cn": "库拉蒂", "en_us": "Gratia", "aliases": [] },
+      "avatars": ["gratia/default.png"],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "sustain", "element": "glacies", "rarity": 5, "carry_priority": 20, "archetype": "sustain", "skill_priority": "emergency_or_cd", "ult_priority": "emergency", "prefer_on_field_sec": 2.0, "buff_interval_s": 30.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": true, "priority": 85 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "condense_experiment", "material_tags": ["glacies", "sustain"] }
+    },
+    {
+      "id": "cynthia_ii",
+      "names": { "zh_cn": "馨西亚二世", "en_us": "Cynthia II", "aliases": ["Cynthia", "Cynthia Luna the Second"] },
+      "avatars": ["cynthia_ii/default.png"],
+      "motion": { "body_type": "petite", "speed_scale": 0.96 },
+      "combat": { "role": "support", "element": "alba", "rarity": 5, "carry_priority": 35, "archetype": "support", "skill_priority": "opener", "ult_priority": "opener", "prefer_on_field_sec": 2.0, "buff_interval_s": 35.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": true, "priority": 88 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "purify_experiment", "material_tags": ["alba", "support"] }
+    },
+    {
+      "id": "tinsley",
+      "names": { "zh_cn": "汀思黎", "en_us": "Tinsley", "aliases": [] },
+      "avatars": ["tinsley/default.png"],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "breaker", "element": "alba", "rarity": 5, "carry_priority": 68, "archetype": "breaker", "skill_priority": "opener_and_cd", "ult_priority": "on_cd", "prefer_on_field_sec": 3.0, "buff_interval_s": 25.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": true, "priority": 82 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "purify_experiment", "material_tags": ["alba", "breaker"] }
+    },
+    {
+      "id": "rex",
+      "names": { "zh_cn": "雷可司", "en_us": "Rex", "aliases": [] },
+      "avatars": ["rex/default.png"],
+      "motion": { "body_type": "tall", "speed_scale": 1.05 },
+      "combat": { "role": "carry", "element": "fulmen", "rarity": 5, "carry_priority": 92, "archetype": "carry", "skill_priority": "on_cd", "ult_priority": "on_break_or_cd", "prefer_on_field_sec": 9.0, "buff_interval_s": 0.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 80 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "shock_experiment", "material_tags": ["fulmen", "carry"] }
+    },
+    {
+      "id": "firtho",
+      "names": { "zh_cn": "法索", "en_us": "Firtho", "aliases": [] },
+      "avatars": ["firtho/default.png"],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "sustain", "element": "radiatio", "rarity": 4, "carry_priority": 18, "archetype": "sustain", "skill_priority": "emergency_or_cd", "ult_priority": "emergency", "prefer_on_field_sec": 2.0, "buff_interval_s": 30.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 52 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "radiation_experiment", "material_tags": ["radiatio", "sustain"] }
+    },
+    {
+      "id": "grimm",
+      "names": { "zh_cn": "格林", "en_us": "Grimm", "aliases": [] },
+      "avatars": ["grimm/default.png"],
+      "motion": { "body_type": "tall", "speed_scale": 1.05 },
+      "combat": { "role": "support", "element": "fulmen", "rarity": 4, "carry_priority": 32, "archetype": "support", "skill_priority": "opener", "ult_priority": "opener", "prefer_on_field_sec": 2.5, "buff_interval_s": 32.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 56 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "shock_experiment", "material_tags": ["fulmen", "support"] }
+    },
+    {
+      "id": "argos",
+      "names": { "zh_cn": "尔阁", "en_us": "Argos", "aliases": [] },
+      "avatars": ["argos/default.png"],
+      "motion": { "body_type": "tall", "speed_scale": 1.05 },
+      "combat": { "role": "support", "element": "glacies", "rarity": 4, "carry_priority": 30, "archetype": "support", "skill_priority": "opener", "ult_priority": "opener", "prefer_on_field_sec": 2.5, "buff_interval_s": 32.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 54 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "condense_experiment", "material_tags": ["glacies", "support"] }
+    },
+    {
+      "id": "captain_kaboom",
+      "names": { "zh_cn": "咯噔队长", "en_us": "Captain Kaboom", "aliases": ["Kaboom"] },
+      "avatars": ["captain_kaboom/default.png"],
+      "motion": { "body_type": "petite", "speed_scale": 0.96 },
+      "combat": { "role": "breaker", "element": "radiatio", "rarity": 4, "carry_priority": 56, "archetype": "breaker", "skill_priority": "opener_and_cd", "ult_priority": "on_cd", "prefer_on_field_sec": 3.0, "buff_interval_s": 25.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 56 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "radiation_experiment", "material_tags": ["radiatio", "breaker"] }
+    },
+    {
+      "id": "skink",
+      "names": { "zh_cn": "蓝舌", "en_us": "Skink", "aliases": [] },
+      "avatars": ["skink/default.png"],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "support", "element": "radiatio", "rarity": 4, "carry_priority": 28, "archetype": "support", "skill_priority": "opener", "ult_priority": "opener", "prefer_on_field_sec": 2.5, "buff_interval_s": 32.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 55 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "radiation_experiment", "material_tags": ["radiatio", "support"] }
+    },
+    {
+      "id": "gucia",
+      "names": { "zh_cn": "古科", "en_us": "Gucia", "aliases": [] },
+      "avatars": ["gucia/default.png"],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "support", "element": "alba", "rarity": 4, "carry_priority": 28, "archetype": "support", "skill_priority": "opener", "ult_priority": "opener", "prefer_on_field_sec": 2.5, "buff_interval_s": 32.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 50 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "purify_experiment", "material_tags": ["alba", "support"] }
+    },
+    {
+      "id": "detective",
+      "names": { "zh_cn": "侦探", "en_us": "Detective", "aliases": ["The Detective"] },
+      "avatars": [],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "carry", "element": "gravitas", "rarity": 5, "carry_priority": 88, "archetype": "carry", "skill_priority": "on_cd", "ult_priority": "on_break_or_cd", "prefer_on_field_sec": 9.0, "buff_interval_s": 0.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": true, "priority": 90 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "gravity_experiment", "material_tags": ["gravitas", "carry"] }
+    },
+    {
+      "id": "morgane",
+      "names": { "zh_cn": "摩根", "en_us": "Morgane", "aliases": [] },
+      "avatars": [],
+      "motion": { "body_type": "medium", "speed_scale": 1.0 },
+      "combat": { "role": "support", "element": "ferrugo", "rarity": 5, "carry_priority": 35, "archetype": "support", "skill_priority": "opener", "ult_priority": "opener", "prefer_on_field_sec": 2.5, "buff_interval_s": 32.0, "simplified_friendly": true },
+      "gifting": { "preferred_tags": [], "resident_hint": false, "priority": 75 },
+      "progression": { "trial_category": "potential_explore", "trial_stage": "corrupt_experiment", "material_tags": ["ferrugo", "support"] }
+    }
+  ]
+}

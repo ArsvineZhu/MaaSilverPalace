@@ -3,6 +3,7 @@ package combat
 import (
 	"fmt"
 	"image"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"time"
@@ -141,12 +142,15 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 	engage := c3.NewEngageCombatSkill(eng, act, servo, radar, sess.Config().C3)
 	kernel := c3.NewCombatKernel(act, c3.NewQTESensor(eng, lay), radar, servo, sess.Config().C3.Combat)
 	var squadRoles []c3.SquadSlotRole
-	if reg, pErr := LoadProfiles(sess.Paths().DataPath()); pErr == nil && len(p.SquadCharacters) > 0 {
+	reg, _ := LoadProfiles(sess.Paths().DataPath())
+	if reg != nil && len(p.SquadCharacters) > 0 {
 		squadRoles = reg.BuildSquadRoles(p.SquadCharacters)
 		if p.LowHPSwapSlot <= 0 {
 			p.LowHPSwapSlot = FirstSustainSlot(squadRoles)
 		}
 	}
+	avatarMatcher, _ := vision.LoadAvatarMatcher(filepath.Join(sess.Paths().ResourceRoot(), "base", "image", "avatars"))
+	squadScanned := false
 
 	maxRuns := p.MaxRuns
 	if maxRuns <= 0 {
@@ -182,6 +186,8 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 				return res, nil
 			}
 		}
+
+		maybeDetectSquad(&squadScanned, eng, img, avatarMatcher, reg, lay, arenaUI, homing, &p, &squadRoles)
 
 		done, kErr := arenaStep(sess, bus, eng, act, homing, engage, kernel, squadRoles, cat, stage, arenaUI, img, p, mult, maxRuns, applyGuardOnWorld, &res, &combated, &rewardClaimed, &approachSteps, &homingAttempts, &unknownStreak, &exiting)
 		if kErr != nil {
@@ -499,6 +505,43 @@ func handleArenaWorldIdle(
 		*approachSteps = 0
 	}
 	return false, *res
+}
+
+func maybeDetectSquad(scanned *bool, eng *vision.Engine, img *image.RGBA, matcher *vision.AvatarMatcher, reg *ProfileRegistry, lay c3.Layout, arenaUI arenaUISpec, homing *c3.WorldMarkerHomingSkill, p *RunParams, squadRoles *[]c3.SquadSlotRole) {
+	if *scanned || matcher == nil {
+		return
+	}
+	if !hasAnyTermAt(eng, img, arenaUI.ROIs["world_hud"], contract.AnchorRight, arenaUI.OCRKeywords["world_idle"]) &&
+		!hasAnyTermAt(eng, img, arenaUI.ROIs["combat_hud"], contract.AnchorRight, arenaUI.OCRKeywords["combat_active"]) {
+		return
+	}
+	*scanned = true
+	matches := c3.ScanSquadWheel(img, matcher, lay)
+	var prios map[string]int
+	if reg != nil {
+		prios = reg.CarryPriorities()
+	}
+	plan := c3.AnalyzeSquad(matches, prios)
+	if plan.ActiveCharID != "" && homing != nil {
+		homing.SetActiveCharacter(plan.ActiveCharID)
+	}
+	if p.MainDPSSlot <= 0 && plan.MainDPSSlot >= 1 && plan.MainDPSSlot <= 4 {
+		p.MainDPSSlot = plan.MainDPSSlot
+	}
+	if len(*squadRoles) == 0 && reg != nil {
+		ids := make([]string, 0, 4)
+		for _, m := range matches {
+			if m.Hit {
+				ids = append(ids, m.CharID)
+			}
+		}
+		if len(ids) > 0 {
+			*squadRoles = reg.BuildSquadRoles(ids)
+			if p.LowHPSwapSlot <= 0 {
+				p.LowHPSwapSlot = FirstSustainSlot(*squadRoles)
+			}
+		}
+	}
 }
 
 func isClaimRewardsModal(eng *vision.Engine, img *image.RGBA, arenaUI arenaUISpec) bool {

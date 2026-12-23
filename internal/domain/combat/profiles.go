@@ -21,16 +21,51 @@ type ArchetypeSpec struct {
 	EmergencyHPThreshold float64 `json:"emergency_hp_threshold"`
 }
 
+type CharacterNames struct {
+	ZHCN    string   `json:"zh_cn"`
+	ENUS    string   `json:"en_us"`
+	Aliases []string `json:"aliases"`
+}
+
+type CharacterMotion struct {
+	BodyType   string  `json:"body_type"`
+	SpeedScale float64 `json:"speed_scale"`
+}
+
+type CharacterCombat struct {
+	Role               string  `json:"role"`
+	Element            string  `json:"element"`
+	Rarity             int     `json:"rarity"`
+	CarryPriority      int     `json:"carry_priority"`
+	Archetype          string  `json:"archetype"`
+	SkillPriority      string  `json:"skill_priority"`
+	UltPriority        string  `json:"ult_priority"`
+	PreferOnFieldSec   float64 `json:"prefer_on_field_sec"`
+	BuffIntervalS      float64 `json:"buff_interval_s"`
+	SimplifiedFriendly bool    `json:"simplified_friendly"`
+}
+
+type CharacterGifting struct {
+	PreferredTags []string `json:"preferred_tags"`
+	ResidentHint  bool     `json:"resident_hint"`
+	Priority      int      `json:"priority"`
+}
+
+type CharacterProgression struct {
+	TrialCategory string   `json:"trial_category"`
+	TrialStage    string   `json:"trial_stage"`
+	MaterialTags  []string `json:"material_tags"`
+}
+
+// CharacterProfile is the unified per-character record loaded from data/characters/profiles.json.
 type CharacterProfile struct {
-	ID            string   `json:"id"`
-	NameZH        string   `json:"name_zh"`
-	NameEN        string   `json:"name_en"`
-	Element       string   `json:"element"`
-	Archetype     string   `json:"archetype"`
-	Aliases       []string `json:"aliases"`
-	PreferredMode string   `json:"preferred_mode"`
-	MinFieldS     float64  `json:"min_field_s"`
-	BuffIntervalS float64  `json:"buff_interval_s"`
+	ID          string               `json:"id"`
+	Names       CharacterNames       `json:"names"`
+	Avatars     []string             `json:"avatars"`
+	Motion      CharacterMotion      `json:"motion"`
+	Combat      CharacterCombat      `json:"combat"`
+	Gifting     CharacterGifting     `json:"gifting"`
+	Progression CharacterProgression `json:"progression"`
 }
 
 type ProfileRegistry struct {
@@ -47,15 +82,15 @@ type characterFile struct {
 	Characters []CharacterProfile `json:"characters"`
 }
 
-// LoadProfiles loads data/combat/profiles/{archetypes,characters}.json.
+// LoadProfiles loads unified data/characters/profiles.json and data/combat/profiles/archetypes.json.
 func LoadProfiles(dataDir string) (*ProfileRegistry, error) {
 	archRaw, err := os.ReadFile(filepath.Join(dataDir, "combat", "profiles", "archetypes.json"))
 	if err != nil {
 		return nil, contract.WrapFault(contract.ErrResourceInvalid, "read combat archetypes.json", err)
 	}
-	charRaw, err := os.ReadFile(filepath.Join(dataDir, "combat", "profiles", "characters.json"))
+	charRaw, err := os.ReadFile(filepath.Join(dataDir, "characters", "profiles.json"))
 	if err != nil {
-		return nil, contract.WrapFault(contract.ErrResourceInvalid, "read combat characters.json", err)
+		return nil, contract.WrapFault(contract.ErrResourceInvalid, "read characters/profiles.json", err)
 	}
 	var af archetypeFile
 	if err := json.Unmarshal(archRaw, &af); err != nil {
@@ -63,7 +98,7 @@ func LoadProfiles(dataDir string) (*ProfileRegistry, error) {
 	}
 	var cf characterFile
 	if err := json.Unmarshal(charRaw, &cf); err != nil {
-		return nil, contract.WrapFault(contract.ErrResourceInvalid, "parse combat characters.json", err)
+		return nil, contract.WrapFault(contract.ErrResourceInvalid, "parse characters/profiles.json", err)
 	}
 	reg := &ProfileRegistry{
 		Archetypes: af.Archetypes,
@@ -80,21 +115,34 @@ func (r *ProfileRegistry) FindCharacter(idOrAlias string) (CharacterProfile, boo
 	if r == nil {
 		return CharacterProfile{}, false
 	}
-	q := strings.ToLower(strings.TrimSpace(idOrAlias))
+	trimmed := strings.TrimSpace(idOrAlias)
+	q := strings.ToLower(trimmed)
 	if q == "" {
 		return CharacterProfile{}, false
 	}
 	for _, ch := range r.Characters {
-		if strings.ToLower(ch.ID) == q || strings.ToLower(ch.NameEN) == q || ch.NameZH == strings.TrimSpace(idOrAlias) {
+		if strings.ToLower(ch.ID) == q || strings.ToLower(ch.Names.ENUS) == q || ch.Names.ZHCN == trimmed {
 			return ch, true
 		}
-		for _, al := range ch.Aliases {
-			if strings.ToLower(al) == q {
+		for _, al := range ch.Names.Aliases {
+			if strings.ToLower(al) == q || al == trimmed {
 				return ch, true
 			}
 		}
 	}
 	return CharacterProfile{}, false
+}
+
+// CarryPriorities returns a char_id -> carry_priority map for c3.AnalyzeSquad.
+func (r *ProfileRegistry) CarryPriorities() map[string]int {
+	if r == nil {
+		return nil
+	}
+	out := make(map[string]int, len(r.Characters))
+	for _, ch := range r.Characters {
+		out[ch.ID] = ch.Combat.CarryPriority
+	}
+	return out
 }
 
 // BuildSquadRoles converts up to 4 character IDs or archetype names into ordered c3.SquadSlotRole entries.
@@ -108,10 +156,10 @@ func (r *ProfileRegistry) BuildSquadRoles(ids []string) []c3.SquadSlotRole {
 		role := c3.SquadSlotRole{Slot: slot}
 		if ch, ok := r.FindCharacter(raw); ok {
 			role.CharacterID = ch.ID
-			role.Archetype = ch.Archetype
-			role.MinFieldS = ch.MinFieldS
-			role.BuffIntervalS = ch.BuffIntervalS
-			if arch, has := r.archByID[strings.ToLower(ch.Archetype)]; has {
+			role.Archetype = ch.Combat.Archetype
+			role.MinFieldS = ch.Combat.PreferOnFieldSec
+			role.BuffIntervalS = ch.Combat.BuffIntervalS
+			if arch, has := r.archByID[strings.ToLower(ch.Combat.Archetype)]; has {
 				if role.MinFieldS <= 0 {
 					role.MinFieldS = arch.MinFieldS
 				}

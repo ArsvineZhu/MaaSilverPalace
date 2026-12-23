@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasilverpalace.local/schemas/character_profiles.schema.json",
+  "title": "MaaSilverPalace Unified Character Profile Registry",
+  "type": "object",
+  "required": ["schema_version", "characters"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema_version": { "type": "integer", "minimum": 1 },
+    "characters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "names", "avatars", "motion", "combat", "gifting", "progression"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "names": {
+            "type": "object",
+            "required": ["zh_cn", "en_us"],
+            "properties": {
+              "zh_cn": { "type": "string", "minLength": 1 },
+              "en_us": { "type": "string", "minLength": 1 },
+              "aliases": { "type": "array", "items": { "type": "string" } }
+            },
+            "additionalProperties": false
+          },
+          "avatars": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "motion": {
+            "type": "object",
+            "required": ["body_type", "speed_scale"],
+            "properties": {
+              "body_type": { "type": "string", "enum": ["tall", "medium", "petite"] },
+              "speed_scale": { "type": "number", "minimum": 0.5, "maximum": 1.5 }
+            },
+            "additionalProperties": false
+          },
+          "combat": {
+            "type": "object",
+            "required": ["role", "element", "rarity", "carry_priority", "archetype"],
+            "properties": {
+              "role": { "type": "string", "enum": ["carry", "sub_dps", "breaker", "support", "sustain"] },
+              "element": { "type": "string", "enum": ["ignis", "glacies", "fulmen", "gravitas", "radiatio", "alba", "ferrugo"] },
+              "rarity": { "type": "integer", "minimum": 1, "maximum": 6 },
+              "carry_priority": { "type": "integer", "minimum": 0, "maximum": 100 },
+              "archetype": { "type": "string", "enum": ["carry", "breaker", "support", "sustain"] },
+              "skill_priority": { "type": "string" },
+              "ult_priority": { "type": "string" },
+              "prefer_on_field_sec": { "type": "number", "minimum": 0 },
+              "buff_interval_s": { "type": "number", "minimum": 0 },
+              "simplified_friendly": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          },
+          "gifting": {
+            "type": "object",
+            "required": ["preferred_tags", "priority"],
+            "properties": {
+              "preferred_tags": { "type": "array", "items": { "type": "string" } },
+              "resident_hint": { "type": "boolean" },
+              "priority": { "type": "integer", "minimum": 0, "maximum": 100 }
+            },
+            "additionalProperties": false
+          },
+          "progression": {
+            "type": "object",
+            "required": ["trial_category", "trial_stage", "material_tags"],
+            "properties": {
+              "trial_category": { "type": "string", "minLength": 1 },
+              "trial_stage": { "type": "string", "minLength": 1 },
+              "material_tags": { "type": "array", "items": { "type": "string" } }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

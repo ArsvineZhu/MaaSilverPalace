@@ -26,6 +26,11 @@ type CameraServo struct {
 	calibrated   bool
 	turnStreak   int
 	pitchAccumPx int
+	pitchNudges  int
+}
+
+func (cs *CameraServo) ResetTracking() {
+	cs.turnStreak, cs.pitchAccumPx, cs.pitchNudges = 0, 0, 0
 }
 
 func NewCameraServo(act *Actuators, compass *CompassSensor, cfg config.C3CameraConfig, userDataDir string) *CameraServo {
@@ -131,7 +136,8 @@ func (cs *CameraServo) StepScreenTrackingTarget(sess *platform.Session, targetX,
 	return false, cs.act.RotateCamera(sess, cs.computeScreenDeltaX(errPx, w), 0)
 }
 
-// StepScreenTracking2D aligns both yaw and clamped pitch toward aimPt using FOV-normalized sensitivity.
+// StepScreenTracking2D aligns yaw toward aimPt with opportunistic, non-blocking pitch leveling.
+// Pitch NEVER returns aligned=false by itself, preventing upward pitch-creep walk stalls on floating 3D markers.
 func (cs *CameraServo) StepScreenTracking2D(sess *platform.Session, targetPt, aimPt contract.Point, cal config.C3CalibrationConfig) (bool, error) {
 	w, h := 1280, 720
 	if sess != nil {
@@ -139,32 +145,38 @@ func (cs *CameraServo) StepScreenTracking2D(sess *platform.Session, targetPt, ai
 			w, h = fw, fh
 		}
 	}
-	errX, errY := targetPt.X-aimPt.X, targetPt.Y-aimPt.Y
-	absX, absY := int(math.Abs(float64(errX))), int(math.Abs(float64(errY)))
-	deadX, deadY := cs.cfg.ServoDeadbandPx, max(h*13/100, 90)
-	if (absX <= deadX || (cs.turnStreak >= cs.cfg.ServoMaxTurnStreak && float64(absX) <= float64(deadX)*1.75)) && absY <= deadY {
+	errX := targetPt.X - aimPt.X
+	absX := int(math.Abs(float64(errX)))
+	deadX := cs.cfg.ServoDeadbandPx
+	alignedX := absX <= deadX || (cs.turnStreak >= cs.cfg.ServoMaxTurnStreak && float64(absX) <= float64(deadX)*1.75)
+
+	minY, maxY := h*18/100, h*68/100
+	dy := 0
+	if cs.pitchNudges < 2 && (targetPt.Y < minY || targetPt.Y > maxY) {
+		dy = cs.clampPitchStep(int(math.Round(float64(targetPt.Y-aimPt.Y)*0.35)), cal)
+	}
+	if alignedX {
 		cs.turnStreak = 0
+		if dy != 0 {
+			cs.pitchAccumPx += dy
+			cs.pitchNudges++
+			return true, cs.act.RotateCamera(sess, 0, dy)
+		}
 		return true, nil
 	}
-	dx, dy := 0, 0
-	if absX > deadX {
-		dx = cs.computeScreenDeltaX(errX, w)
+	dx := cs.computeScreenDeltaX(errX, w)
+	if dy != 0 {
+		cs.pitchAccumPx += dy
+		cs.pitchNudges++
 	}
-	if absY > deadY {
-		dy = cs.clampPitchStep(int(math.Round(float64(errY)*cs.cfg.ServoGain*0.5)), cal)
-	}
-	if dx == 0 && dy == 0 {
-		cs.turnStreak = 0
-		return true, nil
-	}
-	cs.pitchAccumPx += dy
 	cs.turnStreak++
 	return false, cs.act.RotateCamera(sess, dx, dy)
 }
 
 func (cs *CameraServo) computeScreenDeltaX(errPx, frameW int) int {
 	errDeg := float64(errPx) * (90.0 / float64(max(frameW, 1)))
-	return clampStep(int(math.Round((errDeg/max(cs.degPerPx, 0.01))*cs.cfg.ServoGain)), cs.cfg.ServoMaxStepDx)
+	gain := min(cs.cfg.ServoGain*0.62, 0.55)
+	return clampStep(int(math.Round((errDeg/max(cs.degPerPx, 0.01))*gain)), cs.cfg.ServoMaxStepDx)
 }
 
 func (cs *CameraServo) clampPitchStep(rawDy int, cal config.C3CalibrationConfig) int {

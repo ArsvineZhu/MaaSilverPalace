@@ -8,11 +8,11 @@
 | `L0` | `internal/contract` | 3 | 207 |
 | `L0` | `internal/config` | 2 | 257 |
 | `L0` | `internal/platform` | 16 | 2,876 |
-| `L1` | `internal/vision` | 7 | 1,171 |
-| `L1` | `internal/c3` | 10 | 2,221 |
+| `L1` | `internal/vision` | 8 | 1,389 |
+| `L1` | `internal/c3` | 11 | 2,353 |
 | `L2` | `internal/ariadne` | 7 | 1,598 |
 | `L3` | `internal/domain/dailies` | 2 | 245 |
-| `L3` | `internal/domain/combat` | 3 | 853 |
+| `L3` | `internal/domain/combat` | 3 | 944 |
 | `L3` | `internal/domain/bounties` | 1 | 464 |
 | `L3` | `internal/domain/hilbert` | 1 | 411 |
 | `L3` | `internal/domain/newspaper` | 3 | 305 |
@@ -29,7 +29,7 @@
 | `L5` | `tools/configgen` | 1 | 410 |
 | `L5` | `tools/archgate` | 3 | 625 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **24 Go packages** | **95** | **21,299** |
+| **Total** | **24 Go packages** | **97** | **21,740** |
 
 ## MaaFramework Pipelines (68 files, 475 nodes, 0 dangling)
 | Pipeline | Nodes |
@@ -103,12 +103,12 @@
 | `assets/resource/zh_cn/pipeline/navigation/venues_sg.json` | 8 |
 | `assets/resource/zh_cn/pipeline/navigation/world.json` | 7 |
 
-## Data Shards (27) & JSON Schemas (19)
+## Data Shards (27) & JSON Schemas (20)
 - Data: `data/bounties/layout.json`
+- Data: `data/characters/profiles.json`
 - Data: `data/coffeehouse/ui_layout.json`
 - Data: `data/combat/meta_and_categories.json`
 - Data: `data/combat/profiles/archetypes.json`
-- Data: `data/combat/profiles/characters.json`
 - Data: `data/combat/stages/daily_and_weekly.json`
 - Data: `data/combat/stages/equipment_and_skill.json`
 - Data: `data/combat/stages/potential_explore.json`
@@ -133,6 +133,7 @@
 - Data: `data/tradeport/layout.json`
 - Schema: `schemas/bounties.schema.json`
 - Schema: `schemas/chamber_effects.schema.json`
+- Schema: `schemas/character_profiles.schema.json`
 - Schema: `schemas/characters.schema.json`
 - Schema: `schemas/coffeehouse_layout.schema.json`
 - Schema: `schemas/combat_profiles.schema.json`

@@ -23,20 +23,22 @@ const (
 	MoveMountGallop MoveMode = "mount_gallop"
 )
 
-// MotionProfile persists calibrated yaw sensitivity and per-mode locomotion speeds in UserDataDir.
+// MotionProfile persists calibrated yaw sensitivity and global + per-character locomotion speeds in UserDataDir.
 type MotionProfile struct {
-	LayoutDigest string               `json:"layout_digest"`
-	YawDegPerPx  float64              `json:"yaw_deg_per_px"`
-	Speeds       map[MoveMode]float64 `json:"speeds"`
-	Samples      map[MoveMode]int     `json:"samples"`
-	Calibrated   bool                 `json:"calibrated"`
+	LayoutDigest string                          `json:"layout_digest"`
+	YawDegPerPx  float64                         `json:"yaw_deg_per_px"`
+	Speeds       map[MoveMode]float64            `json:"speeds"`
+	ByCharacter  map[string]map[MoveMode]float64 `json:"by_character,omitempty"`
+	Samples      map[MoveMode]int                `json:"samples"`
+	Calibrated   bool                            `json:"calibrated"`
 }
 
 // MotionCalibrator tracks and persists character locomotion velocity and camera yaw calibration.
 type MotionCalibrator struct {
-	cfg     config.C3CalibrationConfig
-	path    string
-	profile MotionProfile
+	cfg          config.C3CalibrationConfig
+	path         string
+	activeCharID string
+	profile      MotionProfile
 }
 
 func NewMotionCalibrator(userDataDir string, cfg config.C3CalibrationConfig) *MotionCalibrator {
@@ -52,7 +54,8 @@ func NewMotionCalibrator(userDataDir string, cfg config.C3CalibrationConfig) *Mo
 				MoveMountTrot:   nonZeroOr(cfg.MountTrotMPS, 10.0),
 				MoveMountGallop: nonZeroOr(cfg.MountGallopMPS, 11.6),
 			},
-			Samples: map[MoveMode]int{},
+			ByCharacter: map[string]map[MoveMode]float64{},
+			Samples:     map[MoveMode]int{},
 		},
 	}
 	if userDataDir != "" {
@@ -80,7 +83,17 @@ func (mc *MotionCalibrator) EnsureYawCalibrated(sess *platform.Session, servo *C
 	return mc.profile.YawDegPerPx, nil
 }
 
+func (mc *MotionCalibrator) SetActiveCharacter(charID string) { mc.activeCharID = charID }
+func (mc *MotionCalibrator) ActiveCharacter() string          { return mc.activeCharID }
+
 func (mc *MotionCalibrator) SpeedFor(mode MoveMode) float64 {
+	if mc.activeCharID != "" {
+		if m, ok := mc.profile.ByCharacter[mc.activeCharID]; ok {
+			if v := m[mode]; v > 0.2 {
+				return v
+			}
+		}
+	}
 	if v := mc.profile.Speeds[mode]; v > 0.2 {
 		return v
 	}
@@ -99,7 +112,18 @@ func (mc *MotionCalibrator) RecordLeg(mode MoveMode, meters float64, dur time.Du
 	if alpha <= 0 || alpha > 1 {
 		alpha = 0.25
 	}
-	mc.profile.Speeds[mode] = (1.0-alpha)*mc.SpeedFor(mode) + alpha*obs
+	updated := (1.0-alpha)*mc.SpeedFor(mode) + alpha*obs
+	if mc.activeCharID != "" {
+		if mc.profile.ByCharacter == nil {
+			mc.profile.ByCharacter = map[string]map[MoveMode]float64{}
+		}
+		if mc.profile.ByCharacter[mc.activeCharID] == nil {
+			mc.profile.ByCharacter[mc.activeCharID] = map[MoveMode]float64{}
+		}
+		mc.profile.ByCharacter[mc.activeCharID][mode] = updated
+	} else {
+		mc.profile.Speeds[mode] = updated
+	}
 	mc.profile.Samples[mode]++
 }
 
@@ -107,7 +131,7 @@ func (mc *MotionCalibrator) HoldMsForDistance(mode MoveMode, meters float64, min
 	if meters <= 0 {
 		return minMs
 	}
-	return min(max(int(math.Round((meters/max(mc.SpeedFor(mode), 0.5))*850.0)), minMs), maxMs)
+	return min(max(int(math.Round((meters/max(mc.SpeedFor(mode), 0.5))*920.0)), minMs), maxMs)
 }
 
 func (mc *MotionCalibrator) Save() error {
@@ -139,6 +163,20 @@ func (mc *MotionCalibrator) load() {
 	for k, v := range rec.Speeds {
 		if v > 0.4 && v < 25.0 {
 			mc.profile.Speeds[k] = v
+		}
+	}
+	for cid, modes := range rec.ByCharacter {
+		if cid == "" {
+			continue
+		}
+		dst := map[MoveMode]float64{}
+		for m, v := range modes {
+			if v > 0.4 && v < 25.0 {
+				dst[m] = v
+			}
+		}
+		if len(dst) > 0 {
+			mc.profile.ByCharacter[cid] = dst
 		}
 	}
 	for k, n := range rec.Samples {

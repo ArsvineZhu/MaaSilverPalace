@@ -199,7 +199,7 @@ def _check_schemas(root: Path) -> CheckResult:
             ("milestones/layout.json", "milestones.schema.json"),
             ("tradeport/layout.json", "tradeport.schema.json"),
             ("combat/profiles/archetypes.json", "combat_profiles.schema.json"),
-            ("combat/profiles/characters.json", "combat_profiles.schema.json"),
+            ("characters/profiles.json", "character_profiles.schema.json"),
         ):
             fp = data_dir / rel_file
             if fp.is_file() and schema_name in schemas:
