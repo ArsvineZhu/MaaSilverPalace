@@ -18,8 +18,8 @@
         }
       }
     },
-    "pre_delay": 100,
-    "post_delay": 600,
+    "pre_delay": 50,
+    "post_delay": 350,
     "next": ["SG_Entry" ]
   },
   "SG_State_LevelSelect": {
@@ -41,8 +41,8 @@
         }
       }
     },
-    "pre_delay": 450,
-    "post_delay": 800,
+    "pre_delay": 150,
+    "post_delay": 450,
     "next": ["SG_Entry" ]
   },
   "SG_State_Loading": {
@@ -61,12 +61,12 @@
         "custom_action": "SGNavigationAction",
         "custom_action_param": {
           "command": "loading",
-          "wait_s": 0.5
+          "wait_s": 0.25
         }
       }
     },
     "pre_delay": 0,
-    "post_delay": 300,
+    "post_delay": 120,
     "next": ["SG_Entry" ]
   },
   "SG_State_RoundStart": {
@@ -88,8 +88,8 @@
         }
       }
     },
-    "pre_delay": 100,
-    "post_delay": 550,
+    "pre_delay": 50,
+    "post_delay": 280,
     "next": ["SG_Entry" ]
   },
   "SG_State_MatchBoard": {
@@ -112,8 +112,8 @@
         }
       }
     },
-    "pre_delay": 50,
-    "post_delay": 150,
+    "pre_delay": 0,
+    "post_delay": 80,
     "next": ["SG_Entry" ]
   },
   "SG_State_ScarletFinalePrompt": {
@@ -135,8 +135,8 @@
         }
       }
     },
-    "pre_delay": 150,
-    "post_delay": 550,
+    "pre_delay": 80,
+    "post_delay": 300,
     "next": ["SG_Entry" ]
   },
   "SG_State_RoundSuccess": {
@@ -158,8 +158,8 @@
         }
       }
     },
-    "pre_delay": 150,
-    "post_delay": 550,
+    "pre_delay": 80,
+    "post_delay": 300,
     "next": ["SG_Entry" ]
   },
   "SG_State_Shop": {
@@ -181,8 +181,8 @@
         }
       }
     },
-    "pre_delay": 100,
-    "post_delay": 200,
+    "pre_delay": 0,
+    "post_delay": 100,
     "next": ["SG_Entry" ]
   },
   "SG_State_VictorySummary": {
@@ -204,8 +204,8 @@
         }
       }
     },
-    "pre_delay": 150,
-    "post_delay": 550,
+    "pre_delay": 80,
+    "post_delay": 300,
     "next": ["SG_Entry" ]
   },
   "SG_State_RewardClaim": {

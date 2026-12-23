@@ -6,11 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -71,6 +73,8 @@ func TestLauncherCheckBootstrapAndTamperVerification(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case "/bad/mxu.zip":
+			http.Error(w, "mirror busy", http.StatusInternalServerError)
 		case "/mxu.zip":
 			_, _ = w.Write(mxuZip)
 		case "/maa.zip":
@@ -88,9 +92,9 @@ func TestLauncherCheckBootstrapAndTamperVerification(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifest := BootstrapManifest{
-		Version: "dev-test",
+		Version: "0.1.0-dev.test",
 		Artifacts: []ArtifactSpec{
-			{Name: "mxu.zip", SHA256: mxuSHA, Dest: "root", URLs: []string{srv.URL + "/mxu.zip"}},
+			{Name: "mxu.zip", SHA256: mxuSHA, Dest: "root", URLs: []string{srv.URL + "/bad/mxu.zip", srv.URL + "/mxu.zip"}},
 			{Name: "maa.zip", SHA256: maaSHA, Dest: "maafw", URLs: []string{srv.URL + "/maa.zip"}},
 			{Name: "det.onnx", SHA256: onnxSHA, Dest: "ocr", URLs: []string{srv.URL + "/det.onnx"}},
 			{Name: "rec.onnx", SHA256: onnxSHA, Dest: "ocr", URLs: []string{srv.URL + "/rec.onnx"}},
@@ -104,8 +108,22 @@ func TestLauncherCheckBootstrapAndTamperVerification(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := BootstrapRuntime(root, false); err != nil {
-		t.Fatalf("BootstrapRuntime failed: %v", err)
+	var outBuf bytes.Buffer
+	ui := newBootstrapUI(root, &outBuf, false, false)
+	if err := bootstrapRuntimeWithUI(root, false, ui); err != nil {
+		ui.close()
+		t.Fatalf("bootstrapRuntimeWithUI failed: %v", err)
+	}
+	ui.close()
+	outText := outBuf.String()
+	for _, want := range []string{"MaaSilverPalace  0.1.0-dev.test", "[S1/6 CHECK]", "[S2/6 PROBE]", "[S3/6 GUI]", "[S4/6 CORE]", "[S5/6 OCR]", "[S6/6 READY]"} {
+		if !strings.Contains(outText, want) {
+			t.Fatalf("bootstrap output missing %q:\n%s", want, outText)
+		}
+	}
+	logRaw, err := os.ReadFile(filepath.Join(root, "setup", "bootstrap.log"))
+	if err != nil || !strings.Contains(string(logRaw), "bootstrap complete") {
+		t.Fatalf("expected setup/bootstrap.log to record completion, err=%v", err)
 	}
 	if isFile(filepath.Join(root, "maafw", "MaaNode.node")) {
 		t.Fatal("MaaNode binding artifact should have been stripped during extraction")
@@ -155,5 +173,26 @@ func TestLauncherCheckBootstrapAndTamperVerification(t *testing.T) {
 	}
 	if got := findMXUBinaryForOS(macRoot, "darwin"); got != macBin {
 		t.Fatalf("findMXUBinaryForOS(darwin) = %q, want %q", got, macBin)
+	}
+
+	if !hasNonASCIIOrSpace(`D:\白银之城`) || !hasNonASCIIOrSpace(`C:\Program Files\MAASP`) || hasNonASCIIOrSpace(`D:\MaaSilverPalace`) {
+		t.Fatal("hasNonASCIIOrSpace mismatch")
+	}
+	if got := sourceLabel("https://gh-proxy.org/https://github.com/a.zip", 1); got != "国内加速源 #1" {
+		t.Fatalf("sourceLabel = %q", got)
+	}
+	if !strings.Contains(humanizeError(errors.New("HTTP 404 from mirror")), "404") {
+		t.Fatal("humanizeError should explain 404")
+	}
+
+	var fbBuf bytes.Buffer
+	fbUI := newBootstrapUI(t.TempDir(), &fbBuf, false, false)
+	defer fbUI.close()
+	fbDest := filepath.Join(t.TempDir(), "mxu.zip")
+	if err := downloadWithFallback([]string{srv.URL + "/bad/mxu.zip", srv.URL + "/mxu.zip"}, srv.URL+"/bad/mxu.zip", fbDest, mxuSHA, fbUI, stageGUI, "下载并安装界面程序"); err != nil {
+		t.Fatalf("downloadWithFallback failed: %v", err)
+	}
+	if !strings.Contains(fbBuf.String(), "自动切换") {
+		t.Fatalf("expected fallback switch notice, got:\n%s", fbBuf.String())
 	}
 }

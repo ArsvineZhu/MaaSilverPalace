@@ -53,12 +53,12 @@ func TestHandClassificationModifiersAndInsignias(t *testing.T) {
 		t.Fatalf("expected Full House with 5 scoring cards, got %+v", gotFH)
 	}
 
-	// 2. 4-card Flush & Straight modifier + SuitMerge (Rose == Feather, Moon == Snowflake).
+	// 2. 4-card Flush & Straight modifier + SuitMerge (Alliance: Moon == Rose, Snowflake == Feather).
 	mergedFlush := []Card{
 		{Rank: 10, Suit: SuitRose},
-		{Rank: 11, Suit: SuitSnowflake},
+		{Rank: 11, Suit: SuitMoon},
 		{Rank: 12, Suit: SuitRose},
-		{Rank: 13, Suit: SuitSnowflake},
+		{Rank: 13, Suit: SuitMoon},
 	}
 	gotSF := ClassifyHand(mergedFlush, cat, HandModifiers{
 		FourCardFlushStraight: true,
@@ -66,6 +66,46 @@ func TestHandClassificationModifiersAndInsignias(t *testing.T) {
 	})
 	if gotSF.Primary != HandStraightFlush {
 		t.Fatalf("expected 4-card SuitMerge StraightFlush, got %+v", gotSF)
+	}
+
+	// 3. Argos 10-card hand must enumerate both Full House and Straight subsets.
+	argosHand := []Card{
+		{Rank: 10, Suit: SuitMoon}, {Rank: 9, Suit: SuitRose}, {Rank: 8, Suit: SuitSnowflake},
+		{Rank: 7, Suit: SuitFeather}, {Rank: 6, Suit: SuitMoon},
+		{Rank: 13, Suit: SuitMoon}, {Rank: 13, Suit: SuitRose}, {Rank: 13, Suit: SuitFeather},
+		{Rank: 4, Suit: SuitSnowflake}, {Rank: 4, Suit: SuitMoon},
+	}
+	var sawFH, sawStr bool
+	for _, sub := range enumeratePlaySubsets(argosHand) {
+		var cards []Card
+		for _, idx := range sub {
+			cards = append(cards, argosHand[idx])
+		}
+		switch ClassifyHand(cards, cat, HandModifiers{}).Primary {
+		case HandFullHouse:
+			sawFH = true
+		case HandStraight:
+			sawStr = true
+		default:
+		}
+	}
+	if !sawFH || !sawStr {
+		t.Fatalf("Argos subset generator missed hand types: fullHouse=%v straight=%v", sawFH, sawStr)
+	}
+
+	// 4. RuntimeTracker persists Diff VII TotalRounds=14, bought informants, drinks, and remaining deck.
+	rt := NewRuntimeTracker()
+	rt.Configure(SessionConfig{Difficulty: 7, Character: "01_red_rose", Runs: 1})
+	rt.RecordShopPurchase(ShopOffer{Kind: "informant", ItemID: "twin_crown", Edition: EditionDelight}, cat)
+	rt.RecordShopPurchase(ShopOffer{Kind: "drink", ItemID: "unity_lager"}, cat)
+	shopRC := rt.BuildShopContext(18, cat)
+	if shopRC.TotalRounds != 14 || len(shopRC.Informants) != 1 || shopRC.HandLevel(HandFlush) != 2 {
+		t.Fatalf("tracker failed to persist shop context: %+v", shopRC)
+	}
+	boardRC := RunContext{RoundNum: 2, PlaysLeft: 1, DiscardsLeft: 1}
+	rt.SyncBoardContext(&boardRC, fhCards, cat)
+	if len(boardRC.Informants) != 1 || len(boardRC.RemainingDeck) != 47 || boardRC.TotalRounds != 14 {
+		t.Fatalf("tracker failed to sync board context: inf=%d rem=%d total=%d", len(boardRC.Informants), len(boardRC.RemainingDeck), boardRC.TotalRounds)
 	}
 }
 
@@ -224,5 +264,59 @@ func TestStateClassifierRequiresAllRulesAndPrioritizesLevelSelect(t *testing.T) 
 	spans := detectWhiteCardSpans(board, contract.RectFromArray(cat.UI.HandGeometry.ScanBandROI), 210, 12)
 	if len(spans) != 3 {
 		t.Fatalf("detectWhiteCardSpans got %d spans (%v), want 3", len(spans), spans)
+	}
+
+	// Neutral-white lift check rejects scattered gold sleeve highlights and accepts solid lifted card tops.
+	if isCardLifted(board, 400, 72, cat.UI.HandGeometry.LiftYRange, 210) {
+		t.Fatalf("unlifted dark card top must not trigger isCardLifted")
+	}
+	for y := 504; y < 530; y++ {
+		for x := 410; x < 462; x++ {
+			board.SetRGBA(x, y, color.RGBA{R: 238, G: 238, B: 240, A: 255})
+		}
+	}
+	if !isCardLifted(board, 400, 72, cat.UI.HandGeometry.LiftYRange, 210) {
+		t.Fatalf("solid neutral-white lifted card top must trigger isCardLifted")
+	}
+}
+
+func TestConditionalInformantsAndFullBoardUpgradeReplacement(t *testing.T) {
+	cat := loadTestCatalog(t)
+	hand := []Card{
+		{Rank: 13, Suit: SuitMoon},
+		{Rank: 13, Suit: SuitRose},
+		{Rank: 9, Suit: SuitSnowflake},
+	}
+
+	// last_stand triggers x3 Integrity ONLY when PlaysLeft == 1 (ordered after additive accomplice).
+	rcMany := RunContext{
+		RoundNum: 3, TotalRounds: 12, PlaysLeft: 3, DiscardsLeft: 1,
+		Informants: []ActiveInformant{{ID: "accomplice"}, {ID: "last_stand"}},
+	}
+	rcFinal := rcMany
+	rcFinal.PlaysLeft = 1
+	bdMany := EvaluatePlay(hand, []int{0, 1}, rcMany, cat)
+	bdFinal := EvaluatePlay(hand, []int{0, 1}, rcFinal, cat)
+	if bdFinal.TotalScore <= bdMany.TotalScore*2 {
+		t.Fatalf("last_stand must multiply on final play only: plays3=%d plays1=%d", bdMany.TotalScore, bdFinal.TotalScore)
+	}
+
+	// Full 5/5 board with a weak non-fated common should sell weakest slot to buy a Delight carry.
+	fullRC := RunContext{
+		CharacterID: "01_red_rose", RoundNum: 7, TotalRounds: 14, InsiderInfo: 20,
+		Informants: []ActiveInformant{
+			{ID: "twin_crown", Fated: true},
+			{ID: "picky"}, // weak non-fated common (power 36)
+			{ID: "coronation", Fated: true},
+			{ID: "grand_debut", Fated: true},
+			{ID: "accomplice", Fated: true},
+		},
+	}
+	offers := []ShopOffer{
+		{SlotIndex: 0, Kind: "informant", ItemID: "saturated_set", Edition: EditionDelight, Price: 10},
+	}
+	dec := PlanShopStep(offers, 4, 0, fullRC, cat)
+	if dec.BuySlotIndex != 0 || dec.SellInformantIndex != 1 {
+		t.Fatalf("expected upgrade replacement selling slot 1 (picky) for slot 0 (Delight saturated_set), got %+v", dec)
 	}
 }

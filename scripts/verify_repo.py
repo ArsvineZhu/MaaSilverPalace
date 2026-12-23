@@ -336,6 +336,9 @@ def run_scope(scope: Scope, *, root: Path = ROOT) -> list[CheckResult]:
             run_cmd("contracts/configgen", ["go", "run", "./tools/configgen", "--check"], cwd=root),
             run_cmd("contracts/interface-json", ["go", "run", "./tools/ifgen", "--check"], cwd=root),
             run_cmd("contracts/archmap", [py, "scripts/gen_architecture_map.py", "--check"], cwd=root),
+            run_cmd(
+                "contracts/changelog", [py, "scripts/render_release_notes.py", "--check-changelog"], cwd=root
+            ),
         ]
     if scope == "archgate":
         return [run_cmd("archgate/ag-01-08", ["go", "run", "./tools/archgate"], cwd=root)]

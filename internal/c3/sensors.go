@@ -206,11 +206,15 @@ func (rs *RadarSensor) Read(img *image.RGBA, vp interface {
 			p := off + sx*4
 			h, s, v := vision.RGBToHSV(img.Pix[p], img.Pix[p+1], img.Pix[p+2])
 			idx := y*side + x
-			if matchHSV(h, s, v, spec.ParryOrange, false) {
-				parryMask[idx] = 1
-			}
-			if matchHSV(h, s, v, spec.DodgeRed, true) {
-				dodgeMask[idx] = 1
+			// Parry/dodge threat flashes live strictly on the outer minimap rim annulus [RimInner, RimOuter];
+			// scanning the minimap interior falsely triggers nonstop dodge on red enemy dots and sunlit roofs.
+			if dist >= spec.RimInnerRadiusPx {
+				if matchHSV(h, s, v, spec.ParryOrange, false) {
+					parryMask[idx] = 1
+				}
+				if matchHSV(h, s, v, spec.DodgeRed, true) {
+					dodgeMask[idx] = 1
+				}
 			}
 			if matchHSV(h, s, v, spec.CalmYellow, false) || matchHSV(h, s, v, spec.RimArcGold, false) {
 				enemyMask[idx] = 1

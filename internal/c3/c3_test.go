@@ -38,6 +38,16 @@ func TestCompassAndRadarMinimapSensors(t *testing.T) {
 		t.Fatalf("CompassSensor expected ~90 deg East yaw, got yaw=%.1f conf=%.2f ok=%v", yaw, conf, ok)
 	}
 
+	// Interior red enemy dot (< RimInnerRadiusPx) must NOT trigger a rim dodge cue.
+	for dy := -3; dy <= 3; dy++ {
+		for dx := -3; dx <= 3; dx++ {
+			frame.SetRGBA(cx+dx, cy+24+dy, color.RGBA{R: 245, G: 30, B: 25, A: 255})
+		}
+	}
+	if rdInner := radar.Read(frame, vp); rdInner.Cue == RadarCueDodge {
+		t.Fatalf("interior red enemy dot must not trigger RadarCueDodge: %+v", rdInner)
+	}
+
 	// Paint a bright red enemy flash arc on the South side (180 deg) of the radar rim.
 	rIn := int(lay.Minimap.Radar.RimInnerRadiusPx) + 1
 	rOut := int(lay.Minimap.Radar.RimOuterRadiusPx) - 1
@@ -87,5 +97,26 @@ func TestShortestAngleDiffAndUnstuckProgression(t *testing.T) {
 	unstuck.Reset()
 	if aReset, _ := unstuck.ObserveAndRecover(nil, contract.Point{X: 700, Y: 300}); aReset != UnstuckNone {
 		t.Fatalf("after Reset(), first observation should be UnstuckNone, got %v", aReset)
+	}
+
+	if got := adaptiveApproachHoldMs(360, 13, 166, 720); got < 500 {
+		t.Fatalf("expected brisk step at 13m, got %dms", got)
+	}
+	if got := adaptiveApproachHoldMs(360, -1, 130, 720); got > 250 {
+		t.Fatalf("expected short close-range nudge when no distance + clamped top ring, got %dms", got)
+	}
+	excludes := homingHUDExcludes(DefaultLayout(), 1280, 720)
+	excludedTopRight := false
+	excludedCenter := false
+	for _, rc := range excludes {
+		if rc.Contains(1248, 17) {
+			excludedTopRight = true
+		}
+		if rc.Contains(834, 166) {
+			excludedCenter = true
+		}
+	}
+	if !excludedTopRight || excludedCenter {
+		t.Fatalf("homingHUDExcludes wrong: topRight=%v center=%v", excludedTopRight, excludedCenter)
 	}
 }

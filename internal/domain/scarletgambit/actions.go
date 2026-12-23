@@ -1,11 +1,11 @@
 package scarletgambit
 
 import (
+	"cmp"
 	"encoding/json"
 	"image"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -16,129 +16,8 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
-type SessionConfig struct {
-	Difficulty        int    `json:"difficulty"`
-	Character         string `json:"character"`
-	Runs              int    `json:"runs"`
-	FinaleMode        string `json:"finale_mode"`
-	ClaimRewards      bool   `json:"claim_rewards"`
-	ReorderInformants bool   `json:"reorder_informants"`
-	DryRun            bool   `json:"dry_run"`
-}
-
-// RuntimeTracker holds run-scoped Scarlet Gambit configuration and round counters across pipeline ticks.
-type RuntimeTracker struct {
-	mu               sync.Mutex
-	cfg              SessionConfig
-	runsCompleted    int
-	rerollsInShop    int
-	runCounted       bool
-	lastShopSlot     int
-	lastShopInfo     int
-	lastShopAttempts int
-	shopBlacklist    map[int]bool
-}
-
-func NewRuntimeTracker() *RuntimeTracker {
-	return &RuntimeTracker{
-		cfg: SessionConfig{
-			Difficulty:   1,
-			Character:    "auto",
-			Runs:         1,
-			FinaleMode:   "auto",
-			ClaimRewards: true,
-		},
-		lastShopSlot:  -1,
-		shopBlacklist: map[int]bool{},
-	}
-}
-
-func (rt *RuntimeTracker) Configure(cfg SessionConfig) {
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
-	if cfg.Difficulty <= 0 {
-		cfg.Difficulty = 1
-	}
-	if cfg.Runs <= 0 {
-		cfg.Runs = 1
-	}
-	if cfg.Character == "" {
-		cfg.Character = "auto"
-	}
-	if cfg.FinaleMode == "" {
-		cfg.FinaleMode = "auto"
-	}
-	rt.cfg = cfg
-	rt.runsCompleted = 0
-	rt.rerollsInShop = 0
-	rt.runCounted = false
-	rt.lastShopSlot = -1
-	rt.lastShopAttempts = 0
-	rt.shopBlacklist = map[int]bool{}
-}
-
-func (rt *RuntimeTracker) RecordShopBuyAttempt(slot, insiderInfo int) bool {
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
-	if slot == rt.lastShopSlot && insiderInfo == rt.lastShopInfo {
-		rt.lastShopAttempts++
-		if rt.lastShopAttempts >= 2 {
-			rt.shopBlacklist[slot] = true
-			return false
-		}
-		return true
-	}
-	rt.lastShopSlot = slot
-	rt.lastShopInfo = insiderInfo
-	rt.lastShopAttempts = 1
-	return true
-}
-
-func (rt *RuntimeTracker) IsShopSlotBlocked(slot int) bool {
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
-	return rt.shopBlacklist[slot]
-}
-
-func (rt *RuntimeTracker) Snapshot() (SessionConfig, int, int) {
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
-	return rt.cfg, rt.runsCompleted, rt.rerollsInShop
-}
-
-func (rt *RuntimeTracker) MarkRunActive() {
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
-	rt.runCounted = false
-}
-
-func (rt *RuntimeTracker) IncrementRunOnce() int {
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
-	if !rt.runCounted {
-		rt.runsCompleted++
-		rt.runCounted = true
-		rt.rerollsInShop = 0
-	}
-	return rt.runsCompleted
-}
-
-func (rt *RuntimeTracker) IncrementReroll() {
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
-	rt.rerollsInShop++
-}
-
-func (rt *RuntimeTracker) ResetShopRerolls() {
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
-	rt.rerollsInShop = 0
-	rt.lastShopSlot = -1
-	rt.lastShopAttempts = 0
-	rt.shopBlacklist = map[int]bool{}
-}
-
-// CardAction implements SGCardAction CustomAction (selects play/discard cards via ChooseBestTurnAction and clicks Play/Discard).
+// CardAction implements SGCardAction CustomAction (enables 2.0x speed, applies held wax seals,
+// selects play/discard cards via ChooseBestTurnAction with tracked RunContext, and batch-clicks).
 type CardAction struct {
 	cfg     config.Snapshot
 	paths   platform.Paths
@@ -169,10 +48,26 @@ func (a *CardAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 		return false
 	}
 	eng := vision.NewEngine(sess, a.paths.ActiveLocale())
-	cards, rc := ReadBoardSnapshot(eng, img, cat)
-	if scfg.Character != "" && scfg.Character != "auto" {
-		rc.CharacterID = scfg.Character
+
+	if a.tracker.NeedsSpeedCheck() {
+		a.ensureFastSpeed(sess, eng, img, cat)
 	}
+
+	// Ensure post-discard/post-play draw animation has fully landed before reading hand ranks.
+	img = a.waitForSettledHand(sess, eng, img, cat)
+
+	cards, rc := ReadBoardSnapshot(eng, img, cat)
+	a.tracker.SyncBoardContext(&rc, cards, cat)
+
+	// Use held Wax Seals proactively on the board when beneficial, then refresh board snapshot.
+	if a.tryUseWaxSeal(sess, eng, img, cards, rc, cat) {
+		if fresh, fErr := sess.Capture(); fErr == nil {
+			img = fresh
+			cards, rc = ReadBoardSnapshot(eng, img, cat)
+			a.tracker.SyncBoardContext(&rc, cards, cat)
+		}
+	}
+
 	dec := ChooseBestTurnAction(cards, rc, cat)
 
 	wantSelected := map[int]bool{}
@@ -189,24 +84,37 @@ func (a *CardAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 	if needReset {
 		if xy, ok := cat.UI.Buttons["board_reset"]; ok {
 			_ = a.bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
-			_ = sess.SleepInterruptible(260 * time.Millisecond)
+			_ = sess.SleepInterruptible(180 * time.Millisecond)
 			for i := range cards {
 				cards[i].Selected = false
 			}
 		}
 	}
-	whiteMin := uint8(max(cat.UI.HandGeometry.WhiteRGBThreshold, 195))
+
+	// Batch-click all desired cards with short cadence, then verify with at most ONE capture.
 	for i, c := range cards {
 		if c.Selected != wantSelected[i] {
 			_ = a.bus.ClickRef(sess, c.ClickXY.X, c.ClickXY.Y, contract.AnchorCenter, false)
-			_ = sess.SleepInterruptible(130 * time.Millisecond)
-			if wantSelected[i] {
-				if checkImg, cErr := sess.Capture(); cErr == nil {
+			_ = sess.SleepInterruptible(90 * time.Millisecond)
+		}
+	}
+	if len(dec.Indices) > 0 {
+		_ = sess.SleepInterruptible(120 * time.Millisecond)
+		whiteMin := uint8(max(cat.UI.HandGeometry.WhiteRGBThreshold, 195))
+		if checkImg, cErr := sess.Capture(); cErr == nil {
+			retried := false
+			for _, idx := range dec.Indices {
+				if idx >= 0 && idx < len(cards) && !cards[idx].Selected {
+					c := cards[idx]
 					if !isCardLifted(checkImg, c.ClickXY.X-36, 72, cat.UI.HandGeometry.LiftYRange, whiteMin) {
 						_ = a.bus.ClickRef(sess, c.ClickXY.X, c.ClickXY.Y, contract.AnchorCenter, false)
-						_ = sess.SleepInterruptible(140 * time.Millisecond)
+						_ = sess.SleepInterruptible(110 * time.Millisecond)
+						retried = true
 					}
 				}
+			}
+			if retried {
+				_ = sess.SleepInterruptible(100 * time.Millisecond)
 			}
 		}
 	}
@@ -214,79 +122,188 @@ func (a *CardAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 	btnKey := "board_play"
 	if dec.Kind == ActionDiscard {
 		btnKey = "board_discard"
+		a.tracker.RecordDiscard(cards, dec.Indices, rc, cat)
+	} else {
+		a.tracker.RecordPlay(cards, dec.Indices, dec.Breakdown, rc, cat)
 	}
 	if xy, ok := cat.UI.Buttons[btnKey]; ok {
 		_ = a.bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(700 * time.Millisecond)
+		_ = sess.SleepInterruptible(1050 * time.Millisecond)
 	}
 	a.tracker.MarkRunActive()
 	a.tracker.ResetShopRerolls()
 	return true
 }
 
-// ShopAction implements SGShopAction CustomAction.
-type ShopAction struct {
-	cfg     config.Snapshot
-	paths   platform.Paths
-	diag    *platform.DiagStream
-	bus     *platform.InputBus
-	tracker *RuntimeTracker
+func (a *CardAction) waitForSettledHand(sess *platform.Session, eng *vision.Engine, img *image.RGBA, cat *Catalog) *image.RGBA {
+	hg := cat.UI.HandGeometry
+	whiteMin := uint8(max(hg.WhiteRGBThreshold, 195))
+	band := contract.RectFromArray(hg.ScanBandROI)
+	maxCards := max(hg.MaxHandCards, 12)
+
+	prevSpans := len(detectWhiteCardSpans(img, band, whiteMin, maxCards))
+	curHand, maxHand := readRoundPair(eng, img, cat.UI.ROIs["board_hand_count"])
+	if maxHand > 0 && prevSpans == maxHand && curHand == maxHand {
+		return img
+	}
+	// If hand looks partially dealt (e.g. 4-6 spans while maxHand is 8), wait briefly for remaining cards to land.
+	for range 6 {
+		if sess.Stopping() {
+			return img
+		}
+		if err := sess.SleepInterruptible(220 * time.Millisecond); err != nil {
+			return img
+		}
+		nextImg, err := sess.Capture()
+		if err != nil {
+			return img
+		}
+		img = nextImg
+		nextSpans := len(detectWhiteCardSpans(img, band, whiteMin, maxCards))
+		curH, maxH := readRoundPair(eng, img, cat.UI.ROIs["board_hand_count"])
+		if maxH > 0 && nextSpans == maxH && curH == maxH {
+			return img
+		}
+		if nextSpans == prevSpans && nextSpans >= 7 {
+			return img
+		}
+		prevSpans = nextSpans
+	}
+	return img
 }
 
-func NewShopAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus, tracker *RuntimeTracker) *ShopAction {
-	return &ShopAction{cfg: cfg, paths: paths, diag: diag, bus: bus, tracker: tracker}
-}
-
-func (a *ShopAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
-	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
+func (a *CardAction) ensureFastSpeed(sess *platform.Session, eng *vision.Engine, img *image.RGBA, cat *Catalog) {
+	xy, ok := cat.UI.Buttons["board_speed_toggle"]
+	if !ok {
+		return
+	}
+	txt, err := eng.OCRText(img, contract.Rect{X: 112, Y: 22, W: 52, H: 28}, contract.AnchorCenter, false)
 	if err != nil {
+		return
+	}
+	norm := strings.ToLower(strings.TrimSpace(txt))
+	if strings.Contains(norm, "1") && !strings.Contains(norm, "2") {
+		_ = a.bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
+		_ = sess.SleepInterruptible(180 * time.Millisecond)
+	}
+}
+
+func (a *CardAction) tryUseWaxSeal(sess *platform.Session, eng *vision.Engine, img *image.RGBA, cards []Card, rc RunContext, cat *Catalog) bool {
+	sealID, ok := a.tracker.FirstWaxSeal()
+	if !ok || len(cards) == 0 {
 		return false
 	}
-	scfg, _, rerolls := a.tracker.Snapshot()
-	if scfg.DryRun {
+	spec, hasSpec := cat.WaxSeals[sealID]
+	if !hasSpec {
+		return false
+	}
+	// Verify at least 1 wax seal is actually present on screen before clicking slot 0.
+	if cntROI, hasROI := cat.UI.ROIs["board_wax_seals_count"]; hasROI {
+		if readROIInt(eng, img, cntROI, 0) <= 0 {
+			return false
+		}
+	}
+	if spec.EffectKind == "gain_insider_info" && rc.InsiderInfo < 10 {
+		return false
+	}
+	if len(cat.UI.WaxSealSlots.Board) == 0 {
+		return false
+	}
+
+	slotXY := cat.UI.WaxSealSlots.Board[0]
+	useXY := cat.UI.WaxSealSlots.PopupUse
+	if useXY[0] == 0 {
+		useXY = [2]int{1071, 267}
+	}
+	_ = a.bus.ClickRef(sess, slotXY[0], slotXY[1], contract.AnchorCenter, false)
+	_ = sess.SleepInterruptible(260 * time.Millisecond)
+	_ = a.bus.ClickRef(sess, useXY[0], useXY[1], contract.AnchorCenter, false)
+	_ = sess.SleepInterruptible(320 * time.Millisecond)
+
+	if spec.TargetCardsMax <= 0 {
+		a.tracker.RecordWaxSealUsed(spec, nil, cat)
 		return true
 	}
-	cat, err := LoadCatalog(a.paths.DataPath())
-	if err != nil {
+
+	targetIdxs := chooseWaxSealTargets(cards, spec, rc, cat)
+	if len(targetIdxs) < max(spec.TargetCardsMin, 1) {
+		if cancelXY, ok := cat.UI.Buttons["wax_seal_cancel"]; ok {
+			_ = a.bus.ClickRef(sess, cancelXY[0], cancelXY[1], contract.AnchorCenter, false)
+			_ = sess.SleepInterruptible(250 * time.Millisecond)
+		}
 		return false
 	}
-	img, err := sess.Capture()
-	if err != nil {
-		return false
+	var chosen []Card
+	for _, idx := range targetIdxs {
+		c := cards[idx]
+		chosen = append(chosen, c)
+		_ = a.bus.ClickRef(sess, c.ClickXY.X, c.ClickXY.Y, contract.AnchorCenter, false)
+		_ = sess.SleepInterruptible(90 * time.Millisecond)
 	}
-	eng := vision.NewEngine(sess, a.paths.ActiveLocale())
-	offers, rerollCost, rc := ReadShopOffers(eng, img, cat)
-	for i := range offers {
-		if a.tracker.IsShopSlotBlocked(offers[i].SlotIndex) {
-			offers[i].SoldOut = true
-		}
+	if confirmXY, ok := cat.UI.Buttons["wax_seal_confirm"]; ok {
+		_ = a.bus.ClickRef(sess, confirmXY[0], confirmXY[1], contract.AnchorCenter, false)
+		_ = sess.SleepInterruptible(420 * time.Millisecond)
 	}
-	if scfg.Character != "" && scfg.Character != "auto" {
-		rc.CharacterID = scfg.Character
-	}
-	dec := PlanShopStep(offers, rerollCost, rerolls, rc, cat)
-	if dec.BuySlotIndex >= 0 && dec.BuySlotIndex < len(cat.UI.ShopSlots) {
-		if a.tracker.RecordShopBuyAttempt(dec.BuySlotIndex, rc.InsiderInfo) {
-			pt := cat.UI.ShopSlots[dec.BuySlotIndex].PurchasePoint
-			_ = a.bus.ClickRef(sess, pt[0], pt[1], contract.AnchorCenter, false)
-			_ = sess.SleepInterruptible(550 * time.Millisecond)
-			return true
-		}
-	}
-	if dec.Reroll {
-		if xy, ok := cat.UI.Buttons["shop_reroll"]; ok {
-			a.tracker.IncrementReroll()
-			_ = a.bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
-			_ = sess.SleepInterruptible(550 * time.Millisecond)
-			return true
-		}
-	}
-	if xy, ok := cat.UI.Buttons["shop_next_round"]; ok {
-		a.tracker.ResetShopRerolls()
-		_ = a.bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(700 * time.Millisecond)
-	}
+	a.tracker.RecordWaxSealUsed(spec, chosen, cat)
 	return true
+}
+
+func chooseWaxSealTargets(cards []Card, spec WaxSealSpec, rc RunContext, cat *Catalog) []int {
+	n := len(cards)
+	if n == 0 {
+		return nil
+	}
+	limit := min(max(spec.TargetCardsMax, 1), n)
+	order := make([]int, n)
+	for i := range n {
+		order[i] = i
+	}
+	switch spec.EffectKind {
+	case "destroy_cards":
+		// Destroy lowest-value unenhanced cards (or face cards when owning Mole).
+		wantFace := rc.HasInformant("mole")
+		slices.SortFunc(order, func(a, b int) int {
+			if wantFace && cards[a].IsFace() != cards[b].IsFace() {
+				if cards[a].IsFace() {
+					return -1
+				}
+				return 1
+			}
+			return cmp.Compare(cards[a].Rank, cards[b].Rank)
+		})
+		return order[:limit]
+	case "change_suit":
+		// Convert highest-rank cards NOT already of TargetSuit.
+		var cands []int
+		for i, c := range cards {
+			if c.Suit != spec.TargetSuit {
+				cands = append(cands, i)
+			}
+		}
+		slices.SortFunc(cands, func(a, b int) int { return cmp.Compare(cards[b].Rank, cards[a].Rank) })
+		if len(cands) > limit {
+			cands = cands[:limit]
+		}
+		return cands
+	default:
+		// Buff highest-value cards (preferring build-synergy face/odd/even ranks).
+		bp := analyzeBuildProfile(rc, cat)
+		scoreCard := func(c Card) int {
+			s := c.Rank * 2
+			if bp.tags["face_cards"] > 0 && c.IsFace() {
+				s += 20
+			}
+			if bp.tags["odd_ranks"] > 0 && rankMatchesToken(c.Rank, "odd", false) {
+				s += 15
+			}
+			if bp.tags["even_ranks"] > 0 && rankMatchesToken(c.Rank, "even", false) {
+				s += 15
+			}
+			return s
+		}
+		slices.SortFunc(order, func(a, b int) int { return cmp.Compare(scoreCard(cards[b]), scoreCard(cards[a])) })
+		return order[:limit]
+	}
 }
 
 // NavigationAction implements SGNavigationAction CustomAction.
@@ -349,20 +366,22 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 		}
 		if scfg.Character != "" && scfg.Character != "auto" {
 			a.selectLobbyCharacter(sess, eng, cat, scfg.Character)
+		} else if img, cErr := sess.Capture(); cErr == nil {
+			a.detectAndRecordCharacter(eng, img, cat)
 		}
 		clickBtn("lobby_challenge", false)
-		_ = sess.SleepInterruptible(700 * time.Millisecond)
+		_ = sess.SleepInterruptible(500 * time.Millisecond)
 
 	case "level_select":
-		a.tracker.MarkRunActive()
+		a.tracker.ResetRun(cat)
 		diff := clamp(scfg.Difficulty, 1, max(cat.UI.DifficultyButtons.Count, 8))
 		pt := difficultyButtonPoint(cat, diff)
 		if pt[0] > 0 {
 			_ = a.bus.ClickRef(sess, pt[0], pt[1], contract.AnchorCenter, false)
-			_ = sess.SleepInterruptible(450 * time.Millisecond)
+			_ = sess.SleepInterruptible(350 * time.Millisecond)
 			if img, cErr := sess.Capture(); cErr == nil && !matchesDifficultyHeader(eng, img, cat, diff) {
 				_ = a.bus.ClickRef(sess, pt[0], pt[1], contract.AnchorCenter, false)
-				_ = sess.SleepInterruptible(450 * time.Millisecond)
+				_ = sess.SleepInterruptible(350 * time.Millisecond)
 			}
 		}
 		if img, cErr := sess.Capture(); cErr == nil {
@@ -375,12 +394,12 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 			}
 		}
 		clickBtn("level_select_begin", false)
-		_ = sess.SleepInterruptible(900 * time.Millisecond)
+		_ = sess.SleepInterruptible(650 * time.Millisecond)
 
 	case "round_start":
 		a.tracker.MarkRunActive()
 		clickBtn("neutral_continue", false)
-		_ = sess.SleepInterruptible(500 * time.Millisecond)
+		_ = sess.SleepInterruptible(320 * time.Millisecond)
 
 	case "scarlet_finale_prompt":
 		wantFinale := scfg.FinaleMode == "finale" || (scfg.FinaleMode == "auto" && scfg.ClaimRewards)
@@ -389,7 +408,7 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 		} else {
 			clickBtn("scarlet_finale_tally", false)
 		}
-		_ = sess.SleepInterruptible(700 * time.Millisecond)
+		_ = sess.SleepInterruptible(500 * time.Millisecond)
 
 	case "reward_claim":
 		a.handleRewardClaim(sess, eng, cat, scfg, clickBtn)
@@ -397,11 +416,12 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 	case "defeat_actions":
 		nowDone := a.tracker.IncrementRunOnce()
 		if nowDone < scfg.Runs {
+			a.tracker.ResetRun(cat)
 			clickBtn("defeat_try_again", false)
 		} else {
 			clickBtn("defeat_exit", false)
 		}
-		_ = sess.SleepInterruptible(800 * time.Millisecond)
+		_ = sess.SleepInterruptible(600 * time.Millisecond)
 
 	case "dismiss_overlay":
 		a.handleDismissOverlay(sess, eng, cat, clickBtn)
@@ -412,13 +432,35 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 		}
 		wait := cmdParam.WaitS
 		if wait <= 0 {
-			wait = 0.45
+			wait = 0.25
 		}
 		_ = sess.SleepInterruptible(time.Duration(wait * float64(time.Second)))
 	default:
 		clickBtn("neutral_continue", false)
 	}
 	return true
+}
+
+func (a *NavigationAction) detectAndRecordCharacter(eng *vision.Engine, img *image.RGBA, cat *Catalog) {
+	roi, ok := cat.UI.ROIs["lobby_deck_info"]
+	if !ok {
+		return
+	}
+	txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorLeft, false)
+	if err != nil {
+		return
+	}
+	for id, spec := range cat.Characters {
+		var kws []string
+		for _, v := range spec.Names {
+			kws = append(kws, v)
+		}
+		kws = append(kws, spec.Aliases...)
+		if _, hit := vision.ContainsAnyNormalized(txt, kws); hit {
+			a.tracker.SetDetectedCharacter(id)
+			return
+		}
+	}
 }
 
 var romanNumerals = []string{"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"}
@@ -456,19 +498,21 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 	switch {
 	case scfg.ClaimRewards && hasClaim:
 		clickBtn("reward_claim", false)
-		_ = sess.SleepInterruptible(1200 * time.Millisecond)
+		_ = sess.SleepInterruptible(900 * time.Millisecond)
 	case !hasClaim && nowDone < scfg.Runs:
+		a.tracker.ResetRun(cat)
 		clickBtn("defeat_try_again", false)
-		_ = sess.SleepInterruptible(800 * time.Millisecond)
+		_ = sess.SleepInterruptible(600 * time.Millisecond)
 	case !hasClaim:
 		clickBtn("defeat_exit", false)
-		_ = sess.SleepInterruptible(800 * time.Millisecond)
+		_ = sess.SleepInterruptible(600 * time.Millisecond)
 	case nowDone < scfg.Runs:
+		a.tracker.ResetRun(cat)
 		clickBtn("reward_try_again", false)
-		_ = sess.SleepInterruptible(800 * time.Millisecond)
+		_ = sess.SleepInterruptible(600 * time.Millisecond)
 	default:
 		clickBtn("reward_skip_and_exit", false)
-		_ = sess.SleepInterruptible(800 * time.Millisecond)
+		_ = sess.SleepInterruptible(600 * time.Millisecond)
 	}
 }
 
@@ -481,7 +525,7 @@ func (a *NavigationAction) handleDismissOverlay(sess *platform.Session, eng *vis
 	modalTxt, _ := eng.OCRText(img, contract.Rect{X: 360, Y: 245, W: 560, H: 215}, contract.AnchorCenter, false)
 	if _, hit := vision.ContainsAnyNormalized(modalTxt, []string{"未完成", "继续", "确认", "resume", "confirm"}); hit {
 		_ = a.bus.ClickRef(sess, 755, 426, contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(600 * time.Millisecond)
+		_ = sess.SleepInterruptible(450 * time.Millisecond)
 		return
 	}
 	switch ClassifyFrameState(eng, img, cat) {
@@ -498,7 +542,7 @@ func (a *NavigationAction) handleDismissOverlay(sess *platform.Session, eng *vis
 	default:
 		clickBtn("neutral_continue", false)
 	}
-	_ = sess.SleepInterruptible(500 * time.Millisecond)
+	_ = sess.SleepInterruptible(350 * time.Millisecond)
 }
 
 func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vision.Engine, cat *Catalog, target string) {
@@ -520,12 +564,13 @@ func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vis
 		}
 		txt, _ := eng.OCRText(img, roi, contract.AnchorLeft, false)
 		if _, hit := vision.ContainsAnyNormalized(txt, kws); hit {
+			a.tracker.SetDetectedCharacter(target)
 			return
 		}
 		if !hasNext {
 			return
 		}
 		_ = a.bus.ClickRef(sess, nextXY[0], nextXY[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(400 * time.Millisecond)
+		_ = sess.SleepInterruptible(300 * time.Millisecond)
 	}
 }

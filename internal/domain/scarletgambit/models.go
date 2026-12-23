@@ -73,6 +73,7 @@ type Card struct {
 type ActiveInformant struct {
 	ID            string    `json:"id"`
 	Edition       EditionID `json:"edition,omitempty"`
+	Fated         bool      `json:"fated,omitempty"`
 	AccChips      float64   `json:"acc_chips,omitempty"`
 	AccIntegrity  float64   `json:"acc_integrity,omitempty"`
 	AccXIntegrity float64   `json:"acc_x_integrity,omitempty"`

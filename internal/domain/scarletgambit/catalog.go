@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
@@ -59,8 +60,20 @@ type WaxSealSpec struct {
 	TargetCardsMin  int               `json:"target_cards_min"`
 	TargetCardsMax  int               `json:"target_cards_max"`
 	AppliesInsignia string            `json:"applies_insignia"`
+	AppliesEdition  EditionID         `json:"applies_edition"`
+	TargetSuit      Suit              `json:"target_suit"`
+	InsiderInfoGain int               `json:"insider_info_gain"`
 	ShopBasePower   float64           `json:"shop_base_power"`
 	SynergyTags     []string          `json:"synergy_tags"`
+}
+
+type DifficultySpec struct {
+	ID               string   `json:"id"`
+	Level            int      `json:"level"`
+	Roman            string   `json:"roman"`
+	RegularRounds    int      `json:"regular_rounds"`
+	HasScarletFinale bool     `json:"has_scarlet_finale"`
+	ChamberEffectIDs []string `json:"chamber_effect_ids"`
 }
 
 type InsigniaSpec struct {
@@ -153,28 +166,39 @@ type OCRAnchorRule struct {
 	MinScore  float64  `json:"min_score"`
 }
 
+type HandGeometrySpec struct {
+	UnselectedCardW   float64             `json:"unselected_card_w"`
+	UnselectedCardH   int                 `json:"unselected_card_h"`
+	UnselectedCardY1  int                 `json:"unselected_card_y1"`
+	SelectedCardW     float64             `json:"selected_card_w"`
+	SelectedCardH     int                 `json:"selected_card_h"`
+	SelectedCardY1    int                 `json:"selected_card_y1"`
+	HandCenterX       float64             `json:"hand_center_x"`
+	ClickY            int                 `json:"click_y"`
+	MaxHandCards      int                 `json:"max_hand_cards"`
+	ScanBandROI       [4]int              `json:"scan_band_roi"`
+	LiftYRange        [2]int              `json:"lift_y_range"`
+	WhiteRGBThreshold int                 `json:"white_rgb_threshold"`
+	RankCropROI       [4]int              `json:"rank_crop_roi"`
+	MiniSuitROI       [4]int              `json:"mini_suit_roi"`
+	CenterSuitROI     [4]int              `json:"center_suit_roi"`
+	SuitRGBPrototypes map[Suit][3]float64 `json:"suit_rgb_prototypes"`
+}
+
 type UILayout struct {
-	Buttons      map[string][2]int `json:"buttons"`
-	ROIs         map[string][4]int `json:"rois"`
-	HandGeometry struct {
-		UnselectedCardW   float64             `json:"unselected_card_w"`
-		UnselectedCardH   int                 `json:"unselected_card_h"`
-		UnselectedCardY1  int                 `json:"unselected_card_y1"`
-		SelectedCardW     float64             `json:"selected_card_w"`
-		SelectedCardH     int                 `json:"selected_card_h"`
-		SelectedCardY1    int                 `json:"selected_card_y1"`
-		HandCenterX       float64             `json:"hand_center_x"`
-		ClickY            int                 `json:"click_y"`
-		MaxHandCards      int                 `json:"max_hand_cards"`
-		ScanBandROI       [4]int              `json:"scan_band_roi"`
-		LiftYRange        [2]int              `json:"lift_y_range"`
-		WhiteRGBThreshold int                 `json:"white_rgb_threshold"`
-		RankCropROI       [4]int              `json:"rank_crop_roi"`
-		MiniSuitROI       [4]int              `json:"mini_suit_roi"`
-		CenterSuitROI     [4]int              `json:"center_suit_roi"`
-		SuitRGBPrototypes map[Suit][3]float64 `json:"suit_rgb_prototypes"`
-	} `json:"hand_geometry"`
-	ShopSlots         []ShopSlotLayout `json:"shop_slots"`
+	Buttons        map[string][2]int `json:"buttons"`
+	ROIs           map[string][4]int `json:"rois"`
+	HandGeometry   HandGeometrySpec  `json:"hand_geometry"`
+	ShopSlots      []ShopSlotLayout  `json:"shop_slots"`
+	InformantSlots struct {
+		Board [][2]int `json:"board"`
+		Shop  [][2]int `json:"shop"`
+	} `json:"informant_slots"`
+	WaxSealSlots struct {
+		Board     [][2]int `json:"board"`
+		PopupSell [2]int   `json:"popup_sell"`
+		PopupUse  [2]int   `json:"popup_use"`
+	} `json:"wax_seal_slots"`
 	DifficultyButtons struct {
 		BaseX          int      `json:"base_x"`
 		BaseY          int      `json:"base_y"`
@@ -196,6 +220,7 @@ type Catalog struct {
 	WaxSeals        map[string]WaxSealSpec
 	Insignias       map[string]InsigniaSpec
 	ChamberEffects  map[string]ChamberEffectSpec
+	Difficulties    map[int]DifficultySpec
 	Informants      map[string]InformantSpec
 	NameToInformant map[string]string
 	NameToDrink     map[string]string
@@ -203,8 +228,21 @@ type Catalog struct {
 	UI              UILayout
 }
 
+var (
+	catalogCacheMu sync.RWMutex
+	catalogCache   = map[string]*Catalog{}
+)
+
 func LoadCatalog(dataDir string) (*Catalog, error) {
-	base := filepath.Join(dataDir, "scarlet_gambit")
+	cleanDir := filepath.Clean(dataDir)
+	catalogCacheMu.RLock()
+	if cached, ok := catalogCache[cleanDir]; ok {
+		catalogCacheMu.RUnlock()
+		return cached, nil
+	}
+	catalogCacheMu.RUnlock()
+
+	base := filepath.Join(cleanDir, "scarlet_gambit")
 	cat := &Catalog{
 		HandTypes:       map[HandTypeID]HandTypeSpec{},
 		Characters:      map[string]CharacterSpec{},
@@ -212,6 +250,7 @@ func LoadCatalog(dataDir string) (*Catalog, error) {
 		WaxSeals:        map[string]WaxSealSpec{},
 		Insignias:       map[string]InsigniaSpec{},
 		ChamberEffects:  map[string]ChamberEffectSpec{},
+		Difficulties:    map[int]DifficultySpec{},
 		Informants:      map[string]InformantSpec{},
 		NameToInformant: map[string]string{},
 		NameToDrink:     map[string]string{},
@@ -272,12 +311,16 @@ func LoadCatalog(dataDir string) (*Catalog, error) {
 
 	var ceDoc struct {
 		ChamberEffects []ChamberEffectSpec `json:"chamber_effects"`
+		Difficulties   []DifficultySpec    `json:"difficulties"`
 	}
 	if err := readJSON(filepath.Join(base, "chamber_effects.json"), &ceDoc); err != nil {
 		return nil, err
 	}
 	for _, ce := range ceDoc.ChamberEffects {
 		cat.ChamberEffects[ce.ID] = ce
+	}
+	for _, diff := range ceDoc.Difficulties {
+		cat.Difficulties[diff.Level] = diff
 	}
 
 	shards, err := filepath.Glob(filepath.Join(base, "informants", "tier_*.json"))
@@ -304,6 +347,9 @@ func LoadCatalog(dataDir string) (*Catalog, error) {
 	if err := readJSON(filepath.Join(base, "ui_layout", "ocr_anchors.json"), &cat.UI); err != nil {
 		return nil, err
 	}
+	catalogCacheMu.Lock()
+	catalogCache[cleanDir] = cat
+	catalogCacheMu.Unlock()
 	return cat, nil
 }
 

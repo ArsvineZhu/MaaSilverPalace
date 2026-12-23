@@ -406,10 +406,12 @@ func handleArenaWorldIdle(
 			InteractAnchor:       contract.AnchorCenter,
 			InteractTerms:        map[string][]string{"zh_cn": arenaUI.OCRKeywords["reward_beacon_interact"], "en_us": arenaUI.OCRKeywords["reward_beacon_interact"]},
 			FloatingROI:          contract.Rect{},
-			MaxSteps:             28,
-			MaxConsecutiveMisses: 10,
+			StepHoldMs:           360,
+			MaxSteps:             36,
+			MaxConsecutiveMisses: 8,
 			RequireGoldRing:      false,
 			SearchYawOnMiss:      true,
+			DisableVault:         true,
 		})
 		if homed {
 			*homingAttempts = 0

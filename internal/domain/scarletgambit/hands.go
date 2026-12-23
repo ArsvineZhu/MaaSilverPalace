@@ -49,6 +49,7 @@ type HandModifiers struct {
 	FourCardFlushStraight bool
 	ShortcutStraight      bool
 	AllCardsScore         bool
+	AllCardsAreFace       bool
 }
 
 func ActiveModifiers(rc RunContext) HandModifiers {
@@ -57,6 +58,7 @@ func ActiveModifiers(rc RunContext) HandModifiers {
 		FourCardFlushStraight: rc.HasInformant("leniency"),
 		ShortcutStraight:      rc.HasInformant("leap"),
 		AllCardsScore:         rc.HasInformant("radiate"),
+		AllCardsAreFace:       rc.HasInformant("ensemble_cast"),
 	}
 }
 
@@ -207,7 +209,8 @@ func detectFlush(cards []Card, cat *Catalog, mods HandModifiers, reqLen int) ([]
 	}
 	buckets := []Suit{SuitMoon, SuitRose, SuitSnowflake, SuitFeather}
 	if mods.SuitMerge {
-		buckets = []Suit{SuitMoon, SuitRose}
+		// Alliance (同盟): Moon == Rose, Snowflake == Feather.
+		buckets = []Suit{SuitMoon, SuitSnowflake}
 	}
 	for _, target := range buckets {
 		var matched []int
@@ -234,10 +237,10 @@ func suitMatchesBucket(s, bucket Suit, merged bool) bool {
 	if !merged {
 		return false
 	}
-	if bucket == SuitMoon && s == SuitFeather {
+	if (bucket == SuitMoon && s == SuitRose) || (bucket == SuitRose && s == SuitMoon) {
 		return true
 	}
-	if bucket == SuitRose && s == SuitSnowflake {
+	if (bucket == SuitSnowflake && s == SuitFeather) || (bucket == SuitFeather && s == SuitSnowflake) {
 		return true
 	}
 	return false

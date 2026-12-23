@@ -1,0 +1,25 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+      - duplicate
+      - invalid
+  categories:
+    - title: 新增 | New
+      labels:
+        - feat
+        - enhancement
+    - title: 改进 | Improved
+      labels:
+        - perf
+        - improve
+    - title: 修复 | Fixed
+      labels:
+        - fix
+        - bug
+    - title: 代码重构 | Refactor
+      labels:
+        - refactor
+    - title: 其他 | Other
+      labels:
+        - "*"

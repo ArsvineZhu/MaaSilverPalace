@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       build_label:
-        description: "Optional custom build label (default: dev-YYYYMMDD.HHMM-<sha>)"
+        description: "Optional custom build label (default: 0.1.0-dev.<YYMMDD>.<NN>)"
         required: false
         default: ""
 
@@ -34,6 +34,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-go@v6
         with:
@@ -57,14 +59,13 @@ jobs:
           $shortSha = $env:GITHUB_SHA.Substring(0, 7)
           $tz = [TimeZoneInfo]::FindSystemTimeZoneById("China Standard Time")
           $now = [TimeZoneInfo]::ConvertTimeFromUtc([DateTime]::UtcNow, $tz)
-          $buildStamp = $now.ToString("yyyyMMdd.HHmm")
           $buildTs = $now.ToString("yyyy-MM-ddTHH:mm:ss+08:00")
           $customLabel = "${{ inputs.build_label }}".Trim()
 
           if ($customLabel) {
             $buildVersion = $customLabel
           } else {
-            $buildVersion = "dev-$buildStamp-$shortSha"
+            $buildVersion = (uv run python scripts/render_release_notes.py --next-version).Trim()
           }
 
           @(

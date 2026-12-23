@@ -60,4 +60,4 @@ uv run python scripts/verify_repo.py contracts schemas pipelines lint build test
 uv run python scripts/verify_repo.py --final
 ```
 
-若增删了 Go 包、管线文件、数据分片或 Schema，运行 `uv run python scripts/gen_architecture_map.py` 即可自动刷新 `ARCHITECTURE_MAP.md`。
+若增删了 Go 包、管线文件、数据分片或 Schema，运行 `uv run python scripts/gen_architecture_map.py` 即可自动刷新 `ARCHITECTURE_MAP.md`。涉及可见改动时，按 [docs/templates/CHANGELOG_ENTRY.md](docs/templates/CHANGELOG_ENTRY.md) 同步更新 `CHANGELOG.md` 的 `[Unreleased]` 区块；发版使用 `scripts/render_release_notes.py` 生成短版本号 `0.1.0-dev.<YYMMDD>.<NN>` 与直链 Release 正文。

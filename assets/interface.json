@@ -10,6 +10,10 @@
   "version": "20261221",
   "license": "AGPL-3.0",
   "description": "$project.description",
+  "contact": "$project.contact",
+  "welcome": [
+    "$project.welcome"
+  ],
   "mirrorchyan_rid": "MaaSilverPalace",
   "mirrorchyan_multiplatform": true,
   "controller": [

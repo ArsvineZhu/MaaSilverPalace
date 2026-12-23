@@ -23,18 +23,18 @@ Official Site: [maasp.arsvine.com](https://maasp.arsvine.com) · Powered by [Maa
 
 </div>
 
-> **Rolling Development Notice**: During rapid iteration, builds use timestamped tags (`dev-YYYYMMDD.HHMM-<sha7>`, UTC+8) and ship as **pure-Go native binaries with zero Python runtime dependency** across Windows x64, Linux x64, and macOS Apple Silicon. Pure computer-vision recognition — never reads or modifies game memory. Report bugs or ideas on [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues).
+> **Rolling Development Notice**: During rapid iteration, builds use short tags (`0.1.0-dev.<YYMMDD>.<NN>`, UTC+8 date + daily sequence) and ship as **pure-Go native binaries with zero Python runtime dependency** across Windows x64, Linux x64, and macOS Apple Silicon. Pure computer-vision recognition — never reads or modifies game memory. Report bugs or ideas on [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues).
 
 ## Quick Start (Desktop GUI)
 
 No Python installation or external runtime required:
 
 1. Download the portable archive (offline full bundle or lightweight online bootstrapper) from [maasp.arsvine.com](https://maasp.arsvine.com) or [GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases) and extract it to a short path such as `D:\MaaSilverPalace`.
-2. Launch Silver Palace in `16:9` windowed mode (`1280×720` or `1920×1080`) and keep the window unminimized.
+2. Launch Silver Palace in **`16:9` windowed mode** (`1280×720` or `1920×1080`; avoid fullscreen and keep the window unminimized).
 3. **Run `MaaSilverPalace.exe` as Administrator** (on Windows):
    - Keep **Win32 Background (Recommended)** selected and pick the `SilverPalace` window (Linux PipeWire/Gamescope, macOS ScreenCaptureKit, ADB, and PlayCover controllers are also built in).
    - Select **CN (Simplified Chinese — Official & Bilibili)** or **Global (English)** resources, and pick your UI language in the left `Settings` tab.
-   - Choose a preset or toggle tasks, then click **Start Tasks**.
+   - Choose a preset at the top and toggle tasks on the left; **click any task name to edit its options on the right** (server channel, Trials stage, Scarlet Gambit difficulty, reward mode), then click **Start Tasks**.
 
 ## Features
 

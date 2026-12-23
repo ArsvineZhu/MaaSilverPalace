@@ -47,6 +47,8 @@ MaaSilverPalace 面向《白银之城》（Silver Palace）交付基于 **Go (`C
 
 ## 调试与验证命令
 
+发版前先按 [docs/templates/CHANGELOG_ENTRY.md](docs/templates/CHANGELOG_ENTRY.md) 更新 `CHANGELOG.md` 对应版本段（由 `contracts/changelog` 机检），并使用 `uv run python scripts/render_release_notes.py --next-version` 与 `--version <ver> --dist-dir <dir> --out <file>` 生成版本号及 Release 正文（直链下载表模板见 [docs/templates/RELEASE_NOTES.md](docs/templates/RELEASE_NOTES.md)）。
+
 ```bash
 uv run python scripts/verify_repo.py contracts archgate resgate  # configgen/ifgen/archmap 零漂移 + AG-01..08 + RG-01..04
 uv run python scripts/verify_repo.py schemas pipelines           # 14 份 JSON Schema + 54 份管线 DAG 完整性

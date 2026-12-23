@@ -25,6 +25,7 @@ const (
 	exitReady          = 0
 	exitBootstrapError = 1
 	exitMissingRuntime = 3
+	stallTimeout       = 12 * time.Second
 )
 
 type BuildInfo struct {
@@ -56,6 +57,8 @@ func main() {
 	flag.BoolVar(&noLaunch, "no-launch", false, "prepare runtime without launching MXU GUI")
 	flag.Parse()
 
+	vt := initConsole()
+	interactive := isInteractiveStdin()
 	root := resolveAppRoot(appDir)
 	ready, missing := CheckRuntimeReady(root)
 	if checkOnly {
@@ -68,10 +71,20 @@ func main() {
 	}
 
 	if !ready || repair {
-		if err := BootstrapRuntime(root, noMirror); err != nil {
-			fmt.Fprintf(os.Stderr, "bootstrap failed: %v\n", err)
+		ui := newBootstrapUI(root, os.Stdout, vt, interactive)
+		err := bootstrapRuntimeWithUI(root, noMirror, ui)
+		if err != nil {
+			failedStage := stageCheck
+			var se *stageError
+			if errors.As(err, &se) {
+				failedStage = se.stage
+			}
+			ui.printFailure(failedStage, err)
+			ui.close()
+			ui.waitBeforeClose(noLaunch)
 			os.Exit(exitBootstrapError)
 		}
+		ui.close()
 	}
 
 	if noLaunch {
@@ -130,42 +143,153 @@ func CheckRuntimeReady(root string) (bool, []string) {
 }
 
 func BootstrapRuntime(root string, noMirror bool) error {
+	ui := newBootstrapUI(root, io.Discard, false, false)
+	defer ui.close()
+	return bootstrapRuntimeWithUI(root, noMirror, ui)
+}
+
+func bootstrapRuntimeWithUI(root string, noMirror bool, ui *bootstrapUI) error {
+	version := contract.Build
 	manifestPath := filepath.Join(root, "setup", "bootstrap_manifest.json")
 	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
-		return fmt.Errorf("missing runtime files and no %s found for online download", manifestPath)
+		ui.printBanner(version)
+		ui.stageLine(stageCheck, "检查安装路径与写入权限", "失败")
+		return &stageError{stage: stageCheck, err: fmt.Errorf("missing %s", manifestPath)}
 	}
 	var mf BootstrapManifest
 	if err := json.Unmarshal(raw, &mf); err != nil {
-		return fmt.Errorf("parse %s: %w", manifestPath, err)
+		ui.printBanner(version)
+		ui.stageLine(stageCheck, "检查安装路径与写入权限", "失败")
+		return &stageError{stage: stageCheck, err: fmt.Errorf("parse %s: %w", manifestPath, err)}
 	}
-	cacheDir := filepath.Join(root, "setup", "cache")
-	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
-		return err
+	if mf.Version != "" {
+		version = mf.Version
 	}
 
+	ui.printBanner(version)
+	if err := checkInstallWritable(root); err != nil {
+		ui.stageLine(stageCheck, "检查安装路径与写入权限", "失败")
+		return &stageError{stage: stageCheck, err: err}
+	}
+	ui.stageLine(stageCheck, "检查安装路径与写入权限", "完成")
+	if hasNonASCIIOrSpace(root) {
+		ui.note(`检测到安装路径含中文或空格，建议移到纯英文目录（如 D:\MaaSilverPalace）`)
+	}
+
+	cacheDir := filepath.Join(root, "setup", "cache")
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		return &stageError{stage: stageCheck, err: err}
+	}
+
+	var guiArts, coreArts, ocrArts []ArtifactSpec
 	for _, art := range mf.Artifacts {
+		switch art.Dest {
+		case "maafw":
+			coreArts = append(coreArts, art)
+		case "ocr":
+			ocrArts = append(ocrArts, art)
+		default:
+			guiArts = append(guiArts, art)
+		}
+	}
+
+	selected := probeArtifactSources(mf.Artifacts, noMirror, ui)
+
+	if err := processArtifactGroup(root, cacheDir, guiArts, selected, noMirror, ui, stageGUI, "下载并安装界面程序"); err != nil {
+		return &stageError{stage: stageGUI, err: err}
+	}
+	if err := processArtifactGroup(root, cacheDir, coreArts, selected, noMirror, ui, stageCore, "下载并安装画面识别引擎"); err != nil {
+		return &stageError{stage: stageCore, err: err}
+	}
+	if err := processArtifactGroup(root, cacheDir, ocrArts, selected, noMirror, ui, stageOCR, "下载并安装文字识别模型"); err != nil {
+		return &stageError{stage: stageOCR, err: err}
+	}
+
+	if ready, missing := CheckRuntimeReady(root); !ready {
+		ui.stageLine(stageReady, "核对文件完整性并启动软件", "失败")
+		return &stageError{stage: stageReady, err: fmt.Errorf("incomplete runtime after install: %s", strings.Join(missing, ", "))}
+	}
+	if err := writeReadyStamp(root, mf.Version); err != nil {
+		ui.stageLine(stageReady, "核对文件完整性并启动软件", "失败")
+		return &stageError{stage: stageReady, err: err}
+	}
+	ui.stageLine(stageReady, "核对文件完整性并启动软件", "完成")
+	ui.printComplete()
+	return nil
+}
+
+func checkInstallWritable(root string) error {
+	probe := filepath.Join(root, "setup", ".write_probe")
+	if err := os.MkdirAll(filepath.Dir(probe), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(probe, []byte("ok"), 0o644); err != nil {
+		return err
+	}
+	return os.Remove(probe)
+}
+
+func probeArtifactSources(artifacts []ArtifactSpec, noMirror bool, ui *bootstrapUI) map[string]string {
+	selected := make(map[string]string, len(artifacts))
+	firstLabel := "默认线路"
+	for i, art := range artifacts {
+		urls := filterURLs(art.URLs, noMirror)
+		if len(urls) == 0 {
+			continue
+		}
+		fastest := selectFastestURL(urls)
+		selected[art.Name] = fastest
+		ui.logf("[%s] artifact=%s selected=%s", stageProbe, art.Name, fastest)
+		if i == 0 {
+			firstLabel = sourceLabel(fastest, 1)
+		}
+	}
+	ui.stageLine(stageProbe, "挑选最快的下载线路", firstLabel)
+	return selected
+}
+
+func processArtifactGroup(
+	root, cacheDir string,
+	arts []ArtifactSpec,
+	selected map[string]string,
+	noMirror bool,
+	ui *bootstrapUI,
+	stageTag, title string,
+) error {
+	if len(arts) == 0 {
+		ui.stageLine(stageTag, title, "跳过")
+		return nil
+	}
+	for idx, art := range arts {
 		urls := filterURLs(art.URLs, noMirror)
 		if len(urls) == 0 {
 			return fmt.Errorf("artifact %s has no usable download URLs", art.Name)
 		}
-		fastest := selectFastestURL(urls)
+		label := title
+		if len(arts) > 1 {
+			label = fmt.Sprintf("%s (%d/%d)", title, idx+1, len(arts))
+		}
 		archivePath := filepath.Join(cacheDir, art.Name)
-		if err := downloadVerified(fastest, archivePath, art.SHA256); err != nil {
+		if err := downloadWithFallback(urls, selected[art.Name], archivePath, art.SHA256, ui, stageTag, label); err != nil {
 			return fmt.Errorf("download %s: %w", art.Name, err)
 		}
 		if err := installArtifact(root, archivePath, art); err != nil {
 			return fmt.Errorf("install %s: %w", art.Name, err)
 		}
 	}
+	ui.stageLine(stageTag, title, "完成")
+	return nil
+}
 
+func writeReadyStamp(root, version string) error {
 	type readyStamp struct {
 		Version string `json:"version"`
 		Build   string `json:"build"`
 		ReadyAt string `json:"ready_at"`
 	}
 	stamp, err := json.MarshalIndent(readyStamp{
-		Version: mf.Version,
+		Version: version,
 		Build:   contract.Build,
 		ReadyAt: time.Now().UTC().Format(time.RFC3339),
 	}, "", "  ")
@@ -189,6 +313,20 @@ func filterURLs(urls []string, noMirror bool) []string {
 		return direct
 	}
 	return urls
+}
+
+func orderCandidates(urls []string, fastest string) []string {
+	if fastest == "" {
+		return urls
+	}
+	out := make([]string, 0, len(urls))
+	out = append(out, fastest)
+	for _, u := range urls {
+		if u != fastest {
+			out = append(out, u)
+		}
+	}
+	return out
 }
 
 // selectFastestURL races mirror endpoints concurrently with a short HEAD probe.
@@ -225,12 +363,42 @@ func selectFastestURL(urls []string) string {
 	}
 }
 
-func downloadVerified(rawURL, dstPath, wantSHA256 string) error {
+func downloadWithFallback(urls []string, fastest, dstPath, wantSHA256 string, ui *bootstrapUI, stageTag, label string) error {
 	if wantSHA256 != "" && verifyFileSHA256(dstPath, wantSHA256) == nil {
+		ui.logf("[%s] cache hit: %s", stageTag, filepath.Base(dstPath))
 		return nil
 	}
-	partPath := dstPath + ".part"
-	resp, err := http.Get(rawURL) //nolint:gosec
+	ordered := orderCandidates(urls, fastest)
+	var lastErr error
+	for idx, rawURL := range ordered {
+		if idx > 0 {
+			ui.note(fmt.Sprintf("当前线路较慢或中断，正在自动切换%s...", sourceLabel(rawURL, idx+1)))
+		}
+		ui.resetProgress()
+		started := time.Now()
+		err := downloadSingleAttempt(rawURL, dstPath, wantSHA256, ui, stageTag, label)
+		if err == nil {
+			ui.logf("[%s] downloaded %s via %s in %s", stageTag, filepath.Base(dstPath), rawURL, time.Since(started).Round(time.Millisecond))
+			return nil
+		}
+		lastErr = err
+		ui.logf("[%s] attempt %d failed url=%s err=%v", stageTag, idx+1, rawURL, err)
+	}
+	return lastErr
+}
+
+func downloadSingleAttempt(rawURL, dstPath, wantSHA256 string, ui *bootstrapUI, stageTag, label string) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	stallTimer := time.AfterFunc(stallTimeout, cancel)
+	defer stallTimer.Stop()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return err
 	}
@@ -238,18 +406,45 @@ func downloadVerified(rawURL, dstPath, wantSHA256 string) error {
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("HTTP %d from %s", resp.StatusCode, rawURL)
 	}
+
+	partPath := dstPath + ".part"
 	out, err := os.Create(partPath)
 	if err != nil {
 		return err
 	}
 	h := sha256.New()
-	_, copyErr := io.Copy(io.MultiWriter(out, h), resp.Body)
-	closeErr := out.Close()
-	if copyErr != nil {
-		return copyErr
+	buf := make([]byte, 64*1024)
+	var done int64
+	total := resp.ContentLength
+	started := time.Now()
+
+	for {
+		n, rErr := resp.Body.Read(buf)
+		if n > 0 {
+			stallTimer.Reset(stallTimeout)
+			chunk := buf[:n]
+			if _, wErr := out.Write(chunk); wErr != nil {
+				_ = out.Close()
+				_ = os.Remove(partPath)
+				return wErr
+			}
+			_, _ = h.Write(chunk)
+			done += int64(n)
+			elapsed := max(time.Since(started).Seconds(), 0.001)
+			ui.stageProgress(stageTag, label, done, total, float64(done)/elapsed)
+		}
+		if rErr != nil {
+			if errors.Is(rErr, io.EOF) {
+				break
+			}
+			_ = out.Close()
+			_ = os.Remove(partPath)
+			return rErr
+		}
 	}
-	if closeErr != nil {
-		return closeErr
+	if err := out.Close(); err != nil {
+		_ = os.Remove(partPath)
+		return err
 	}
 	got := hex.EncodeToString(h.Sum(nil))
 	if wantSHA256 != "" && !strings.EqualFold(got, wantSHA256) {

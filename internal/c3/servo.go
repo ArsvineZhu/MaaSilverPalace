@@ -121,8 +121,12 @@ func (cs *CameraServo) RotateToYaw(sess *platform.Session, targetYawDeg float64)
 // StepScreenTracking computes and applies one damped horizontal turn toward targetX (or returns aligned=true).
 func (cs *CameraServo) StepScreenTracking(sess *platform.Session, targetX int) (bool, error) {
 	w, _ := sess.FrameSize()
-	centerX := w / 2
-	errPx := targetX - centerX
+	return cs.StepScreenTrackingTarget(sess, targetX, w/2)
+}
+
+// StepScreenTrackingTarget aligns targetX toward an explicit horizontal aim reference (e.g. third-person character X).
+func (cs *CameraServo) StepScreenTrackingTarget(sess *platform.Session, targetX, aimCenterX int) (bool, error) {
+	errPx := targetX - aimCenterX
 	absErr := errPx
 	if absErr < 0 {
 		absErr = -absErr

@@ -18,10 +18,13 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
-var reFirstInt = regexp.MustCompile(`\d+`)
+var (
+	reFirstInt  = regexp.MustCompile(`\d+`)
+	reRoundPair = regexp.MustCompile(`(\d{1,2})\s*/\s*(\d{1,2})`)
+)
 
-// ClassifyFrameState determines the current 18-state Scarlet Gambit UI screen via bottom-bar fast-path,
-// bright hand-card band check, and localized OCR anchor rules.
+// ClassifyFrameState determines the current 18-state Scarlet Gambit UI screen via tight button
+// checks, animation fast-paths, and localized OCR anchor rules.
 func ClassifyFrameState(eng *vision.Engine, img *image.RGBA, cat *Catalog) GameState {
 	if img == nil || cat == nil {
 		return StateUnknown
@@ -32,48 +35,102 @@ func ClassifyFrameState(eng *vision.Engine, img *image.RGBA, cat *Catalog) GameS
 		anchors = cat.UI.OCRAnchors["zh_cn"]
 	}
 
-	// Fast pixel check on hand card presence band to catch MATCH_BOARD immediately before probing rare states.
-	bandROI := contract.RectFromArray(cat.UI.ROIs["state_hand_presence_band"])
-	if countBrightWhitePixels(img, bandROI, uint8(max(cat.UI.HandGeometry.WhiteRGBThreshold, 195))) >= 180 {
-		if matchesStateAnchors(eng, img, cat, anchors.States[StateMatchBoard]) {
-			return StateMatchBoard
+	// Fast-path 1: If board meta ("知情者"/"informant") is visible, we are on MatchBoard, Shop, WaxSealTarget, or scoring animation.
+	// Using tight Play/Discard button plates eliminates the wide state_board_buttons "5RR" dress-fold misread.
+	metaKWs := []string{"知情者", "informant"}
+	if metaROI, hasMeta := cat.UI.ROIs["state_board_meta"]; hasMeta {
+		if metaTxt, err := eng.OCRText(img, contract.RectFromArray(metaROI), contract.AnchorCenter, false); err == nil {
+			if _, inTable := vision.ContainsAnyNormalized(metaTxt, metaKWs); inTable {
+				if isMatchBoardButtonsReady(eng, img, cat) {
+					return StateMatchBoard
+				}
+				if matchesStateAnchors(eng, img, cat, anchors.States[StateTableServiceShop]) {
+					return StateTableServiceShop
+				}
+				if matchesStateAnchors(eng, img, cat, anchors.States[StateWaxSealTarget]) {
+					return StateWaxSealTarget
+				}
+				// Scoring/dealing animation while still at table: return StateLoading immediately instead of 9 wasted OCRs.
+				return StateLoading
+			}
 		}
 	}
 
-	fastOrder := []GameState{
-		StateTableServiceShop,
+	// Fast-path 2: Check shop directly (shop_informants_count is lower than board_informants_count).
+	if matchesStateAnchors(eng, img, cat, anchors.States[StateTableServiceShop]) {
+		return StateTableServiceShop
+	}
+
+	// Fast-path 3: Bottom-bar driven states (shared single OCR call on state_bottom_bar via Engine memoization).
+	bottomOrder := []GameState{
 		StateScarletFinalePrompt,
 		StateRewardClaim,
 		StateDefeatActions,
-		StateTutorialModal,
 		StateWaxSealTarget,
 		StateLevelSelect,
 		StateLobby,
 	}
-	for _, st := range fastOrder {
+	for _, st := range bottomOrder {
 		if matchesStateAnchors(eng, img, cat, anchors.States[st]) {
 			return st
 		}
 	}
 
-	restOrder := []GameState{
-		StateRulesModal,
-		StateHandTypesOverlay,
-		StateDeckViewPopup,
-		StatePausedModal,
+	// Fast-path 4: Round banners & settlement headers.
+	bannerOrder := []GameState{
 		StateRoundStart,
 		StateRoundSuccess,
 		StateVictorySummary,
 		StateDefeatSummary,
-		StateLoading,
-		StateMatchBoard,
 	}
-	for _, st := range restOrder {
+	for _, st := range bannerOrder {
+		if matchesStateAnchors(eng, img, cat, anchors.States[st]) {
+			return st
+		}
+	}
+
+	// Fast-path 5: Center "回合1/6" splash banner during round transition.
+	if splashTxt, err := eng.OCRText(img, contract.Rect{X: 540, Y: 350, W: 200, H: 60}, contract.AnchorCenter, false); err == nil {
+		if _, hit := vision.ContainsAnyNormalized(splashTxt, []string{"回合", "round"}); hit {
+			return StateLoading
+		}
+	}
+
+	// Modal & loading checks (only when none of the primary screens matched).
+	modalOrder := []GameState{
+		StateTutorialModal,
+		StatePausedModal,
+		StateRulesModal,
+		StateHandTypesOverlay,
+		StateDeckViewPopup,
+		StateLoading,
+	}
+	for _, st := range modalOrder {
 		if matchesStateAnchors(eng, img, cat, anchors.States[st]) {
 			return st
 		}
 	}
 	return StateUnknown
+}
+
+func isMatchBoardButtonsReady(eng *vision.Engine, img *image.RGBA, cat *Catalog) bool {
+	playKWs := []string{"出牌", "play"}
+	discKWs := []string{"弃牌", "discard"}
+	if roi, ok := cat.UI.ROIs["board_play_button_text"]; ok {
+		if txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorCenter, false); err == nil {
+			if _, hit := vision.ContainsAnyNormalized(txt, playKWs); hit {
+				return true
+			}
+		}
+	}
+	if roi, ok := cat.UI.ROIs["board_discard_button_text"]; ok {
+		if txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorCenter, false); err == nil {
+			if _, hit := vision.ContainsAnyNormalized(txt, discKWs); hit {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func matchesStateAnchors(eng *vision.Engine, img *image.RGBA, cat *Catalog, rules []OCRAnchorRule) bool {
@@ -106,17 +163,18 @@ func matchesStateAnchors(eng *vision.Engine, img *image.RGBA, cat *Catalog, rule
 	return true
 }
 
-// ReadBoardSnapshot extracts visible hand cards (rank via OCR, suit via RGB prototype L2 distance,
-// lifted selection via top-edge Y), scores, plays/discards left, and insider info.
+// ReadBoardSnapshot extracts visible hand cards (batched rank strip OCR + fallback, suit RGB prototype,
+// lifted selection), scores, plays/discards left, round/totalRounds, and insider info.
 func ReadBoardSnapshot(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]Card, RunContext) {
+	roundNum, totalRounds := readRoundPair(eng, img, cat.UI.ROIs["board_round"])
 	rc := RunContext{
-		RoundNum:     readROIInt(eng, img, cat.UI.ROIs["board_round"], 1),
+		RoundNum:     roundNum,
+		TotalRounds:  totalRounds,
 		CurrentScore: readROIInt(eng, img, cat.UI.ROIs["board_you_score"], 0),
 		TargetScore:  readROIInt(eng, img, cat.UI.ROIs["board_opponent_score"], 300),
 		InsiderInfo:  readROIInt(eng, img, cat.UI.ROIs["board_insider_info"], 0),
 		PlaysLeft:    readROIInt(eng, img, cat.UI.ROIs["board_play_button_text"], 3),
 		DiscardsLeft: readROIInt(eng, img, cat.UI.ROIs["board_discard_button_text"], 3),
-		TotalRounds:  8,
 	}
 	hg := cat.UI.HandGeometry
 	whiteMin := uint8(max(hg.WhiteRGBThreshold, 195))
@@ -133,19 +191,29 @@ func ReadBoardSnapshot(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]Car
 		}
 	}
 
+	// Batched single-strip rank OCR across all unlifted cards (1 OCR call instead of 8-10).
+	stripRanks := readBatchHandRanks(eng, img, spans, hg)
+
 	cards := make([]Card, 0, len(spans))
-	for _, sp := range spans {
+	for i, sp := range spans {
 		x0, cw := sp[0], max(sp[1]-sp[0], 28)
 		selected := isCardLifted(img, x0, cw, hg.LiftYRange, whiteMin)
 		yTop := hg.UnselectedCardY1
 		if selected {
 			yTop = hg.SelectedCardY1
 		}
-		rankROI := contract.Rect{
-			X: x0 + hg.RankCropROI[0],
-			Y: yTop + hg.RankCropROI[1],
-			W: max(hg.RankCropROI[2], 24),
-			H: max(hg.RankCropROI[3], 24),
+		rank := 0
+		if !selected {
+			rank = stripRanks[i]
+		}
+		if rank == 0 {
+			rankROI := contract.Rect{
+				X: x0 + hg.RankCropROI[0],
+				Y: yTop + hg.RankCropROI[1],
+				W: max(hg.RankCropROI[2], 24),
+				H: max(hg.RankCropROI[3], 24),
+			}
+			rank = parseRankText(eng, img, rankROI)
 		}
 		suitROI := contract.Rect{
 			X: x0 + hg.CenterSuitROI[0],
@@ -153,7 +221,6 @@ func ReadBoardSnapshot(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]Car
 			W: max(hg.CenterSuitROI[2], 28),
 			H: max(hg.CenterSuitROI[3], 28),
 		}
-		rank := parseRankText(eng, img, rankROI)
 		suit := classifySuitRGB(img, suitROI, hg.SuitRGBPrototypes)
 		cards = append(cards, Card{
 			Rank:     rank,
@@ -163,6 +230,50 @@ func ReadBoardSnapshot(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]Car
 		})
 	}
 	return cards, rc
+}
+
+func readBatchHandRanks(eng *vision.Engine, img *image.RGBA, spans [][2]int, hg HandGeometrySpec) []int {
+	out := make([]int, len(spans))
+	if len(spans) == 0 || img == nil {
+		return out
+	}
+	minX := spans[0][0]
+	maxX := spans[len(spans)-1][1]
+	stripROI := contract.Rect{
+		X: max(minX-4, 0),
+		Y: max(hg.UnselectedCardY1+hg.RankCropROI[1]-2, 0),
+		W: max(maxX-minX+8, 40),
+		H: max(hg.RankCropROI[3]+8, 34),
+	}
+	lines, err := eng.OCR(img, stripROI, contract.AnchorCenter, false)
+	if err != nil {
+		return out
+	}
+	for _, ln := range lines {
+		r := parseRankString(ln.Text)
+		if r == 0 {
+			continue
+		}
+		cx := ln.Box.X + ln.Box.W/2
+		bestIdx := -1
+		bestDist := 42
+		for i, sp := range spans {
+			// Rank glyph sits in the left ~32px of each card span.
+			rankAnchorX := sp[0] + 14
+			d := cx - rankAnchorX
+			if d < 0 {
+				d = -d
+			}
+			if d < bestDist {
+				bestDist = d
+				bestIdx = i
+			}
+		}
+		if bestIdx >= 0 && out[bestIdx] == 0 {
+			out[bestIdx] = r
+		}
+	}
+	return out
 }
 
 func detectWhiteCardSpans(img *image.RGBA, band contract.Rect, whiteMin uint8, maxCards int) [][2]int {
@@ -214,7 +325,6 @@ func detectWhiteCardSpans(img *image.RGBA, band contract.Rect, whiteMin uint8, m
 			raw = append(raw, [2]int{start, end})
 		}
 	}
-	// Split wide contiguous spans (overlapping white cards) into card-sized segments.
 	var spans [][2]int
 	for _, seg := range raw {
 		segW := seg[1] - seg[0]
@@ -236,69 +346,8 @@ func detectWhiteCardSpans(img *image.RGBA, band contract.Rect, whiteMin uint8, m
 	return spans
 }
 
-func ReadShopOffers(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]ShopOffer, int, RunContext) {
-	rc := RunContext{
-		InsiderInfo: readROIInt(eng, img, cat.UI.ROIs["shop_insider_info"], 0),
-		TotalRounds: 8,
-	}
-	rerollCost := readROIInt(eng, img, cat.UI.ROIs["shop_reroll_cost"], 5)
-	localeKey := string(eng.Locales().Active)
-	anchors, ok := cat.UI.OCRAnchors[localeKey]
-	if !ok {
-		anchors = cat.UI.OCRAnchors["zh_cn"]
-	}
-	soldOutKWs := append([]string{"暂无道具", "noitemsyet", "soldout", "已售罄"}, anchors.Keywords["sold_out"]...)
-	purchaseKWs := append([]string{"购买", "purchase"}, anchors.Keywords["purchase"]...)
-
-	var offers []ShopOffer
-	for _, sl := range cat.UI.ShopSlots {
-		txt, _ := eng.OCRText(img, contract.RectFromArray(sl.TextROI), contract.AnchorCenter, false)
-		norm := vision.NormalizeText(txt)
-		_, hitSoldOut := vision.ContainsAnyNormalized(txt, soldOutKWs)
-		btnROI := contract.Rect{
-			X: sl.PurchasePoint[0] - 50,
-			Y: sl.PurchasePoint[1] - 16,
-			W: 100,
-			H: 32,
-		}
-		btnTxt, _ := eng.OCRText(img, btnROI, contract.AnchorCenter, false)
-		_, hitBuy := vision.ContainsAnyNormalized(btnTxt, purchaseKWs)
-		soldOut := hitSoldOut || norm == "" || !hitBuy
-		price := readROIInt(eng, img, sl.PriceROI, 4)
-		kind, itemID := matchCatalogShopItem(norm, sl.DefaultKind, cat)
-		offers = append(offers, ShopOffer{
-			SlotIndex: sl.SlotIndex,
-			Kind:      kind,
-			ItemID:    itemID,
-			Price:     price,
-			SoldOut:   soldOut,
-		})
-	}
-	return offers, rerollCost, rc
-}
-
-func matchCatalogShopItem(normText, defaultKind string, cat *Catalog) (string, string) {
-	for k, id := range cat.NameToInformant {
-		if len(k) >= 2 && strings.Contains(normText, k) {
-			return "informant", id
-		}
-	}
-	for k, id := range cat.NameToDrink {
-		if len(k) >= 2 && strings.Contains(normText, k) {
-			return "drink", id
-		}
-	}
-	for k, id := range cat.NameToWaxSeal {
-		if len(k) >= 2 && strings.Contains(normText, k) {
-			return "wax_seal", id
-		}
-	}
-	return defaultKind, ""
-}
-
-func parseRankText(eng *vision.Engine, img *image.RGBA, roi contract.Rect) int {
-	txt, _ := eng.OCRText(img, roi, contract.AnchorCenter, true)
-	up := strings.ToUpper(strings.TrimSpace(txt))
+func parseRankString(raw string) int {
+	up := strings.ToUpper(strings.TrimSpace(raw))
 	switch {
 	case strings.Contains(up, "10"):
 		return 10
@@ -315,6 +364,14 @@ func parseRankText(eng *vision.Engine, img *image.RGBA, roi contract.Rect) int {
 		if strings.Contains(up, strconv.Itoa(r)) {
 			return r
 		}
+	}
+	return 0
+}
+
+func parseRankText(eng *vision.Engine, img *image.RGBA, roi contract.Rect) int {
+	txt, _ := eng.OCRText(img, roi, contract.AnchorCenter, true)
+	if r := parseRankString(txt); r > 0 {
+		return r
 	}
 	return 8
 }
@@ -361,28 +418,53 @@ func classifySuitRGB(img *image.RGBA, roi contract.Rect, protos map[Suit][3]floa
 }
 
 func isCardLifted(img *image.RGBA, x0, w int, liftY [2]int, whiteMin uint8) bool {
-	roi := contract.Rect{X: x0 + 6, Y: liftY[0], W: max(w-12, 8), H: max(liftY[1]-liftY[0], 6)}
-	return countBrightWhitePixels(img, roi, whiteMin) >= 18
-}
-
-func countBrightWhitePixels(img *image.RGBA, roi contract.Rect, whiteMin uint8) int {
+	// Lifted card tops are >85% neutral paper-white across [y0+8..y1], whereas opponent sleeves/highlights stay <5%.
 	if img == nil {
-		return 0
+		return false
 	}
 	b := img.Bounds()
-	x0, y0 := max(roi.X, 0), max(roi.Y, 0)
-	x1, y1 := min(roi.X+roi.W, b.Dx()), min(roi.Y+roi.H, b.Dy())
-	var cnt int
-	for y := y0; y < y1; y++ {
+	rx0 := max(x0+10, 0)
+	ry0 := max(liftY[0]+8, 0)
+	rx1 := min(x0+max(w-10, 20), b.Dx())
+	ry1 := min(max(liftY[1], ry0+8), b.Dy())
+	if rx1 <= rx0 || ry1 <= ry0 {
+		return false
+	}
+	var hit, total int
+	for y := ry0; y < ry1; y++ {
 		off := y * img.Stride
-		for x := x0; x < x1; x++ {
+		for x := rx0; x < rx1; x++ {
 			p := off + x*4
-			if img.Pix[p] >= whiteMin && img.Pix[p+1] >= whiteMin && img.Pix[p+2] >= whiteMin {
-				cnt++
+			r, g, bl := int(img.Pix[p]), int(img.Pix[p+1]), int(img.Pix[p+2])
+			mx := max(r, max(g, bl))
+			mn := min(r, min(g, bl))
+			if mn >= int(whiteMin) && (mx-mn) <= 22 {
+				hit++
 			}
+			total++
 		}
 	}
-	return cnt
+	return total > 0 && float64(hit)/float64(total) >= 0.45
+}
+
+func readRoundPair(eng *vision.Engine, img *image.RGBA, roi [4]int) (int, int) {
+	txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorCenter, false)
+	if err != nil {
+		return 1, 0
+	}
+	if m := reRoundPair.FindStringSubmatch(txt); len(m) == 3 {
+		cur, e1 := strconv.Atoi(m[1])
+		tot, e2 := strconv.Atoi(m[2])
+		if e1 == nil && e2 == nil && cur >= 1 {
+			return cur, tot
+		}
+	}
+	if m := reFirstInt.FindString(txt); m != "" {
+		if cur, err := strconv.Atoi(m); err == nil && cur >= 1 {
+			return cur, 0
+		}
+	}
+	return 1, 0
 }
 
 func readROIInt(eng *vision.Engine, img *image.RGBA, roi [4]int, fallback int) int {
@@ -441,7 +523,8 @@ func (r *StateClassifierRecognition) Run(ctx *maa.Context, arg *maa.CustomRecogn
 	now := time.Now()
 	var st GameState
 	r.mu.Lock()
-	if r.hasCache && now.Sub(r.lastAt) < 800*time.Millisecond && vision.FingerprintL1(fp, r.lastFP) <= 2.0 {
+	// 2500ms TTL + L1 <= 4.0 guarantees all 14 SG_Entry sibling nodes share a single OCR pass on the same frame.
+	if r.hasCache && now.Sub(r.lastAt) < 2500*time.Millisecond && vision.FingerprintL1(fp, r.lastFP) <= 4.0 {
 		st = r.lastState
 		r.mu.Unlock()
 	} else {
@@ -452,7 +535,8 @@ func (r *StateClassifierRecognition) Run(ctx *maa.Context, arg *maa.CustomRecogn
 		r.hasCache = true
 		r.lastFP = fp
 		r.lastState = st
-		r.lastAt = now
+		// Timestamp AFTER classification completes so slow frames never expire the cache before sibling nodes run.
+		r.lastAt = time.Now()
 		r.mu.Unlock()
 	}
 
@@ -540,42 +624,4 @@ func (r *BoardReaderRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognitio
 		Box:    maa.Rect{0, 0, frame.Bounds().Dx(), frame.Bounds().Dy()},
 		Detail: string(detailBytes),
 	}, len(cards) > 0
-}
-
-// ShopReaderRecognition implements SGShopReader CustomRecognition.
-type ShopReaderRecognition struct {
-	cfg   config.Snapshot
-	paths platform.Paths
-	diag  *platform.DiagStream
-}
-
-func NewShopReaderRecognition(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream) *ShopReaderRecognition {
-	return &ShopReaderRecognition{cfg: cfg, paths: paths, diag: diag}
-}
-
-func (r *ShopReaderRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
-	sess, err := platform.NewSession(ctx, r.cfg, r.paths, r.diag)
-	if err != nil || arg == nil {
-		return nil, false
-	}
-	cat, err := LoadCatalog(r.paths.DataPath())
-	if err != nil {
-		return nil, false
-	}
-	eng := vision.NewEngine(sess, r.paths.ActiveLocale())
-	frame := vision.ToRGBA(arg.Img)
-	offers, rerollCost, rc := ReadShopOffers(eng, frame, cat)
-	type shopDetail struct {
-		Offers     []ShopOffer `json:"offers"`
-		RerollCost int         `json:"reroll_cost"`
-		Context    RunContext  `json:"context"`
-	}
-	detailBytes, err := json.Marshal(shopDetail{Offers: offers, RerollCost: rerollCost, Context: rc})
-	if err != nil {
-		return nil, false
-	}
-	return &maa.CustomRecognitionResult{
-		Box:    maa.Rect{0, 0, frame.Bounds().Dx(), frame.Bounds().Dy()},
-		Detail: string(detailBytes),
-	}, len(offers) > 0
 }

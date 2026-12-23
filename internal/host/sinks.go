@@ -1,6 +1,7 @@
 package host
 
 import (
+	"math"
 	"sync"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -54,8 +55,26 @@ func (s *PreflightTaskerSink) OnTaskerTask(_ *maa.Tasker, event maa.EventStatus,
 				"hint":       "Windows Auto-HDR washes out HSV/color matching; disable Auto-HDR for SilverPalace if recognition drifts.",
 			})
 		}
-		if s.cfg.Preflight.WarnOcclusion {
-			if win, ok := platform.FindMatchingWindow(ch.WindowClassRegex, ch.WindowTitleRegex); ok {
+		if win, ok := platform.FindMatchingWindow(ch.WindowClassRegex, ch.WindowTitleRegex); ok {
+			if win.Iconic {
+				s.diag.Emit("preflight", "non_16_9_window_warning", map[string]any{
+					"width":  win.Width,
+					"height": win.Height,
+					"iconic": true,
+					"hint":   "游戏窗口当前已最小化，请还原窗口并保持 16:9 窗口模式（推荐 1280×720 或 1920×1080）。",
+				})
+			} else if win.Width > 0 && win.Height > 0 {
+				ratio := float64(win.Width) / float64(win.Height)
+				if math.Abs(ratio-16.0/9.0) > 0.03 || win.Width < 1280 || win.Height < 720 {
+					s.diag.Emit("preflight", "non_16_9_window_warning", map[string]any{
+						"width":  win.Width,
+						"height": win.Height,
+						"ratio":  ratio,
+						"hint":   "检测到游戏窗口不是标准 16:9（>= 1280×720），可能导致无法识别或点击偏移；请改为 1280×720 或 1920×1080 窗口模式。",
+					})
+				}
+			}
+			if s.cfg.Preflight.WarnOcclusion {
 				if win.Hung {
 					s.diag.Emit("preflight", "window_hung_warning", map[string]any{"title": win.Title})
 				}

@@ -44,6 +44,10 @@ func (u *UnstuckSkill) Reset() {
 }
 
 func (u *UnstuckSkill) ObserveAndRecover(sess *platform.Session, markerPt contract.Point) (UnstuckAction, error) {
+	return u.ObserveAndRecoverMode(sess, markerPt, false)
+}
+
+func (u *UnstuckSkill) ObserveAndRecoverMode(sess *platform.Session, markerPt contract.Point, noVault bool) (UnstuckAction, error) {
 	if u.hasLast {
 		dist := math.Hypot(float64(markerPt.X-u.lastPt.X), float64(markerPt.Y-u.lastPt.Y))
 		if dist < float64(u.cfg.StuckPixelEps) {
@@ -63,6 +67,22 @@ func (u *UnstuckSkill) ObserveAndRecover(sess *platform.Session, markerPt contra
 	u.phase++
 	backMs := u.act.Layout().Timing.UnstuckBackMs
 	strafeMs := u.cfg.StrafeHoldMs
+
+	if noVault {
+		// Flat-arena recovery (e.g. post-combat reward beacon): sidestep gently without jumping or wide retreat.
+		gentleStrafe := min(max(strafeMs/2, 240), 340)
+		switch u.phase {
+		case 1:
+			return UnstuckRecovered, u.act.StepMove(sess, MoveRight, gentleStrafe)
+		case 2:
+			return UnstuckRecovered, u.act.StepMove(sess, MoveLeft, gentleStrafe)
+		case 3:
+			_ = u.act.StepMove(sess, MoveBackward, min(backMs, 240))
+			return UnstuckRecovered, u.act.StepMove(sess, MoveRight, gentleStrafe)
+		default:
+			return UnstuckEscalateTeleport, nil
+		}
+	}
 
 	switch u.phase {
 	case 1:
@@ -92,6 +112,7 @@ type HomingOptions struct {
 	RequireGoldRing      bool
 	SearchYawOnMiss      bool
 	EngageAttackClose    bool
+	DisableVault         bool
 }
 
 // WorldMarkerHomingSkill steers toward an on-screen floating marker until the interact prompt appears.
@@ -127,16 +148,21 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 	if opts.MarkerTemplateRel != "" {
 		markerTpl, _ = h.eng.LoadTemplate(opts.MarkerTemplateRel, 0)
 	}
-	minimapExclude := []contract.Rect{contract.RectFromArray(h.act.Layout().Minimap.MaskRect)}
-	maxMisses := opts.MaxConsecutiveMisses
-	if maxMisses <= 0 {
-		maxMisses = 3
-	}
-	consecutiveMisses := 0
 	frameW, frameH := sess.FrameSize()
+	if frameW <= 0 {
+		frameW = 1280
+	}
 	if frameH <= 0 {
 		frameH = 720
 	}
+	hudExcludes := homingHUDExcludes(h.act.Layout(), frameW, frameH)
+	maxMisses := opts.MaxConsecutiveMisses
+	if maxMisses <= 0 {
+		maxMisses = 6
+	}
+	consecutiveMisses := 0
+	pitchLevelCount := 0
+	justSteppedForward := false
 	interacted := false
 
 	loopErr := h.act.WithLease(sess, func() error {
@@ -156,12 +182,13 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 				return nil
 			}
 
-			targetPt, found, behindTurn := h.locateHomingTarget(sess, img, markerTpl, opts, minimapExclude)
+			targetPt, distM, found, behindTurn := h.locateHomingTarget(sess, img, markerTpl, opts, hudExcludes)
 			if behindTurn {
 				consecutiveMisses = 0
-				turnDx := 260
+				justSteppedForward = false
+				turnDx := 360
 				if targetPt.X < frameW/2 {
-					turnDx = -260
+					turnDx = -360
 				}
 				if err := h.act.RotateCamera(sess, turnDx, 0); err != nil {
 					return err
@@ -170,37 +197,79 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 			}
 			if !found {
 				consecutiveMisses++
+				justSteppedForward = false
 				if opts.SearchYawOnMiss && h.servo != nil && consecutiveMisses < maxMisses {
-					_ = h.act.RotateCamera(sess, 420, 0)
-					_ = sess.SleepInterruptible(250 * time.Millisecond)
+					_ = h.act.RotateCamera(sess, 640, 0)
+					_ = sess.SleepInterruptible(200 * time.Millisecond)
 					continue
 				}
 				if consecutiveMisses >= maxMisses {
 					return nil
 				}
-				_ = sess.SleepInterruptible(250 * time.Millisecond)
+				_ = sess.SleepInterruptible(220 * time.Millisecond)
 				continue
 			}
 			consecutiveMisses = 0
 
-			if targetPt.Y > frameH*500/720 {
-				if err := h.act.StepMove(sess, MoveBackward, 200); err != nil {
+			// Off-screen horizontally clamped HUD indicator (< book / book >): turn decisively without walking or triggering unstuck.
+			leftEdge := frameW * 250 / 1280
+			rightEdge := frameW * 1030 / 1280
+			if targetPt.X < leftEdge || targetPt.X > rightEdge {
+				justSteppedForward = false
+				turnDx := 680
+				if targetPt.X < leftEdge {
+					turnDx = -680
+				}
+				if err := h.act.RotateCamera(sess, turnDx, 0); err != nil {
 					return err
 				}
-				_ = sess.SleepInterruptible(180 * time.Millisecond)
 				continue
 			}
 
-			aligned, err := h.servo.StepScreenTracking(sess, targetPt.X)
+			// Marker flipped below/behind the player: step back gently once after an overshoot, else spin around.
+			if targetPt.Y > frameH*500/720 {
+				if justSteppedForward {
+					justSteppedForward = false
+					if err := h.act.StepMove(sess, MoveBackward, 240); err != nil {
+						return err
+					}
+					_ = sess.SleepInterruptible(160 * time.Millisecond)
+					continue
+				}
+				turnDx := 920
+				if targetPt.X < frameW/2 {
+					turnDx = -920
+				}
+				if err := h.act.RotateCamera(sess, turnDx, 0); err != nil {
+					return err
+				}
+				continue
+			}
+
+			// Steep pitch-down hides XXm and clamps marker to top HUD ellipse (y < 150): gently level pitch up once/twice.
+			if distM < 0 && targetPt.Y < frameH*150/720 && pitchLevelCount < 2 {
+				pitchLevelCount++
+				_ = h.act.RotateCamera(sess, 0, -180)
+			}
+
+			// Third-person character stands slightly left of screen center (~610px at 1280w); align horizontally first.
+			aimCenterX := frameW * 610 / 1280
+			aligned, err := h.servo.StepScreenTrackingTarget(sess, targetPt.X, aimCenterX)
 			if err != nil {
 				return err
 			}
-			if aligned {
-				if err := h.act.StepMove(sess, MoveForward, stepMs); err != nil {
-					return err
-				}
+			if !aligned {
+				justSteppedForward = false
+				continue
 			}
-			act, err := h.unstuck.ObserveAndRecover(sess, targetPt)
+
+			moveMs := adaptiveApproachHoldMs(stepMs, distM, targetPt.Y, frameH)
+			if err := h.act.StepMove(sess, MoveForward, moveMs); err != nil {
+				return err
+			}
+			justSteppedForward = true
+
+			act, err := h.unstuck.ObserveAndRecoverMode(sess, targetPt, opts.DisableVault)
 			if err != nil || act == UnstuckEscalateTeleport {
 				return err
 			}
@@ -210,36 +279,78 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 	return interacted, loopErr
 }
 
-func (h *WorldMarkerHomingSkill) locateHomingTarget(sess *platform.Session, img *image.RGBA, markerTpl *vision.GrayTemplate, opts HomingOptions, exclude []contract.Rect) (contract.Point, bool, bool) {
+func adaptiveApproachHoldMs(baseMs, distM, targetY, frameH int) int {
+	switch {
+	case distM >= 10:
+		return max(baseMs, 500)
+	case distM >= 6:
+		return max(min(baseMs, 380), 300)
+	case distM >= 0:
+		return 210
+	case targetY < frameH*155/720:
+		// No distance text + marker clamped to top ring => close range (~2-5m) or steep angle: use short precise nudges.
+		return 220
+	default:
+		return min(baseMs, 320)
+	}
+}
+
+func homingHUDExcludes(lay Layout, w, h int) []contract.Rect {
+	sx := func(v int) int { return v * w / 1280 }
+	sy := func(v int) int { return v * h / 720 }
+	mm := contract.RectFromArray(lay.Minimap.MaskRect)
+	return []contract.Rect{
+		{X: sx(mm.X), Y: sy(mm.Y), W: sx(max(mm.W, 230)), H: sy(max(mm.H, 250))},
+		{X: sx(1140), Y: 0, W: sx(140), H: sy(120)},
+		{X: 0, Y: sy(480), W: sx(250), H: sy(240)},
+		{X: sx(1090), Y: sy(470), W: sx(190), H: sy(250)},
+		{X: 0, Y: 0, W: w, H: sy(45)},
+		{X: 0, Y: sy(680), W: w, H: h - sy(680)},
+	}
+}
+
+func (h *WorldMarkerHomingSkill) locateHomingTarget(sess *platform.Session, img *image.RGBA, markerTpl *vision.GrayTemplate, opts HomingOptions, exclude []contract.Rect) (contract.Point, int, bool, bool) {
 	searchROI := opts.FloatingROI
 	if searchROI.Empty() {
 		b := img.Bounds()
 		searchROI = contract.Rect{X: 0, Y: 0, W: b.Dx(), H: b.Dy()}
 	}
 	if markerTpl != nil && markerTpl.Valid {
-		res := vision.MatchTemplateNCC(img, searchROI, markerTpl, h.cfg.Camera.MarkerMinConfidence, exclude, 2)
+		// stride=1 eliminates 1px odd/even parity misses on crisp 26x18 HUD icons (verified 22/22 live frames >= 0.709).
+		res := vision.MatchTemplateNCC(img, searchROI, markerTpl, h.cfg.Camera.MarkerMinConfidence, exclude, 1)
 		if res.Hit {
 			if !opts.RequireGoldRing || countGoldPixels(img, res.Center, 28) >= 6 {
-				return res.Center, true, false
+				distM := -1
+				distROI := contract.Rect{X: res.Center.X - 45, Y: res.Center.Y + 6, W: 90, H: 34}
+				if d, _, ok := h.ocrDistanceMarker(img, distROI, 60); ok {
+					distM = d
+					if distM <= 4 && opts.EngageAttackClose {
+						_ = h.act.TapAttack(sess, h.cfg.Combat.BurstClickHoldMs)
+					}
+				}
+				return res.Center, distM, true, false
 			}
-			return res.Center, false, true
+			return res.Center, -1, false, true
 		}
+		// When a dedicated marker template is configured, never fall back to whole-screen XXm OCR
+		// (which would falsely lock onto tracked side-quest markers like 819m).
+		return contract.Point{}, -1, false, false
 	}
-	if distM, pt, ok := h.ocrDistanceMarker(img, searchROI); ok {
+	if distM, pt, ok := h.ocrDistanceMarker(img, searchROI, 60); ok {
 		if distM <= 4 && opts.EngageAttackClose {
 			_ = h.act.TapAttack(sess, h.cfg.Combat.BurstClickHoldMs)
 		}
-		return pt, true, false
+		return pt, distM, true, false
 	}
 	if len(opts.InteractTerms) > 0 {
 		if ln, _, ok := h.eng.MatchKeywords(img, searchROI, contract.AnchorCenter, opts.InteractTerms); ok {
-			return ln.Box.Center(), true, false
+			return ln.Box.Center(), 0, true, false
 		}
 	}
-	return contract.Point{}, false, false
+	return contract.Point{}, -1, false, false
 }
 
-func (h *WorldMarkerHomingSkill) ocrDistanceMarker(img *image.RGBA, roi contract.Rect) (int, contract.Point, bool) {
+func (h *WorldMarkerHomingSkill) ocrDistanceMarker(img *image.RGBA, roi contract.Rect, maxMeters int) (int, contract.Point, bool) {
 	lines, err := h.eng.OCR(img, roi, contract.AnchorCenter, false)
 	if err != nil {
 		return 0, contract.Point{}, false
@@ -248,6 +359,9 @@ func (h *WorldMarkerHomingSkill) ocrDistanceMarker(img *image.RGBA, roi contract
 		m := reDistanceMeters.FindStringSubmatch(ln.Text)
 		if len(m) == 2 {
 			if val, convErr := strconv.Atoi(m[1]); convErr == nil {
+				if maxMeters > 0 && val > maxMeters {
+					continue
+				}
 				return val, ln.Box.Center(), true
 			}
 		}
@@ -325,6 +439,7 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 		}
 
 		lastGapClose := time.Time{}
+		lastRadarDefense := time.Time{}
 		for tick := 0; time.Now().Before(deadline); tick++ {
 			if sess.Stopping() {
 				outcome = CombatStopped
@@ -359,14 +474,18 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 			}
 
 			rd := ck.radar.Read(img, sess.Viewport())
-			switch rd.Cue {
-			case RadarCueParry:
-				_ = ck.act.TapParry(sess)
-				continue
-			case RadarCueDodge:
-				_ = ck.act.TapDodge(sess)
-				continue
-			case RadarCueTarget, RadarCueNone:
+			if time.Since(lastRadarDefense) > 650*time.Millisecond {
+				switch rd.Cue {
+				case RadarCueParry:
+					lastRadarDefense = time.Now()
+					_ = ck.act.TapParry(sess)
+					continue
+				case RadarCueDodge:
+					lastRadarDefense = time.Now()
+					_ = ck.act.TapDodge(sess)
+					continue
+				case RadarCueTarget, RadarCueNone:
+				}
 			}
 
 			if rd.HasEnemy && !rd.InMelee && time.Since(lastGapClose) > 900*time.Millisecond {

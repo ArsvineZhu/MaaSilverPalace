@@ -346,7 +346,7 @@
         "round_success": [
           {
             "roi_ref": "state_round_banner",
-            "keywords": ["竞秘成功"],
+            "keywords": ["竞秘成功", "竞秘戒功"],
             "match_mode": "any",
             "min_score": 0.45
           }

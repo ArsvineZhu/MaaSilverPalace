@@ -278,6 +278,9 @@ def _copy_project_payload(root: Path, stage_root: Path, *, include_ocr_onnx: boo
         src = root / rel
         if src.is_file():
             shutil.copy2(src, stage_root / rel)
+    quickstart = root / "docs" / "QUICKSTART.txt"
+    if quickstart.is_file():
+        shutil.copy2(quickstart, stage_root / "使用必看.txt")
 
     (stage_root / "config").mkdir(parents=True, exist_ok=True)
     shutil.copy2(root / "config" / "registry.toml", stage_root / "config" / "registry.toml")

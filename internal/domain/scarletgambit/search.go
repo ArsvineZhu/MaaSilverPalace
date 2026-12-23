@@ -68,73 +68,89 @@ func ChooseBestTurnAction(hand []Card, rc RunContext, cat *Catalog) TurnDecision
 
 	// If discards remain, evaluate discard candidates with deterministic Common Random Numbers (CRN).
 	if orderedRC.DiscardsLeft > 0 && playsLeft > 0 {
-		deck := orderedRC.RemainingDeck
-		if len(deck) == 0 {
-			deck = remainingDeckEstimate(hand, orderedRC.CharacterID)
-		}
-		if len(deck) > 0 {
-			discCands := generateDiscardCandidates(hand, bestPlay.Indices)
-			seed := uint64(max(orderedRC.RoundNum, 1)*1009 + max(orderedRC.TargetScore, 1)*37 + orderedRC.DiscardsLeft*13 + len(deck)*7)
-			nSamples := 36
-			if len(hand) >= 9 {
-				nSamples = 20
-			}
-			pen := discardOpportunityPenalty(orderedRC)
-			playVal := max(float64(bestPlay.Breakdown.TotalScore), 1.0)
-
-			var bestDisc *TurnDecision
-			bestDiscUtil := -1.0
-
-			for _, dIdxs := range discCands {
-				if len(dIdxs) == 0 {
-					continue
-				}
-				evScore, pLethal, evScale := simulateDiscardCRN(hand, dIdxs, deck, orderedRC, cat, seed, nSamples)
-				finalRound := orderedRC.TotalRounds > 0 && orderedRC.RoundNum >= orderedRC.TotalRounds
-				scaleTerm := evScale * 10.0
-				if finalRound {
-					scaleTerm = 0
-				}
-				util := pLethal*float64(max(needed, 100))*1.25 + evScore + scaleTerm
-				shouldDiscard := false
-				reason := ""
-
-				switch {
-				case orderedRC.CharacterID == "04_bentham":
-					if pLethal >= 0.45 && evScore >= 1.30*playVal {
-						shouldDiscard, reason = true, "bentham_high_lethal_dig"
-					}
-				case pen == 0 && (pLethal >= 0.12 || evScore >= 1.05*playVal):
-					shouldDiscard, reason = true, "free_core_upgrade"
-				case pLethal >= 0.25+0.4*pen && evScore >= (1.05+pen)*playVal:
-					if !(bestPlay.Breakdown.ScalingDelta > 0 && playVal >= 0.55*float64(needed) && pLethal < 0.40) {
-						shouldDiscard, reason = true, "lethal_dig"
-					}
-				case evScore >= (1.22+pen)*playVal:
-					shouldDiscard, reason = true, "high_ev_dig"
-				case playVal < paceTarget && evScore >= (1.08+0.5*pen)*playVal:
-					shouldDiscard, reason = true, "behind_pace_dig"
-				}
-
-				if shouldDiscard && util > bestDiscUtil {
-					bestDiscUtil = util
-					bestDisc = &TurnDecision{
-						Kind:     ActionDiscard,
-						Indices:  dIdxs,
-						Expected: evScore,
-						Reason:   reason,
-					}
-				}
-			}
-			if bestDisc != nil {
-				return *bestDisc
-			}
+		if disc, ok := evaluateBestDiscard(hand, bestPlay, orderedRC, cat, needed, playsLeft, paceTarget); ok {
+			return disc
 		}
 	}
 
 	// Pad non-lethal <5-card play with zero-downside junk kickers to cycle the deck for free.
 	bestPlay.Indices = attachFreeJunkKickers(hand, bestPlay.Indices, bestPlay.Breakdown, orderedRC, cat)
 	return bestPlay
+}
+
+func evaluateBestDiscard(hand []Card, bestPlay TurnDecision, orderedRC RunContext, cat *Catalog, needed, playsLeft int, paceTarget float64) (TurnDecision, bool) {
+	deck := orderedRC.RemainingDeck
+	if len(deck) == 0 {
+		deck = remainingDeckEstimate(hand, orderedRC.CharacterID)
+	}
+	if len(deck) == 0 {
+		return TurnDecision{}, false
+	}
+	discCands := generateDiscardCandidates(hand, bestPlay.Indices, orderedRC, cat)
+	seed := uint64(max(orderedRC.RoundNum, 1)*1009 + max(orderedRC.TargetScore, 1)*37 + orderedRC.DiscardsLeft*13 + len(deck)*7)
+	nSamples := 40
+	if len(hand) >= 9 {
+		nSamples = 24
+	}
+	pen := discardOpportunityPenalty(orderedRC)
+	playVal := max(float64(bestPlay.Breakdown.TotalScore), 1.0)
+	finalRound := orderedRC.TotalRounds > 0 && orderedRC.RoundNum >= orderedRC.TotalRounds
+	desperate := playsLeft == 1 && float64(needed) > playVal
+
+	var bestDisc TurnDecision
+	hasBest := false
+	bestDiscUtil := -1.0
+
+	for _, dIdxs := range discCands {
+		if len(dIdxs) == 0 {
+			continue
+		}
+		evScore, pLethal, evScale := simulateDiscardCRN(hand, dIdxs, deck, orderedRC, cat, seed, nSamples)
+		scaleTerm := evScale * 10.0
+		if finalRound || desperate {
+			scaleTerm = 0
+		}
+		util := pLethal*float64(max(needed, 100))*1.35 + evScore + scaleTerm
+		reason, ok := qualifyDiscardDecision(orderedRC, bestPlay, playsLeft, needed, paceTarget, playVal, pen, evScore, pLethal, desperate)
+		if ok && util > bestDiscUtil {
+			bestDiscUtil = util
+			bestDisc = TurnDecision{
+				Kind:     ActionDiscard,
+				Indices:  dIdxs,
+				Expected: evScore,
+				Reason:   reason,
+			}
+			hasBest = true
+		}
+	}
+	return bestDisc, hasBest
+}
+
+func qualifyDiscardDecision(rc RunContext, bestPlay TurnDecision, playsLeft, needed int, paceTarget, playVal, pen, evScore, pLethal float64, desperate bool) (string, bool) {
+	switch {
+	case desperate && (pLethal > 0 || evScore >= 1.03*playVal):
+		return "final_play_desperation_dig", true
+	case rc.CharacterID == "04_bentham":
+		if pLethal >= 0.45 && evScore >= 1.28*playVal {
+			return "bentham_high_lethal_dig", true
+		}
+		return "", false
+	case rc.HasInformant("double_dealer") && playsLeft >= 3 && pLethal >= 0.40 && evScore >= 1.08*playVal:
+		return "double_dealer_one_shot_dig", true
+	case pen == 0 && (pLethal >= 0.12 || evScore >= 1.05*playVal):
+		return "free_core_upgrade", true
+	case pLethal >= 0.25+0.4*pen && evScore >= (1.05+pen)*playVal:
+		if bestPlay.Breakdown.ScalingDelta > 0 && playVal >= 0.55*float64(needed) && pLethal < 0.40 {
+			return "", false
+		}
+		return "lethal_dig", true
+	case evScore >= (1.20+pen)*playVal:
+		return "high_ev_dig", true
+	case playVal < paceTarget && evScore >= (1.06+0.5*pen)*playVal:
+		return "behind_pace_dig", true
+	default:
+		return "", false
+	}
 }
 
 func enumeratePlaySubsets(hand []Card) [][]int {
@@ -161,10 +177,29 @@ func enumeratePlaySubsets(hand []Card) [][]int {
 		return out
 	}
 
-	// Smart canonical subset generator for Argos (n >= 9): singles, pairs/trips/quads, suit flushes, top-rank 5s.
+	// Canonical subset generator for Argos / expanded hands (n >= 9):
+	// singles, pairs/trips/quads, two-pair, full houses, straights, flushes, straight flushes, top-5.
 	var out [][]int
+	seen := map[[5]int]bool{}
+	addSub := func(sub []int) {
+		if len(sub) == 0 || len(sub) > 5 {
+			return
+		}
+		cp := slices.Clone(sub)
+		slices.Sort(cp)
+		var key [5]int
+		for i := range 5 {
+			key[i] = -1
+		}
+		copy(key[:], cp)
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, cp)
+		}
+	}
+
 	for i := range n {
-		out = append(out, []int{i})
+		addSub([]int{i})
 	}
 	byRank := map[int][]int{}
 	bySuit := map[Suit][]int{}
@@ -176,68 +211,138 @@ func enumeratePlaySubsets(hand []Card) [][]int {
 	}
 	slices.SortFunc(order, func(a, b int) int { return cmp.Compare(hand[b].Rank, hand[a].Rank) })
 	if len(order) >= 5 {
-		top5 := slices.Clone(order[:5])
-		slices.Sort(top5)
-		out = append(out, top5)
+		addSub(order[:5])
 	}
-	var pairs [][]int
+	var pairs, trips [][]int
 	for _, grp := range byRank {
 		for k := 2; k <= min(len(grp), 5); k++ {
-			sub := slices.Clone(grp[:k])
-			slices.Sort(sub)
-			out = append(out, sub)
+			addSub(grp[:k])
 		}
 		if len(grp) >= 2 {
 			pairs = append(pairs, grp[:2])
 		}
+		if len(grp) >= 3 {
+			trips = append(trips, grp[:3])
+		}
 	}
 	for i := 0; i < len(pairs); i++ {
 		for j := i + 1; j < len(pairs); j++ {
-			out = append(out, unionIndices(pairs[i], pairs[j]))
+			addSub(unionIndices(pairs[i], pairs[j]))
 		}
 	}
+	for _, tr := range trips {
+		trRank := hand[tr[0]].Rank
+		for _, pr := range pairs {
+			if hand[pr[0]].Rank != trRank {
+				addSub(unionIndices(tr, pr))
+			}
+		}
+	}
+	// Straights (5-card windows, including A-2-3-4-5 wheel).
+	rankBest := map[int]int{}
+	for r, grp := range byRank {
+		rankBest[r] = grp[0]
+		if r == 14 {
+			rankBest[1] = grp[0]
+		}
+	}
+	for start := 1; start <= 10; start++ {
+		var seq []int
+		for r := start; r < start+5; r++ {
+			if idx, ok := rankBest[r]; ok {
+				seq = append(seq, idx)
+			}
+		}
+		if len(seq) == 5 {
+			addSub(seq)
+		}
+	}
+	// Flushes and Straight Flushes.
 	for _, sGrp := range bySuit {
-		if len(sGrp) >= 5 {
+		if len(sGrp) >= 4 {
 			slices.SortFunc(sGrp, func(a, b int) int { return cmp.Compare(hand[b].Rank, hand[a].Rank) })
-			fl := slices.Clone(sGrp[:5])
-			slices.Sort(fl)
-			out = append(out, fl)
+			if len(sGrp) >= 5 {
+				addSub(sGrp[:5])
+			} else {
+				addSub(sGrp[:4])
+			}
+			sByRank := map[int]int{}
+			for _, idx := range sGrp {
+				sByRank[hand[idx].Rank] = idx
+				if hand[idx].Rank == 14 {
+					sByRank[1] = idx
+				}
+			}
+			for start := 1; start <= 10; start++ {
+				var sf []int
+				for r := start; r < start+5; r++ {
+					if idx, ok := sByRank[r]; ok {
+						sf = append(sf, idx)
+					}
+				}
+				if len(sf) == 5 {
+					addSub(sf)
+				}
+			}
 		}
 	}
 	return out
 }
 
-func generateDiscardCandidates(hand []Card, bestPlay []int) [][]int {
+func generateDiscardCandidates(hand []Card, bestPlay []int, rc RunContext, cat *Catalog) [][]int {
 	n := len(hand)
 	var cands [][]int
-	keepToDiscard := func(keep map[int]bool) []int {
+	seen := map[[5]int]bool{}
+	addCand := func(disc []int) {
+		if len(disc) == 0 {
+			return
+		}
+		cp := slices.Clone(disc)
+		if len(cp) > 5 {
+			slices.SortFunc(cp, func(a, b int) int { return cmp.Compare(hand[a].Rank, hand[b].Rank) })
+			cp = cp[:5]
+		}
+		slices.Sort(cp)
+		var key [5]int
+		for i := range 5 {
+			key[i] = -1
+		}
+		copy(key[:], cp)
+		if !seen[key] {
+			seen[key] = true
+			cands = append(cands, cp)
+		}
+	}
+	keepToDiscard := func(keep map[int]bool) {
 		var disc []int
 		for i := range n {
 			if !keep[i] {
 				disc = append(disc, i)
 			}
 		}
-		if len(disc) > 5 {
-			slices.SortFunc(disc, func(a, b int) int { return cmp.Compare(hand[a].Rank, hand[b].Rank) })
-			disc = disc[:5]
-			slices.Sort(disc)
-		}
-		return disc
+		addCand(disc)
 	}
 
-	// 1. Discard everything outside bestPlay.
 	playKeep := map[int]bool{}
 	for _, idx := range bestPlay {
 		playKeep[idx] = true
 	}
-	if d := keepToDiscard(playKeep); len(d) > 0 {
-		cands = append(cands, d)
-	}
+	keepToDiscard(playKeep)
 
-	// 2. Keep 3-4 suited cards for flush draws.
+	addSuitDrawDiscards(hand, rc, keepToDiscard)
+	addStraightDrawDiscards(hand, keepToDiscard)
+	addRankGroupDiscards(hand, keepToDiscard)
+	addSynergyKeepDiscards(hand, rc, cat, keepToDiscard)
+	addWeakestDumpDiscards(hand, addCand)
+	return cands
+}
+
+func addSuitDrawDiscards(hand []Card, rc RunContext, keepToDiscard func(map[int]bool)) {
+	suitMerged := ActiveModifiers(rc).SuitMerge
 	bySuit := map[Suit][]int{}
 	for i, c := range hand {
-		bySuit[c.Suit] = append(bySuit[c.Suit], i)
+		bucket := mergedSuitBucket(c.Suit, suitMerged)
+		bySuit[bucket] = append(bySuit[bucket], i)
 	}
 	for _, idxs := range bySuit {
 		if len(idxs) >= 3 && len(idxs) <= 4 {
@@ -245,13 +350,90 @@ func generateDiscardCandidates(hand []Card, bestPlay []int) [][]int {
 			for _, idx := range idxs {
 				keep[idx] = true
 			}
-			if d := keepToDiscard(keep); len(d) > 0 {
-				cands = append(cands, d)
+			keepToDiscard(keep)
+		}
+	}
+}
+
+func addStraightDrawDiscards(hand []Card, keepToDiscard func(map[int]bool)) {
+	rankIdx := map[int]int{}
+	for i, c := range hand {
+		if c.Rank < 2 || c.Rank > 14 {
+			continue
+		}
+		if _, exists := rankIdx[c.Rank]; !exists {
+			rankIdx[c.Rank] = i
+		}
+		if c.Rank == 14 {
+			if _, exists := rankIdx[1]; !exists {
+				rankIdx[1] = i
 			}
 		}
 	}
+	for start := 1; start <= 10; start++ {
+		var win []int
+		for r := start; r < start+5; r++ {
+			if idx, ok := rankIdx[r]; ok {
+				win = append(win, idx)
+			}
+		}
+		if len(win) == 4 {
+			keep := map[int]bool{}
+			for _, idx := range win {
+				keep[idx] = true
+			}
+			keepToDiscard(keep)
+		}
+	}
+}
 
-	// 3. Dump weakest 3, 4, 5 unenhanced cards.
+func addRankGroupDiscards(hand []Card, keepToDiscard func(map[int]bool)) {
+	byRank := map[int][]int{}
+	for i, c := range hand {
+		byRank[c.Rank] = append(byRank[c.Rank], i)
+	}
+	bestPairRank := -1
+	for r, grp := range byRank {
+		if len(grp) >= 3 {
+			keep := map[int]bool{}
+			for _, idx := range grp {
+				keep[idx] = true
+			}
+			keepToDiscard(keep)
+		} else if len(grp) == 2 && r > bestPairRank {
+			bestPairRank = r
+		}
+	}
+	if bestPairRank > 0 {
+		keep := map[int]bool{}
+		for _, idx := range byRank[bestPairRank] {
+			keep[idx] = true
+		}
+		keepToDiscard(keep)
+	}
+}
+
+func addSynergyKeepDiscards(hand []Card, rc RunContext, cat *Catalog, keepToDiscard func(map[int]bool)) {
+	bp := analyzeBuildProfile(rc, cat)
+	synKeep := map[int]bool{}
+	for i, c := range hand {
+		if c.Insignia != "" || (c.Edition != "" && c.Edition != EditionNone) {
+			synKeep[i] = true
+			continue
+		}
+		if (bp.tags["face_cards"] > 0 && c.IsFace()) ||
+			(bp.tags["odd_ranks"] > 0 && rankMatchesToken(c.Rank, "odd", false)) ||
+			(bp.tags["even_ranks"] > 0 && rankMatchesToken(c.Rank, "even", false)) {
+			synKeep[i] = true
+		}
+	}
+	if len(synKeep) >= 2 && len(synKeep) < len(hand) {
+		keepToDiscard(synKeep)
+	}
+}
+
+func addWeakestDumpDiscards(hand []Card, addCand func([]int)) {
+	n := len(hand)
 	order := make([]int, n)
 	for i := range n {
 		order[i] = i
@@ -269,12 +451,9 @@ func generateDiscardCandidates(hand []Card, bestPlay []int) [][]int {
 	})
 	for _, k := range []int{3, 4, 5} {
 		if n >= k {
-			d := slices.Clone(order[:k])
-			slices.Sort(d)
-			cands = append(cands, d)
+			addCand(order[:k])
 		}
 	}
-	return cands
 }
 
 func simulateDiscardCRN(hand []Card, discardIdxs []int, deck []Card, rc RunContext, cat *Catalog, seed uint64, samples int) (float64, float64, float64) {
@@ -404,126 +583,4 @@ func remainingDeckEstimate(hand []Card, characterID string) []Card {
 		}
 	}
 	return rem
-}
-
-type ShopOffer struct {
-	SlotIndex int    `json:"slot_index"`
-	Kind      string `json:"kind"` // "informant" | "drink" | "wax_seal"
-	ItemID    string `json:"item_id"`
-	Price     int    `json:"price"`
-	SoldOut   bool   `json:"sold_out"`
-}
-
-type ShopDecision struct {
-	BuySlotIndex int     `json:"buy_slot_index"` // -1 if none
-	Reroll       bool    `json:"reroll"`
-	Score        float64 `json:"score"`
-}
-
-// PlanShopStep evaluates shop offers with interest-cap protection and character synergies.
-func PlanShopStep(offers []ShopOffer, rerollCost, rerollsDone int, rc RunContext, cat *Catalog) ShopDecision {
-	finalShop := rc.TotalRounds > 0 && rc.RoundNum >= rc.TotalRounds-1
-	noInterest := rc.CharacterID == "04_bentham" || finalShop
-	buyThreshold := 19.0
-	if noInterest {
-		buyThreshold = 14.0
-	}
-
-	maxInfs, maxSeals := 5, 2
-	if ch, ok := cat.Characters[rc.CharacterID]; ok {
-		maxInfs += ch.MaxInformantsDelta
-		maxSeals += ch.MaxWaxSealsDelta
-	}
-
-	bestSlot, bestNet := -1, -1e9
-	for _, off := range offers {
-		net, ok := scoreShopOffer(off, maxInfs, maxSeals, noInterest, rc, cat)
-		if ok && net >= buyThreshold && net > bestNet {
-			bestNet = net
-			bestSlot = off.SlotIndex
-		}
-	}
-	if bestSlot >= 0 {
-		return ShopDecision{BuySlotIndex: bestSlot, Score: bestNet}
-	}
-	return ShopDecision{
-		BuySlotIndex: -1,
-		Reroll:       shouldRerollShop(rerollCost, rerollsDone, noInterest, finalShop, rc),
-	}
-}
-
-func scoreShopOffer(off ShopOffer, maxInfs, maxSeals int, noInterest bool, rc RunContext, cat *Catalog) (float64, bool) {
-	if off.SoldOut || off.Price > rc.InsiderInfo || off.Price < 0 {
-		return 0, false
-	}
-	var power, priceWeight float64
-	switch off.Kind {
-	case "informant":
-		if len(rc.Informants) >= maxInfs || rc.HasInformant(off.ItemID) {
-			return 0, false
-		}
-		priceWeight, power = 2.1, 50.0
-		if spec, ok := cat.Informants[off.ItemID]; ok && spec.ShopBasePower > 0 {
-			power = spec.ShopBasePower
-		}
-	case "drink":
-		priceWeight, power = 2.6, 22.0
-		if spec, ok := cat.Drinks[off.ItemID]; ok {
-			if spec.ShopBasePower > 0 {
-				power = spec.ShopBasePower
-			}
-			if rc.CharacterID == "06_gratia" && spec.TargetHandType == HandFlush {
-				power += 22.0
-			}
-			if len(rc.Informants) == 0 && rc.InsiderInfo < 12 {
-				power -= 10.0
-			}
-		}
-	case "wax_seal":
-		if len(rc.WaxSeals) >= maxSeals {
-			return 0, false
-		}
-		priceWeight, power = 2.8, 24.0
-		if spec, ok := cat.WaxSeals[off.ItemID]; ok {
-			if spec.ShopBasePower > 0 {
-				power = spec.ShopBasePower
-			}
-			if spec.EffectKind == "gain_insider_info" {
-				power = max(power, 45.0)
-			}
-			if spec.EffectKind == "destroy_cards" && (rc.HasInformant("mole") || rc.HasInformant("assassin") || rc.HasInformant("bandit")) {
-				power += 16.0
-			}
-		}
-	default:
-		return 0, false
-	}
-
-	interestPen := 0.0
-	if !noInterest {
-		beforeCap := min(rc.InsiderInfo/5, 5)
-		after := rc.InsiderInfo - off.Price
-		afterCap := min(after/5, 5)
-		interestPen = float64(max(beforeCap-afterCap, 0)) * 6.5
-		if rc.InsiderInfo >= 25 && after < 25 {
-			interestPen += 3.0
-		}
-	}
-	return power - float64(off.Price)*priceWeight - interestPen, true
-}
-
-func shouldRerollShop(rerollCost, rerollsDone int, noInterest, finalShop bool, rc RunContext) bool {
-	afterReroll := rc.InsiderInfo - max(rerollCost, 0)
-	switch {
-	case noInterest && afterReroll >= 5 && rerollCost <= 6 && rerollsDone < 2:
-		return true
-	case afterReroll >= 25 && rerollCost <= 5 && rerollsDone < 2:
-		return true
-	case finalShop && afterReroll >= 4 && rerollsDone < 2:
-		return true
-	case len(rc.Informants) == 0 && rc.RoundNum >= 2 && afterReroll >= 5 && rerollsDone < 1:
-		return true
-	default:
-		return false
-	}
 }

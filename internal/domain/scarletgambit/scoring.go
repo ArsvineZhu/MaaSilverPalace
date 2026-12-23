@@ -123,9 +123,6 @@ func applyEdition(chips, integrity float64, ed EditionID) (float64, float64) {
 
 func countCardRetriggers(card Card, played []Card, classified ClassifiedHand, rc RunContext, cat *Catalog) int {
 	retriggers := 0
-	if card.Insignia == "bellow" {
-		retriggers++
-	}
 	mods := ActiveModifiers(rc)
 	for _, actInf := range rc.Informants {
 		spec, ok := cat.Informants[actInf.ID]
@@ -133,8 +130,8 @@ func countCardRetriggers(card Card, played []Card, classified ClassifiedHand, rc
 			continue
 		}
 		for _, eff := range spec.Effects {
-			if eff.Retriggers > 0 && matchesCardFilters(card, eff, mods.SuitMerge) &&
-				matchesHandCounts(eff, len(played), len(classified.ScoringIndices), played) &&
+			if eff.Retriggers > 0 && matchesCardFilters(card, eff, mods) &&
+				matchesHandCounts(eff, len(played), len(classified.ScoringIndices), played, classified.ScoringIndices) &&
 				matchesHandCondition(eff.HandCondition, classified) {
 				retriggers += eff.Retriggers
 			}
@@ -158,7 +155,7 @@ func matchesHandCondition(cond *HandConditionSpec, classified ClassifiedHand) bo
 	return false
 }
 
-func matchesHandCounts(eff InformantEffectSpec, playedLen, scoringLen int, played []Card) bool {
+func matchesHandCounts(eff InformantEffectSpec, playedLen, scoringLen int, played []Card, scoringIndices []int) bool {
 	if eff.MinPlayedCards > 0 && playedLen < eff.MinPlayedCards {
 		return false
 	}
@@ -173,23 +170,23 @@ func matchesHandCounts(eff InformantEffectSpec, playedLen, scoringLen int, playe
 	}
 	if eff.MinDistinctRanks > 0 {
 		ranks := map[int]bool{}
-		for _, c := range played {
-			if c.Rank >= 2 && c.Rank <= 14 {
-				ranks[c.Rank] = true
+		for _, idx := range scoringIndices {
+			if idx >= 0 && idx < len(played) && played[idx].Rank >= 2 && played[idx].Rank <= 14 {
+				ranks[played[idx].Rank] = true
 			}
 		}
-		if len(ranks) < eff.MinDistinctRanks {
+		if len(ranks) < eff.MinDistinctRanks || len(ranks) != len(scoringIndices) {
 			return false
 		}
 	}
 	return true
 }
 
-func matchesCardFilters(card Card, eff InformantEffectSpec, suitMerged bool) bool {
+func matchesCardFilters(card Card, eff InformantEffectSpec, mods HandModifiers) bool {
 	if len(eff.SuitFilter) > 0 {
 		matchedSuit := false
 		for _, s := range eff.SuitFilter {
-			if suitMatchesBucket(card.Suit, s, suitMerged) {
+			if suitMatchesBucket(card.Suit, s, mods.SuitMerge) {
 				matchedSuit = true
 				break
 			}
@@ -201,7 +198,7 @@ func matchesCardFilters(card Card, eff InformantEffectSpec, suitMerged bool) boo
 	if len(eff.RankFilter) > 0 {
 		matchedRank := false
 		for _, tok := range eff.RankFilter {
-			if rankMatchesToken(card.Rank, tok) {
+			if rankMatchesToken(card.Rank, tok, mods.AllCardsAreFace) {
 				matchedRank = true
 				break
 			}
@@ -219,10 +216,10 @@ func matchesCardFilters(card Card, eff InformantEffectSpec, suitMerged bool) boo
 	return true
 }
 
-func rankMatchesToken(rank int, tok string) bool {
+func rankMatchesToken(rank int, tok string, allFace bool) bool {
 	switch strings.ToLower(tok) {
 	case "face":
-		return rank >= 11 && rank <= 13
+		return allFace || (rank >= 11 && rank <= 13)
 	case "number":
 		return rank >= 2 && rank <= 10
 	case "even":
@@ -264,6 +261,9 @@ func scorePlayedCards(
 			if ins, hasIns := cat.Insignias[card.Insignia]; hasIns && ins.Trigger == "on_scored_card" {
 				chips += ins.Chips
 				integrity += ins.Integrity
+				if ins.ID == "opportune_chance" {
+					integrity += 4.0 // 20% * +20 Integrity EV
+				}
 				if ins.XIntegrity > 0 && ins.XIntegrity != 1 {
 					integrity *= ins.XIntegrity
 				}
@@ -289,11 +289,14 @@ func applyScoredCardInformants(
 		if !hasSpec {
 			continue
 		}
+		if actInf.ID == "crown_prince" && card.Insignia != "" {
+			continue
+		}
 		for _, eff := range spec.Effects {
 			if eff.Trigger != "on_scored_card" {
 				continue
 			}
-			if !matchesCardFilters(card, eff, mods.SuitMerge) || !matchesHandCounts(eff, len(played), len(classified.ScoringIndices), played) || !matchesHandCondition(eff.HandCondition, classified) {
+			if !matchesCardFilters(card, eff, mods) || !matchesHandCounts(eff, len(played), len(classified.ScoringIndices), played, classified.ScoringIndices) || !matchesHandCondition(eff.HandCondition, classified) {
 				continue
 			}
 			prob := 1.0
@@ -325,7 +328,7 @@ func scoreHeldCards(chips, integrity float64, held []Card, mods HandModifiers, r
 				continue
 			}
 			for _, eff := range spec.Effects {
-				if eff.Trigger == "on_held_card" && matchesCardFilters(hCard, eff, mods.SuitMerge) {
+				if eff.Trigger == "on_held_card" && matchesCardFilters(hCard, eff, mods) {
 					chips += eff.Chips
 					integrity += eff.Integrity
 					if eff.XIntegrity > 0 && eff.XIntegrity != 1 {
@@ -353,7 +356,7 @@ func scoreInformantPanel(
 		integrity += actInf.AccIntegrity
 		if spec, hasSpec := cat.Informants[actInf.ID]; hasSpec {
 			var dScale float64
-			chips, integrity, dScale = applyInformantPanelEffects(chips, integrity, nonScoringCount, played, classified, rc, spec.Effects)
+			chips, integrity, dScale = applyInformantPanelEffects(chips, integrity, actInf.ID, nonScoringCount, played, classified, rc, spec.Effects)
 			scalingGain += dScale
 		}
 		chips, integrity = applyDynamicInformantFormula(chips, integrity, lv, actInf, rc, cat)
@@ -362,8 +365,35 @@ func scoreInformantPanel(
 	return chips, integrity, scalingGain
 }
 
+func mergedSuitBucket(s Suit, suitMerged bool) Suit {
+	if !suitMerged {
+		return s
+	}
+	switch s {
+	case SuitRose:
+		return SuitMoon
+	case SuitFeather:
+		return SuitSnowflake
+	default:
+		return s
+	}
+}
+
+func hasThreeSameSuit(played []Card, suitMerged bool) bool {
+	counts := map[Suit]int{}
+	for _, c := range played {
+		bucket := mergedSuitBucket(c.Suit, suitMerged)
+		counts[bucket]++
+		if counts[bucket] >= 3 {
+			return true
+		}
+	}
+	return false
+}
+
 func applyInformantPanelEffects(
 	chips, integrity float64,
+	infID string,
 	nonScoringCount int,
 	played []Card,
 	classified ClassifiedHand,
@@ -371,14 +401,44 @@ func applyInformantPanelEffects(
 	effects []InformantEffectSpec,
 ) (float64, float64, float64) {
 	var scalingGain float64
+	// Guard special conditional informants whose conditions live in game rules.
+	switch infID {
+	case "desperation_crown":
+		if rc.DiscardsLeft < 2 {
+			return chips, integrity, 0
+		}
+	case "last_stand":
+		if rc.PlaysLeft != 1 {
+			return chips, integrity, 0
+		}
+	case "stable_structure":
+		if nonScoringCount != 2 {
+			return chips, integrity, 0
+		}
+	case "win_over":
+		if !hasThreeSameSuit(played, ActiveModifiers(rc).SuitMerge) {
+			return chips, integrity, 0
+		}
+	}
+
 	for _, eff := range effects {
-		if !matchesHandCounts(eff, len(played), len(classified.ScoringIndices), played) || !matchesHandCondition(eff.HandCondition, classified) {
+		if !matchesHandCounts(eff, len(played), len(classified.ScoringIndices), played, classified.ScoringIndices) || !matchesHandCondition(eff.HandCondition, classified) {
 			continue
 		}
 		switch eff.Trigger {
 		case "per_non_scoring_card":
 			chips += eff.Chips * float64(nonScoringCount)
 			integrity += eff.Integrity * float64(nonScoringCount)
+			if eff.Scaling != nil && nonScoringCount > 0 {
+				delta := eff.Scaling.Delta * float64(nonScoringCount)
+				scalingGain += delta
+				switch eff.Scaling.Stat {
+				case "chips":
+					chips += delta
+				case "integrity":
+					integrity += delta
+				}
+			}
 		case "per_remaining_discard":
 			chips += eff.Chips * float64(max(rc.DiscardsLeft, 0))
 			integrity += eff.Integrity * float64(max(rc.DiscardsLeft, 0))
@@ -417,6 +477,8 @@ func applyInformantPanelEffects(
 
 func applyDynamicInformantFormula(chips, integrity float64, lv int, actInf ActiveInformant, rc RunContext, cat *Catalog) (float64, float64) {
 	switch actInf.ID {
+	case "accomplice":
+		integrity += 3.0 * float64(len(rc.Informants))
 	case "credibility_crown":
 		var lvSum int
 		for ht := range cat.HandTypes {

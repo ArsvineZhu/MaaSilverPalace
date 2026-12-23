@@ -22,6 +22,8 @@ type OrderedDoc struct {
 	Version          string            `json:"version"`
 	License          string            `json:"license"`
 	Description      string            `json:"description"`
+	Contact          string            `json:"contact,omitempty"`
+	Welcome          []string          `json:"welcome,omitempty"`
 	MirrorChyanRID   string            `json:"mirrorchyan_rid,omitempty"`
 	Multiplatform    bool              `json:"mirrorchyan_multiplatform,omitempty"`
 	Controller       []map[string]any  `json:"controller"`
@@ -212,6 +214,8 @@ func UpgradeAndRender(sourcePath string, releaseFlat bool, versionOverride strin
 
 	doc.InterfaceVersion = 2
 	doc.License = "AGPL-3.0"
+	doc.Contact = "$project.contact"
+	doc.Welcome = []string{"$project.welcome"}
 	if doc.MirrorChyanRID == "" {
 		doc.MirrorChyanRID = "MaaSilverPalace"
 	}
