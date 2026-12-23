@@ -15,7 +15,7 @@
 | `L3` | `internal/domain/combat` | 3 | 853 |
 | `L3` | `internal/domain/bounties` | 1 | 464 |
 | `L3` | `internal/domain/hilbert` | 1 | 411 |
-| `L3` | `internal/domain/newspaper` | 3 | 297 |
+| `L3` | `internal/domain/newspaper` | 3 | 305 |
 | `L3` | `internal/domain/gifting` | 3 | 467 |
 | `L3` | `internal/domain/milestones` | 3 | 404 |
 | `L3` | `internal/domain/tradeport` | 3 | 411 |
@@ -29,7 +29,7 @@
 | `L5` | `tools/configgen` | 1 | 410 |
 | `L5` | `tools/archgate` | 3 | 625 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **24 Go packages** | **95** | **21,291** |
+| **Total** | **24 Go packages** | **95** | **21,299** |
 
 ## MaaFramework Pipelines (68 files, 475 nodes, 0 dangling)
 | Pipeline | Nodes |

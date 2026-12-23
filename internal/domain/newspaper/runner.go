@@ -93,6 +93,14 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 		res.Published = true
 		res.Succeeded = true
 		res.StopReason = "published"
+		if postImg, pErr := drv.Capture(); pErr == nil &&
+			hasKeywords(drv, postImg, lay.ROIs["complete_work_cta"], contract.AnchorRight, lay.OCRKeywords["complete_work"]) {
+			cwXY := lay.ClickPoints["complete_work_btn"]
+			_ = drv.ClickRef(cwXY[0], cwXY[1], contract.AnchorRight, false)
+			_ = drv.Sleep(time.Duration(lay.TimingsMs.PublishSettle) * time.Millisecond)
+			dismissRewardOverlay(drv, lay)
+			return res, nil
+		}
 		dismissRewardOverlay(drv, lay)
 	} else {
 		res.Succeeded = true

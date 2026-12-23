@@ -11,6 +11,7 @@
     "issue_number": [755, 50, 75, 55],
     "candidate_header": [945, 32, 160, 40],
     "publish_cta": [945, 642, 315, 50],
+    "complete_work_cta": [1030, 635, 220, 48],
     "leave_modal": [540, 260, 200, 45],
     "overlay_dismiss": [360, 220, 560, 460]
   },
@@ -29,6 +30,7 @@
   ],
   "click_points": {
     "publish_btn": [1080, 668],
+    "complete_work_btn": [1140, 658],
     "close_x": [1230, 42],
     "leave_confirm": [754, 428],
     "leave_cancel": [524, 428],
@@ -48,7 +50,8 @@
     "candidate_header": ["待选讯息", "candidates", "news"],
     "incomplete_cta": ["未完成", "未完成版面选稿", "incomplete"],
     "publish_ready": ["交付印版", "印版", "发报", "发布", "印刷", "publish", "print"],
+    "complete_work": ["完成工作", "顺利发行", "complete work", "complete", "published"],
     "leave_modal": ["离开印版", "确认离开", "leave"],
-    "reward_overlay": ["获得奖励", "获得以下", "点击空白", "点击任意处", "rewards", "tap to continue"]
+    "reward_overlay": ["已获得", "获得奖励", "获得以下", "点击空白", "点击任意处", "rewards", "tap to continue"]
   }
 }

@@ -12,13 +12,14 @@ import (
 )
 
 type fakeNewspaperDriver struct {
-	drags       [][4]int
-	clicks      [][2]int
-	gotos       []ariadne.StateURI
-	incomplete  bool
-	leaveModal  bool
-	publishHits int
-	img         *image.RGBA
+	drags        [][4]int
+	clicks       [][2]int
+	gotos        []ariadne.StateURI
+	incomplete   bool
+	leaveModal   bool
+	publishHits  int
+	completeHits int
+	img          *image.RGBA
 }
 
 func (d *fakeNewspaperDriver) Capture() (*image.RGBA, error) { return d.img, nil }
@@ -32,6 +33,9 @@ func (d *fakeNewspaperDriver) ClickRef(x, y int, _ contract.AnchorMode, _ bool) 
 	d.clicks = append(d.clicks, [2]int{x, y})
 	if x == 1080 && y == 668 {
 		d.publishHits++
+	}
+	if x == 1140 && y == 658 {
+		d.completeHits++
 	}
 	return nil
 }
@@ -54,6 +58,14 @@ func (d *fakeNewspaperDriver) OCR(_ *image.RGBA, roi contract.Rect, _ contract.A
 			return []vision.OCRLine{{Text: "发布报纸", Box: roi}}, nil
 		}
 		return []vision.OCRLine{{Text: "待选讯息", Box: roi}}, nil
+	case 1030:
+		if d.publishHits > 0 && d.completeHits == 0 {
+			return []vision.OCRLine{{Text: "完成工作", Box: roi}}, nil
+		}
+	case 360:
+		if d.completeHits > 0 {
+			return []vision.OCRLine{{Text: "已获得 20000 点击空白区域关闭", Box: roi}}, nil
+		}
 	case 540:
 		if d.leaveModal {
 			return []vision.OCRLine{{Text: "离开印版", Box: roi}}, nil
@@ -79,12 +91,12 @@ func TestLoadLayoutAndDragPublishFlow(t *testing.T) {
 	if !res.Succeeded || !res.Published || res.SlotsFilled != 4 {
 		t.Fatalf("unexpected result: %+v", res)
 	}
-	if len(drv.drags) != 4 || drv.publishHits != 1 {
-		t.Fatalf("expected 4 drags and 1 publish click, got drags=%d pub=%d", len(drv.drags), drv.publishHits)
+	if len(drv.drags) != 4 || drv.publishHits != 1 || drv.completeHits != 1 {
+		t.Fatalf("expected 4 drags, 1 publish, 1 complete_work click, got drags=%d pub=%d cw=%d", len(drv.drags), drv.publishHits, drv.completeHits)
 	}
 	last := drv.clicks[len(drv.clicks)-1]
-	if last != lay.ClickPoints["close_x"] {
-		t.Fatalf("expected Class C Close ✦ exit %v, got %v", lay.ClickPoints["close_x"], last)
+	if last != lay.ClickPoints["overlay_dismiss"] {
+		t.Fatalf("expected post-publish reward dismiss %v (direct to world), got %v", lay.ClickPoints["overlay_dismiss"], last)
 	}
 }
 
