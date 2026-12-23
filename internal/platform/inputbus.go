@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -101,13 +102,19 @@ func NewInputBus(cfg config.InputConfig, gameClassRe, gameTitleRe string) *Input
 	}
 }
 
+func (b *InputBus) osInputAllowed() bool {
+	return os.Getenv("MAASP_DISABLE_OS_INPUT") != "1" &&
+		b.gameClassRe != "" && b.gameClassRe != "^$" &&
+		b.gameTitleRe != "" && b.gameTitleRe != "^$"
+}
+
 // WithForegroundLease acquires a re-entrant foreground OS window lease for 3D camera/scancode actions,
 // clears topmost collisions, calls PostInactive() on release, and restores the user's prior foreground window.
 func (b *InputBus) WithForegroundLease(sess *Session, fn func() error) error {
 	b.mu.Lock()
 	firstAcquire := b.leaseDepth == 0
 	b.leaseDepth++
-	if firstAcquire {
+	if firstAcquire && b.osInputAllowed() {
 		b.restoreFocus = acquireOSForeground(b.gameClassRe, b.gameTitleRe, time.Duration(b.cfg.ForegroundSettleMs)*time.Millisecond)
 	}
 	b.mu.Unlock()
@@ -142,7 +149,7 @@ func (b *InputBus) TapKey(sess *Session, vk int, holdMs int) error {
 	inForeground := b.leaseDepth > 0
 	b.mu.Unlock()
 
-	if inForeground && sendOSScancodeTap(vk, time.Duration(holdMs)*time.Millisecond) {
+	if inForeground && b.osInputAllowed() && sendOSScancodeTap(vk, time.Duration(holdMs)*time.Millisecond) {
 		return nil
 	}
 	return sess.ClickKey(vk)
@@ -153,7 +160,7 @@ func (b *InputBus) HoldKey(sess *Session, vk int, hold time.Duration) error {
 	inForeground := b.leaseDepth > 0
 	b.mu.Unlock()
 
-	if inForeground && sendOSScancodeHold(vk, hold) {
+	if inForeground && b.osInputAllowed() && sendOSScancodeHold(vk, hold) {
 		return nil
 	}
 	if err := sess.KeyDown(vk); err != nil {
@@ -171,7 +178,7 @@ func (b *InputBus) ClickMouseButton(sess *Session, btn MouseButton, holdMs int) 
 	inForeground := b.leaseDepth > 0
 	b.mu.Unlock()
 
-	if inForeground && sendOSMouseButton(btn, time.Duration(holdMs)*time.Millisecond) {
+	if inForeground && b.osInputAllowed() && sendOSMouseButton(btn, time.Duration(holdMs)*time.Millisecond) {
 		return nil
 	}
 	// Fallback to safe center-of-screen background click for LMB when running headless/non-Win32.
@@ -191,7 +198,7 @@ func (b *InputBus) RotateCameraDelta(sess *Session, dx, dy int) error {
 	if sess != nil {
 		quantum = sess.Config().C3.Calibration.MouseStepQuantumPx
 	}
-	if inForeground && sendOSRelativeMouseMove(dx, dy, quantum) {
+	if inForeground && b.osInputAllowed() && sendOSRelativeMouseMove(dx, dy, quantum) {
 		return nil
 	}
 	// Headless / CustomController fallback: swipe from viewport center.
@@ -208,7 +215,7 @@ func (b *InputBus) ClickRef(sess *Session, refX, refY int, anchor contract.Ancho
 
 // MouseWheel parks the cursor inside the game window center and dispatches a vertical wheel scroll delta.
 func (b *InputBus) MouseWheel(sess *Session, delta int) error {
-	if delta == 0 || sess == nil {
+	if delta == 0 || sess == nil || !b.osInputAllowed() {
 		return nil
 	}
 	b.mu.Lock()
@@ -248,7 +255,7 @@ func (b *InputBus) DragRef(sess *Session, x1, y1, x2, y2 int, anchor contract.An
 		dur = 320 * time.Millisecond
 	}
 	draggedOS := false
-	if (b.gameClassRe != "" || b.gameTitleRe != "") && w > 0 && h > 0 {
+	if b.osInputAllowed() && w > 0 && h > 0 {
 		rx1, ry1 := float64(p1.X)/float64(w), float64(p1.Y)/float64(h)
 		rx2, ry2 := float64(p2.X)/float64(w), float64(p2.Y)/float64(h)
 		_ = b.WithForegroundLease(sess, func() error {
@@ -275,7 +282,7 @@ func (b *InputBus) HoldChord(sess *Session, primaryVK, modVK int, hold time.Dura
 	b.mu.Lock()
 	inForeground := b.leaseDepth > 0
 	b.mu.Unlock()
-	if inForeground && sendOSScancodeHoldChord(primaryVK, modVK, hold) {
+	if inForeground && b.osInputAllowed() && sendOSScancodeHoldChord(primaryVK, modVK, hold) {
 		return nil
 	}
 	if sess == nil {

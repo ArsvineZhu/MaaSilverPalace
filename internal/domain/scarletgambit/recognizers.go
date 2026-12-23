@@ -35,6 +35,20 @@ func ClassifyFrameState(eng *vision.Engine, img *image.RGBA, cat *Catalog) GameS
 		anchors = cat.UI.OCRAnchors["zh_cn"]
 	}
 
+	// Fast-path 0: Free-Time refill modal ("空闲行程补充") must be caught BEFORE any bottom-bar check
+	// so the bot immediately cancels it and never hangs or confirms a refill.
+	refillROI := contract.Rect{X: 310, Y: 170, W: 660, H: 380}
+	if rArr, ok := cat.UI.ROIs["state_refill_modal"]; ok {
+		refillROI = contract.RectFromArray(rArr)
+	}
+	if refillTxt, err := eng.OCRText(img, refillROI, contract.AnchorCenter, false); err == nil {
+		if _, hitRefill := vision.ContainsAnyNormalized(refillTxt, []string{
+			"空闲行程补充", "选择空闲行程补充方式", "行程计划表", "补充空闲行程", "refillfreetime", "insufficientfreetime",
+		}); hitRefill {
+			return StateRefillModal
+		}
+	}
+
 	// Fast-path 1: If board meta ("知情者"/"informant") is visible, we are on MatchBoard, Shop, WaxSealTarget, or scoring animation.
 	// Using tight Play/Discard button plates eliminates the wide state_board_buttons "5RR" dress-fold misread.
 	metaKWs := []string{"知情者", "informant"}
@@ -241,9 +255,9 @@ func readBatchHandRanks(eng *vision.Engine, img *image.RGBA, spans [][2]int, hg 
 	maxX := spans[len(spans)-1][1]
 	stripROI := contract.Rect{
 		X: max(minX-4, 0),
-		Y: max(hg.UnselectedCardY1+hg.RankCropROI[1]-2, 0),
+		Y: max(hg.UnselectedCardY1+hg.RankCropROI[1]-1, 0),
 		W: max(maxX-minX+8, 40),
-		H: max(hg.RankCropROI[3]+8, 34),
+		H: max(hg.RankCropROI[3]+2, 28),
 	}
 	lines, err := eng.OCR(img, stripROI, contract.AnchorCenter, false)
 	if err != nil {
@@ -373,7 +387,19 @@ func parseRankText(eng *vision.Engine, img *image.RGBA, roi contract.Rect) int {
 	if r := parseRankString(txt); r > 0 {
 		return r
 	}
-	return 8
+	// Single-card glyph OCR fallback for common font confusions (0/O -> Q, I/L -> J, T -> 10).
+	// Never fabricate a default rank like 8: return 0 so waitForSettledHand retries cleanly.
+	up := strings.ToUpper(strings.TrimSpace(txt))
+	switch up {
+	case "0", "O", "D":
+		return 12
+	case "I", "L", "|":
+		return 11
+	case "T":
+		return 10
+	default:
+		return 0
+	}
 }
 
 func classifySuitRGB(img *image.RGBA, roi contract.Rect, protos map[Suit][3]float64) Suit {
@@ -385,19 +411,58 @@ func classifySuitRGB(img *image.RGBA, roi contract.Rect, protos map[Suit][3]floa
 	x1, y1 := min(roi.X+roi.W, b.Dx()), min(roi.Y+roi.H, b.Dy())
 	var sumR, sumG, sumB float64
 	var cnt int
+	var vMoon, vRose, vSnow, vFeather int
+	// OpenCV-style HSV hue voting (H in 0..179, S/V in 0..255), with RGB prototype fallback.
 	for y := y0; y < y1; y++ {
 		off := y * img.Stride
 		for x := x0; x < x1; x++ {
 			p := off + x*4
 			r, g, bl := int(img.Pix[p]), int(img.Pix[p+1]), int(img.Pix[p+2])
-			chroma := max(r, g, bl) - min(r, g, bl)
-			luma := (r + g + bl) / 3
-			if chroma > 22 && luma < 230 {
-				sumR += float64(r)
-				sumG += float64(g)
-				sumB += float64(bl)
-				cnt++
+			mx, mn := max(r, max(g, bl)), min(r, min(g, bl))
+			chroma := mx - mn
+			if chroma > 22 && (r+g+bl)/3 < 230 {
+				sumR, sumG, sumB, cnt = sumR+float64(r), sumG+float64(g), sumB+float64(bl), cnt+1
 			}
+			if mx >= 60 && chroma > 0 && (chroma*255)/mx >= 65 {
+				var h float64
+				switch mx {
+				case r:
+					h = 30.0 * float64(g-bl) / float64(chroma)
+					if h < 0 {
+						h += 180.0
+					}
+				case g:
+					h = 60.0 + 30.0*float64(bl-r)/float64(chroma)
+				default:
+					h = 120.0 + 30.0*float64(r-g)/float64(chroma)
+				}
+				switch {
+				case h < 9 || h >= 162:
+					vRose++
+				case h >= 12 && h <= 34:
+					vMoon++
+				case h >= 40 && h <= 92:
+					vFeather++
+				case h >= 94 && h <= 136:
+					vSnow++
+				}
+			}
+		}
+	}
+	hsvTotal := vMoon + vRose + vSnow + vFeather
+	if hsvTotal >= 20 {
+		votes := [4]struct {
+			s Suit
+			v int
+		}{{SuitMoon, vMoon}, {SuitRose, vRose}, {SuitFeather, vFeather}, {SuitSnowflake, vSnow}}
+		best := votes[0]
+		for _, cand := range votes[1:] {
+			if cand.v > best.v {
+				best = cand
+			}
+		}
+		if float64(best.v)/float64(hsvTotal) >= 0.55 {
+			return best.s
 		}
 	}
 	if cnt == 0 {

@@ -52,6 +52,7 @@
         "custom_recognition": "SGStateClassifier",
         "custom_recognition_param": {
           "target_state": [
+            "refill_modal",
             "tutorial_modal",
             "rules_modal",
             "hand_types_overlay",

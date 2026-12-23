@@ -31,7 +31,7 @@
       "rois": {
         "banner": [310, 120, 660, 140],
         "settlement_actions": [300, 470, 680, 220],
-        "refill_modal": [340, 170, 600, 380],
+        "refill_modal": [310, 170, 660, 380],
         "interact_prompt": [560, 320, 340, 100],
         "loading": [0, 520, 1280, 200],
         "world_hud": [1100, 650, 180, 70],
@@ -49,10 +49,11 @@
         "claim_1x_radio": [875, 317],
         "claim_2x_radio": [875, 407],
         "neutral_dismiss": [640, 660],
+        "refill_cancel": [525, 509],
         "home_exit": [1179, 42]
       },
       "ocr_keywords": {
-        "refill_guard": ["补充精力", "精力不足", "恢复精力", "使用道具补充", "staminarefill", "insufficientstamina"],
+        "refill_guard": ["空闲行程补充", "选择空闲行程补充方式", "行程计划表", "补充空闲行程", "补充精力", "精力不足", "恢复精力", "使用道具补充", "staminarefill", "insufficientstamina", "freetimerefill", "refillfreetime"],
         "claim_rewards": ["领取奖励", "收取奖励", "领取历练奖励", "可消耗精力领取", "claimreward", "claimrewards"],
         "victory": ["历练成功", "挑战成功", "历练完成", "战斗胜利", "通关", "victory", "stageclear", "trialcomplete"],
         "defeat": ["挑战失败", "历练失败", "战斗失败", "全员倒下", "defeat", "failed"],

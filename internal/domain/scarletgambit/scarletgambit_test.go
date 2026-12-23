@@ -319,4 +319,24 @@ func TestConditionalInformantsAndFullBoardUpgradeReplacement(t *testing.T) {
 	if dec.BuySlotIndex != 0 || dec.SellInformantIndex != 1 {
 		t.Fatalf("expected upgrade replacement selling slot 1 (picky) for slot 0 (Delight saturated_set), got %+v", dec)
 	}
+
+	// Description disambiguation resolves homograph OCR collisions & aliases.
+	if k, id := matchShopItemByDesc("双子之冠 打出的传闻包含成对类型这名知情者获得+8可信度当前可信度+0", "informant", cat); k != "informant" || id != "twin_crown" {
+		t.Fatalf("expected description disambiguation to recover twin_crown, got %s/%s", k, id)
+	}
+	if k, id := matchShopItemByDesc("李生之冠 打出的传闻包含成对类型+50传闻", "informant", cat); k != "informant" || id != "twin_chips_crown" {
+		t.Fatalf("expected alias normalization to recover twin_chips_crown, got %s/%s", k, id)
+	}
+
+	// Free-Time refill modal ("空闲行程补充") must classify as StateRefillModal.
+	frame := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	engRefill := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, roi contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		if roi.X >= 300 && roi.Y >= 160 && roi.W >= 600 {
+			return []vision.OCRLine{{Text: "空闲行程补充 选择空闲行程补充方式 消耗1行程计划表补充60空闲行程 取消 确认"}}, nil
+		}
+		return nil, nil
+	})
+	if st := ClassifyFrameState(engRefill, frame, cat); st != StateRefillModal {
+		t.Fatalf("expected StateRefillModal on 空闲行程补充 dialog, got %q", st)
+	}
 }

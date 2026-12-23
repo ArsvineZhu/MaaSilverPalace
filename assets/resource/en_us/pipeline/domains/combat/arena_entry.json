@@ -3,8 +3,8 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Refill Stamina|Insufficient Stamina|Restore Stamina",
-        "roi": [340, 170, 600, 380 ]
+        "expected": "Refill Free Time|Insufficient Free Time|Refill Stamina|Insufficient Stamina|Restore Stamina",
+        "roi": [310, 170, 660, 380 ]
       }
     }
   },

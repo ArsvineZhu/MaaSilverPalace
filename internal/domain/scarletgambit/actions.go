@@ -53,10 +53,10 @@ func (a *CardAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 		a.ensureFastSpeed(sess, eng, img, cat)
 	}
 
-	// Ensure post-discard/post-play draw animation has fully landed before reading hand ranks.
-	img = a.waitForSettledHand(sess, eng, img, cat)
-
-	cards, rc := ReadBoardSnapshot(eng, img, cat)
+	cards, rc, settled := a.captureLegibleHand(sess, eng, img, cat)
+	if !settled {
+		return true
+	}
 	a.tracker.SyncBoardContext(&rc, cards, cat)
 
 	// Use held Wax Seals proactively on the board when beneficial, then refresh board snapshot.
@@ -132,6 +132,40 @@ func (a *CardAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 	}
 	a.tracker.MarkRunActive()
 	a.tracker.ResetShopRerolls()
+	return true
+}
+
+func (a *CardAction) captureLegibleHand(sess *platform.Session, eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]Card, RunContext, bool) {
+	img = a.waitForSettledHand(sess, eng, img, cat)
+	if !isMatchBoardButtonsReady(eng, img, cat) {
+		return nil, RunContext{}, false
+	}
+	cards, rc := ReadBoardSnapshot(eng, img, cat)
+	for retry := 0; !handSnapshotLegible(cards) && retry < 3; retry++ {
+		if sess.Stopping() || sess.SleepInterruptible(240*time.Millisecond) != nil {
+			return nil, RunContext{}, false
+		}
+		nextImg, cErr := sess.Capture()
+		if cErr != nil || !isMatchBoardButtonsReady(eng, nextImg, cat) {
+			return nil, RunContext{}, false
+		}
+		cards, rc = ReadBoardSnapshot(eng, nextImg, cat)
+	}
+	if !handSnapshotLegible(cards) || rc.PlaysLeft < 1 || (rc.TargetScore > 0 && rc.CurrentScore >= rc.TargetScore) {
+		return nil, RunContext{}, false
+	}
+	return cards, rc, true
+}
+
+func handSnapshotLegible(cards []Card) bool {
+	if len(cards) < 5 {
+		return false
+	}
+	for _, c := range cards {
+		if c.Rank < 2 || c.Rank > 14 {
+			return false
+		}
+	}
 	return true
 }
 
@@ -399,7 +433,7 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 	case "round_start":
 		a.tracker.MarkRunActive()
 		clickBtn("neutral_continue", false)
-		_ = sess.SleepInterruptible(320 * time.Millisecond)
+		_ = sess.SleepInterruptible(480 * time.Millisecond)
 
 	case "scarlet_finale_prompt":
 		wantFinale := scfg.FinaleMode == "finale" || (scfg.FinaleMode == "auto" && scfg.ClaimRewards)
@@ -494,11 +528,25 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 		barTxt, _ := eng.OCRText(img, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]), contract.AnchorCenter, false)
 		_, hasClaim = vision.ContainsAnyNormalized(barTxt, []string{"领取奖励", "claim rewards"})
 	}
+	wantClaim := scfg.ClaimRewards && hasClaim && !a.tracker.IsRefillBlocked()
 	nowDone := a.tracker.IncrementRunOnce()
 	switch {
-	case scfg.ClaimRewards && hasClaim:
+	case wantClaim:
 		clickBtn("reward_claim", false)
-		_ = sess.SleepInterruptible(900 * time.Millisecond)
+		_ = sess.SleepInterruptible(750 * time.Millisecond)
+		// If Free Time is exhausted, the game pops "空闲行程补充"; cancel it and exit cleanly without spending items.
+		if postImg, pErr := sess.Capture(); pErr == nil && ClassifyFrameState(eng, postImg, cat) == StateRefillModal {
+			a.tracker.MarkRefillBlocked()
+			clickBtn("refill_cancel", false)
+			_ = sess.SleepInterruptible(450 * time.Millisecond)
+			if nowDone < scfg.Runs {
+				a.tracker.ResetRun(cat)
+				clickBtn("reward_try_again", false)
+			} else {
+				clickBtn("reward_skip_and_exit", false)
+			}
+			_ = sess.SleepInterruptible(600 * time.Millisecond)
+		}
 	case !hasClaim && nowDone < scfg.Runs:
 		a.tracker.ResetRun(cat)
 		clickBtn("defeat_try_again", false)
@@ -522,13 +570,21 @@ func (a *NavigationAction) handleDismissOverlay(sess *platform.Session, eng *vis
 		clickBtn("neutral_continue", false)
 		return
 	}
+	// Check StateRefillModal FIRST: NEVER click "确认" on a Free Time refill dialog!
+	st := ClassifyFrameState(eng, img, cat)
+	if st == StateRefillModal {
+		a.tracker.MarkRefillBlocked()
+		clickBtn("refill_cancel", false)
+		_ = sess.SleepInterruptible(420 * time.Millisecond)
+		return
+	}
 	modalTxt, _ := eng.OCRText(img, contract.Rect{X: 360, Y: 245, W: 560, H: 215}, contract.AnchorCenter, false)
 	if _, hit := vision.ContainsAnyNormalized(modalTxt, []string{"未完成", "继续", "确认", "resume", "confirm"}); hit {
 		_ = a.bus.ClickRef(sess, 755, 426, contract.AnchorCenter, false)
 		_ = sess.SleepInterruptible(450 * time.Millisecond)
 		return
 	}
-	switch ClassifyFrameState(eng, img, cat) {
+	switch st {
 	case StateRulesModal:
 		clickBtn("rules_close", false)
 	case StateTutorialModal:

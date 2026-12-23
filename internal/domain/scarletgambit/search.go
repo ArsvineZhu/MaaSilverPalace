@@ -2,7 +2,6 @@ package scarletgambit
 
 import (
 	"cmp"
-	"math/rand/v2"
 	"slices"
 )
 
@@ -21,136 +20,10 @@ type TurnDecision struct {
 	Reason    string         `json:"reason"`
 }
 
-// ChooseBestTurnAction evaluates all play subsets and CRN Monte Carlo discard candidates
-// to decide whether to play immediately or dig for higher EV / lethal.
+// ChooseBestTurnAction evaluates all play subsets and full-round paired CRN multi-play
+// rollouts to decide whether to play immediately or dig for higher win probability / economy.
 func ChooseBestTurnAction(hand []Card, rc RunContext, cat *Catalog) TurnDecision {
-	if len(hand) == 0 {
-		return TurnDecision{Kind: ActionPlay}
-	}
-	orderedRC := rc
-	orderedRC.Informants = RecommendInformantOrder(rc.Informants, cat)
-
-	subsets := enumeratePlaySubsets(hand)
-	needed := orderedRC.RemainingNeeded()
-	playsLeft := max(orderedRC.PlaysLeft, 1)
-	paceTarget := float64(needed) / float64(playsLeft)
-
-	var bestLethal *TurnDecision
-	var bestPlay TurnDecision
-	bestPlayEff := -1.0
-
-	for _, idxs := range subsets {
-		bd := EvaluatePlay(hand, idxs, orderedRC, cat)
-		isLethal := needed == 0 || bd.TotalScore >= needed
-		if isLethal {
-			cand := TurnDecision{Kind: ActionPlay, Indices: idxs, Breakdown: bd, Expected: float64(bd.TotalScore), Reason: "lethal"}
-			if bestLethal == nil ||
-				bd.ScalingDelta > bestLethal.Breakdown.ScalingDelta ||
-				(bd.ScalingDelta == bestLethal.Breakdown.ScalingDelta && bd.TotalScore > bestLethal.Breakdown.TotalScore) {
-				cp := cand
-				bestLethal = &cp
-			}
-		}
-		scaleMult := 4.0
-		if float64(bd.TotalScore) >= paceTarget*0.7 {
-			scaleMult = 15.0
-		}
-		eff := float64(bd.TotalScore) + bd.ScalingDelta*scaleMult
-		if eff > bestPlayEff {
-			bestPlayEff = eff
-			bestPlay = TurnDecision{Kind: ActionPlay, Indices: idxs, Breakdown: bd, Expected: eff, Reason: "best_play"}
-		}
-	}
-
-	if bestLethal != nil {
-		return *bestLethal
-	}
-
-	// If discards remain, evaluate discard candidates with deterministic Common Random Numbers (CRN).
-	if orderedRC.DiscardsLeft > 0 && playsLeft > 0 {
-		if disc, ok := evaluateBestDiscard(hand, bestPlay, orderedRC, cat, needed, playsLeft, paceTarget); ok {
-			return disc
-		}
-	}
-
-	// Pad non-lethal <5-card play with zero-downside junk kickers to cycle the deck for free.
-	bestPlay.Indices = attachFreeJunkKickers(hand, bestPlay.Indices, bestPlay.Breakdown, orderedRC, cat)
-	return bestPlay
-}
-
-func evaluateBestDiscard(hand []Card, bestPlay TurnDecision, orderedRC RunContext, cat *Catalog, needed, playsLeft int, paceTarget float64) (TurnDecision, bool) {
-	deck := orderedRC.RemainingDeck
-	if len(deck) == 0 {
-		deck = remainingDeckEstimate(hand, orderedRC.CharacterID)
-	}
-	if len(deck) == 0 {
-		return TurnDecision{}, false
-	}
-	discCands := generateDiscardCandidates(hand, bestPlay.Indices, orderedRC, cat)
-	seed := uint64(max(orderedRC.RoundNum, 1)*1009 + max(orderedRC.TargetScore, 1)*37 + orderedRC.DiscardsLeft*13 + len(deck)*7)
-	nSamples := 40
-	if len(hand) >= 9 {
-		nSamples = 24
-	}
-	pen := discardOpportunityPenalty(orderedRC)
-	playVal := max(float64(bestPlay.Breakdown.TotalScore), 1.0)
-	finalRound := orderedRC.TotalRounds > 0 && orderedRC.RoundNum >= orderedRC.TotalRounds
-	desperate := playsLeft == 1 && float64(needed) > playVal
-
-	var bestDisc TurnDecision
-	hasBest := false
-	bestDiscUtil := -1.0
-
-	for _, dIdxs := range discCands {
-		if len(dIdxs) == 0 {
-			continue
-		}
-		evScore, pLethal, evScale := simulateDiscardCRN(hand, dIdxs, deck, orderedRC, cat, seed, nSamples)
-		scaleTerm := evScale * 10.0
-		if finalRound || desperate {
-			scaleTerm = 0
-		}
-		util := pLethal*float64(max(needed, 100))*1.35 + evScore + scaleTerm
-		reason, ok := qualifyDiscardDecision(orderedRC, bestPlay, playsLeft, needed, paceTarget, playVal, pen, evScore, pLethal, desperate)
-		if ok && util > bestDiscUtil {
-			bestDiscUtil = util
-			bestDisc = TurnDecision{
-				Kind:     ActionDiscard,
-				Indices:  dIdxs,
-				Expected: evScore,
-				Reason:   reason,
-			}
-			hasBest = true
-		}
-	}
-	return bestDisc, hasBest
-}
-
-func qualifyDiscardDecision(rc RunContext, bestPlay TurnDecision, playsLeft, needed int, paceTarget, playVal, pen, evScore, pLethal float64, desperate bool) (string, bool) {
-	switch {
-	case desperate && (pLethal > 0 || evScore >= 1.03*playVal):
-		return "final_play_desperation_dig", true
-	case rc.CharacterID == "04_bentham":
-		if pLethal >= 0.45 && evScore >= 1.28*playVal {
-			return "bentham_high_lethal_dig", true
-		}
-		return "", false
-	case rc.HasInformant("double_dealer") && playsLeft >= 3 && pLethal >= 0.40 && evScore >= 1.08*playVal:
-		return "double_dealer_one_shot_dig", true
-	case pen == 0 && (pLethal >= 0.12 || evScore >= 1.05*playVal):
-		return "free_core_upgrade", true
-	case pLethal >= 0.25+0.4*pen && evScore >= (1.05+pen)*playVal:
-		if bestPlay.Breakdown.ScalingDelta > 0 && playVal >= 0.55*float64(needed) && pLethal < 0.40 {
-			return "", false
-		}
-		return "lethal_dig", true
-	case evScore >= (1.20+pen)*playVal:
-		return "high_ev_dig", true
-	case playVal < paceTarget && evScore >= (1.06+0.5*pen)*playVal:
-		return "behind_pace_dig", true
-	default:
-		return "", false
-	}
+	return chooseTurnActionES(hand, rc, cat)
 }
 
 func enumeratePlaySubsets(hand []Card) [][]int {
@@ -456,83 +329,6 @@ func addWeakestDumpDiscards(hand []Card, addCand func([]int)) {
 	}
 }
 
-func simulateDiscardCRN(hand []Card, discardIdxs []int, deck []Card, rc RunContext, cat *Catalog, seed uint64, samples int) (float64, float64, float64) {
-	discSet := map[int]bool{}
-	for _, idx := range discardIdxs {
-		discSet[idx] = true
-	}
-	var kept []Card
-	for i, c := range hand {
-		if !discSet[i] {
-			kept = append(kept, c)
-		}
-	}
-	drawCnt := min(len(discardIdxs), len(deck))
-	if drawCnt <= 0 {
-		return 0, 0, 0
-	}
-
-	nextRC := rc
-	nextRC.DiscardsLeft = max(rc.DiscardsLeft-1, 0)
-	needed := nextRC.RemainingNeeded()
-
-	rng := rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))
-	perm := make([]int, len(deck))
-	for i := range perm {
-		perm[i] = i
-	}
-
-	var sumScore, sumScale float64
-	var lethals int
-	trialHand := make([]Card, len(kept)+drawCnt)
-
-	for range samples {
-		// Partial Fisher-Yates shuffle of drawCnt items.
-		for i := range drawCnt {
-			j := i + rng.IntN(len(perm)-i)
-			perm[i], perm[j] = perm[j], perm[i]
-		}
-		copy(trialHand, kept)
-		for i := range drawCnt {
-			trialHand[len(kept)+i] = deck[perm[i]]
-		}
-		subs := enumeratePlaySubsets(trialHand)
-		bestSc := 0
-		bestScale := 0.0
-		for _, sub := range subs {
-			bd := EvaluatePlay(trialHand, sub, nextRC, cat)
-			if bd.TotalScore > bestSc {
-				bestSc = bd.TotalScore
-				bestScale = bd.ScalingDelta
-			}
-		}
-		sumScore += float64(bestSc)
-		sumScale += bestScale
-		if needed > 0 && bestSc >= needed {
-			lethals++
-		}
-	}
-	denom := float64(samples)
-	return sumScore / denom, float64(lethals) / denom, sumScale / denom
-}
-
-func discardOpportunityPenalty(rc RunContext) float64 {
-	pen := 0.0
-	if rc.CharacterID == "04_bentham" {
-		pen += 0.25
-	}
-	if rc.HasInformant("frugality") {
-		pen += 0.08
-	}
-	if rc.HasInformant("desperation_crown") && rc.DiscardsLeft == 2 {
-		pen += 0.22
-	}
-	if rc.HasInformant("asceticism") && rc.DiscardsLeft == 3 {
-		pen += 0.28
-	}
-	return pen
-}
-
 func attachFreeJunkKickers(hand []Card, playIdxs []int, baseBD ScoreBreakdown, rc RunContext, cat *Catalog) []int {
 	if len(playIdxs) >= 5 {
 		return playIdxs
@@ -583,4 +379,185 @@ func remainingDeckEstimate(hand []Card, characterID string) []Card {
 		}
 	}
 	return rem
+}
+
+// proposeRolloutHands generates fast representative play subsets for rollout follow-ups and shop probes.
+func proposeRolloutHands(hand []Card, mods HandModifiers) [][]int {
+	n := len(hand)
+	if n == 0 {
+		return nil
+	}
+	order := make([]int, n)
+	for i := range n {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(a, b int) int { return cmp.Compare(hand[b].Rank, hand[a].Rank) })
+
+	var out [][]int
+	seen := map[[5]int]bool{}
+	add := func(sub []int) {
+		if len(sub) == 0 || len(sub) > 5 {
+			return
+		}
+		cp := slices.Clone(sub)
+		slices.Sort(cp)
+		var key [5]int
+		for i := range 5 {
+			key[i] = -1
+		}
+		copy(key[:], cp)
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, cp)
+		}
+	}
+
+	add([]int{order[0]})
+	if n >= 5 {
+		add(order[:5])
+	} else {
+		add(order)
+	}
+
+	byRank := map[int][]int{}
+	bySuit := map[Suit][]int{}
+	for _, idx := range order {
+		c := hand[idx]
+		if c.Rank >= 2 && c.Rank <= 14 {
+			byRank[c.Rank] = append(byRank[c.Rank], idx)
+		}
+		b := mergedSuitBucket(c.Suit, mods.SuitMerge)
+		bySuit[b] = append(bySuit[b], idx)
+	}
+
+	var pairs [][]int
+	for _, grp := range byRank {
+		if len(grp) >= 2 {
+			pairs = append(pairs, grp)
+			add(grp[:2])
+			if len(grp) >= 3 {
+				add(grp[:3])
+			}
+			if len(grp) >= 4 {
+				add(grp[:4])
+			}
+		}
+	}
+	for i := 0; i < len(pairs); i++ {
+		for j := i + 1; j < len(pairs); j++ {
+			a, b := pairs[i], pairs[j]
+			add(unionIndices(a[:2], b[:2]))
+			if len(a) >= 3 {
+				add(unionIndices(a[:3], b[:2]))
+			}
+			if len(b) >= 3 {
+				add(unionIndices(a[:2], b[:3]))
+			}
+		}
+	}
+
+	reqLen := 5
+	if mods.FourCardFlushStraight {
+		reqLen = 4
+	}
+	for _, grp := range bySuit {
+		if len(grp) >= reqLen {
+			add(grp[:min(len(grp), 5)])
+		}
+	}
+
+	type rkIdx struct{ r, i int }
+	var uniq []rkIdx
+	for r, grp := range byRank {
+		uniq = append(uniq, rkIdx{r: r, i: grp[0]})
+		if r == 14 {
+			uniq = append(uniq, rkIdx{r: 1, i: grp[0]})
+		}
+	}
+	slices.SortFunc(uniq, func(a, b rkIdx) int { return cmp.Compare(b.r, a.r) })
+	maxSpan := reqLen - 1
+	if mods.ShortcutStraight {
+		maxSpan = (reqLen - 1) * 2
+	}
+	for start := 0; start+reqLen <= len(uniq); start++ {
+		win := uniq[start : start+reqLen]
+		if win[0].r-win[reqLen-1].r <= maxSpan {
+			ok := true
+			if mods.ShortcutStraight {
+				for k := 0; k+1 < reqLen; k++ {
+					if win[k].r-win[k+1].r > 2 {
+						ok = false
+						break
+					}
+				}
+			}
+			if ok {
+				sub := make([]int, reqLen)
+				for k, it := range win {
+					sub[k] = it.i
+				}
+				add(sub)
+			}
+		}
+	}
+	return out
+}
+
+// keepHighTieBreak preserves pairs and high-value live outs when shedding unscored kickers.
+func keepHighTieBreak(hand, deck []Card, chosen rolloutAction, choices []evalPlay) rolloutAction {
+	if chosen.kind != ActionPlay || len(chosen.indices) == len(chosen.bd.ScoringIndices) {
+		return chosen
+	}
+	handRanks := map[int]int{}
+	for _, c := range hand {
+		handRanks[c.Rank]++
+	}
+	deckOuts := map[int]int{}
+	for _, c := range deck {
+		deckOuts[c.Rank]++
+	}
+	penalty := func(idxs []int, scoringLocal []int) (float64, bool) {
+		scored := map[int]bool{}
+		for _, si := range scoringLocal {
+			if si >= 0 && si < len(idxs) {
+				scored[idxs[si]] = true
+			}
+		}
+		var cost float64
+		for _, idx := range idxs {
+			if scored[idx] {
+				continue
+			}
+			c := hand[idx]
+			if handRanks[c.Rank] > 1 {
+				return 0, false
+			}
+			cost += c.BaseChips() * float64(max(deckOuts[c.Rank], 1))
+			if c.Insignia != "" || (c.Edition != "" && c.Edition != EditionNone) {
+				cost += 80
+			}
+		}
+		return cost, true
+	}
+
+	bestCost, ok := penalty(chosen.indices, chosen.bd.ScoringIndices)
+	if !ok {
+		bestCost = 1e9
+	}
+	out := chosen
+	for _, alt := range choices {
+		if alt.bd.TotalScore < chosen.bd.TotalScore {
+			break
+		}
+		if alt.bd.TotalScore != chosen.bd.TotalScore || alt.bd.HandType != chosen.bd.HandType ||
+			len(alt.indices) != len(chosen.indices) || len(alt.bd.ScoringIndices) != len(chosen.bd.ScoringIndices) {
+			continue
+		}
+		if altCost, altOK := penalty(alt.indices, alt.bd.ScoringIndices); altOK && altCost < bestCost {
+			bestCost = altCost
+			out.indices = alt.indices
+			out.bd = alt.bd
+		}
+	}
+	return out
 }

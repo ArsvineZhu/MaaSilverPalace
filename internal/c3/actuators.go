@@ -16,17 +16,6 @@ const (
 	MoveRight    MoveDir = "right"
 )
 
-type BurstPlan struct {
-	LockOn       bool
-	Parry        bool
-	Dodge        bool
-	AttackClicks int
-	AttackHoldMs int
-	AttackGapMs  int
-	CastSkill    bool
-	CastUlt      bool
-}
-
 // Actuators executes 3D character locomotion, camera turns, and combat actions under ForegroundLease.
 type Actuators struct {
 	bus    *platform.InputBus
@@ -58,9 +47,7 @@ func (a *Actuators) StepMove(sess *platform.Session, dir MoveDir, holdMs int) er
 	if holdMs <= 0 {
 		holdMs = a.cfg.Locomotion.StepHoldMs
 	}
-	return a.bus.WithForegroundLease(sess, func() error {
-		return a.bus.HoldKey(sess, a.vkForDir(dir), time.Duration(holdMs)*time.Millisecond)
-	})
+	return a.bus.WithForegroundLease(sess, func() error { return a.bus.HoldKey(sess, a.vkForDir(dir), time.Duration(holdMs)*time.Millisecond) })
 }
 
 func (a *Actuators) SprintForward(sess *platform.Session, holdMs int) error {
@@ -73,8 +60,7 @@ func (a *Actuators) SprintForward(sess *platform.Session, holdMs int) error {
 }
 
 func (a *Actuators) Vault(sess *platform.Session) error {
-	hold := time.Duration(a.cfg.Locomotion.VaultHoldMs) * time.Millisecond
-	jumpDelay := time.Duration(a.layout.Timing.VaultJumpDelayMs) * time.Millisecond
+	hold, jumpDelay := time.Duration(a.cfg.Locomotion.VaultHoldMs)*time.Millisecond, time.Duration(a.layout.Timing.VaultJumpDelayMs)*time.Millisecond
 	return a.bus.WithForegroundLease(sess, func() error {
 		if err := sess.KeyDown(a.layout.Keymap.Forward); err != nil {
 			return err
@@ -126,10 +112,7 @@ func (a *Actuators) SwitchPartySlot(sess *platform.Session, slot1Based int) erro
 }
 
 func (a *Actuators) TapAttack(sess *platform.Session, holdMs int) error {
-	if holdMs <= 0 {
-		holdMs = a.cfg.Combat.BurstClickHoldMs
-	}
-	return a.clickBtn(sess, a.layout.Keymap.AttackButton, holdMs)
+	return a.clickBtn(sess, a.layout.Keymap.AttackButton, max(holdMs, 0))
 }
 
 func (a *Actuators) RotateCamera(sess *platform.Session, dx, dy int) error {
@@ -141,68 +124,10 @@ func (a *Actuators) RotateCamera(sess *platform.Session, dx, dy int) error {
 	})
 }
 
-func (a *Actuators) CombatBurst(sess *platform.Session, plan BurstPlan) error {
-	clicks := plan.AttackClicks
-	if clicks < 0 {
-		clicks = a.cfg.Combat.BurstClicks
-	}
-	holdMs := max(plan.AttackHoldMs, 0)
-	if holdMs == 0 {
-		holdMs = a.cfg.Combat.BurstClickHoldMs
-	}
-	gap := time.Duration(plan.AttackGapMs) * time.Millisecond
-	if plan.AttackGapMs <= 0 {
-		gap = time.Duration(a.cfg.Combat.BurstClickGapMs) * time.Millisecond
-	}
-	return a.bus.WithForegroundLease(sess, func() error {
-		if plan.LockOn {
-			_ = a.bus.ClickMouseButton(sess, platform.MouseButton(a.layout.Keymap.LockOnButton), a.layout.Timing.LockOnHoldMs)
-		}
-		if plan.Parry {
-			if err := a.bus.ClickMouseButton(sess, platform.MouseButton(a.layout.Keymap.ParryButton), a.layout.Timing.ParryHoldMs); err != nil {
-				return err
-			}
-		}
-		if plan.Dodge {
-			if plan.Parry {
-				_ = sess.SleepInterruptible(40 * time.Millisecond)
-			}
-			if err := a.bus.TapKey(sess, a.layout.Keymap.Sprint, a.layout.Timing.DodgeHoldMs); err != nil {
-				return err
-			}
-		}
-		for i := range clicks {
-			if sess.Stopping() {
-				return nil
-			}
-			if err := a.bus.ClickMouseButton(sess, platform.MouseButton(a.layout.Keymap.AttackButton), holdMs); err != nil {
-				return err
-			}
-			if i+1 < clicks {
-				if err := sess.SleepInterruptible(gap); err != nil {
-					return err
-				}
-			}
-		}
-		if plan.CastSkill {
-			_ = a.bus.TapKey(sess, a.layout.Keymap.Skill, a.layout.Timing.SkillHoldMs)
-		}
-		if plan.CastUlt {
-			_ = a.bus.TapKey(sess, a.layout.Keymap.Ult, a.layout.Timing.UltHoldMs)
-		}
-		return nil
-	})
-}
-
 func (a *Actuators) vkForDir(dir MoveDir) int {
-	switch dir {
-	case MoveBackward:
-		return a.layout.Keymap.Backward
-	case MoveLeft:
-		return a.layout.Keymap.Left
-	case MoveRight:
-		return a.layout.Keymap.Right
-	default:
-		return a.layout.Keymap.Forward
+	m := map[MoveDir]int{MoveBackward: a.layout.Keymap.Backward, MoveLeft: a.layout.Keymap.Left, MoveRight: a.layout.Keymap.Right}
+	if vk, ok := m[dir]; ok {
+		return vk
 	}
+	return a.layout.Keymap.Forward
 }

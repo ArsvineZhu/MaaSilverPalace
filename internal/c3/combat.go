@@ -83,6 +83,7 @@ type combatTickState struct {
 	lastRadarDef     time.Time
 	lastSurvivalSwap time.Time
 	lastBuffSwap     time.Time
+	lockedOnce       bool
 	pendingCounter   bool
 	hudMissStreak    int
 	roleIdx          int
@@ -144,7 +145,7 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 			if ck.stepModeAction(sess, img, vp, kcfg, mode, &st) {
 				continue
 			}
-			_ = ck.execAttack(sess, holdMs)
+			ck.execAttackCombo(sess, holdMs)
 			_ = ck.execSleep(sess, poll)
 		}
 		return nil
@@ -187,8 +188,8 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 		return true
 	}
 	rd := ck.radar.ReadMode(img, vp, kcfg.ArenaMinimap)
-	// Outer-rim RED arc is a real incoming attack warning (650ms cooldown); yellow is strictly enemy position/bearing.
-	if rd.Cue == RadarCueAttackAlert && time.Since(st.lastRadarDef) > 650*time.Millisecond {
+	// High-confidence outer-rim crimson attack arc (>=42px, S>=165, V>=170) triggers reactive dodge (1200ms cooldown).
+	if rd.Cue == RadarCueAttackAlert && time.Since(st.lastRadarDef) > 1200*time.Millisecond {
 		st.lastRadarDef, st.pendingCounter = time.Now(), true
 		_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
 		return true
@@ -200,18 +201,30 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 			return true
 		}
 	}
-	if rd.HasEnemy && !rd.InMelee && time.Since(st.lastGapClose) > 850*time.Millisecond {
+	// Gap-close with W ONLY (never SHIFT sprint, which triggers dodge in Silver Palace!) and one-shot calibrated turn.
+	if rd.HasEnemy && !rd.InMelee && time.Since(st.lastGapClose) > 1100*time.Millisecond {
 		if ck.gapCloseFn != nil {
 			_ = ck.gapCloseFn(rd.BearingDeg)
 			st.lastGapClose = time.Now()
 			return true
 		}
 		if sess != nil {
-			if ck.servo != nil {
-				_ = ck.servo.RotateToYaw(sess, rd.BearingDeg)
+			bigTurn := false
+			if ck.servo != nil && ck.servo.compass != nil {
+				if yaw, _, ok := ck.servo.compass.ReadYawMode(img, vp, kcfg.ArenaMinimap); ok {
+					errDeg := ShortestAngleDiff(yaw, rd.BearingDeg)
+					if errDeg > 18 || errDeg < -18 {
+						_ = ck.servo.TurnByDeg(sess, errDeg*0.85)
+						bigTurn = errDeg > 60 || errDeg < -60
+					}
+				}
 			}
-			_ = ck.act.SprintForward(sess, 280)
-			_ = ck.act.TapLockOn(sess)
+			_ = ck.act.StepMove(sess, MoveForward, 260)
+			// Only tap lock-on once at combat entry or after a large re-facing turn (avoid toggling lock-on off!).
+			if !st.lockedOnce || bigTurn {
+				_ = ck.act.TapLockOn(sess)
+				st.lockedOnce = true
+			}
 			st.lastGapClose = time.Now()
 			return true
 		}
@@ -249,6 +262,23 @@ func (ck *CombatKernel) stepModeAction(sess *platform.Session, img *image.RGBA, 
 		}
 	}
 	return false
+}
+
+func (ck *CombatKernel) execAttackCombo(sess *platform.Session, holdMs int) {
+	if ck.attackFn != nil {
+		_ = ck.attackFn(holdMs)
+		return
+	}
+	clickHold := min(max(holdMs, 35), 55)
+	for i := range 3 {
+		if sess != nil && sess.Stopping() {
+			return
+		}
+		_ = ck.act.TapAttack(sess, clickHold)
+		if i < 2 && sess != nil {
+			_ = sess.SleepInterruptible(35 * time.Millisecond)
+		}
+	}
 }
 
 func (ck *CombatKernel) callOr(hook, fallback func() error) error {

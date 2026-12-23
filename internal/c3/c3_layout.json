@@ -49,9 +49,9 @@
       "dodge_red": {
         "h_low_max": 7,
         "h_high_min": 170,
-        "s_min": 140,
-        "v_min": 130,
-        "min_pixels": 14
+        "s_min": 165,
+        "v_min": 170,
+        "min_pixels": 42
       },
       "calm_yellow": {
         "h_min": 22,
@@ -75,11 +75,11 @@
     "parry_template": "c3/qte_parry_rmb.png",
     "dodge_template": "c3/qte_dodge_shift.png",
     "execute_template": "c3/qte_execute_f.png",
-    "parry_threshold": 0.68,
-    "dodge_threshold": 0.62,
+    "parry_threshold": 0.72,
+    "dodge_threshold": 0.68,
     "execute_threshold": 0.62,
-    "parry_pre_alert_threshold": 0.58,
-    "dodge_pre_alert_threshold": 0.55,
+    "parry_pre_alert_threshold": 0.62,
+    "dodge_pre_alert_threshold": 0.60,
     "cooldown_ms": 140
   },
   "combat_hud": {

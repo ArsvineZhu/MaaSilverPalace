@@ -176,8 +176,16 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 			return res, capErr
 		}
 		if hasAnyTerm(eng, img, arenaUI.ROIs["refill_modal"], arenaUI.OCRKeywords["refill_guard"]) {
+			cancelPt := arenaUI.ClickPoints["refill_cancel"]
+			if cancelPt[0] <= 0 {
+				cancelPt = [2]int{525, 509}
+			}
+			_ = bus.ClickRef(sess, cancelPt[0], cancelPt[1], contract.AnchorCenter, false)
+			_ = sess.SleepInterruptible(350 * time.Millisecond)
 			_ = bus.TapKey(sess, platform.VKEscape, 0)
-			return res, contract.NewFault(contract.ErrSafetyRedlineBlocked, "stamina refill modal triggered in arena")
+			res.StopReason = "stamina_refill_cancelled"
+			res.Succeeded = true
+			return res, nil
 		}
 		if curStam, okStam := readStaminaCounter(eng, img, arenaUI.ROIs["stamina_counter"]); okStam {
 			if !combated && curStam-costPerRun < p.MinStaminaReserve {

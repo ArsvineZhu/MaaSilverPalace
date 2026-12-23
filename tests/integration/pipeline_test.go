@@ -22,6 +22,7 @@ import (
 var sharedLogUserDir string
 
 func TestMain(m *testing.M) {
+	_ = os.Setenv("MAASP_DISABLE_OS_INPUT", "1")
 	dir, err := os.MkdirTemp("", "maasp-integration-*")
 	if err == nil {
 		sharedLogUserDir = dir

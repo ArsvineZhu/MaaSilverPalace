@@ -36,18 +36,18 @@
     ]
   },
   "SP_Stamina_RefillGuard": {
-    "doc": "零补体安全护栏：检测到补充精力或精力不足弹窗时立即按 ESC 关闭并终止，严禁消耗体力道具或付费货币",
+    "doc": "零补体安全护栏：检测到空闲行程补充或精力不足弹窗时点击取消关闭并终止，严禁消耗行程计划表或付费货币",
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "补充精力|精力不足|恢复精力",
-        "roi": [340, 170, 600, 380]
+        "expected": "空闲行程补充|选择空闲行程补充方式|行程计划表|补充精力|精力不足|恢复精力",
+        "roi": [310, 170, 660, 380]
       }
     },
     "action": {
-      "type": "ClickKey",
+      "type": "Click",
       "param": {
-        "key": 27
+        "target": [460, 495, 125, 28]
       }
     },
     "post_delay": 1000,
@@ -55,7 +55,7 @@
       "SP_Stamina_ReturnWorld"
     ],
     "focus": {
-      "Node.Action.Succeeded": "检测到补体弹窗，已触发零补体护栏安全中止"
+      "Node.Action.Succeeded": "检测到空闲行程补充弹窗，已点击取消并安全中止"
     }
   },
   "SP_Stamina_MapPin_FastTravel": {

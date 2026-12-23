@@ -38,7 +38,8 @@
     "reward_try_again": [640, 659],
     "reward_claim": [866, 659],
     "defeat_exit": [471, 659],
-    "defeat_try_again": [808, 659]
+    "defeat_try_again": [808, 659],
+    "refill_cancel": [525, 509]
   },
   "rois": {
     "state_bottom_bar": [295, 605, 960, 82],
@@ -59,6 +60,7 @@
     "state_tutorial_header": [350, 98, 340, 42],
     "state_tutorial_modal": [345, 495, 580, 70],
     "state_tutorial_confirm": [534, 655, 212, 37],
+    "state_refill_modal": [310, 170, 660, 380],
     "board_scarlet_finale_badge": [1080, 32, 90, 20],
     "round_start_scarlet_finale_badge": [245, 398, 105, 26],
     "board_you_score": [1000, 95, 92, 22],

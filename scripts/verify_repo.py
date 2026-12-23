@@ -389,7 +389,14 @@ def run_scope(scope: Scope, *, root: Path = ROOT) -> list[CheckResult]:
         return _check_cross_builds(root)
     if scope == "loc":
         return [run_cmd("loc/budget", [py, "scripts/loc.py", "--budget"], cwd=root)]
-    return [run_cmd("tests/go-test", ["go", "test", "-count=1", "./..."], cwd=root)]
+    return [
+        run_cmd(
+            "tests/go-test",
+            ["go", "test", "-count=1", "./..."],
+            cwd=root,
+            env={"MAASP_DISABLE_OS_INPUT": "1"},
+        )
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -160,22 +160,18 @@ func (mc *MotionCalibrator) load() {
 	if rec.YawDegPerPx > 0.005 && rec.YawDegPerPx < 2.0 {
 		mc.profile.YawDegPerPx, mc.profile.Calibrated = rec.YawDegPerPx, rec.Calibrated
 	}
-	for k, v := range rec.Speeds {
-		if v > 0.4 && v < 25.0 {
-			mc.profile.Speeds[k] = v
-		}
-	}
-	for cid, modes := range rec.ByCharacter {
-		if cid == "" {
-			continue
-		}
-		dst := map[MoveMode]float64{}
-		for m, v := range modes {
+	copyValidSpeeds := func(src, dst map[MoveMode]float64) {
+		for k, v := range src {
 			if v > 0.4 && v < 25.0 {
-				dst[m] = v
+				dst[k] = v
 			}
 		}
-		if len(dst) > 0 {
+	}
+	copyValidSpeeds(rec.Speeds, mc.profile.Speeds)
+	for cid, modes := range rec.ByCharacter {
+		if cid != "" {
+			dst := map[MoveMode]float64{}
+			copyValidSpeeds(modes, dst)
 			mc.profile.ByCharacter[cid] = dst
 		}
 	}

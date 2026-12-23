@@ -102,289 +102,14 @@ func analyzeBuildProfile(rc RunContext, cat *Catalog) buildProfile {
 	return bp
 }
 
-// PlanShopStep evaluates shop offers with build-synergy scoring, edition bonuses,
-// early-board establishment, and interest-cap protection.
+// PlanShopStep evaluates shop offers via the 6-round forward ValueShop simulation
+// (supporting swaps on full boards, scaling projections, and interest-cap discipline).
 func PlanShopStep(offers []ShopOffer, rerollCost, rerollsDone int, rc RunContext, cat *Catalog) ShopDecision {
-	finalShop := rc.TotalRounds > 0 && rc.RoundNum >= rc.TotalRounds-1
-	noInterest := rc.CharacterID == "04_bentham" || finalShop
-	buyThreshold := 19.0
-	if noInterest {
-		buyThreshold = 14.0
-	} else if len(rc.Informants) < 2 && rc.RoundNum <= 3 {
-		buyThreshold = 16.0
-	}
-
-	maxInfs, maxSeals := 5, 2
-	if ch, ok := cat.Characters[rc.CharacterID]; ok {
-		maxInfs += ch.MaxInformantsDelta
-		maxSeals += ch.MaxWaxSealsDelta
-	}
-	bp := analyzeBuildProfile(rc, cat)
-
-	bestSlot, bestSell, bestNet := -1, -1, -1e9
-	for _, off := range offers {
-		net, sellIdx, ok := scoreShopOfferWithUpgrade(off, maxInfs, maxSeals, noInterest, bp, rc, cat)
-		effThresh := buyThreshold
-		if off.Kind == "informant" && !noInterest && rc.RoundNum < max(rc.TotalRounds-2, 4) {
-			if len(rc.Informants) >= maxInfs-1 {
-				// Reserve the last open informant slot for high-impact carries (xIntegrity, scaling, editions).
-				effThresh = 36.0
-			} else if len(rc.Informants) >= maxInfs-2 {
-				effThresh = 26.0
-			}
-		}
-		if ok && net >= effThresh && net > bestNet {
-			bestNet = net
-			bestSlot = off.SlotIndex
-			bestSell = sellIdx
-		}
-	}
-	if bestSlot >= 0 {
-		return ShopDecision{BuySlotIndex: bestSlot, SellInformantIndex: bestSell, Score: bestNet}
-	}
-	return ShopDecision{
-		BuySlotIndex:       -1,
-		SellInformantIndex: -1,
-		Reroll:             shouldRerollShop(rerollCost, rerollsDone, noInterest, finalShop, rc, maxInfs),
-	}
+	return planShopStepES(offers, rerollCost, rerollsDone, rc, cat)
 }
 
-func ownedInformantValue(inf ActiveInformant, bp buildProfile, rc RunContext, cat *Catalog) float64 {
-	val := 48.0
-	if spec, ok := cat.Informants[inf.ID]; ok {
-		if spec.ShopBasePower > 0 {
-			val = spec.ShopBasePower
-		}
-		for _, tag := range spec.Tags {
-			if tag == "x_integrity" {
-				val += 18.0
-			} else if bp.tags[tag] > 1 && tag != "chips" && tag != "integrity" && tag != "on_card" && tag != "utility" {
-				val += 8.0
-			}
-		}
-	}
-	val += editionBonusPower(inf.Edition)
-	val += inf.AccChips*0.25 + inf.AccIntegrity*1.5
-	if inf.AccXIntegrity > 1.0 {
-		val += (inf.AccXIntegrity - 1.0) * 80.0
-	}
-	_ = rc
-	return val
-}
-
-func weakestReplaceableInformant(bp buildProfile, rc RunContext, cat *Catalog) (int, float64) {
-	weakIdx := -1
-	weakVal := 1e9
-	for i, inf := range rc.Informants {
-		if inf.Fated {
-			continue
-		}
-		v := ownedInformantValue(inf, bp, rc, cat)
-		if v < weakVal {
-			weakVal = v
-			weakIdx = i
-		}
-	}
-	return weakIdx, weakVal
-}
-
-func scoreShopOfferWithUpgrade(off ShopOffer, maxInfs, maxSeals int, noInterest bool, bp buildProfile, rc RunContext, cat *Catalog) (float64, int, bool) {
-	if off.Kind == "informant" && len(rc.Informants) >= maxInfs && !off.SoldOut && !rc.HasInformant(off.ItemID) && off.Price >= 0 && off.Price <= rc.InsiderInfo+2 {
-		weakIdx, weakVal := weakestReplaceableInformant(bp, rc, cat)
-		if weakIdx >= 0 {
-			// Evaluate offer as if the weak slot were open; require a clear >= +24 power upgrade.
-			simRC := rc
-			simRC.Informants = append(slices.Clone(rc.Informants[:weakIdx]), rc.Informants[weakIdx+1:]...)
-			simRC.InsiderInfo += 2 // typical sell refund
-			if off.Price <= simRC.InsiderInfo {
-				net, ok := scoreShopOffer(off, maxInfs, maxSeals, noInterest, bp, simRC, cat)
-				candPower := 48.0 + editionBonusPower(off.Edition)
-				if spec, has := cat.Informants[off.ItemID]; has && spec.ShopBasePower > 0 {
-					candPower = spec.ShopBasePower + editionBonusPower(off.Edition)
-					if slices.Contains(spec.Tags, "x_integrity") {
-						candPower += 18.0
-					}
-				}
-				if ok && candPower >= weakVal+24.0 {
-					return net, weakIdx, true
-				}
-			}
-		}
-		return 0, -1, false
-	}
-	net, ok := scoreShopOffer(off, maxInfs, maxSeals, noInterest, bp, rc, cat)
-	return net, -1, ok
-}
-
-func editionBonusPower(ed EditionID) float64 {
-	switch ed {
-	case EditionFear:
-		return 16.0
-	case EditionCunning:
-		return 24.0
-	case EditionDelight:
-		return 42.0
-	default:
-		return 0.0
-	}
-}
-
-func scoreShopOffer(off ShopOffer, maxInfs, maxSeals int, noInterest bool, bp buildProfile, rc RunContext, cat *Catalog) (float64, bool) {
-	if off.SoldOut || off.Price > rc.InsiderInfo || off.Price < 0 {
-		return 0, false
-	}
-	var power, priceWeight float64
-	var ok bool
-	switch off.Kind {
-	case "informant":
-		power, priceWeight, ok = scoreInformantOffer(off, maxInfs, bp, rc, cat)
-	case "drink":
-		power, priceWeight, ok = scoreDrinkOffer(off, bp, rc, cat)
-	case "wax_seal":
-		power, priceWeight, ok = scoreWaxSealOffer(off, maxSeals, bp, rc, cat)
-	default:
-		return 0, false
-	}
-	if !ok {
-		return 0, false
-	}
-	return power - float64(off.Price)*priceWeight - shopInterestPenalty(off, noInterest, rc), true
-}
-
-func scoreInformantOffer(off ShopOffer, maxInfs int, bp buildProfile, rc RunContext, cat *Catalog) (float64, float64, bool) {
-	if len(rc.Informants) >= maxInfs || rc.HasInformant(off.ItemID) {
-		return 0, 0, false
-	}
-	power := 48.0
-	if spec, ok := cat.Informants[off.ItemID]; ok {
-		if spec.ShopBasePower > 0 {
-			power = spec.ShopBasePower
-		}
-		power += informantSynergyBonus(spec, bp, rc)
-	}
-	power += editionBonusPower(off.Edition)
-	if off.Fated && power < 52.0 {
-		power -= 10.0
-	}
-	return power, 2.0, true
-}
-
-func informantSynergyBonus(spec InformantSpec, bp buildProfile, rc RunContext) float64 {
-	bonus := 0.0
-	if bp.tags["no_face"] > 0 && slices.Contains(spec.Tags, "face_cards") && !rc.HasInformant("ensemble_cast") {
-		bonus -= 35.0
-	}
-	for _, tag := range spec.Tags {
-		if bp.tags[tag] > 0 && tag != "chips" && tag != "integrity" && tag != "on_card" && tag != "utility" {
-			bonus += 12.0
-		}
-	}
-	if slices.Contains(spec.Tags, "x_integrity") && (bp.hasIntegrity || bp.hasChips) {
-		bonus += 18.0
-	}
-	if slices.Contains(spec.Tags, "chips") && !bp.hasChips && bp.hasIntegrity {
-		bonus += 12.0
-	}
-	if slices.Contains(spec.Tags, "integrity") && !bp.hasIntegrity {
-		bonus += 10.0
-	}
-	if slices.Contains(spec.Tags, "retrigger") && (bp.tags["on_card"] > 0 || bp.tags["odd_ranks"] > 0 || bp.tags["even_ranks"] > 0 || bp.tags["face_cards"] > 0) {
-		bonus += 14.0
-	}
-	if slices.Contains(spec.Tags, "scaling") {
-		if rc.RoundNum <= 4 {
-			bonus += 10.0
-		} else if rc.TotalRounds > 0 && rc.RoundNum >= rc.TotalRounds-2 {
-			bonus -= 12.0
-		}
-	}
-	return bonus
-}
-
-func scoreDrinkOffer(off ShopOffer, bp buildProfile, rc RunContext, cat *Catalog) (float64, float64, bool) {
-	power := 22.0
-	if spec, ok := cat.Drinks[off.ItemID]; ok {
-		if spec.ShopBasePower > 0 {
-			power = spec.ShopBasePower
-		}
-		power += bp.favoredHands[spec.TargetHandType]
-		if rc.HasInformant("credibility_crown") {
-			power += 14.0
-		}
-		if len(rc.Informants) == 0 && rc.InsiderInfo < 12 {
-			power -= 10.0
-		}
-	}
-	return power, 2.5, true
-}
-
-func scoreWaxSealOffer(off ShopOffer, maxSeals int, bp buildProfile, rc RunContext, cat *Catalog) (float64, float64, bool) {
-	if len(rc.WaxSeals) >= maxSeals {
-		return 0, 0, false
-	}
-	power := 22.0
-	if spec, ok := cat.WaxSeals[off.ItemID]; ok {
-		if spec.ShopBasePower > 0 {
-			power = spec.ShopBasePower
-		}
-		if spec.EffectKind == "gain_insider_info" {
-			if rc.InsiderInfo-off.Price >= 12 {
-				power = max(power, 54.0)
-			} else {
-				power = 18.0
-			}
-		}
-		if spec.EffectKind == "destroy_cards" && (rc.HasInformant("mole") || rc.HasInformant("assassin") || rc.HasInformant("bandit")) {
-			power += 18.0
-		}
-		if spec.EffectKind == "change_suit" && bp.tags["flush"] > 0 {
-			power += 14.0
-		}
-		if rc.HasInformant("wax_seal_collector") {
-			power += 14.0
-		}
-	}
-	return power, 2.6, true
-}
-
-func shopInterestPenalty(off ShopOffer, noInterest bool, rc RunContext) float64 {
-	if noInterest {
-		return 0.0
-	}
-	beforeCap := min(rc.InsiderInfo/5, 5)
-	after := rc.InsiderInfo - off.Price
-	afterCap := min(after/5, 5)
-	penPerTier := 6.5
-	if off.Kind == "informant" && len(rc.Informants) < 3 && rc.RoundNum <= 4 {
-		penPerTier = 2.8
-	}
-	pen := float64(max(beforeCap-afterCap, 0)) * penPerTier
-	if rc.InsiderInfo >= 25 && after < 25 && penPerTier > 4.0 {
-		pen += 3.0
-	}
-	return pen
-}
-
-func shouldRerollShop(rerollCost, rerollsDone int, noInterest, finalShop bool, rc RunContext, maxInfs int) bool {
-	afterReroll := rc.InsiderInfo - max(rerollCost, 0)
-	switch {
-	case noInterest && afterReroll >= 5 && rerollCost <= 6 && rerollsDone < 3:
-		return true
-	case afterReroll >= 25 && rerollCost <= 6 && rerollsDone < 2:
-		return true
-	case finalShop && afterReroll >= 4 && rerollsDone < 2:
-		return true
-	case len(rc.Informants) < min(2, maxInfs) && rc.RoundNum >= 2 && afterReroll >= 6 && rerollCost <= 5 && rerollsDone < 1:
-		return true
-	case len(rc.Informants) < maxInfs && rc.RoundNum >= 5 && afterReroll >= 18 && rerollCost <= 5 && rerollsDone < 1:
-		return true
-	default:
-		return false
-	}
-}
-
-// ShopAction implements SGShopAction CustomAction using an in-place bounded loop
-// to complete all buys and rerolls in a single shop visit without bouncing through SGStateClassifier.
+// ShopAction implements SGShopAction CustomAction using a settled-frame bounded loop
+// that waits through drink animations and coin deduction popups and syncs live slot counts.
 type ShopAction struct {
 	cfg     config.Snapshot
 	paths   platform.Paths
@@ -416,11 +141,17 @@ func (a *ShopAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 		if sess.Stopping() {
 			return false
 		}
-		img, capErr := sess.Capture()
-		if capErr != nil {
-			return false
+		img, ready := waitForShopReady(sess, eng, cat, 3600*time.Millisecond)
+		if !ready || img == nil {
+			return true
+		}
+		if occ, maxS := readShopInformantCount(eng, img, cat); maxS >= 4 {
+			a.tracker.SyncShopSlots(occ, maxS)
 		}
 		offers, rerollCost, insiderInfo := ReadShopOffers(eng, img, cat)
+		if settled, ok := readSettledShopCoins(sess, eng, img, cat); ok {
+			insiderInfo = settled
+		}
 		for i := range offers {
 			if a.tracker.IsShopSlotBlocked(offers[i].SlotIndex) {
 				offers[i].SoldOut = true
@@ -431,39 +162,39 @@ func (a *ShopAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 		dec := PlanShopStep(offers, rerollCost, rerolls, rc, cat)
 
 		if dec.BuySlotIndex >= 0 && dec.BuySlotIndex < len(cat.UI.ShopSlots) {
-			if dec.SellInformantIndex >= 0 && dec.SellInformantIndex < len(cat.UI.InformantSlots.Shop) {
-				slotXY := cat.UI.InformantSlots.Shop[dec.SellInformantIndex]
-				_ = a.bus.ClickRef(sess, slotXY[0], slotXY[1], contract.AnchorCenter, false)
-				_ = sess.SleepInterruptible(280 * time.Millisecond)
-				// "出售" label sits ~116px right of the informant card center (verified in sg_15_informant_popup.png).
-				_ = a.bus.ClickRef(sess, slotXY[0]+116, slotXY[1], contract.AnchorCenter, false)
-				_ = sess.SleepInterruptible(360 * time.Millisecond)
-				sold := false
-				if sellImg, sErr := sess.Capture(); sErr == nil {
-					afterSellInfo := readROIInt(eng, sellImg, cat.UI.ROIs["shop_insider_info"], insiderInfo)
-					if afterSellInfo > insiderInfo {
-						sold = true
-						insiderInfo = afterSellInfo
-					}
-				}
-				if !sold {
-					// Do not desync tracker if sell did not register; blacklist this buy slot for this shop visit.
+			if dec.SellInformantIndex >= 0 {
+				if !a.sellInformantSlot(sess, eng, cat, dec.SellInformantIndex, max(rc.MaxInformants, 5), insiderInfo) {
 					a.tracker.RecordShopBuyAttempt(dec.BuySlotIndex, insiderInfo)
 					a.tracker.RecordShopBuyAttempt(dec.BuySlotIndex, insiderInfo)
 					continue
 				}
-				a.tracker.RemoveInformantAt(dec.SellInformantIndex)
+				if sImg, ok := waitForShopReady(sess, eng, cat, 1500*time.Millisecond); ok && sImg != nil {
+					if settled, okC := readSettledShopCoins(sess, eng, sImg, cat); okC {
+						insiderInfo = settled
+					}
+				}
 			}
 			if a.tracker.RecordShopBuyAttempt(dec.BuySlotIndex, insiderInfo) {
 				bought := offers[dec.BuySlotIndex]
 				pt := cat.UI.ShopSlots[dec.BuySlotIndex].PurchasePoint
 				_ = a.bus.ClickRef(sess, pt[0], pt[1], contract.AnchorCenter, false)
-				_ = sess.SleepInterruptible(360 * time.Millisecond)
-				// Confirm purchase succeeded (coin balance decreased or slot cleared) before recording.
-				if afterImg, aErr := sess.Capture(); aErr == nil {
-					afterInfo := readROIInt(eng, afterImg, cat.UI.ROIs["shop_insider_info"], insiderInfo)
-					if afterInfo < insiderInfo || bought.Price == 0 {
+				// Drinks trigger a ~2.8s full-screen upgrade animation; wait until shop UI returns.
+				waitDur := 650 * time.Millisecond
+				if bought.Kind == "drink" {
+					waitDur = 1400 * time.Millisecond
+				}
+				_ = sess.SleepInterruptible(waitDur)
+				afterImg, okReady := waitForShopReady(sess, eng, cat, 3800*time.Millisecond)
+				if okReady && afterImg != nil {
+					afterInfo, okCoins := readSettledShopCoins(sess, eng, afterImg, cat)
+					if (okCoins && afterInfo < insiderInfo) || bought.Price == 0 {
 						a.tracker.RecordShopPurchase(bought, cat)
+					} else if bought.Kind == "drink" {
+						// Verify slot turned into sold-out after drink animation even if coin OCR missed.
+						postOffers, _, _ := ReadShopOffers(eng, afterImg, cat)
+						if dec.BuySlotIndex < len(postOffers) && postOffers[dec.BuySlotIndex].SoldOut {
+							a.tracker.RecordShopPurchase(bought, cat)
+						}
 					}
 				}
 				continue
@@ -471,34 +202,182 @@ func (a *ShopAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 		}
 		if dec.Reroll {
 			if xy, ok := cat.UI.Buttons["shop_reroll"]; ok {
-				a.tracker.IncrementReroll()
-				a.tracker.ResetShopRerolls() // clear per-slot blacklist for fresh rolled items
-				// Keep reroll counter accurate after clearing slot blacklist.
+				a.tracker.ResetShopRerolls()
 				for range rerolls + 1 {
 					a.tracker.IncrementReroll()
 				}
 				_ = a.bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
-				_ = sess.SleepInterruptible(420 * time.Millisecond)
+				_ = sess.SleepInterruptible(650 * time.Millisecond)
 				continue
 			}
 		}
 		break
 	}
 
-	if xy, ok := cat.UI.Buttons["shop_next_round"]; ok {
-		a.tracker.ResetShopRerolls()
-		_ = sess.SleepInterruptible(200 * time.Millisecond)
-		_ = a.bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(650 * time.Millisecond)
+	if _, ok := waitForShopReady(sess, eng, cat, 2200*time.Millisecond); ok {
+		if xy, hasBtn := cat.UI.Buttons["shop_next_round"]; hasBtn {
+			a.tracker.ResetShopRerolls()
+			_ = sess.SleepInterruptible(180 * time.Millisecond)
+			_ = a.bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
+			_ = sess.SleepInterruptible(650 * time.Millisecond)
+		}
 	}
 	return true
 }
 
-// ReadShopOffers parses all 4 shop slots using a single OCR call per slot (extracting name,
-// edition, fated tag, sold-out status, and purchase price together), cutting shop OCRs in half.
+func (a *ShopAction) sellInformantSlot(sess *platform.Session, eng *vision.Engine, cat *Catalog, slotIdx, maxSlots, beforeCoins int) bool {
+	slotXY := informantShopSlotXY(slotIdx, maxSlots)
+	_ = a.bus.ClickRef(sess, slotXY[0], slotXY[1], contract.AnchorCenter, false)
+	_ = sess.SleepInterruptible(320 * time.Millisecond)
+	popImg, err := sess.Capture()
+	if err != nil {
+		return false
+	}
+	popROI := contract.Rect{X: slotXY[0] + 40, Y: max(slotXY[1]-45, 0), W: 165, H: 110}
+	popTxt, _ := eng.OCRText(popImg, popROI, contract.AnchorCenter, false)
+	if _, canSell := vision.ContainsAnyNormalized(popTxt, []string{"出售", "卖出", "sell"}); !canSell {
+		// Dismiss non-sellable (e.g. Fated) popup safely on empty top-right space.
+		_ = a.bus.ClickRef(sess, 1130, 110, contract.AnchorCenter, false)
+		_ = sess.SleepInterruptible(260 * time.Millisecond)
+		return false
+	}
+	_ = a.bus.ClickRef(sess, slotXY[0]+116, slotXY[1], contract.AnchorCenter, false)
+	_ = sess.SleepInterruptible(500 * time.Millisecond)
+	afterImg, ok := waitForShopReady(sess, eng, cat, 1500*time.Millisecond)
+	if !ok || afterImg == nil {
+		return false
+	}
+	afterCoins, okCoins := readSettledShopCoins(sess, eng, afterImg, cat)
+	if okCoins && afterCoins > beforeCoins {
+		a.tracker.RemoveInformantAt(slotIdx)
+		return true
+	}
+	return false
+}
+
+// informantShopSlotXY returns the exact 1280x720 shop center for informant slot i,
+// switching between standard 5-slot stride (43.25px) and compressed 6-slot Alf stride (36.1px).
+func informantShopSlotXY(idx, maxSlots int) [2]int {
+	if maxSlots >= 6 {
+		ys := [6]int{185, 221, 257, 294, 330, 366}
+		return [2]int{226, ys[clamp(idx, 0, 5)]}
+	}
+	ys := [5]int{185, 228, 272, 315, 358}
+	return [2]int{226, ys[clamp(idx, 0, 4)]}
+}
+
+func waitForShopReady(sess *platform.Session, eng *vision.Engine, cat *Catalog, timeout time.Duration) (*image.RGBA, bool) {
+	deadline := time.Now().Add(timeout)
+	for {
+		if sess.Stopping() {
+			return nil, false
+		}
+		img, err := sess.Capture()
+		if err != nil {
+			return nil, false
+		}
+		if isShopScreenVisible(eng, img, cat) {
+			return img, true
+		}
+		if time.Now().After(deadline) {
+			return img, false
+		}
+		if err := sess.SleepInterruptible(240 * time.Millisecond); err != nil {
+			return nil, false
+		}
+	}
+}
+
+func isShopScreenVisible(eng *vision.Engine, img *image.RGBA, cat *Catalog) bool {
+	if hdr, ok := cat.UI.ROIs["shop_header"]; ok {
+		if txt, err := eng.OCRText(img, contract.RectFromArray(hdr), contract.AnchorCenter, false); err == nil {
+			if _, hit := vision.ContainsAnyNormalized(txt, []string{"桌边服务", "tableservice"}); hit {
+				return true
+			}
+		}
+	}
+	if bar, ok := cat.UI.ROIs["state_bottom_bar"]; ok {
+		if txt, err := eng.OCRText(img, contract.RectFromArray(bar), contract.AnchorCenter, false); err == nil {
+			if _, hit := vision.ContainsAnyNormalized(txt, []string{"下一回合", "nextround"}); hit {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// readSettledShopCoins ignores negative floating deduction animations ("-4", "-9")
+// and waits briefly until a clean non-negative coin balance is visible.
+func readSettledShopCoins(sess *platform.Session, eng *vision.Engine, firstImg *image.RGBA, cat *Catalog) (int, bool) {
+	roi, ok := cat.UI.ROIs["shop_insider_info"]
+	if !ok {
+		return 0, false
+	}
+	tryRead := func(im *image.RGBA) (int, bool) {
+		txt, err := eng.OCRText(im, contract.RectFromArray(roi), contract.AnchorCenter, false)
+		if err != nil {
+			return 0, false
+		}
+		clean := strings.TrimSpace(txt)
+		if clean == "" || strings.ContainsAny(clean, "-−–+") {
+			return 0, false
+		}
+		m := reFirstInt.FindString(clean)
+		if m == "" {
+			return 0, false
+		}
+		v, pErr := strconv.Atoi(m)
+		if pErr != nil || v < 0 || v > 500 {
+			return 0, false
+		}
+		return v, true
+	}
+
+	if v, good := tryRead(firstImg); good {
+		return v, true
+	}
+	for range 5 {
+		if sess.Stopping() {
+			return 0, false
+		}
+		if err := sess.SleepInterruptible(220 * time.Millisecond); err != nil {
+			return 0, false
+		}
+		im, err := sess.Capture()
+		if err != nil {
+			return 0, false
+		}
+		if v, good := tryRead(im); good {
+			return v, true
+		}
+	}
+	return 0, false
+}
+
+func readShopInformantCount(eng *vision.Engine, img *image.RGBA, cat *Catalog) (int, int) {
+	roi, ok := cat.UI.ROIs["shop_informants_count"]
+	if !ok {
+		return 0, 0
+	}
+	txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorCenter, false)
+	if err != nil {
+		return 0, 0
+	}
+	if m := reRoundPair.FindStringSubmatch(txt); len(m) == 3 {
+		cur, e1 := strconv.Atoi(m[1])
+		tot, e2 := strconv.Atoi(m[2])
+		if e1 == nil && e2 == nil && cur >= 0 && tot >= 4 && tot <= 9 {
+			return cur, tot
+		}
+	}
+	return 0, 0
+}
+
+// ReadShopOffers parses all 4 shop slots using a single OCR call per slot plus
+// description-disambiguated catalog matching (preventing homograph misreads).
 func ReadShopOffers(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]ShopOffer, int, int) {
-	insiderInfo := readROIInt(eng, img, cat.UI.ROIs["shop_insider_info"], 0)
-	rerollCost := readROIInt(eng, img, cat.UI.ROIs["shop_reroll_cost"], 5)
+	insiderInfo := readNonNegROIInt(eng, img, cat.UI.ROIs["shop_insider_info"], 0)
+	rerollCost := readNonNegROIInt(eng, img, cat.UI.ROIs["shop_reroll_cost"], 5)
 	localeKey := string(eng.Locales().Active)
 	anchors, ok := cat.UI.OCRAnchors[localeKey]
 	if !ok {
@@ -534,11 +413,11 @@ func ReadShopOffers(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]ShopOf
 			}
 		}
 		if !soldOut && price < 0 {
-			price = readROIInt(eng, img, sl.PriceROI, 4)
+			price = readNonNegROIInt(eng, img, sl.PriceROI, 4)
 		}
-		kind, itemID := matchCatalogShopItem(norm, sl.DefaultKind, cat)
+		kind, itemID := matchShopItemByDesc(txt, sl.DefaultKind, cat)
 		edition := parseEditionFromText(txt)
-		_, fated := vision.ContainsAnyNormalized(txt, []string{"宿命", "fated"})
+		_, fated := vision.ContainsAnyNormalized(txt, []string{"宿命", "无法卖出", "fated", "cannotbesold"})
 		offers = append(offers, ShopOffer{
 			SlotIndex: sl.SlotIndex,
 			Kind:      kind,
@@ -552,6 +431,25 @@ func ReadShopOffers(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]ShopOf
 	return offers, rerollCost, insiderInfo
 }
 
+func readNonNegROIInt(eng *vision.Engine, img *image.RGBA, roi [4]int, fallback int) int {
+	txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorCenter, false)
+	if err != nil {
+		return fallback
+	}
+	if strings.ContainsAny(txt, "-−–") {
+		return fallback
+	}
+	m := reFirstInt.FindString(txt)
+	if m == "" {
+		return fallback
+	}
+	v, err := strconv.Atoi(m)
+	if err != nil {
+		return fallback
+	}
+	return v
+}
+
 func parseEditionFromText(txt string) EditionID {
 	if _, ok := vision.ContainsAnyNormalized(txt, []string{"愉悦", "怵悦", "delight"}); ok {
 		return EditionDelight
@@ -563,25 +461,6 @@ func parseEditionFromText(txt string) EditionID {
 		return EditionFear
 	}
 	return EditionNone
-}
-
-func matchCatalogShopItem(normText, defaultKind string, cat *Catalog) (string, string) {
-	for k, id := range cat.NameToInformant {
-		if len(k) >= 2 && strings.Contains(normText, k) {
-			return "informant", id
-		}
-	}
-	for k, id := range cat.NameToDrink {
-		if len(k) >= 2 && strings.Contains(normText, k) {
-			return "drink", id
-		}
-	}
-	for k, id := range cat.NameToWaxSeal {
-		if len(k) >= 2 && strings.Contains(normText, k) {
-			return "wax_seal", id
-		}
-	}
-	return defaultKind, ""
 }
 
 // ShopReaderRecognition implements SGShopReader CustomRecognition.
@@ -624,4 +503,116 @@ func (r *ShopReaderRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognition
 		Box:    maa.Rect{0, 0, frame.Bounds().Dx(), frame.Bounds().Dy()},
 		Detail: string(detailBytes),
 	}, len(offers) > 0
+}
+
+var shopOCRAliases = [][2]string{
+	{"李生之冠", "孪生之冠"}, {"烟中拉格", "烟熏拉格"}, {"强盜", "强盗"}, {"结品", "结晶"}, {"怵悦", "愉悦"},
+}
+
+// matchShopItemByDesc identifies shop items via title hits disambiguated by description overlap (MIT name_check.py pattern).
+func matchShopItemByDesc(rawText, defaultKind string, cat *Catalog) (string, string) {
+	cleaned := rawText
+	for _, pair := range shopOCRAliases {
+		cleaned = strings.ReplaceAll(cleaned, pair[0], pair[1])
+	}
+	norm := vision.NormalizeText(cleaned)
+	if norm == "" {
+		return defaultKind, ""
+	}
+	var infHits []string
+	seenInf := map[string]bool{}
+	for k, id := range cat.NameToInformant {
+		if len(k) >= 2 && strings.Contains(norm, k) && !seenInf[id] {
+			seenInf[id] = true
+			infHits = append(infHits, id)
+		}
+	}
+	if len(infHits) > 0 {
+		cands := slices.Clone(infHits)
+		for _, id := range infHits {
+			zh := cat.Informants[id].Names["zh_cn"]
+			if zh == "" {
+				continue
+			}
+			for otherID, otherSpec := range cat.Informants {
+				if !seenInf[otherID] && otherSpec.Names["zh_cn"] != "" && runeEditDist(zh, otherSpec.Names["zh_cn"]) <= 1 {
+					seenInf[otherID] = true
+					cands = append(cands, otherID)
+				}
+			}
+		}
+		bestID, bestSim := infHits[0], -1.0
+		for _, id := range cands {
+			if sim := bestDescOverlap(norm, cat.Informants[id].Descriptions); sim > bestSim {
+				bestSim, bestID = sim, id
+			}
+		}
+		return "informant", bestID
+	}
+	for k, id := range cat.NameToDrink {
+		if len(k) >= 2 && strings.Contains(norm, k) {
+			return "drink", id
+		}
+	}
+	for k, id := range cat.NameToWaxSeal {
+		if len(k) >= 2 && strings.Contains(norm, k) {
+			return "wax_seal", id
+		}
+	}
+	bestID, bestSim := "", 0.0
+	for id, spec := range cat.Informants {
+		if sim := bestDescOverlap(norm, spec.Descriptions); sim > bestSim {
+			bestSim, bestID = sim, id
+		}
+	}
+	if bestID != "" && bestSim >= 0.72 {
+		return "informant", bestID
+	}
+	return defaultKind, ""
+}
+
+func bestDescOverlap(normOCR string, descs map[string]string) float64 {
+	best := 0.0
+	for _, d := range descs {
+		if nd := vision.NormalizeText(d); nd != "" {
+			if sim := bigramContainment(nd, normOCR); sim > best {
+				best = sim
+			}
+		}
+	}
+	return best
+}
+
+func bigramContainment(ref, hay string) float64 {
+	rr := []rune(ref)
+	if len(rr) < 2 {
+		return 0
+	}
+	hits := 0
+	for i := 0; i+1 < len(rr); i++ {
+		if strings.Contains(hay, string(rr[i:i+2])) {
+			hits++
+		}
+	}
+	return float64(hits) / float64(len(rr)-1)
+}
+
+func runeEditDist(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	prev, cur := make([]int, len(rb)+1), make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i, ca := range ra {
+		cur[0] = i + 1
+		for j, cb := range rb {
+			cost := 1
+			if ca == cb {
+				cost = 0
+			}
+			cur[j+1] = min(cur[j]+1, min(prev[j+1]+1, prev[j]+cost))
+		}
+		prev, cur = cur, prev
+	}
+	return prev[len(rb)]
 }
