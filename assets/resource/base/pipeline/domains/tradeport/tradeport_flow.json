@@ -1,0 +1,87 @@
+{
+  "SP_TradePortBuy": {
+    "doc": "银河商港/内幕交换银币白名单兑换入口（零付费红线，保留银币下限）：交由 SP_TradePortBuy 执行银币兑换并复位",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_TradePort_Run"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始检查「银河商港」银币兑换"
+    }
+  },
+  "SP_TradePort_Run": {
+    "doc": "调用 SP_TradePortBuy 执行银币白名单兑换（严格避开商城/付费币并遵守银币保留下限）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_TradePortBuy"
+      }
+    },
+    "attach": {
+      "items": [
+        "reactor_crystals",
+        "keys"
+      ],
+      "min_silver_reserve": 100000,
+      "dry_run": false
+    },
+    "next": [
+      "SP_TradePort_ReturnWorld"
+    ],
+    "on_error": [
+      "SP_TradePort_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Starting": "移交 SP_TradePortBuy 执行银河商港银币兑换"
+    }
+  },
+  "SP_TradePort_ReturnWorld": {
+    "doc": "银河商港兑换结束或异常后确定性复位至大世界 /world/idle",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 25000,
+    "next": [
+      "SP_MainWorld_Reached",
+      "[JumpBack]SP_TradePort_Ariadne_ReturnWorld",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_EscMenu_ExitToWorld",
+      "[JumpBack]SP_ReturnWorld_HomeIcon",
+      "[JumpBack]SP_PressEsc_Step"
+    ],
+    "focus": {
+      "Node.Action.Starting": "银河商港兑换结束，正在复位返回大世界 /world/idle"
+    }
+  },
+  "SP_TradePort_Ariadne_ReturnWorld": {
+    "doc": "首选动态路由返回 sp://world/idle；未达则经 max_hit=1 回退声明式兜底链",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "max_hit": 1,
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_AriadneGoto",
+        "custom_action_param": {
+          "target": "sp://world/idle",
+          "fallback_on_failure": true
+        }
+      }
+    },
+    "next": [],
+    "on_error": []
+  }
+}

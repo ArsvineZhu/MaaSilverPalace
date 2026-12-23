@@ -1,0 +1,50 @@
+{
+  "$schema": "../../schemas/milestones.schema.json",
+  "schema_version": 1,
+  "coordinate_space": {
+    "width": 1280,
+    "height": 720
+  },
+  "rois": {
+    "exploration_title": [40, 15, 160, 52],
+    "district_name": [68, 530, 185, 55],
+    "stage_plan_title": [40, 15, 160, 52],
+    "stage_plan_cta_strip": [40, 520, 1200, 75],
+    "stage_plan_banner": [560, 70, 350, 95],
+    "achievements_title": [40, 15, 160, 52],
+    "achievements_claim_col": [1110, 140, 145, 540],
+    "overlay_dismiss": [360, 220, 560, 460]
+  },
+  "exploration_boxes": [
+    [138, 618],
+    [236, 618],
+    [336, 618],
+    [436, 618]
+  ],
+  "box_glow_half_px": 15,
+  "box_glow_mean_v_min": 145.0,
+  "max_districts": 6,
+  "achievement_pillar_count": 5,
+  "max_claims_per_page": 8,
+  "click_points": {
+    "district_next": [270, 558],
+    "district_prev": [48, 558],
+    "achievement_first_pillar": [156, 420],
+    "close_x": [1230, 42],
+    "home_exit": [1179, 42],
+    "overlay_dismiss": [640, 660]
+  },
+  "timings_ms": {
+    "click_settle": 900,
+    "switch_settle": 800,
+    "overlay_settle": 900
+  },
+  "ocr_keywords": {
+    "exploration_title": ["城区探索", "district exploration", "exploration"],
+    "stage_plan_title": ["阶段计划", "stage plan"],
+    "achievements_title": ["成就", "achievements"],
+    "claim_exact": ["领取", "一键领取", "claim", "claim all"],
+    "forbid_goto": ["前往", "go", "购买", "充值", "商城"],
+    "reward_overlay": ["获得奖励", "获得以下", "点击空白", "点击任意处", "rewards", "tap to continue"]
+  }
+}

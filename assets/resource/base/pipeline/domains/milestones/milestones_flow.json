@@ -1,0 +1,85 @@
+{
+  "SP_ClaimMilestones": {
+    "doc": "城区探索、阶段计划与成就一键领奖入口（零体力纯领奖）：交由 SP_MilestonesSweep 依次巡检三项奖励并复位",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_Run"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始巡检「城区探索 / 阶段计划 / 成就」领奖"
+    }
+  },
+  "SP_Milestones_Run": {
+    "doc": "调用 SP_MilestonesSweep 执行零消耗纯领奖巡检",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_MilestonesSweep"
+      }
+    },
+    "attach": {
+      "exploration": true,
+      "stage_plan": true,
+      "achievements": true,
+      "dry_run": false
+    },
+    "next": [
+      "SP_Milestones_ReturnWorld"
+    ],
+    "on_error": [
+      "SP_Milestones_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Starting": "移交 SP_MilestonesSweep 巡检里程碑奖励"
+    }
+  },
+  "SP_Milestones_ReturnWorld": {
+    "doc": "里程碑巡检结束或异常后确定性复位至大世界 /world/idle",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 25000,
+    "next": [
+      "SP_MainWorld_Reached",
+      "[JumpBack]SP_Milestones_Ariadne_ReturnWorld",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_EscMenu_ExitToWorld",
+      "[JumpBack]SP_ReturnWorld_HomeIcon",
+      "[JumpBack]SP_PressEsc_Step"
+    ],
+    "focus": {
+      "Node.Action.Starting": "里程碑巡检结束，正在复位返回大世界 /world/idle"
+    }
+  },
+  "SP_Milestones_Ariadne_ReturnWorld": {
+    "doc": "首选动态路由返回 sp://world/idle；未达则经 max_hit=1 回退声明式兜底链",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "max_hit": 1,
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_AriadneGoto",
+        "custom_action_param": {
+          "target": "sp://world/idle",
+          "fallback_on_failure": true
+        }
+      }
+    },
+    "next": [],
+    "on_error": []
+  }
+}

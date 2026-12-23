@@ -1,0 +1,17 @@
+{
+  "SP_GiftAccomplices": {
+    "focus": {
+      "Node.Action.Starting": "Starting Accomplices daily gifting"
+    }
+  },
+  "SP_Gifting_Run": {
+    "focus": {
+      "Node.Action.Starting": "Delegating Accomplices gifting to SP_GiftingRun"
+    }
+  },
+  "SP_Gifting_ReturnWorld": {
+    "focus": {
+      "Node.Action.Starting": "Gifting finished; returning to /world/idle"
+    }
+  }
+}

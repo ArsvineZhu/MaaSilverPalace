@@ -1,0 +1,70 @@
+{
+  "$schema": "../../schemas/tradeport.schema.json",
+  "schema_version": 1,
+  "coordinate_space": {
+    "width": 1280,
+    "height": 720
+  },
+  "rois": {
+    "page_title": [40, 15, 220, 58],
+    "silver_balance": [1045, 22, 100, 36],
+    "paid_guard_full": [40, 15, 1200, 680],
+    "modal_title": [300, 178, 160, 42],
+    "modal_item_name": [545, 212, 280, 40],
+    "modal_price": [875, 380, 110, 34],
+    "modal_stock": [535, 455, 225, 28],
+    "overlay_dismiss": [360, 220, 560, 460]
+  },
+  "tabs": {
+    "materials": [112, 98],
+    "gifts": [268, 98],
+    "scarlet_gambit": [424, 98],
+    "furniture": [580, 98]
+  },
+  "grid_cols_x": [95, 230, 365, 500, 635, 770, 905, 1040, 1175],
+  "grid_rows_y": [218, 418, 618],
+  "card_half_wh": [62, 78],
+  "click_points": {
+    "qty_minus": [580, 428],
+    "qty_plus": [860, 428],
+    "qty_max": [915, 428],
+    "modal_cancel": [524, 508],
+    "modal_confirm": [754, 508],
+    "modal_close": [968, 195],
+    "home_exit": [1179, 42],
+    "overlay_dismiss": [640, 660]
+  },
+  "whitelist_categories": {
+    "reactor_crystals": {
+      "tab": "materials",
+      "keywords": ["反应釜晶体", "晶体", "reactor crystal"]
+    },
+    "keys": {
+      "tab": "materials",
+      "keywords": ["金钥匙", "银钥匙", "铜钥匙", "钥匙", "key"]
+    },
+    "exp_books": {
+      "tab": "materials",
+      "keywords": ["经验", "原液", "手册", "exp"]
+    },
+    "gifts": {
+      "tab": "gifts",
+      "keywords": ["礼物", "茶", "胸针", "礼盒", "gift"]
+    }
+  },
+  "default_min_silver_reserve": 100000,
+  "max_buys_per_run": 12,
+  "timings_ms": {
+    "tab_settle": 800,
+    "modal_settle": 700,
+    "buy_settle": 1100,
+    "overlay_settle": 900
+  },
+  "ocr_keywords": {
+    "page_title": ["银河商港", "内幕交换", "trade port", "insider exchange", "curio exchange"],
+    "modal_title": ["道具详情", "item details", "detail"],
+    "sold_out": ["已售罄", "售罄", "sold out"],
+    "paid_redline": ["商城", "哲石", "¥", "充值", "特惠礼包", "常驻礼包", "top up", "paid"],
+    "reward_overlay": ["获得奖励", "获得以下", "点击空白", "点击任意处", "obtained", "tap to continue"]
+  }
+}

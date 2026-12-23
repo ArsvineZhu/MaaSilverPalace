@@ -1,0 +1,76 @@
+{
+  "$schema": "../../schemas/gifting.schema.json",
+  "schema_version": 1,
+  "coordinate_space": {
+    "width": 1280,
+    "height": 720
+  },
+  "rois": {
+    "accomplices_header": [40, 15, 160, 60],
+    "gift_entry_btn": [510, 155, 72, 65],
+    "teleport_modal": [440, 255, 400, 120],
+    "agency_interact": [660, 330, 220, 110],
+    "talk_menu": [925, 355, 195, 140],
+    "gift_drawer_title": [40, 15, 160, 52],
+    "daily_quota": [1115, 470, 160, 90],
+    "gift_cta": [1085, 645, 185, 45],
+    "paid_guard": [300, 150, 680, 420],
+    "overlay_dismiss": [360, 220, 560, 460]
+  },
+  "click_points": {
+    "gift_entry_btn": [544, 195],
+    "teleport_confirm": [754, 428],
+    "teleport_cancel": [524, 428],
+    "talk_gift_option": [1015, 375],
+    "talk_leave_option": [1015, 475],
+    "send_gift_btn": [1170, 665],
+    "home_exit": [1179, 42],
+    "close_x": [1230, 42],
+    "overlay_dismiss": [640, 660]
+  },
+  "character_slots": [
+    [330, 42],
+    [410, 42],
+    [490, 42],
+    [570, 42]
+  ],
+  "gift_slots": [
+    [72, 594],
+    [135, 594],
+    [198, 594],
+    [262, 594],
+    [325, 594],
+    [388, 594]
+  ],
+  "card_sample_half_px": 20,
+  "disliked_badge": {
+    "r_min": 150,
+    "g_max": 70,
+    "b_max": 70,
+    "min_pixels": 8
+  },
+  "empty_slot_luma_max": 28.0,
+  "wheel_down_delta": -120,
+  "max_steps": 24,
+  "timings_ms": {
+    "splash_wait": 6000,
+    "teleport_load": 6500,
+    "click_settle": 900,
+    "wheel_settle": 350,
+    "gift_send_settle": 1200,
+    "poll": 500
+  },
+  "ocr_keywords": {
+    "accomplices": ["侧写", "同谋", "accomplices", "profile"],
+    "teleport_modal": ["是否返回事务所", "返回事务所", "赠送礼物", "return to agency"],
+    "interact_talk": ["对话", "talk"],
+    "interact_action": ["互动", "interact"],
+    "talk_gift": ["赠送礼物", "give gift", "gift"],
+    "gift_drawer": ["赠送礼物", "give gift"],
+    "quota_exhausted": ["0/3", "今日可赠送:0", "今日可赠送：0", "今日可接受0"],
+    "select_prompt": ["请选择", "select"],
+    "send_cta": ["赠送", "give", "send"],
+    "paid_or_buy_guard": ["购买", "获取途径", "前往商城", "商城", "补充", "充值", "哲石", "¥", "purchase", "buy", "shop"],
+    "reward_overlay": ["获得奖励", "点击空白", "点击任意处", "默契", "tap to continue"]
+  }
+}

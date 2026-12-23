@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ArsvineZhu/MaaSilverPalace/schemas/milestones.schema.json",
+  "title": "SilverPalace Milestones & Exploration Layout",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "coordinate_space",
+    "rois",
+    "exploration_boxes",
+    "box_glow_half_px",
+    "box_glow_mean_v_min",
+    "max_districts",
+    "achievement_pillar_count",
+    "max_claims_per_page",
+    "click_points",
+    "timings_ms",
+    "ocr_keywords"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema_version": { "type": "integer", "const": 1 },
+    "coordinate_space": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "const": 1280 },
+        "height": { "type": "integer", "const": 720 }
+      }
+    },
+    "rois": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "integer" },
+        "minItems": 4,
+        "maxItems": 4
+      }
+    },
+    "exploration_boxes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "items": { "type": "integer" },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "box_glow_half_px": { "type": "integer", "minimum": 4, "maximum": 40 },
+    "box_glow_mean_v_min": { "type": "number", "minimum": 0, "maximum": 255 },
+    "max_districts": { "type": "integer", "minimum": 1, "maximum": 20 },
+    "achievement_pillar_count": { "type": "integer", "minimum": 1, "maximum": 12 },
+    "max_claims_per_page": { "type": "integer", "minimum": 1, "maximum": 30 },
+    "click_points": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "integer" },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "timings_ms": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "ocr_keywords": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string" },
+        "minItems": 1
+      }
+    }
+  }
+}
