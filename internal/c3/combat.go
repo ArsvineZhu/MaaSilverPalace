@@ -133,7 +133,7 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 			} else {
 				st.hudMissStreak++
 			}
-			if kcfg.CheckTerminal != nil && (ck.captureFn != nil || st.hudMissStreak >= 4 || tick%30 == 29) {
+			if kcfg.CheckTerminal != nil && (ck.captureFn != nil || st.hudMissStreak >= 4 || tick%45 == 44) {
 				if out, done := kcfg.CheckTerminal(img, tick); done {
 					outcome = out
 					return nil
@@ -219,7 +219,7 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 					}
 				}
 			}
-			_ = ck.act.StepMove(sess, MoveForward, 260)
+			_ = ck.act.StepMove(sess, MoveForward, 160)
 			// Only tap lock-on once at combat entry or after a large re-facing turn (avoid toggling lock-on off!).
 			if !st.lockedOnce || bigTurn {
 				_ = ck.act.TapLockOn(sess)
@@ -250,6 +250,10 @@ func (ck *CombatKernel) stepModeAction(sess *platform.Session, img *image.RGBA, 
 		}
 		return false
 	}
+	if kcfg.IncludeUltimate && ck.hud.UltReady(img, vp) {
+		_ = ck.callOr(ck.ultFn, func() error { return ck.act.TapUlt(sess) })
+		return true
+	}
 	if kcfg.AllowBuffSwap && len(kcfg.SquadRoles) > 1 {
 		interval := time.Duration(nonZeroOr(kcfg.BuffSwapIntervalS, 30.0) * float64(time.Second))
 		if st.lastBuffSwap.IsZero() {
@@ -269,16 +273,8 @@ func (ck *CombatKernel) execAttackCombo(sess *platform.Session, holdMs int) {
 		_ = ck.attackFn(holdMs)
 		return
 	}
-	clickHold := min(max(holdMs, 35), 55)
-	for i := range 3 {
-		if sess != nil && sess.Stopping() {
-			return
-		}
-		_ = ck.act.TapAttack(sess, clickHold)
-		if i < 2 && sess != nil {
-			_ = sess.SleepInterruptible(35 * time.Millisecond)
-		}
-	}
+	// Single atomic click per tick keeps QTE sampling at ~15-20Hz so 400-600ms parry/dodge windows are never missed.
+	_ = ck.act.TapAttack(sess, min(max(holdMs, 32), 45))
 }
 
 func (ck *CombatKernel) callOr(hook, fallback func() error) error {

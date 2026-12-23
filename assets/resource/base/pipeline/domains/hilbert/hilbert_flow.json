@@ -28,8 +28,11 @@
     "attach": {
       "tier": 1,
       "difficulty": 1,
-      "max_rooms": 1,
+      "max_rooms": 8,
       "main_dps_slot": 0,
+      "route_strategy": "balanced",
+      "use_catalyst_refresh": true,
+      "use_shop": true,
       "use_settings_guard": true,
       "restore_settings_on_exit": true,
       "dry_run": false

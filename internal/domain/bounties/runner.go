@@ -136,6 +136,8 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 	boardCycles := 0
 	boardSkips := 0
 	skipCurrentBoardCard := false
+	triedBigOnDetail := false
+	subSweepMisses := 0
 	panStep := 0
 	unknownStreak := 0
 
@@ -221,18 +223,22 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 
 		case matchKWAt(eng, img, lay.ROIs["target_panel_action"], contract.AnchorRight, lay.OCRKeywords["panel_track"]):
 			unknownStreak = 0
+			triedBigOnDetail = false
+			subSweepMisses = 0
 			xy := lay.ClickPoints["panel_track"]
 			_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorRight, false)
 			_ = sess.SleepInterruptible(1200 * time.Millisecond)
 
 		case matchKWAt(eng, img, lay.ROIs["detail_header"], contract.AnchorLeft, lay.OCRKeywords["detail_page"]):
 			unknownStreak = 0
-			done, resOut := handleDetailPage(sess, bus, eng, img, lay, p, &res, &subIdx, &boardSkips, &skipCurrentBoardCard)
+			done, resOut := handleDetailPage(sess, bus, eng, img, lay, p, &res, &subIdx, &boardSkips, &skipCurrentBoardCard, &triedBigOnDetail, &subSweepMisses)
 			if done {
 				return resOut, nil
 			}
 
 		default:
+			triedBigOnDetail = false
+			subSweepMisses = 0
 			if !sgApplied && matchKWAt(eng, img, lay.ROIs["world_hud"], contract.AnchorRight, lay.OCRKeywords["world_idle"]) && applyGuardOnWorld() {
 				unknownStreak = 0
 				continue
@@ -243,7 +249,11 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 				unknownStreak = 0
 			} else {
 				unknownStreak++
-				if unknownStreak >= 6 {
+				if unknownStreak == 4 {
+					xy := lay.ClickPoints["close_x"]
+					_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorRight, true)
+					_ = sess.SleepInterruptible(700 * time.Millisecond)
+				} else if unknownStreak >= 6 {
 					_ = bus.TapKey(sess, platform.VKEscape, 0)
 					_ = sess.SleepInterruptible(600 * time.Millisecond)
 					unknownStreak = 0
@@ -266,7 +276,8 @@ func handleDetailPage(
 	p RunParams,
 	res *RunResult,
 	subIdx, boardSkips *int,
-	skipCurrentBoardCard *bool,
+	skipCurrentBoardCard, triedBigOnDetail *bool,
+	subSweepMisses *int,
 ) (bool, RunResult) {
 	if p.Scope == "small_only" && res.SmallCompleted >= max(p.MaxSmall, 1) {
 		homeXY := lay.ClickPoints["home_exit"]
@@ -277,36 +288,66 @@ func handleDetailPage(
 		return true, *res
 	}
 	if matchKW(eng, img, lay.ROIs["detail_big_complete"], lay.OCRKeywords["node_complete"]) {
-		*boardSkips++
-		if *boardSkips >= 4 {
-			homeXY := lay.ClickPoints["home_exit"]
-			_ = bus.ClickRef(sess, homeXY[0], homeXY[1], contract.AnchorRight, true)
-			_ = sess.SleepInterruptible(1200 * time.Millisecond)
-			res.Succeeded = true
-			res.StopReason = "all_bounties_complete"
-			return true, *res
-		}
-		*skipCurrentBoardCard = true
-		viewXY := lay.ClickPoints["view_bounty_btn"]
-		_ = bus.ClickRef(sess, viewXY[0], viewXY[1], contract.AnchorRight, false)
-		_ = sess.SleepInterruptible(1200 * time.Millisecond)
-		return false, *res
+		return switchNextBountyOnDetail(sess, bus, lay, res, boardSkips, skipCurrentBoardCard, triedBigOnDetail, subSweepMisses)
 	}
-	switch {
-	case matchKW(eng, img, lay.ROIs["detail_left_rail"], lay.OCRKeywords["node_complete"]):
+	if matchKW(eng, img, lay.ROIs["detail_left_rail"], lay.OCRKeywords["reward_claimable"]) {
 		rewXY := lay.ClickPoints["left_reward_node"]
 		_ = bus.ClickRef(sess, rewXY[0], rewXY[1], contract.AnchorLeft, false)
 		_ = sess.SleepInterruptible(900 * time.Millisecond)
-	case p.Scope != "small_only" && matchKW(eng, img, lay.ROIs["detail_left_node_status"], lay.OCRKeywords["node_complete"]):
+		return false, *res
+	}
+	if p.Scope != "small_only" && !*triedBigOnDetail {
+		*triedBigOnDetail = true
 		bigXY := lay.ClickPoints["big_bounty_node"]
 		_ = bus.ClickRef(sess, bigXY[0], bigXY[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(900 * time.Millisecond)
-	case len(lay.SubNodePositions) > 0:
-		pos := lay.SubNodePositions[*subIdx%len(lay.SubNodePositions)]
-		*subIdx++
-		_ = bus.ClickRef(sess, pos[0], pos[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(900 * time.Millisecond)
+		_ = sess.SleepInterruptible(750 * time.Millisecond)
+		return false, *res
 	}
+	if n := len(lay.SubNodePositions); n > 0 {
+		for range n {
+			pos := lay.SubNodePositions[*subIdx%n]
+			*subIdx++
+			nodeROI := [4]int{max(pos[0]-70, 0), max(pos[1]-45, 0), 140, 90}
+			if matchKW(eng, img, nodeROI, lay.OCRKeywords["node_complete"]) {
+				continue
+			}
+			*subSweepMisses++
+			_ = bus.ClickRef(sess, pos[0], pos[1], contract.AnchorCenter, false)
+			_ = sess.SleepInterruptible(750 * time.Millisecond)
+			if *subSweepMisses <= n {
+				return false, *res
+			}
+			break
+		}
+		return switchNextBountyOnDetail(sess, bus, lay, res, boardSkips, skipCurrentBoardCard, triedBigOnDetail, subSweepMisses)
+	}
+	return false, *res
+}
+
+func switchNextBountyOnDetail(
+	sess *platform.Session,
+	bus *platform.InputBus,
+	lay Layout,
+	res *RunResult,
+	boardSkips *int,
+	skipCurrentBoardCard, triedBigOnDetail *bool,
+	subSweepMisses *int,
+) (bool, RunResult) {
+	*boardSkips++
+	*triedBigOnDetail = false
+	*subSweepMisses = 0
+	if *boardSkips >= 4 {
+		homeXY := lay.ClickPoints["home_exit"]
+		_ = bus.ClickRef(sess, homeXY[0], homeXY[1], contract.AnchorRight, true)
+		_ = sess.SleepInterruptible(1200 * time.Millisecond)
+		res.Succeeded = true
+		res.StopReason = "all_bounties_complete"
+		return true, *res
+	}
+	*skipCurrentBoardCard = true
+	viewXY := lay.ClickPoints["view_bounty_btn"]
+	_ = bus.ClickRef(sess, viewXY[0], viewXY[1], contract.AnchorRight, false)
+	_ = sess.SleepInterruptible(1200 * time.Millisecond)
 	return false, *res
 }
 
@@ -433,7 +474,8 @@ func handleBountyBoardAndWorld(
 				InteractAnchor:    contract.AnchorCenter,
 				InteractTerms:     map[string][]string{"zh_cn": lay.OCRKeywords["interact_talk"], "en_us": lay.OCRKeywords["interact_talk"]},
 				FloatingROI:       contract.Rect{},
-				MaxSteps:          12,
+				MaxSteps:          16,
+				SearchYawOnMiss:   true,
 				EngageAttackClose: true,
 				AllowMount:        true,
 			})

@@ -8,14 +8,25 @@
   "rois": {
     "modal_title": [40, 15, 260, 60],
     "weekly_title": [380, 210, 260, 70],
-    "zone_left_rail": [20, 120, 180, 180],
+    "zone_left_rail": [20, 110, 180, 210],
     "todo_tab_bar": [140, 130, 1000, 55],
     "checkin_action": [980, 620, 240, 80],
-    "room_progress": [20, 85, 160, 100],
-    "room_objective": [20, 180, 280, 75],
+    "room_progress": [20, 75, 130, 70],
+    "ticket_counter": [20, 138, 125, 38],
+    "modal_tickets": [1060, 18, 135, 48],
+    "room_objective": [20, 180, 300, 65],
     "combat_objective": [20, 150, 260, 60],
     "combat_hud": [1120, 310, 155, 145],
-    "interact_prompt": [520, 190, 440, 220],
+    "interact_prompt": [520, 190, 440, 240],
+    "door_scan": [185, 15, 1030, 500],
+    "grapple_prompt": [380, 90, 520, 250],
+    "refresh_meta": [810, 606, 210, 36],
+    "refresh_btn": [810, 638, 210, 48],
+    "event_dialogue": [360, 540, 580, 145],
+    "event_choices": [840, 270, 340, 260],
+    "shop_desc": [920, 95, 340, 250],
+    "shop_price": [980, 590, 240, 42],
+    "refill_modal": [320, 160, 640, 390],
     "pause_actions": [40, 510, 200, 180],
     "exit_confirm_title": [280, 175, 220, 60],
     "banner": [420, 20, 440, 220],
@@ -24,11 +35,16 @@
     "loading": [0, 520, 1280, 200]
   },
   "click_points": {
-    "hilbert_tab": [640, 156],
+    "hilbert_tab": [638, 156],
     "hilbert_card": [372, 380],
     "close_x": [1230, 42],
-    "checkin_btn": [1092, 662],
-    "card_confirm": [1140, 662],
+    "checkin_btn": [1092, 658],
+    "card_confirm": [1135, 660],
+    "card_refresh": [912, 660],
+    "shop_buy": [1105, 658],
+    "event_advance": [640, 620],
+    "event_choice_first": [960, 345],
+    "refill_cancel": [525, 509],
     "pause_continue": [128, 540],
     "pause_save": [128, 598],
     "pause_exit": [128, 656],
@@ -40,20 +56,34 @@
     "neutral_dismiss": [640, 640]
   },
   "tier_positions": [
-    [775, 622],
-    [978, 540],
-    [1130, 462]
+    [795, 650],
+    [995, 595],
+    [1150, 535]
   ],
   "difficulty_positions": [
-    [115, 662],
-    [280, 662],
-    [445, 662],
-    [610, 662]
+    [115, 650],
+    [305, 650],
+    [495, 650],
+    [680, 650]
   ],
   "card_positions": [
-    [316, 400],
-    [640, 400],
-    [964, 400]
+    [334, 360],
+    [640, 360],
+    [946, 360]
+  ],
+  "card_boxes": [
+    [218, 130, 232, 400],
+    [524, 130, 232, 400],
+    [830, 130, 232, 400]
+  ],
+  "shop_courtesy_slots": [
+    [80, 380],
+    [195, 380]
+  ],
+  "shop_catalyst_slots": [
+    [80, 195],
+    [195, 195],
+    [310, 195]
   ],
   "ocr_keywords": {
     "todo_panel": ["待办事项", "城中漫游", "todolist"],
@@ -61,17 +91,27 @@
     "zone_lobby": ["会员特权", "每周报酬", "memberprivileges", "weeklyrewards"],
     "tier_select": ["登记入住", "续订客房", "推荐队伍等级", "checkin"],
     "catalyst_pick": ["催化剂选择", "选择催化剂", "catalyst"],
+    "catalyst_reforge": ["催化剂重塑", "进行重塑", "reforge"],
     "courtesy_pick": ["礼宾卡选择", "选择礼宾卡", "courtesycard"],
+    "souvenir_pick": ["纪念品选择", "选择纪念品", "souvenir"],
+    "shop_screen": ["商店", "shop"],
+    "shop_buy": ["购买", "购入", "buy"],
+    "refresh_btn": ["刷新", "refresh"],
     "room_idle": ["开启战斗", "与目标交互后开启战斗", "startcombat"],
-    "room_transition": ["选择一扇门", "进入下一房间", "钩索", "grapple", "nextroom"],
+    "room_event": ["与目标交互后进行随机事件", "进行随机事件", "randomevent"],
+    "room_checkout": ["交互后结算本局", "结算本局", "checkout"],
+    "room_shop": ["补给商店", "恢复生命值", "supplyshop"],
+    "room_transition": ["选择一扇门", "进入下一房间", "nextroom"],
+    "door_labels": ["首领", "补给商店", "随机事件", "战斗·困难", "战斗困难", "战斗", "休整", "boss", "shop", "event", "combat"],
+    "grapple": ["钩索", "grapple"],
     "combat_active": ["击败所有敌人", "击败", "简化模式", "defeatall"],
     "pause_menu": ["暂停中", "保留进度", "退出战斗", "paused"],
     "exit_confirm": ["确认退出", "结束探索", "是否退出", "是否结算", "客房寻珍", "confirmexit"],
     "defeat_settle": ["终止并结算", "战斗失败", "endandsettle"],
-    "settlement": ["战斗失败", "终止并结算", "住宿中止", "住宿完成", "探索结算", "挑战完成", "探索完成", "返回大世界", "settle"],
-    "shop_or_event": ["商店", "购入", "招待券", "离开商店", "事件", "shop"],
-    "interact_any": ["开启战斗", "希尔伯特旅馆", "钩索", "交互", "对话", "interact", "grapple"],
+    "settlement": ["退房离店", "重新挑战", "战斗失败", "终止并结算", "住宿中止", "住宿完成", "探索结算", "挑战完成", "探索完成", "返回大世界", "settle"],
+    "refill_guard": ["空闲行程补充", "选择空闲行程补充方式", "行程计划表", "补充空闲行程"],
+    "interact_any": ["开启战斗", "希尔伯特旅馆", "恢复生命值", "购买", "随机事件", "交互", "对话", "interact"],
     "world_idle": ["功能轮盘", "functionwheel"],
-    "loading": ["重归白银城", "加载中", "连接中", "loading"]
+    "loading": ["重归白银城", "百年旅馆", "加载中", "连接中", "loading"]
   }
 }

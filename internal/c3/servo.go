@@ -136,10 +136,8 @@ func (cs *CameraServo) RotateToYaw(sess *platform.Session, targetYawDeg float64)
 	return false
 }
 
-// StepScreenTracking2D applies a single decisive calibrated horizontal turn toward aimPt with ZERO
-// vertical pitch chasing (dy=0) while the marker is visible. When the marker lies in the front
-// hemisphere (|errX| <= 360px at 1280w), it turns and returns aligned=true so homing walks in the
-// same iteration instead of pausing for repeated "turn-and-peek" captures.
+// StepScreenTracking2D turns strictly in place until |errX| <= 95px (1280w) with zero vertical
+// pitch chasing (dy=0), preventing circular orbiting when walking before facing the target.
 func (cs *CameraServo) StepScreenTracking2D(sess *platform.Session, targetPt, aimPt contract.Point, _ config.C3CalibrationConfig) (bool, error) {
 	w := 1280
 	if sess != nil {
@@ -154,7 +152,7 @@ func (cs *CameraServo) StepScreenTracking2D(sess *platform.Session, targetPt, ai
 		return true, nil
 	}
 	dx := cs.computeScreenDeltaX(errX, w)
-	aligned := absX <= w*360/1280 || cs.turnStreak >= cs.cfg.ServoMaxTurnStreak
+	aligned := absX <= w*95/1280 || cs.turnStreak >= max(cs.cfg.ServoMaxTurnStreak, 3)
 	if aligned {
 		cs.turnStreak = 0
 	} else {
@@ -168,8 +166,8 @@ func (cs *CameraServo) StepScreenTracking2D(sess *platform.Session, targetPt, ai
 
 func (cs *CameraServo) computeScreenDeltaX(errPx, frameW int) int {
 	errDeg := float64(errPx) * (90.0 / float64(max(frameW, 1)))
-	maxStep := max(max(cs.cfg.ServoMaxStepDx, 900), int(math.Abs(float64(cs.PxForDeg(90)))))
-	return clampStep(int(math.Round((errDeg/max(cs.degPerPx, 0.008))*0.88)), maxStep)
+	maxStep := max(max(cs.cfg.ServoMaxStepDx, 1200), int(math.Abs(float64(cs.PxForDeg(115)))))
+	return clampStep(int(math.Round((errDeg/max(cs.degPerPx, 0.008))*0.98)), maxStep)
 }
 
 func (cs *CameraServo) clampPitchStep(rawDy int, cal config.C3CalibrationConfig) int {

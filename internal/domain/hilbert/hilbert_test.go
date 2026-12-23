@@ -1,6 +1,8 @@
 package hilbert
 
 import (
+	"image"
+	"image/color"
 	"path/filepath"
 	"testing"
 )
@@ -11,7 +13,7 @@ func TestLoadHilbertLayoutAndDefaultDryRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadLayout(%s) failed: %v", dataDir, err)
 	}
-	for _, requiredROI := range []string{"world_hud", "combat_objective"} {
+	for _, requiredROI := range []string{"world_hud", "combat_objective", "door_scan", "refresh_meta", "refill_modal"} {
 		if _, ok := lay.ROIs[requiredROI]; !ok {
 			t.Fatalf("missing required Hilbert ROI %q in data/hilbert/layout.json", requiredROI)
 		}
@@ -21,12 +23,50 @@ func TestLoadHilbertLayoutAndDefaultDryRun(t *testing.T) {
 	}
 
 	p := DefaultParams()
-	if p.Tier < 1 || p.Difficulty < 1 || p.MaxRooms < 1 || !p.UseSettingsGuard || !p.RestoreSettingsOnExit {
+	if p.Tier < 1 || p.Difficulty < 1 || p.MaxRooms < 1 || !p.UseSettingsGuard || !p.RestoreSettingsOnExit || !p.UseCatalystRefresh {
 		t.Fatalf("DefaultParams invalid defaults: %+v", p)
 	}
 	p.DryRun = true
 	res, err := Execute(nil, nil, lay, p)
 	if err != nil || !res.Succeeded {
 		t.Fatalf("Hilbert Execute dry-run failed: res=%+v err=%v", res, err)
+	}
+}
+
+func TestHilbertCardScoringRefreshAndGoldenPortalDetection(t *testing.T) {
+	carry := CharacterSynergy{ID: "ashley", ElementCN: "燃烧", CarryPriority: 98}
+	up := scoreCardText(0, "2/3 Lv1 > Lv2 发烟硫 普攻触发燃烧 高频", "blue", carry, true)
+	plain := scoreCardText(1, "1/3 Lv1 寒水方 凝结 低频", "blue", carry, true)
+	if up.Score <= plain.Score || !up.IsUpgrade {
+		t.Fatalf("expected catalyst upgrade+element match to outscore plain card: up=%+v plain=%+v", up, plain)
+	}
+	gold := scoreCardText(0, "冰镇潘趣 所有伤害均被视为暴击", "gold", carry, false)
+	purple := scoreCardText(1, "行进的号角 攻击力提升", "purple", carry, false)
+	if gold.Score <= purple.Score {
+		t.Fatalf("expected gold courtesy card to outscore purple: gold=%+v purple=%+v", gold, purple)
+	}
+
+	cost, rem, ok := ParseRefreshInfo("20 剩余次数: 2/2", "R 刷新", []string{"刷新"})
+	if !ok || cost != 20 || rem != 2 {
+		t.Fatalf("ParseRefreshInfo unexpected: cost=%d rem=%d ok=%v", cost, rem, ok)
+	}
+	if !ShouldRefreshCatalyst(plain, 200, cost, rem) || ShouldRefreshCatalyst(up, 200, cost, rem) {
+		t.Fatalf("ShouldRefreshCatalyst unexpected for plain=%+v up=%+v", plain, up)
+	}
+
+	if DoorPriority("首领", "balanced") <= DoorPriority("补给商店", "balanced") ||
+		DoorPriority("补给商店", "balanced") <= DoorPriority("战斗", "balanced") {
+		t.Fatalf("DoorPriority balanced order broken")
+	}
+
+	img := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 260; y < 480; y++ {
+		for x := 760; x < 840; x++ {
+			img.SetRGBA(x, y, color.RGBA{R: 225, G: 185, B: 85, A: 255})
+		}
+	}
+	portals := FindGoldenPortals(img)
+	if len(portals) != 1 || portals[0].CenterX < 760 || portals[0].CenterX > 840 {
+		t.Fatalf("FindGoldenPortals unexpected: %+v", portals)
 	}
 }

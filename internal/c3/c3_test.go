@@ -131,9 +131,13 @@ func TestStepScreenTracking2D_NoPitchCreepAndAnalyzeSquad(t *testing.T) {
 	bus := platform.NewInputBus(def.Input, "", "")
 	act := NewActuators(bus, def.C3, DefaultLayout())
 	servo := NewCameraServo(act, NewCompassSensor(DefaultLayout()), def.C3.Camera, t.TempDir())
-	aligned, err := servo.StepScreenTracking2D(nil, contract.Point{X: 810, Y: 150}, contract.Point{X: 610, Y: 310}, def.C3.Calibration)
-	if err != nil || !aligned || servo.pitchAccumPx != 0 {
-		t.Fatalf("front-hemisphere marker (errX=200, Y=150) must turn+walk in same tick with zero pitch: aligned=%v pitch=%d err=%v", aligned, servo.pitchAccumPx, err)
+	alignedFar, err := servo.StepScreenTracking2D(nil, contract.Point{X: 810, Y: 150}, contract.Point{X: 610, Y: 310}, def.C3.Calibration)
+	if err != nil || alignedFar || servo.pitchAccumPx != 0 {
+		t.Fatalf("off-center marker (errX=200) must turn in place with zero pitch: aligned=%v pitch=%d err=%v", alignedFar, servo.pitchAccumPx, err)
+	}
+	alignedClose, err := servo.StepScreenTracking2D(nil, contract.Point{X: 690, Y: 150}, contract.Point{X: 610, Y: 310}, def.C3.Calibration)
+	if err != nil || !alignedClose || servo.pitchAccumPx != 0 {
+		t.Fatalf("centered marker (errX=80) must return aligned=true with zero pitch: aligned=%v pitch=%d err=%v", alignedClose, servo.pitchAccumPx, err)
 	}
 	plan := AnalyzeSquad([4]vision.AvatarMatch{
 		{CharID: "gratia", Hit: true}, {CharID: "ashley", Hit: true}, {CharID: "tinsley", Hit: true},

@@ -70,17 +70,17 @@
     }
   },
   "qte_icons": {
-    "roi_box": [560, 435, 160, 75],
+    "roi_box": [540, 425, 200, 95],
     "anchor": "center",
     "parry_template": "c3/qte_parry_rmb.png",
     "dodge_template": "c3/qte_dodge_shift.png",
     "execute_template": "c3/qte_execute_f.png",
-    "parry_threshold": 0.72,
-    "dodge_threshold": 0.68,
-    "execute_threshold": 0.62,
-    "parry_pre_alert_threshold": 0.62,
-    "dodge_pre_alert_threshold": 0.60,
-    "cooldown_ms": 140
+    "parry_threshold": 0.66,
+    "dodge_threshold": 0.63,
+    "execute_threshold": 0.60,
+    "parry_pre_alert_threshold": 0.56,
+    "dodge_pre_alert_threshold": 0.54,
+    "cooldown_ms": 110
   },
   "combat_hud": {
     "hp_bar_roi": [524, 668, 232, 6],
@@ -91,11 +91,11 @@
     "low_hp_threshold": 0.30,
     "ult_roi": [1100, 610, 56, 56],
     "ult_glow": {
-      "h_min": 8,
-      "h_max": 25,
-      "s_min": 130,
-      "v_min": 150,
-      "min_pixels": 24
+      "h_min": 0,
+      "h_max": 180,
+      "s_min": 110,
+      "v_min": 175,
+      "min_pixels": 45
     },
     "skill_roi": [1182, 564, 36, 36],
     "skill_ready_v_min": 240,
@@ -180,6 +180,6 @@
     "calibration_settle_s": 0.06,
     "turn_settle_s": 0.03,
     "approach_poll_s": 0.04,
-    "combat_poll_s": 0.05
+    "combat_poll_s": 0.015
   }
 }

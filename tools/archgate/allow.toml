@@ -19,5 +19,7 @@ magic_constant_files = [
   "internal/domain/coffeehouse/action.go",
   "internal/domain/bounties/runner.go",
   "internal/domain/hilbert/runner.go",
+  "internal/domain/hilbert/strategy.go",
+  "internal/domain/hilbert/navigation.go",
   "internal/domain/combat/arena.go",
 ]

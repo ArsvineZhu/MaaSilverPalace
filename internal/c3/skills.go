@@ -256,7 +256,7 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 }
 
 func (h *WorldMarkerHomingSkill) maybeReverseOnDistIncrease(sess *platform.Session, pt contract.Point, w, fh, distM, prevDistM int, stepped bool) bool {
-	if !stepped || distM <= 0 || prevDistM <= 0 || distM <= prevDistM+1 {
+	if !stepped || distM <= 0 || prevDistM <= 0 || distM < prevDistM+1 {
 		return false
 	}
 	if h.servo != nil && (pt.Y < fh*220/720 || pt.Y > fh*490/720) {
@@ -313,8 +313,8 @@ func (h *WorldMarkerHomingSkill) handleMissSearch(sess *platform.Session, opts H
 		} else if misses == 4 {
 			dy = 260
 		}
-		_ = h.rotateAndObserveYaw(sess, h.turnPx(68), dy)
-		_ = sess.SleepInterruptible(120 * time.Millisecond)
+		_ = h.rotateAndObserveYaw(sess, h.turnPx(110), dy)
+		_ = sess.SleepInterruptible(90 * time.Millisecond)
 		return false
 	}
 	if misses < maxMisses {
