@@ -61,7 +61,9 @@ func sendOSMouseButton(_ MouseButton, _ time.Duration) bool { return false }
 
 func sendOSMouseWheel(_ int) bool { return false }
 
-func sendOSRelativeMouseMove(_, _ int) bool { return false }
+func parkOSCursorInWindow(_, _ string) {}
+
+func sendOSRelativeMouseMove(_, _, _ int) bool { return false }
 
 func PreventSystemSleep() func() { return func() {} }
 

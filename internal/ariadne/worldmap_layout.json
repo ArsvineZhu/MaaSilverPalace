@@ -1,0 +1,38 @@
+{
+  "reference_resolution": [1280, 720],
+  "header_roi": [45, 18, 210, 56],
+  "header_anchor": "left",
+  "header_keywords": { "zh_cn": ["探索度"], "en_us": ["Exploration"] },
+  "safe_click_rect": [260, 110, 620, 500],
+  "scan_rect": [200, 100, 880, 520],
+  "pan_center_xy": [580, 360],
+  "pan_terrain_roi": [280, 140, 560, 420],
+  "empty_dismiss_xy": [320, 160],
+  "floor_btn_roi": [45, 585, 160, 42],
+  "floor_btn_xy": [100, 600],
+  "disambig_roi": [200, 140, 920, 480],
+  "drawer_title_roi": [880, 15, 260, 55],
+  "buttons": {
+    "fast_travel": {
+      "roi": [975, 638, 220, 42], "xy": [1084, 658],
+      "keywords": { "zh_cn": ["快速移动"], "en_us": ["Fast Travel", "Quick Move"] }
+    },
+    "goto": {
+      "roi": [915, 638, 160, 42], "xy": [995, 658],
+      "keywords": { "zh_cn": ["前往"], "en_us": ["Go To", "Navigate"] }
+    },
+    "track": {
+      "roi": [1090, 638, 160, 42], "xy": [1170, 658],
+      "keywords": { "zh_cn": ["追踪"], "en_us": ["Track"] }
+    }
+  },
+  "wheel_tick_delta": 120,
+  "pan_dur_ms": 320,
+  "pan_settle_ms": 220,
+  "click_settle_ms": 700,
+  "open_settle_ms": 1200,
+  "min_flow_px": 8.0,
+  "max_flow_shift_px": 140,
+  "max_attempts": 4,
+  "spiral_dirs": [[1, 0], [0, 1], [-1, 0], [-1, 0], [0, -1], [0, -1], [1, 0], [1, 0]]
+}

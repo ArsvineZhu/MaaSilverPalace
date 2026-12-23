@@ -100,6 +100,7 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 	act := c3.NewActuators(bus, sess.Config().C3, c3Lay)
 	servo := c3.NewCameraServo(act, c3.NewCompassSensor(c3Lay), sess.Config().C3.Camera, sess.Paths().UserDataDir)
 	kernel := c3.NewCombatKernel(act, c3.NewQTESensor(eng, c3Lay), c3.NewRadarSensor(c3Lay), servo, sess.Config().C3.Combat)
+	router, _ := ariadne.NewRouter(sess.Config().Navigation)
 
 	deadline := time.Now().Add(time.Duration(max(p.SessionTimeoutS, 30.0) * float64(time.Second)))
 	poll := time.Duration(max(sess.Config().Input.PollIntervalMs, 100)) * time.Millisecond
@@ -118,7 +119,7 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 			return res, err
 		}
 
-		if done := hilbertStep(sess, bus, eng, act, kernel, img, lay, p, applyGuardOnWorld, &res, &exitingRun, &transitionSteps, &sgApplied); done {
+		if done := hilbertStep(sess, bus, eng, act, kernel, router, img, lay, p, applyGuardOnWorld, &res, &exitingRun, &transitionSteps, &sgApplied); done {
 			return res, nil
 		}
 		_ = sess.SleepInterruptible(poll)
@@ -134,6 +135,7 @@ func hilbertStep(
 	eng *vision.Engine,
 	act *c3.Actuators,
 	kernel *c3.CombatKernel,
+	router *ariadne.Router,
 	img *image.RGBA,
 	lay Layout,
 	p RunParams,
@@ -144,7 +146,7 @@ func hilbertStep(
 	sgApplied *bool,
 ) bool {
 	switch {
-	case matchKW(eng, img, lay.ROIs["loading"], lay.OCRKeywords["loading"]):
+	case matchKWAt(eng, img, lay.ROIs["loading"], contract.AnchorProportional, lay.OCRKeywords["loading"]):
 		_ = sess.SleepInterruptible(800 * time.Millisecond)
 	case matchKW(eng, img, lay.ROIs["weekly_title"], lay.OCRKeywords["weekly_modal"]):
 		xy := lay.ClickPoints["close_x"]
@@ -173,15 +175,17 @@ func hilbertStep(
 	case matchKW(eng, img, lay.ROIs["modal_title"], lay.OCRKeywords["shop_or_event"]):
 		_ = bus.TapKey(sess, platform.VKEscape, 0)
 		_ = sess.SleepInterruptible(700 * time.Millisecond)
-	case matchKW(eng, img, lay.ROIs["combat_objective"], lay.OCRKeywords["combat_active"]):
+	case matchKWAt(eng, img, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]):
 		*transitionSteps = 0
 		_, _ = kernel.Run(sess, c3.CombatKernelConfig{
 			Timeout:         time.Duration(max(p.CombatTimeoutS, 20.0) * float64(time.Second)),
+			Mode:            c3.CombatModeSimplifiedAssist,
+			ArenaMinimap:    true,
 			MainDPSSlot:     p.MainDPSSlot,
 			IncludeSkill:    true,
 			IncludeUltimate: true,
 			CheckTerminal: func(f *image.RGBA, _ int) (c3.CombatOutcome, bool) {
-				if !matchKW(eng, f, lay.ROIs["combat_objective"], lay.OCRKeywords["combat_active"]) {
+				if !matchKWAt(eng, f, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]) {
 					return c3.CombatVictory, true
 				}
 				return "", false
@@ -192,9 +196,9 @@ func hilbertStep(
 		if res.RoomsCleared >= max(p.MaxRooms, 1) {
 			*exitingRun = true
 		}
-	case matchKW(eng, img, lay.ROIs["room_objective"], lay.OCRKeywords["room_transition"]):
+	case matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_transition"]):
 		handleRoomTransition(sess, bus, eng, act, img, lay, p, res.RoomsCleared, exitingRun, transitionSteps)
-	case matchKW(eng, img, lay.ROIs["room_objective"], lay.OCRKeywords["room_idle"]) ||
+	case matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_idle"]) ||
 		matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["room_idle"]):
 		*transitionSteps = 0
 		if *exitingRun || res.RoomsCleared >= max(p.MaxRooms, 1) {
@@ -209,9 +213,9 @@ func hilbertStep(
 			_ = act.TapInteract(sess)
 			_ = sess.SleepInterruptible(900 * time.Millisecond)
 		}
-	case matchKW(eng, img, lay.ROIs["checkin_action"], lay.OCRKeywords["tier_select"]):
+	case matchKWAt(eng, img, lay.ROIs["checkin_action"], contract.AnchorRight, lay.OCRKeywords["tier_select"]):
 		handleTierSelect(sess, bus, eng, img, lay, p, *exitingRun)
-	case matchKW(eng, img, lay.ROIs["zone_left_rail"], lay.OCRKeywords["zone_lobby"]):
+	case matchKWAt(eng, img, lay.ROIs["zone_left_rail"], contract.AnchorLeft, lay.OCRKeywords["zone_lobby"]):
 		if *exitingRun {
 			xy := lay.ClickPoints["close_x"]
 			_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorRight, true)
@@ -222,7 +226,7 @@ func hilbertStep(
 			_ = bus.ClickRef(sess, tXY[0], tXY[1], contract.AnchorCenter, false)
 			_ = sess.SleepInterruptible(800 * time.Millisecond)
 		}
-	case matchKW(eng, img, [4]int{950, 620, 260, 70}, []string{"快速移动", "fasttravel"}):
+	case matchKWAt(eng, img, [4]int{950, 620, 260, 70}, contract.AnchorRight, []string{"快速移动", "fasttravel"}):
 		_ = bus.ClickRef(sess, 1083, 658, contract.AnchorRight, false)
 		_ = sess.SleepInterruptible(2000 * time.Millisecond)
 	case matchKW(eng, img, lay.ROIs["todo_tab_bar"], lay.OCRKeywords["todo_panel"]):
@@ -232,7 +236,7 @@ func hilbertStep(
 		cardXY := lay.ClickPoints["hilbert_card"]
 		_ = bus.ClickRef(sess, cardXY[0], cardXY[1], contract.AnchorCenter, false)
 		_ = sess.SleepInterruptible(1200 * time.Millisecond)
-	case matchKW(eng, img, lay.ROIs["world_hud"], lay.OCRKeywords["world_idle"]):
+	case matchKWAt(eng, img, lay.ROIs["world_hud"], contract.AnchorRight, lay.OCRKeywords["world_idle"]):
 		*transitionSteps = 0
 		if *exitingRun {
 			res.Succeeded = res.RoomsCleared > 0
@@ -243,10 +247,13 @@ func hilbertStep(
 			applyGuardOnWorld()
 			return false
 		}
-		if matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["interact_any"]) {
+		switch {
+		case matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["interact_any"]):
 			_ = act.TapInteract(sess)
 			_ = sess.SleepInterruptible(1000 * time.Millisecond)
-		} else {
+		case router != nil && router.Goto(eng, bus, ariadne.URIMenuTodo) == nil:
+			return false
+		default:
 			_ = bus.TapKey(sess, platform.VKF2, 0)
 			_ = sess.SleepInterruptible(1000 * time.Millisecond)
 		}
@@ -355,10 +362,14 @@ func handleTierSelect(sess *platform.Session, bus *platform.InputBus, eng *visio
 }
 
 func matchKW(eng *vision.Engine, img *image.RGBA, roi [4]int, kws []string) bool {
+	return matchKWAt(eng, img, roi, contract.AnchorCenter, kws)
+}
+
+func matchKWAt(eng *vision.Engine, img *image.RGBA, roi [4]int, anchor contract.AnchorMode, kws []string) bool {
 	if len(kws) == 0 {
 		return false
 	}
-	txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorCenter, false)
+	txt, err := eng.OCRText(img, contract.RectFromArray(roi), anchor, false)
 	if err != nil {
 		return false
 	}

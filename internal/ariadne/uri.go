@@ -42,6 +42,8 @@ const (
 	URIMenuStagePlan        StateURI = "sp://menu/stage_plan"
 	URIMenuAchievements     StateURI = "sp://menu/achievements"
 	URIMenuTradePort        StateURI = "sp://menu/trade_port"
+	URIMenuBounties         StateURI = "sp://menu/bounties"
+	URIMenuBountiesCard     StateURI = "sp://menu/bounties/card"
 )
 
 // Split extracts the base URI and optional "@spot" spatial qualifier (e.g. "sp://world/idle@coffeehouse").

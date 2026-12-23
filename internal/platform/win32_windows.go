@@ -478,7 +478,29 @@ func sendOSMouseWheel(delta int) bool {
 	return r != 0
 }
 
-func sendOSRelativeMouseMove(dx, dy int) bool {
+func parkOSCursorInWindow(classRe, titleRe string) {
+	if classRe == "" && titleRe == "" {
+		return
+	}
+	win, ok := FindMatchingWindow(classRe, titleRe)
+	if !ok || win.HWND == 0 {
+		return
+	}
+	var rc winRect
+	if r, _, _ := procGetClientRect.Call(win.HWND, uintptr(unsafe.Pointer(&rc))); r != 0 {
+		w, h := rc.Right-rc.Left, rc.Bottom-rc.Top
+		if w > 0 && h > 0 {
+			pt := winPoint{X: w / 2, Y: h / 2}
+			_, _, _ = procClientToScreen.Call(win.HWND, uintptr(unsafe.Pointer(&pt)))
+			_, _, _ = procSetCursorPos.Call(uintptr(pt.X), uintptr(pt.Y))
+		}
+	}
+}
+
+func sendOSRelativeMouseMove(dx, dy, quantum int) bool {
+	if quantum <= 0 {
+		quantum = mouseStepQuantumPx
+	}
 	absX, absY := dx, dy
 	if absX < 0 {
 		absX = -absX
@@ -487,7 +509,7 @@ func sendOSRelativeMouseMove(dx, dy int) bool {
 		absY = -absY
 	}
 	maxAxis := max(absX, absY)
-	steps := max((maxAxis+mouseStepQuantumPx-1)/mouseStepQuantumPx, 1)
+	steps := max((maxAxis+quantum-1)/quantum, 1)
 	var sentX, sentY int
 	ok := true
 	for idx := 1; idx <= steps; idx++ {

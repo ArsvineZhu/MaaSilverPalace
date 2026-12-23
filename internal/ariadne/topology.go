@@ -15,6 +15,9 @@ var embeddedTopologyJSON []byte
 //go:embed approach_terms.json
 var embeddedApproachJSON []byte
 
+//go:embed worldmap_layout.json
+var embeddedWorldMapJSON []byte
+
 type NodeKind string
 
 const (
@@ -26,15 +29,30 @@ const (
 	NodeKindNormal    NodeKind = "normal"
 )
 
+type ChromeClass string
+
+const (
+	ChromeClassAFull      ChromeClass = "class_a_full"
+	ChromeClassBEscTrap   ChromeClass = "class_b_esc_trap"
+	ChromeClassCNoHome    ChromeClass = "class_c_no_home"
+	ChromeClassDBackArrow ChromeClass = "class_d_back_arrow"
+)
+
 func (k NodeKind) IsNavigable() bool {
 	return k == NodeKindAnchor || k == NodeKindStackView || k == NodeKindNormal
 }
 
+type OCRBucketSpec struct {
+	ROI    [4]int              `json:"roi"`
+	Anchor contract.AnchorMode `json:"anchor"`
+}
+
 type Topology struct {
-	ReferenceResolution [2]int     `json:"reference_resolution"`
-	Globals             Globals    `json:"globals"`
-	Nodes               []NodeSpec `json:"nodes"`
-	Edges               []EdgeSpec `json:"edges"`
+	ReferenceResolution [2]int                   `json:"reference_resolution"`
+	Globals             Globals                  `json:"globals"`
+	Buckets             map[string]OCRBucketSpec `json:"buckets"`
+	Nodes               []NodeSpec               `json:"nodes"`
+	Edges               []EdgeSpec               `json:"edges"`
 }
 
 type Globals struct {
@@ -46,14 +64,21 @@ type Globals struct {
 	UnstuckAnchor        contract.AnchorMode `json:"unstuck_anchor"`
 	OverlayDismissXY     [2]int              `json:"overlay_dismiss_xy"`
 	OverlayDismissAnchor contract.AnchorMode `json:"overlay_dismiss_anchor"`
+	StuckFrameL1Max      float64             `json:"stuck_frame_l1_max"`
 }
 
 type NodeSpec struct {
-	URI      StateURI            `json:"uri"`
-	Kind     NodeKind            `json:"kind"`
-	ROI      *[4]int             `json:"roi"`
-	Anchor   contract.AnchorMode `json:"anchor"`
-	Keywords map[string][]string `json:"keywords"`
+	URI         StateURI            `json:"uri"`
+	Kind        NodeKind            `json:"kind"`
+	ChromeClass ChromeClass         `json:"chrome_class,omitempty"`
+	ParentURI   StateURI            `json:"parent_uri,omitempty"`
+	Bucket      string              `json:"bucket,omitempty"`
+	ROI         *[4]int             `json:"roi"`
+	Anchor      contract.AnchorMode `json:"anchor"`
+	Keywords    map[string][]string `json:"keywords"`
+	AltROI      *[4]int             `json:"alt_roi,omitempty"`
+	AltAnchor   contract.AnchorMode `json:"alt_anchor,omitempty"`
+	AltKeywords map[string][]string `json:"alt_keywords,omitempty"`
 }
 
 func (n NodeSpec) Rect() (contract.Rect, bool) {
@@ -84,6 +109,7 @@ type EdgeSpec struct {
 	TriggerKind          string       `json:"trigger_kind"`
 	CostKey              string       `json:"cost_key"`
 	TriggerParam         TriggerParam `json:"trigger_param"`
+	SplashTTLMs          int          `json:"splash_ttl_ms,omitempty"`
 	ExpectedURIs         []StateURI   `json:"expected_uris"`
 	PushesHistory        bool         `json:"pushes_history"`
 	ReplacesStackToWorld bool         `json:"replaces_stack_to_world"`
@@ -112,6 +138,7 @@ var (
 	topoOnce   sync.Once
 	cachedTopo Topology
 	cachedAppr ApproachConfig
+	cachedWM   WorldMapLayout
 	topoErr    error
 )
 
@@ -125,6 +152,15 @@ func DefaultTopology() (Topology, ApproachConfig, error) {
 			topoErr = fmt.Errorf("decode approach_terms.json: %w", err)
 			return
 		}
+		if err := json.Unmarshal(embeddedWorldMapJSON, &cachedWM); err != nil {
+			topoErr = fmt.Errorf("decode worldmap_layout.json: %w", err)
+			return
+		}
 	})
 	return cachedTopo, cachedAppr, topoErr
+}
+
+func DefaultWorldMapLayout() WorldMapLayout {
+	_, _, _ = DefaultTopology()
+	return cachedWM
 }

@@ -115,9 +115,10 @@ func shellOpenExecutable(exePath, workDir string) error {
 // minimized to the system tray with zero visible top-level windows (requiring ShellExecuteW re-exec).
 func isTrayMinimizedLauncher(exePath string) bool {
 	base := strings.ToLower(filepath.Base(exePath))
-	if !strings.Contains(base, "launcher") {
-		return false
-	}
+	return strings.Contains(base, "launcher") && isTrayLauncherRunning()
+}
+
+func isTrayLauncherRunning() bool {
 	if !IsProcessNameRunning("SilverPalaceLauncherCN.exe", "SilverPalaceLauncherBilibili.exe", "SilverPalaceLauncherGlobal.exe", "Launcher.exe") {
 		return false
 	}

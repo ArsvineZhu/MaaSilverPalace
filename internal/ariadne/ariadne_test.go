@@ -359,3 +359,188 @@ func TestRouterGotoUniversalAffairsMissedClickNeverTriggersHomeShortcut(t *testi
 		t.Fatalf("approached=%v, want [scarlet_gambit_entry]", approached)
 	}
 }
+
+func TestClassifier_DistinguishesUnknownFromBlank(t *testing.T) {
+	router, err := NewRouter(config.Default().Navigation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, _ contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		return nil, nil
+	})
+	dark := makeSolidRGBA(color.RGBA{A: 255})
+	bright := makeSolidRGBA(color.RGBA{R: 210, G: 210, B: 215, A: 255})
+
+	rDark, err := router.ObserveScored(eng, dark, nil)
+	if err != nil || rDark.URI != URIBlank {
+		t.Fatalf("dark frame ObserveScored = (%+v, %v), want about:blank", rDark, err)
+	}
+	rBright, err := router.ObserveScored(eng, bright, nil)
+	if err != nil || rBright.URI != URIUnknown {
+		t.Fatalf("bright unrecognized frame ObserveScored = (%+v, %v), want sp://unknown", rBright, err)
+	}
+}
+
+func TestRouter_RespectsSplashTTLBeforeUnwind(t *testing.T) {
+	cfg := config.Default().Navigation
+	cfg.PollIntervalMs = 500
+	router, err := NewRouter(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Review Focus #1: menu/root/p1 -> menu/estate displays a bright ~6.5s 3D splash (splash_ttl_ms=9000)
+	// before "城市地产" renders. Router must NOT fire unwind ESC/clicks during the splash window.
+	p1Img := makeSolidRGBA(color.RGBA{R: 180, G: 180, B: 185, A: 255})
+	splashImg := makeSolidRGBA(color.RGBA{R: 230, G: 230, B: 235, A: 255})
+	estateImg := makeSolidRGBA(color.RGBA{R: 200, G: 200, B: 205, A: 255})
+
+	frames := []string{"p1", "splash", "splash", "splash", "splash", "splash", "estate"}
+	idx := -1
+	cur := ""
+	now := time.Unix(5000, 0)
+	escTapped := 0
+	var clicks [][2]int
+	router.captureFn = func() (*image.RGBA, error) {
+		idx++
+		if idx >= len(frames) {
+			cur = frames[len(frames)-1]
+		} else {
+			cur = frames[idx]
+		}
+		switch cur {
+		case "p1":
+			return p1Img, nil
+		case "splash":
+			return splashImg, nil
+		default:
+			return estateImg, nil
+		}
+	}
+	router.clickRefFn = func(x, y int, _ contract.AnchorMode, _ bool) error {
+		clicks = append(clicks, [2]int{x, y})
+		return nil
+	}
+	router.tapKeyFn = func(_ int) error {
+		escTapped++
+		return nil
+	}
+	router.sleepFn = func(d time.Duration) error { now = now.Add(d); return nil }
+	router.nowFn = func() time.Time { return now }
+
+	eng := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, r contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		switch cur {
+		case "p1":
+			if r.Y == 295 {
+				return []vision.OCRLine{{Text: "城中大事", Score: 0.99, Box: r}}, nil
+			}
+		case "estate":
+			if r.Y == 15 || r.Y == 18 {
+				return []vision.OCRLine{{Text: "城市地产", Score: 0.99, Box: r}}, nil
+			}
+		}
+		return nil, nil
+	})
+
+	if err := router.Goto(eng, nil, URIMenuEstate); err != nil {
+		t.Fatalf("Goto(estate) aborted during bright splash: %v", err)
+	}
+	if escTapped != 0 {
+		t.Fatalf("expected 0 ESC taps during 3D splash settle, got %d", escTapped)
+	}
+	if len(clicks) != 1 {
+		t.Fatalf("expected single click to enter estate without premature unwind clicks, got %v", clicks)
+	}
+}
+
+func TestRouter_ChromeClassesAndArenaExitAndSiblingRoute(t *testing.T) {
+	router, err := NewRouter(config.Default().Navigation)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Review Focus #2a: Class B ESC-trap (sp://menu/bounties) MUST NOT emit esc_pop to parent.
+	bountyEdges, _, err := router.PlanRoute(URIMenuBounties, URIMenuRootP2)
+	if err != nil || len(bountyEdges) == 0 {
+		t.Fatalf("PlanRoute(bounties -> p2) failed: %v", err)
+	}
+	if bountyEdges[0].TriggerKind == "esc_pop" || bountyEdges[0].TriggerKind == "key" {
+		t.Fatalf("Class B ESC-trap sp://menu/bounties must not use ESC exit, got %+v", bountyEdges[0])
+	}
+
+	// Review Focus #2b: Class C No-Home (sp://menu/newspaper, sp://menu/exploration) MUST NOT use home_shortcut (1179,42).
+	for _, u := range []StateURI{URIMenuNewspaper, URIMenuExploration} {
+		for _, e := range router.outEdges[u] {
+			if e.TriggerKind == "home_shortcut" {
+				t.Fatalf("Class C No-Home %s must not have home_shortcut edge: %+v", u, e)
+			}
+		}
+	}
+
+	// Real 2-step combat arena exit: arena -> ESC -> combat/pause -> combat/exit_confirm -> world/idle.
+	arenaPath, _, err := router.PlanRoute(URICombatArena, URIWorldIdle)
+	if err != nil || len(arenaPath) != 3 {
+		t.Fatalf("PlanRoute(combat/arena -> world/idle) = (%d edges, err=%v), want 3-step pause exit", len(arenaPath), err)
+	}
+	if arenaPath[0].ToURI != URICombatPause || arenaPath[1].ToURI != URICombatExitConfirm || arenaPath[2].ToURI != URIWorldIdle {
+		t.Fatalf("unexpected arena exit chain: %+v", arenaPath)
+	}
+
+	// Sibling 2D route (mail -> estate) must route via menu/root/p1 (cost 2.0) instead of world/idle (cost >= 4.5).
+	sibPath, _, err := router.PlanRoute(URIMenuMail, URIMenuEstate)
+	if err != nil || len(sibPath) != 2 || sibPath[0].ToURI != URIMenuRootP1 || sibPath[1].ToURI != URIMenuEstate {
+		t.Fatalf("expected 2D sibling route mail -> p1 -> estate, got %+v (err=%v)", sibPath, err)
+	}
+}
+
+func TestRouter_EdgeBanAndRetryLimit(t *testing.T) {
+	cfg := config.Default().Navigation
+	cfg.EdgeRetryLimit = 2
+	cfg.MaxRouteSteps = 10
+	router, err := NewRouter(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Mail -> world/idle has 2 routes: esc_pop -> p1 -> world (cost 2.0) vs home_shortcut -> world (cost 2.5).
+	// If ESC fails twice (stuck on mail), router must ban esc_pop and replan via home_shortcut!
+	mailImg := makeSolidRGBA(color.RGBA{R: 185, G: 185, B: 190, A: 255})
+	worldImg := makeSolidRGBA(color.RGBA{R: 235, G: 235, B: 240, A: 255})
+	onWorld := false
+	escCount := 0
+	homeClicks := 0
+
+	router.captureFn = func() (*image.RGBA, error) {
+		if onWorld {
+			return worldImg, nil
+		}
+		return mailImg, nil
+	}
+	router.tapKeyFn = func(_ int) error {
+		escCount++
+		return nil // ESC ignored/missed!
+	}
+	router.clickRefFn = func(x, y int, _ contract.AnchorMode, _ bool) error {
+		if x == 1179 && y == 42 {
+			homeClicks++
+			onWorld = true
+		}
+		return nil
+	}
+	router.sleepFn = func(_ time.Duration) error { return nil }
+
+	eng := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, r contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		if onWorld && r.X >= 1100 {
+			return []vision.OCRLine{{Text: "功能轮盘", Score: 0.99, Box: r}}, nil
+		}
+		if !onWorld && r.Y <= 20 {
+			return []vision.OCRLine{{Text: "邮件", Score: 0.99, Box: r}}, nil
+		}
+		return nil, nil
+	})
+
+	if err := router.Goto(eng, nil, URIWorldIdle); err != nil {
+		t.Fatalf("expected edge-ban fallback to home_shortcut, got err=%v", err)
+	}
+	if escCount != 2 || homeClicks != 1 {
+		t.Fatalf("expected 2 ESC retries then 1 home_shortcut click, got esc=%d home=%d", escCount, homeClicks)
+	}
+}

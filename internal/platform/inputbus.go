@@ -187,7 +187,11 @@ func (b *InputBus) RotateCameraDelta(sess *Session, dx, dy int) error {
 	inForeground := b.leaseDepth > 0
 	b.mu.Unlock()
 
-	if inForeground && sendOSRelativeMouseMove(dx, dy) {
+	quantum := 0
+	if sess != nil {
+		quantum = sess.Config().C3.Calibration.MouseStepQuantumPx
+	}
+	if inForeground && sendOSRelativeMouseMove(dx, dy, quantum) {
 		return nil
 	}
 	// Headless / CustomController fallback: swipe from viewport center.
@@ -202,7 +206,7 @@ func (b *InputBus) ClickRef(sess *Session, refX, refY int, anchor contract.Ancho
 	return sess.ClickRef(refX, refY, anchor, allowRedline)
 }
 
-// MouseWheel dispatches a vertical mouse wheel scroll delta (e.g. -120 zoom out, +120 zoom in).
+// MouseWheel parks the cursor inside the game window center and dispatches a vertical wheel scroll delta.
 func (b *InputBus) MouseWheel(sess *Session, delta int) error {
 	if delta == 0 || sess == nil {
 		return nil
@@ -211,10 +215,12 @@ func (b *InputBus) MouseWheel(sess *Session, delta int) error {
 	inForeground := b.leaseDepth > 0
 	b.mu.Unlock()
 	if inForeground {
+		parkOSCursorInWindow(b.gameClassRe, b.gameTitleRe)
 		_ = sendOSMouseWheel(delta)
 		return nil
 	}
 	return b.WithForegroundLease(sess, func() error {
+		parkOSCursorInWindow(b.gameClassRe, b.gameTitleRe)
 		_ = sendOSMouseWheel(delta)
 		return nil
 	})

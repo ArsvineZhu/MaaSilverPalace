@@ -12,12 +12,13 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
-func makeFlowTestFrame(w, h, shiftX, shiftY int) *image.RGBA {
+func makeFlowTestFrame(shiftY int) *image.RGBA {
+	const w, h = 640, 360
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
 		sy := y - shiftY
 		for x := range w {
-			sx := x - shiftX
+			sx := x
 			v := 128.0 +
 				45.0*math.Sin(float64(sx)*0.09+float64(sy)*0.06) +
 				35.0*math.Cos(float64(sx)*0.05-float64(sy)*0.11)
@@ -72,10 +73,10 @@ func TestMovementEstimator_StraightRunNotStuck(t *testing.T) {
 
 	// Review Focus #3: clean forward run produces optical flow + shrinking distance;
 	// even if 2D marker stays dead-center, Stuck must stay false.
-	f0 := makeFlowTestFrame(640, 360, 0, 0)
-	f1 := makeFlowTestFrame(640, 360, 0, 10)
-	f2 := makeFlowTestFrame(640, 360, 0, 20)
-	f3 := makeFlowTestFrame(640, 360, 0, 30)
+	f0 := makeFlowTestFrame(0)
+	f1 := makeFlowTestFrame(10)
+	f2 := makeFlowTestFrame(20)
+	f3 := makeFlowTestFrame(30)
 
 	m1 := est.Observe(f0, f1, 20.0, true, 90.0, MoveRun, 500*time.Millisecond)
 	m2 := est.Observe(f1, f2, 17.5, true, 90.0, MoveRun, 500*time.Millisecond)

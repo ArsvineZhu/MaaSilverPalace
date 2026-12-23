@@ -51,13 +51,12 @@ type CombatKernelConfig struct {
 // CombatKernel runs a non-blocking 25Hz atomic-action loop cooperating with Simplified Mode
 // (or optional classic_rotation) using QTESensor, RadarSensor, and zero-OCR CombatHUDSensor.
 type CombatKernel struct {
-	act   *Actuators
-	qte   *QTESensor
-	radar *RadarSensor
-	servo *CameraServo
-	hud   *CombatHUDSensor
-	cfg   config.C3CombatConfig
-
+	act       *Actuators
+	qte       *QTESensor
+	radar     *RadarSensor
+	servo     *CameraServo
+	hud       *CombatHUDSensor
+	cfg       config.C3CombatConfig
 	captureFn func() (*image.RGBA, error)
 	qteFn     func(*image.RGBA) QTEKind
 	parryFn   func() error
@@ -78,6 +77,16 @@ func NewCombatKernel(act *Actuators, qte *QTESensor, radar *RadarSensor, servo *
 	return &CombatKernel{act: act, qte: qte, radar: radar, servo: servo, hud: NewCombatHUDSensor(lay), cfg: cfg}
 }
 
+type combatTickState struct {
+	lastGapClose     time.Time
+	lastRadarDef     time.Time
+	lastSurvivalSwap time.Time
+	lastBuffSwap     time.Time
+	pendingCounter   bool
+	hudMissStreak    int
+	roleIdx          int
+}
+
 func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (CombatOutcome, error) {
 	timeout := kcfg.Timeout
 	if timeout <= 0 {
@@ -87,7 +96,7 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 	if mode == "" {
 		mode = CombatModeSimplifiedAssist
 	}
-	holdMs := max(kcfg.AttackHoldMs, ck.cfg.BurstClickHoldMs)
+	holdMs := ck.cfg.BurstClickHoldMs
 	if kcfg.AttackHoldMs > 0 {
 		holdMs = kcfg.AttackHoldMs
 	}
@@ -97,55 +106,18 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 	}
 	deadline := time.Now().Add(timeout)
 
-	callOr := func(hook func() error, fallback func() error) error {
-		if hook != nil {
-			return hook()
-		}
-		return fallback()
-	}
-	capture := func() (*image.RGBA, error) {
-		if ck.captureFn != nil {
-			return ck.captureFn()
-		}
-		return sess.Capture()
-	}
-	attack := func(ms int) error {
-		if ck.attackFn != nil {
-			return ck.attackFn(ms)
-		}
-		return ck.act.TapAttack(sess, ms)
-	}
-	swap := func(slot int) error {
-		if ck.swapFn != nil {
-			return ck.swapFn(slot)
-		}
-		return ck.act.SwitchPartySlot(sess, slot)
-	}
-	sleep := func(d time.Duration) error {
-		if ck.sleepFn != nil {
-			return ck.sleepFn(d)
-		}
-		if sess == nil {
-			return nil
-		}
-		return sess.SleepInterruptible(d)
-	}
-
 	outcome := CombatTimeout
 	body := func() error {
 		if kcfg.MainDPSSlot >= 1 && kcfg.MainDPSSlot <= 4 && ck.swapFn == nil {
-			_ = swap(kcfg.MainDPSSlot)
+			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
 		}
-		var lastGapClose, lastRadarDef, lastSurvivalSwap, lastBuffSwap time.Time
-		var pendingCounter bool
-		var hudMissStreak, roleIdx int
-
+		var st combatTickState
 		for tick := 0; time.Now().Before(deadline); tick++ {
 			if sess != nil && sess.Stopping() {
 				outcome = CombatStopped
 				return nil
 			}
-			img, err := capture()
+			img, err := ck.execCapture(sess)
 			if err != nil {
 				outcome = CombatStopped
 				return err
@@ -155,114 +127,156 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 				vp = sess.Viewport()
 			}
 			if ck.hud.InCombatHUD(img, vp) {
-				hudMissStreak = 0
+				st.hudMissStreak = 0
 			} else {
-				hudMissStreak++
+				st.hudMissStreak++
 			}
-			if kcfg.CheckTerminal != nil && (ck.captureFn != nil || hudMissStreak >= 4 || tick%30 == 29) {
+			if kcfg.CheckTerminal != nil && (ck.captureFn != nil || st.hudMissStreak >= 4 || tick%30 == 29) {
 				if out, done := kcfg.CheckTerminal(img, tick); done {
 					outcome = out
 					return nil
 				}
 			}
-
-			cue := QTENone
-			if ck.qteFn != nil {
-				cue = ck.qteFn(img)
-			} else if ck.qte != nil {
-				cue = ck.qte.Detect(img)
-			}
-			switch cue {
-			case QTEParry:
-				_ = callOr(ck.parryFn, func() error { return ck.act.TapParry(sess) })
-				pendingCounter = true
-				continue
-			case QTEDodge:
-				_ = callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
-				pendingCounter = true
-				continue
-			case QTEExecute:
-				pendingCounter = false
-				_ = callOr(ck.executeFn, func() error { return ck.act.TapInteract(sess) })
-				continue
-			case QTEParryPreAlert, QTEDodgePreAlert:
-				_ = attack(min(max(holdMs, 35), 45))
-				_ = sleep(poll)
+			if ck.stepDefensiveAndPosition(sess, img, vp, kcfg, holdMs, poll, &st) {
 				continue
 			}
-
-			if pendingCounter {
-				pendingCounter = false
-				_ = attack(holdMs)
+			if ck.stepModeAction(sess, img, vp, kcfg, mode, &st) {
 				continue
 			}
-
-			rd := ck.radar.ReadMode(img, vp, kcfg.ArenaMinimap)
-			if time.Since(lastRadarDef) > 550*time.Millisecond && (rd.Cue == RadarCueParry || rd.Cue == RadarCueDodge) {
-				lastRadarDef = time.Now()
-				if rd.Cue == RadarCueParry {
-					_ = callOr(ck.parryFn, func() error { return ck.act.TapParry(sess) })
-				} else {
-					_ = callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
-				}
-				pendingCounter = true
-				continue
-			}
-
-			if kcfg.LowHPSwapSlot >= 1 && kcfg.LowHPSwapSlot <= 4 && time.Since(lastSurvivalSwap) > 8*time.Second {
-				if hp, ok := ck.hud.ReadHPPercent(img, vp); ok && hp < ck.hud.LowHPThreshold() {
-					lastSurvivalSwap = time.Now()
-					_ = swap(kcfg.LowHPSwapSlot)
-					continue
-				}
-			}
-
-			if rd.HasEnemy && !rd.InMelee && time.Since(lastGapClose) > 850*time.Millisecond && sess != nil {
-				if ck.servo != nil {
-					_ = ck.servo.RotateToYaw(sess, rd.BearingDeg)
-				}
-				_ = callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
-				_ = ck.act.StepMove(sess, MoveForward, 200)
-				_ = ck.act.TapLockOn(sess)
-				lastGapClose = time.Now()
-				continue
-			}
-
-			if mode == CombatModeClassicRotation {
-				if kcfg.IncludeUltimate && ck.hud.UltReady(img, vp) {
-					_ = callOr(ck.ultFn, func() error { return ck.act.TapUlt(sess) })
-					continue
-				}
-				if kcfg.IncludeSkill && ck.hud.SkillReady(img, vp) {
-					_ = callOr(ck.skillFn, func() error { return ck.act.TapSkill(sess) })
-					continue
-				}
-				if len(kcfg.SquadRoles) > 1 && time.Since(lastBuffSwap) > 6*time.Second {
-					roleIdx = (roleIdx + 1) % len(kcfg.SquadRoles)
-					lastBuffSwap = time.Now()
-					_ = swap(kcfg.SquadRoles[roleIdx].Slot)
-					continue
-				}
-			} else if kcfg.AllowBuffSwap && len(kcfg.SquadRoles) > 1 {
-				interval := time.Duration(nonZeroOr(kcfg.BuffSwapIntervalS, 30.0) * float64(time.Second))
-				if lastBuffSwap.IsZero() {
-					lastBuffSwap = time.Now()
-				} else if time.Since(lastBuffSwap) >= interval {
-					roleIdx = (roleIdx + 1) % len(kcfg.SquadRoles)
-					lastBuffSwap = time.Now()
-					_ = swap(kcfg.SquadRoles[roleIdx].Slot)
-					continue
-				}
-			}
-
-			_ = attack(holdMs)
-			_ = sleep(poll)
+			_ = ck.execAttack(sess, holdMs)
+			_ = ck.execSleep(sess, poll)
 		}
 		return nil
 	}
-
 	if sess != nil {
 		return outcome, ck.act.WithLease(sess, body)
 	}
 	return outcome, body()
+}
+
+func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, holdMs int, poll time.Duration, st *combatTickState) bool {
+	cue := QTENone
+	if ck.qteFn != nil {
+		cue = ck.qteFn(img)
+	} else if ck.qte != nil {
+		cue = ck.qte.Detect(img)
+	}
+	switch cue {
+	case QTEParry:
+		_ = ck.callOr(ck.parryFn, func() error { return ck.act.TapParry(sess) })
+		st.pendingCounter = true
+		return true
+	case QTEDodge:
+		_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
+		st.pendingCounter = true
+		return true
+	case QTEExecute:
+		st.pendingCounter = false
+		_ = ck.callOr(ck.executeFn, func() error { return ck.act.TapInteract(sess) })
+		return true
+	case QTEParryPreAlert, QTEDodgePreAlert:
+		_ = ck.execAttack(sess, min(max(holdMs, 35), 45))
+		_ = ck.execSleep(sess, poll)
+		return true
+	case QTENone:
+	}
+	if st.pendingCounter {
+		st.pendingCounter = false
+		_ = ck.execAttack(sess, holdMs)
+		return true
+	}
+	rd := ck.radar.ReadMode(img, vp, kcfg.ArenaMinimap)
+	if time.Since(st.lastRadarDef) > 550*time.Millisecond && (rd.Cue == RadarCueParry || rd.Cue == RadarCueDodge) {
+		st.lastRadarDef, st.pendingCounter = time.Now(), true
+		if rd.Cue == RadarCueParry {
+			_ = ck.callOr(ck.parryFn, func() error { return ck.act.TapParry(sess) })
+		} else {
+			_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
+		}
+		return true
+	}
+	if kcfg.LowHPSwapSlot >= 1 && kcfg.LowHPSwapSlot <= 4 && time.Since(st.lastSurvivalSwap) > 8*time.Second {
+		if hp, ok := ck.hud.ReadHPPercent(img, vp); ok && hp < ck.hud.LowHPThreshold() {
+			st.lastSurvivalSwap = time.Now()
+			_ = ck.execSwap(sess, kcfg.LowHPSwapSlot)
+			return true
+		}
+	}
+	if rd.HasEnemy && !rd.InMelee && time.Since(st.lastGapClose) > 850*time.Millisecond && sess != nil {
+		if ck.servo != nil {
+			_ = ck.servo.RotateToYaw(sess, rd.BearingDeg)
+		}
+		_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
+		_ = ck.act.StepMove(sess, MoveForward, 200)
+		_ = ck.act.TapLockOn(sess)
+		st.lastGapClose = time.Now()
+		return true
+	}
+	return false
+}
+
+func (ck *CombatKernel) stepModeAction(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, mode CombatMode, st *combatTickState) bool {
+	if mode == CombatModeClassicRotation {
+		if kcfg.IncludeUltimate && ck.hud.UltReady(img, vp) {
+			_ = ck.callOr(ck.ultFn, func() error { return ck.act.TapUlt(sess) })
+			return true
+		}
+		if kcfg.IncludeSkill && ck.hud.SkillReady(img, vp) {
+			_ = ck.callOr(ck.skillFn, func() error { return ck.act.TapSkill(sess) })
+			return true
+		}
+		if len(kcfg.SquadRoles) > 1 && time.Since(st.lastBuffSwap) > 6*time.Second {
+			st.roleIdx = (st.roleIdx + 1) % len(kcfg.SquadRoles)
+			st.lastBuffSwap = time.Now()
+			_ = ck.execSwap(sess, kcfg.SquadRoles[st.roleIdx].Slot)
+			return true
+		}
+		return false
+	}
+	if kcfg.AllowBuffSwap && len(kcfg.SquadRoles) > 1 {
+		interval := time.Duration(nonZeroOr(kcfg.BuffSwapIntervalS, 30.0) * float64(time.Second))
+		if st.lastBuffSwap.IsZero() {
+			st.lastBuffSwap = time.Now()
+		} else if time.Since(st.lastBuffSwap) >= interval {
+			st.roleIdx = (st.roleIdx + 1) % len(kcfg.SquadRoles)
+			st.lastBuffSwap = time.Now()
+			_ = ck.execSwap(sess, kcfg.SquadRoles[st.roleIdx].Slot)
+			return true
+		}
+	}
+	return false
+}
+
+func (ck *CombatKernel) callOr(hook, fallback func() error) error {
+	if hook != nil {
+		return hook()
+	}
+	return fallback()
+}
+func (ck *CombatKernel) execCapture(sess *platform.Session) (*image.RGBA, error) {
+	if ck.captureFn != nil {
+		return ck.captureFn()
+	}
+	return sess.Capture()
+}
+func (ck *CombatKernel) execAttack(sess *platform.Session, ms int) error {
+	if ck.attackFn != nil {
+		return ck.attackFn(ms)
+	}
+	return ck.act.TapAttack(sess, ms)
+}
+func (ck *CombatKernel) execSwap(sess *platform.Session, slot int) error {
+	if ck.swapFn != nil {
+		return ck.swapFn(slot)
+	}
+	return ck.act.SwitchPartySlot(sess, slot)
+}
+func (ck *CombatKernel) execSleep(sess *platform.Session, d time.Duration) error {
+	if ck.sleepFn != nil {
+		return ck.sleepFn(d)
+	}
+	if sess == nil {
+		return nil
+	}
+	return sess.SleepInterruptible(d)
 }

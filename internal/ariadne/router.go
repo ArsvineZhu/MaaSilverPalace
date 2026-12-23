@@ -17,16 +17,16 @@ import (
 type ApproachFunc func(skill string) error
 
 type Router struct {
-	topo       Topology
-	approach   ApproachConfig
-	cfg        config.NavigationConfig
-	nodeByURI  map[StateURI]NodeSpec
-	outEdges   map[StateURI][]EdgeSpec
-	stack      []StateURI
-	worldSpot  string
-	pinSpot    string
-	approachFn ApproachFunc
-
+	topo          Topology
+	approach      ApproachConfig
+	cfg           config.NavigationConfig
+	nodeByURI     map[StateURI]NodeSpec
+	outEdges      map[StateURI][]EdgeSpec
+	bannedEdges   map[string]bool
+	stack         []StateURI
+	worldSpot     string
+	pinSpot       string
+	approachFn    ApproachFunc
 	captureFn     func() (*image.RGBA, error)
 	clickRefFn    func(x, y int, anchor contract.AnchorMode, allowRedline bool) error
 	clickActualFn func(x, y int, allowRedline bool) error
@@ -41,9 +41,7 @@ func NewRouter(cfg config.NavigationConfig) (*Router, error) {
 		return nil, err
 	}
 	r := &Router{
-		topo:      topo,
-		approach:  appr,
-		cfg:       cfg,
+		topo: topo, approach: appr, cfg: cfg,
 		nodeByURI: make(map[StateURI]NodeSpec, len(topo.Nodes)),
 		outEdges:  make(map[StateURI][]EdgeSpec, len(topo.Nodes)),
 	}
@@ -53,63 +51,75 @@ func NewRouter(cfg config.NavigationConfig) (*Router, error) {
 	for _, e := range topo.Edges {
 		r.outEdges[e.FromURI] = append(r.outEdges[e.FromURI], e)
 	}
-
-	// Synthesize universal stack_view Home shortcut edges -> sp://world/idle and ESC unwind edges.
-	homeXY := topo.Globals.HomeXY
-	for _, n := range topo.Nodes {
-		switch n.URI {
-		case URIMenuRootP1, URIMenuRootP2:
-			continue
-		case URIMenuSettings:
-			r.outEdges[n.URI] = append(r.outEdges[n.URI], EdgeSpec{
-				FromURI:      n.URI,
-				ToURI:        URIMenuRootP1,
-				TriggerKind:  "esc_pop",
-				CostKey:      "cost_2d_click",
-				TriggerParam: TriggerParam{Key: "ESC"},
-				ExpectedURIs: []StateURI{URIMenuRootP1},
-			})
-		case URIBootBilibiliLogin:
-			r.outEdges[n.URI] = append(r.outEdges[n.URI], EdgeSpec{
-				FromURI:      n.URI,
-				ToURI:        URIBootLogin,
-				TriggerKind:  "overlay_wait",
-				CostKey:      "cost_2d_click",
-				ExpectedURIs: []StateURI{URIBootLogin},
-			})
-		default:
-			if n.Kind == NodeKindStackView && !hasDirectEdge(r.outEdges[n.URI], URIWorldIdle) {
-				xyCopy := homeXY
-				r.outEdges[n.URI] = append(r.outEdges[n.URI], EdgeSpec{
-					FromURI:              n.URI,
-					ToURI:                URIWorldIdle,
-					TriggerKind:          "home_shortcut",
-					CostKey:              "cost_home_shortcut",
-					TriggerParam:         TriggerParam{XY: &xyCopy, Anchor: topo.Globals.HomeAnchor, AllowRedline: true},
-					ExpectedURIs:         []StateURI{URIWorldIdle},
-					ReplacesStackToWorld: true,
-				})
-			}
-		}
-	}
+	r.synthesizeChromeEdges()
 	return r, nil
 }
 
-func hasDirectEdge(edges []EdgeSpec, target StateURI) bool {
-	for _, e := range edges {
-		if e.ToURI == target {
-			return true
+func (r *Router) synthesizeChromeEdges() {
+	g := r.topo.Globals
+	addClose := func(from, to StateURI) {
+		if to == "" || hasDirectEdge(r.outEdges[from], to) {
+			return
+		}
+		xy := g.CloseXY
+		r.outEdges[from] = append(r.outEdges[from], EdgeSpec{
+			FromURI: from, ToURI: to, TriggerKind: "click", CostKey: "cost_2d_click",
+			TriggerParam: TriggerParam{XY: &xy, Anchor: g.CloseAnchor, AllowRedline: true}, ExpectedURIs: []StateURI{to},
+		})
+	}
+	addHome := func(from StateURI) {
+		if hasDirectEdge(r.outEdges[from], URIWorldIdle) {
+			return
+		}
+		xy := g.HomeXY
+		r.outEdges[from] = append(r.outEdges[from], EdgeSpec{
+			FromURI: from, ToURI: URIWorldIdle, TriggerKind: "home_shortcut", CostKey: "cost_home_shortcut",
+			TriggerParam: TriggerParam{XY: &xy, Anchor: g.HomeAnchor, AllowRedline: true}, ExpectedURIs: []StateURI{URIWorldIdle}, ReplacesStackToWorld: true,
+		})
+	}
+	for _, n := range r.topo.Nodes {
+		if n.URI == URIBootBilibiliLogin {
+			r.outEdges[n.URI] = append(r.outEdges[n.URI], EdgeSpec{
+				FromURI: n.URI, ToURI: URIBootLogin, TriggerKind: "overlay_wait", CostKey: "cost_2d_click", ExpectedURIs: []StateURI{URIBootLogin},
+			})
+			continue
+		}
+		if n.URI == URIMenuRootP1 || n.URI == URIMenuRootP2 || n.Kind != NodeKindStackView {
+			continue
+		}
+		switch n.ChromeClass {
+		case ChromeClassBEscTrap:
+			addClose(n.URI, n.ParentURI)
+			addHome(n.URI)
+		case ChromeClassCNoHome, ChromeClassDBackArrow:
+			addClose(n.URI, n.ParentURI)
+		default:
+			if n.ParentURI != "" && !hasDirectEdge(r.outEdges[n.URI], n.ParentURI) {
+				r.outEdges[n.URI] = append(r.outEdges[n.URI], EdgeSpec{
+					FromURI: n.URI, ToURI: n.ParentURI, TriggerKind: "esc_pop", CostKey: "cost_2d_click",
+					TriggerParam: TriggerParam{Key: "ESC"}, ExpectedURIs: []StateURI{n.ParentURI},
+				})
+			}
+			addHome(n.URI)
 		}
 	}
-	return false
 }
 
-func (r *Router) WithApproachFunc(fn ApproachFunc) *Router {
-	r.approachFn = fn
-	return r
+func hasDirectEdge(edges []EdgeSpec, target StateURI) bool {
+	return slices.ContainsFunc(edges, func(e EdgeSpec) bool { return e.ToURI == target })
 }
 
-func (r *Router) CurrentSpot() string { return r.worldSpot }
+func edgeKey(e EdgeSpec) string {
+	return string(e.FromURI) + "->" + string(e.ToURI) + ":" + e.TriggerKind
+}
+
+func (r *Router) WithApproachFunc(fn ApproachFunc) *Router { r.approachFn = fn; return r }
+func (r *Router) CurrentSpot() string                      { return r.worldSpot }
+func (r *Router) ResetSpatialState()                       { r.worldSpot, r.pinSpot = "", ""; r.stack = r.stack[:0] }
+func (r *Router) Observe(eng *vision.Engine, img *image.RGBA, expected []StateURI) (StateURI, error) {
+	res, err := r.ObserveScored(eng, img, expected)
+	return res.URI, err
+}
 
 func (r *Router) PlanRoute(from, target StateURI) ([]EdgeSpec, float64, error) {
 	if !target.Valid() {
@@ -118,12 +128,11 @@ func (r *Router) PlanRoute(from, target StateURI) ([]EdgeSpec, float64, error) {
 	if from == target || (target.Spot() == "" && from.Base() == target.Base()) {
 		return nil, 0, nil
 	}
-
-	type stateKey struct {
+	type sk struct {
 		base StateURI
 		spot string
 	}
-	start := stateKey{base: from.Base(), spot: from.Spot()}
+	start := sk{base: from.Base(), spot: from.Spot()}
 	if start.spot == "" {
 		switch start.base {
 		case URIWorldIdle:
@@ -134,117 +143,61 @@ func (r *Router) PlanRoute(from, target StateURI) ([]EdgeSpec, float64, error) {
 		}
 	}
 	goalBase, goalSpot := target.Split()
-
-	dist := map[stateKey]float64{start: 0}
-	type prevEntry struct {
-		parent stateKey
-		edge   EdgeSpec
-	}
-	prev := map[stateKey]prevEntry{}
-	pq := &dijkstraHeap{{key: start, base: start.base, spot: start.spot, cost: 0}}
+	dist := map[sk]float64{start: 0}
+	prev := map[sk]struct {
+		p sk
+		e EdgeSpec
+	}{}
+	pq := &dijkstraHeap{{base: start.base, spot: start.spot}}
 	heap.Init(pq)
-
-	var goalReached *stateKey
+	var goal *sk
 	for pq.Len() > 0 {
 		item := heap.Pop(pq).(dijkstraItem)
-		cur := stateKey{base: item.base, spot: item.spot}
+		cur := sk{base: item.base, spot: item.spot}
 		if d, ok := dist[cur]; ok && item.cost > d {
 			continue
 		}
 		if cur.base == goalBase && (goalSpot == "" || cur.spot == goalSpot) {
-			goalReached = &cur
+			goal = &cur
 			break
 		}
-
-		var candidates []EdgeSpec
-		candidates = append(candidates, r.outEdges[cur.base]...)
+		cands := append([]EdgeSpec(nil), r.outEdges[cur.base]...)
 		if cur.spot != "" {
-			qualified := StateURI(fmt.Sprintf("%s@%s", cur.base, cur.spot))
-			candidates = append(candidates, r.outEdges[qualified]...)
+			cands = append(cands, r.outEdges[StateURI(fmt.Sprintf("%s@%s", cur.base, cur.spot))]...)
 		}
-
-		for _, edge := range candidates {
-			nextBase, nextSpot := edge.ToURI.Split()
-			if edge.GrantsSpot != nil && *edge.GrantsSpot != "" {
-				nextSpot = *edge.GrantsSpot
+		for _, edge := range cands {
+			if r.bannedEdges[edgeKey(edge)] {
+				continue
 			}
-			nxt := stateKey{base: nextBase, spot: nextSpot}
-			w := r.cfg.CostByKey(edge.CostKey)
-			newCost := item.cost + w
-			if old, seen := dist[nxt]; !seen || newCost < old {
-				dist[nxt] = newCost
-				prev[nxt] = prevEntry{parent: cur, edge: edge}
-				heap.Push(pq, dijkstraItem{key: nxt, base: nxt.base, spot: nxt.spot, cost: newCost})
+			nb, ns := edge.ToURI.Split()
+			if edge.GrantsSpot != nil && *edge.GrantsSpot != "" {
+				ns = *edge.GrantsSpot
+			}
+			nxt, nc := sk{base: nb, spot: ns}, item.cost+r.cfg.CostByKey(edge.CostKey)
+			if old, seen := dist[nxt]; !seen || nc < old {
+				dist[nxt] = nc
+				prev[nxt] = struct {
+					p sk
+					e EdgeSpec
+				}{cur, edge}
+				heap.Push(pq, dijkstraItem{base: nb, spot: ns, cost: nc})
 			}
 		}
 	}
-
-	if goalReached == nil {
+	if goal == nil {
 		return nil, 0, contract.NewFault(contract.ErrNavigationStuck, fmt.Sprintf("no Ariadne route from %s to %s", from, target))
 	}
 	var path []EdgeSpec
-	cur := *goalReached
-	for cur != start {
+	for cur := *goal; cur != start; {
 		pe := prev[cur]
-		path = append(path, pe.edge)
-		cur = pe.parent
+		path = append(path, pe.e)
+		cur = pe.p
 		if len(path) > max(r.cfg.MaxRouteSteps, 1) {
 			return nil, 0, contract.NewFault(contract.ErrNavigationStuck, "route exceeded max_route_steps")
 		}
 	}
 	slices.Reverse(path)
-	return path, dist[*goalReached], nil
-}
-
-func (r *Router) Observe(eng *vision.Engine, img *image.RGBA, expected []StateURI) (StateURI, error) {
-	uri, _, err := r.observeDetail(eng, img, expected)
-	return uri, err
-}
-
-func (r *Router) observeDetail(eng *vision.Engine, img *image.RGBA, expected []StateURI) (StateURI, *vision.OCRLine, error) {
-	if img == nil {
-		var err error
-		img, err = r.doCapture(eng.Session())
-		if err != nil {
-			return URIBlank, nil, err
-		}
-	}
-	full := contract.Rect{X: 0, Y: 0, W: img.Bounds().Dx(), H: img.Bounds().Dy()}
-	if vision.MeanLuma(img, full) < r.cfg.BlankLumaMax {
-		return URIBlank, nil, nil
-	}
-	for _, n := range r.topo.Nodes {
-		if n.Kind == NodeKindTrap {
-			if _, ok := r.matchNodeLine(eng, img, n); ok {
-				return n.URI, nil, contract.NewFault(contract.ErrSafetyRedlineBlocked, "detected stamina refill/purchase trap modal")
-			}
-		}
-	}
-	for _, n := range r.topo.Nodes {
-		if n.Kind == NodeKindOverlay {
-			if ln, ok := r.matchNodeLine(eng, img, n); ok {
-				return n.URI, &ln, nil
-			}
-		}
-	}
-	checked := map[StateURI]bool{}
-	for _, exp := range expected {
-		base := exp.Base()
-		checked[base] = true
-		if n, ok := r.nodeByURI[base]; ok && n.Kind.IsNavigable() {
-			if ln, hit := r.matchNodeLine(eng, img, n); hit {
-				return base, &ln, nil
-			}
-		}
-	}
-	for _, n := range r.topo.Nodes {
-		if n.Kind.IsNavigable() && !checked[n.URI] {
-			if ln, hit := r.matchNodeLine(eng, img, n); hit {
-				return n.URI, &ln, nil
-			}
-		}
-	}
-	return URIBlank, nil, nil
+	return path, dist[*goal], nil
 }
 
 func (r *Router) Goto(eng *vision.Engine, bus *platform.InputBus, target StateURI) error {
@@ -252,14 +205,16 @@ func (r *Router) Goto(eng *vision.Engine, bus *platform.InputBus, target StateUR
 	if !target.Valid() {
 		return contract.NewFault(contract.ErrConfigInvalid, fmt.Sprintf("invalid Ariadne target URI %q", target))
 	}
-	poll := time.Duration(max(r.cfg.PollIntervalMs, 1)) * time.Millisecond
-	maxSteps := max(r.cfg.MaxRouteSteps, 1)
+	r.bannedEdges = map[string]bool{}
+	defer func() { r.bannedEdges = nil }()
+	poll, maxSteps := time.Duration(max(r.cfg.PollIntervalMs, 1))*time.Millisecond, max(r.cfg.MaxRouteSteps, 1)
+	edgeFails := map[string]int{}
 	var expected []StateURI
-	var pendingEdge *EdgeSpec
-	overlayDismissals := 0
-	blankSince := time.Time{}
-	blankNudged := false
-	steps := 0
+	var pending *EdgeSpec
+	var blankSince, unknownSince time.Time
+	var blankNudged, hasLastFP bool
+	var overlays, unwinds, steps, stuckFrames int
+	var lastFP [576]uint8
 
 	for steps < maxSteps {
 		if sess != nil && sess.Stopping() {
@@ -269,39 +224,40 @@ func (r *Router) Goto(eng *vision.Engine, bus *platform.InputBus, target StateUR
 		if err != nil {
 			return err
 		}
-		cur, matchedLine, err := r.observeDetail(eng, img, expected)
+		obs, err := r.ObserveScored(eng, img, expected)
 		if err != nil {
 			if contract.IsRedline(err) {
-				_ = r.doTapKey(sess, bus, platform.VKEscape, 0)
+				_ = r.doTapKey(sess, bus, platform.VKEscape)
 			}
 			return err
 		}
-
+		cur := obs.URI
 		if n, ok := r.nodeByURI[cur]; ok && n.Kind == NodeKindOverlay {
-			overlayDismissals, err = r.handleOverlay(sess, bus, cur, matchedLine, overlayDismissals, poll)
-			if err != nil {
+			if overlays, err = r.handleOverlay(sess, bus, cur, obs.MatchedAnchor, overlays, poll); err != nil {
 				return err
 			}
 			continue
 		}
-
 		if cur == URIBlank || cur == URIBootLoading {
-			blankSince, blankNudged, err = r.handleBlankLoading(sess, bus, cur, target, pendingEdge, blankSince, blankNudged, poll)
-			if err != nil {
+			if blankSince, blankNudged, err = r.handleBlankLoading(sess, bus, cur, target, pending, blankSince, blankNudged, poll); err != nil {
 				return err
 			}
 			continue
 		}
-		blankSince = time.Time{}
-		blankNudged = false
-
-		r.commitTransition(cur, pendingEdge)
-		pendingEdge = nil
-
+		blankSince, blankNudged = time.Time{}, false
+		if cur == URIUnknown {
+			if unknownSince, unwinds, err = r.handleUnknown(sess, bus, pending, unknownSince, unwinds, poll); err != nil {
+				return err
+			}
+			continue
+		}
+		unknownSince, unwinds = time.Time{}, 0
+		r.trackEdgeStall(img, cur, pending, edgeFails, &lastFP, &hasLastFP, &stuckFrames)
+		r.commitTransition(cur, pending)
+		pending = nil
 		if r.isAtTarget(cur, target) {
 			return nil
 		}
-
 		route, _, planErr := r.PlanRoute(r.qualifyCurrent(cur), target)
 		if planErr != nil || len(route) == 0 {
 			return planErr
@@ -312,16 +268,63 @@ func (r *Router) Goto(eng *vision.Engine, bus *platform.InputBus, target StateUR
 		if err != nil {
 			return err
 		}
-		pendingEdge, expected = r.afterEdge(edge, reached)
-		wait := max(poll, time.Duration(edge.TriggerParam.SettleMs)*time.Millisecond)
-		if err := r.doSleep(sess, wait); err != nil {
+		pending, expected = r.afterEdge(edge, reached)
+		if err := r.doSleep(sess, max(poll, time.Duration(edge.TriggerParam.SettleMs)*time.Millisecond)); err != nil {
 			return err
 		}
 	}
 	return contract.NewFault(contract.ErrNavigationTimeout, fmt.Sprintf("failed to reach %s within %d steps", target, r.cfg.MaxRouteSteps))
 }
 
-func (r *Router) handleOverlay(sess *platform.Session, bus *platform.InputBus, cur StateURI, matchedLine *vision.OCRLine, dismissals int, poll time.Duration) (int, error) {
+func (r *Router) trackEdgeStall(img *image.RGBA, cur StateURI, pending *EdgeSpec, fails map[string]int, lastFP *[576]uint8, hasFP *bool, stuck *int) {
+	fp := vision.Fingerprint32x18(img)
+	if pending != nil && cur == pending.FromURI.Base() {
+		ek := edgeKey(*pending)
+		fails[ek]++
+		if r.cfg.EdgeRetryLimit > 0 && fails[ek] >= r.cfg.EdgeRetryLimit {
+			r.bannedEdges[ek] = true
+		}
+	}
+	if *hasFP && vision.FingerprintL1(*lastFP, fp) <= r.topo.Globals.StuckFrameL1Max && pending != nil {
+		*stuck++
+		if r.cfg.StuckFrameLimit > 0 && *stuck >= r.cfg.StuckFrameLimit {
+			r.bannedEdges[edgeKey(*pending)] = true
+			*stuck = 0
+		}
+	} else {
+		*stuck = 0
+	}
+	*lastFP, *hasFP = fp, true
+}
+
+func (r *Router) handleUnknown(sess *platform.Session, bus *platform.InputBus, pending *EdgeSpec, since time.Time, unwind int, poll time.Duration) (time.Time, int, error) {
+	now := r.doNow()
+	if since.IsZero() {
+		since = now
+	}
+	if pending != nil {
+		if ttlMs := max(pending.SplashTTLMs, r.cfg.SplashDefaultTTLMs); ttlMs > 0 && now.Sub(since) < time.Duration(ttlMs)*time.Millisecond {
+			return since, unwind, r.doSleep(sess, poll)
+		}
+	}
+	if unwind >= max(r.cfg.EscUnwindMaxSteps, 1) {
+		return since, unwind, contract.NewFault(contract.ErrNavigationStuck, "unknown bright screen persisted after smart unwind")
+	}
+	unwind++
+	switch unwind {
+	case 1:
+		xy := r.topo.Globals.OverlayDismissXY
+		_ = r.doClickRef(sess, bus, xy[0], xy[1], r.topo.Globals.OverlayDismissAnchor, false)
+	case 2:
+		xy := r.topo.Globals.CloseXY
+		_ = r.doClickRef(sess, bus, xy[0], xy[1], r.topo.Globals.CloseAnchor, true)
+	default:
+		_ = r.doTapKey(sess, bus, platform.VKEscape)
+	}
+	return since, unwind, r.doSleep(sess, poll)
+}
+
+func (r *Router) handleOverlay(sess *platform.Session, bus *platform.InputBus, cur StateURI, matched *vision.OCRLine, dismissals int, poll time.Duration) (int, error) {
 	if dismissals >= r.cfg.MaxOverlayDismissals {
 		return dismissals, contract.NewFault(contract.ErrNavigationStuck, fmt.Sprintf("exceeded max_overlay_dismissals on %s", cur))
 	}
@@ -329,8 +332,8 @@ func (r *Router) handleOverlay(sess *platform.Session, bus *platform.InputBus, c
 	if cur == URIBootBilibiliLogin {
 		return dismissals, r.doSleep(sess, poll)
 	}
-	if cur == URIBootMonthlyCard && matchedLine != nil && !matchedLine.Box.Empty() {
-		c := matchedLine.Box.Center()
+	if cur == URIBootMonthlyCard && matched != nil && !matched.Box.Empty() {
+		c := matched.Box.Center()
 		if err := r.doClickActual(sess, c.X, c.Y, false); err != nil {
 			return dismissals, err
 		}
@@ -343,54 +346,44 @@ func (r *Router) handleOverlay(sess *platform.Session, bus *platform.InputBus, c
 	return dismissals, r.doSleep(sess, poll)
 }
 
-func (r *Router) handleBlankLoading(
-	sess *platform.Session,
-	bus *platform.InputBus,
-	cur, target StateURI,
-	pendingEdge *EdgeSpec,
-	blankSince time.Time,
-	blankNudged bool,
-	poll time.Duration,
-) (time.Time, bool, error) {
-	if blankSince.IsZero() {
-		blankSince = r.doNow()
+func (r *Router) handleBlankLoading(sess *platform.Session, bus *platform.InputBus, cur, target StateURI, pending *EdgeSpec, since time.Time, nudged bool, poll time.Duration) (time.Time, bool, error) {
+	if since.IsZero() {
+		since = r.doNow()
 	}
 	if r.cfg.BlankLoadingTTLS <= 0 {
-		return blankSince, blankNudged, contract.NewFault(contract.ErrNavigationTimeout, "blank loading TTL expired immediately")
+		return since, nudged, contract.NewFault(contract.ErrNavigationTimeout, "blank loading TTL expired immediately")
 	}
-	ttlSeconds := r.cfg.BlankLoadingTTLS
-	if cur == URIBootLoading || (pendingEdge == nil && target.Base() == URIWorldIdle) {
-		ttlSeconds = max(r.cfg.BootLoadingTTLS, r.cfg.BlankLoadingTTLS)
+	ttlS := r.cfg.BlankLoadingTTLS
+	if cur == URIBootLoading || (pending == nil && target.Base() == URIWorldIdle) {
+		ttlS = max(r.cfg.BootLoadingTTLS, r.cfg.BlankLoadingTTLS)
 	}
-	ttl := time.Duration(ttlSeconds * float64(time.Second))
-	now := r.doNow()
-	if now.Sub(blankSince) > ttl {
-		if cur == URIBootLoading || blankNudged {
-			return blankSince, blankNudged, contract.NewFault(contract.ErrNavigationTimeout, fmt.Sprintf("loading/blank timed out heading to %s", target))
+	ttl := time.Duration(ttlS * float64(time.Second))
+	if now := r.doNow(); now.Sub(since) > ttl {
+		if cur == URIBootLoading || nudged {
+			return since, nudged, contract.NewFault(contract.ErrNavigationTimeout, fmt.Sprintf("loading/blank timed out heading to %s", target))
 		}
-		_ = r.doTapKey(sess, bus, platform.VKEscape, 0)
-		blankNudged = true
-		blankSince = now.Add(-ttl / 2)
+		_ = r.doTapKey(sess, bus, platform.VKEscape)
+		return now.Add(-ttl / 2), true, r.doSleep(sess, poll)
 	}
-	return blankSince, blankNudged, r.doSleep(sess, poll)
+	return since, nudged, r.doSleep(sess, poll)
 }
 
-func (r *Router) commitTransition(cur StateURI, pendingEdge *EdgeSpec) {
-	if pendingEdge != nil && cur == pendingEdge.ToURI.Base() {
-		if pendingEdge.ReplacesStackToWorld {
+func (r *Router) commitTransition(cur StateURI, pending *EdgeSpec) {
+	if pending != nil && cur == pending.ToURI.Base() {
+		if pending.ReplacesStackToWorld {
 			r.stack = r.stack[:0]
-		} else if pendingEdge.PushesHistory {
-			r.stack = append(r.stack, pendingEdge.FromURI)
+		} else if pending.PushesHistory {
+			r.stack = append(r.stack, pending.FromURI)
 		}
-		if pendingEdge.GrantsSpot != nil && *pendingEdge.GrantsSpot != "" {
+		if pending.GrantsSpot != nil && *pending.GrantsSpot != "" {
 			switch cur {
 			case URIMenuMapPin:
-				r.pinSpot = *pendingEdge.GrantsSpot
+				r.pinSpot = *pending.GrantsSpot
 			case URIWorldIdle:
-				r.worldSpot = *pendingEdge.GrantsSpot
+				r.worldSpot = *pending.GrantsSpot
 			default:
 			}
-		} else if cur == URIWorldIdle && pendingEdge.ReplacesStackToWorld {
+		} else if cur == URIWorldIdle && pending.ReplacesStackToWorld {
 			r.worldSpot = ""
 		}
 	}
@@ -400,19 +393,21 @@ func (r *Router) commitTransition(cur StateURI, pendingEdge *EdgeSpec) {
 }
 
 func (r *Router) isAtTarget(cur, target StateURI) bool {
-	if cur != target.Base() {
-		return false
-	}
 	spot := target.Spot()
-	return spot == "" || (cur == URIWorldIdle && r.worldSpot == spot) || (cur == URIMenuMapPin && r.pinSpot == spot)
+	return cur == target.Base() && (spot == "" || (cur == URIWorldIdle && r.worldSpot == spot) || (cur == URIMenuMapPin && r.pinSpot == spot))
 }
 
 func (r *Router) qualifyCurrent(cur StateURI) StateURI {
-	if cur == URIWorldIdle && r.worldSpot != "" {
-		return StateURI(fmt.Sprintf("%s@%s", cur, r.worldSpot))
+	spot := ""
+	switch cur {
+	case URIWorldIdle:
+		spot = r.worldSpot
+	case URIMenuMapPin:
+		spot = r.pinSpot
+	default:
 	}
-	if cur == URIMenuMapPin && r.pinSpot != "" {
-		return StateURI(fmt.Sprintf("%s@%s", cur, r.pinSpot))
+	if spot != "" {
+		return StateURI(fmt.Sprintf("%s@%s", cur, spot))
 	}
 	return cur
 }
@@ -427,45 +422,12 @@ func (r *Router) afterEdge(edge EdgeSpec, reached bool) (*EdgeSpec, []StateURI) 
 }
 
 func (r *Router) executeEdge(eng *vision.Engine, bus *platform.InputBus, curImg *image.RGBA, edge EdgeSpec) (bool, error) {
-	sess := eng.Session()
-	p := edge.TriggerParam
+	sess, p := eng.Session(), edge.TriggerParam
 	switch edge.TriggerKind {
 	case "overlay_wait":
 		return true, r.doSleep(sess, time.Duration(max(r.cfg.PollIntervalMs, 1))*time.Millisecond)
-
 	case "click", "home_shortcut", "pin_travel", "fast_travel":
-		anchor := p.Anchor
-		if anchor == "" {
-			anchor = contract.AnchorCenter
-		}
-		allowRedline := p.AllowRedline
-		if p.XY != nil {
-			allowRedline = allowRedline || r.isVerifiedSafeTopRight(*p.XY)
-		}
-		if len(p.ClickKeywords) > 0 && p.ClickROI != nil {
-			roi := contract.RectFromArray(*p.ClickROI)
-			roiAnchor := anchor
-			if roi.W >= r.topo.ReferenceResolution[0] {
-				roiAnchor = contract.AnchorProportional
-			}
-			if ln, _, ok := eng.MatchKeywords(curImg, roi, roiAnchor, p.ClickKeywords); ok && !ln.Box.Empty() {
-				return true, r.clickMatchedLine(sess, curImg, ln, p.ClickOffsetY, allowRedline)
-			}
-			retryWait := max(time.Duration(max(r.cfg.PollIntervalMs, 1))*time.Millisecond/2, time.Millisecond)
-			if err := r.doSleep(sess, retryWait); err != nil {
-				return false, err
-			}
-			if retryImg, cErr := r.doCapture(sess); cErr == nil && retryImg != nil {
-				if ln, _, ok := eng.MatchKeywords(retryImg, roi, roiAnchor, p.ClickKeywords); ok && !ln.Box.Empty() {
-					return true, r.clickMatchedLine(sess, retryImg, ln, p.ClickOffsetY, allowRedline)
-				}
-			}
-		}
-		if p.XY == nil {
-			return false, contract.NewFault(contract.ErrConfigInvalid, fmt.Sprintf("edge %s->%s missing trigger xy", edge.FromURI, edge.ToURI))
-		}
-		return true, r.doClickRef(sess, bus, p.XY[0], p.XY[1], anchor, allowRedline)
-
+		return r.executeClickEdge(eng, bus, curImg, edge)
 	case "key", "esc_pop":
 		keyName := p.Key
 		if keyName == "" {
@@ -475,96 +437,108 @@ func (r *Router) executeEdge(eng *vision.Engine, bus *platform.InputBus, curImg 
 		if !ok {
 			return false, contract.NewFault(contract.ErrConfigInvalid, fmt.Sprintf("unknown key %q in topology", keyName))
 		}
-		return true, r.doTapKey(sess, bus, vk, 0)
-
+		return true, r.doTapKey(sess, bus, vk)
 	case "approach", "c3_approach":
-		skillName := p.Skill
-		if skillName == "" {
-			skillName = p.ApproachSkill
-		}
-		if r.approachFn != nil {
-			if err := r.approachFn(skillName); err != nil {
-				return false, err
-			}
-			return true, nil
-		}
-		lay := c3.DefaultLayout()
-		act := c3.NewActuators(bus, sess.Config().C3, lay)
-		servo := c3.NewCameraServo(act, c3.NewCompassSensor(lay), sess.Config().C3.Camera, sess.Paths().UserDataDir)
-		homing := c3.NewWorldMarkerHomingSkill(eng, act, servo, sess.Config().C3)
-		terms := r.approach.DefaultTerms
-		stepMs := sess.Config().C3.Locomotion.StepHoldMs
-		if sk, ok := r.approach.Skills[skillName]; ok {
-			terms = sk.Terms
-			if sk.StepMs > 0 {
-				stepMs = sk.StepMs
-			}
-		}
-		return homing.Run(sess, c3.HomingOptions{
-			InteractROI:    contract.RectFromArray(r.approach.InteractPromptROI.Box),
-			InteractAnchor: r.approach.InteractPromptROI.Anchor,
-			InteractTerms:  terms,
-			FloatingROI:    contract.RectFromArray(r.approach.FloatingMarkerROI.Box),
-			StepHoldMs:     stepMs,
-		})
-
+		return r.executeApproachEdge(eng, bus, p)
 	default:
 		return false, contract.NewFault(contract.ErrConfigInvalid, fmt.Sprintf("unsupported edge trigger_kind %q", edge.TriggerKind))
 	}
 }
 
+func (r *Router) executeClickEdge(eng *vision.Engine, bus *platform.InputBus, curImg *image.RGBA, edge EdgeSpec) (bool, error) {
+	sess, p := eng.Session(), edge.TriggerParam
+	anchor := p.Anchor
+	if anchor == "" {
+		anchor = contract.AnchorCenter
+	}
+	allowRedline := p.AllowRedline || (p.XY != nil && (*p.XY == r.topo.Globals.HomeXY || *p.XY == r.topo.Globals.CloseXY))
+	if len(p.ClickKeywords) > 0 && p.ClickROI != nil {
+		roi, roiAnchor := contract.RectFromArray(*p.ClickROI), anchor
+		if roi.W >= r.topo.ReferenceResolution[0] {
+			roiAnchor = contract.AnchorProportional
+		}
+		if ln, _, ok := eng.MatchKeywords(curImg, roi, roiAnchor, p.ClickKeywords); ok && !ln.Box.Empty() {
+			return true, r.clickMatchedLine(sess, curImg, ln, p.ClickOffsetY, allowRedline)
+		}
+		_ = r.doSleep(sess, max(time.Duration(max(r.cfg.PollIntervalMs, 1))*time.Millisecond/2, time.Millisecond))
+		if retryImg, cErr := r.doCapture(sess); cErr == nil && retryImg != nil {
+			if ln, _, ok := eng.MatchKeywords(retryImg, roi, roiAnchor, p.ClickKeywords); ok && !ln.Box.Empty() {
+				return true, r.clickMatchedLine(sess, retryImg, ln, p.ClickOffsetY, allowRedline)
+			}
+		}
+	}
+	if p.XY == nil {
+		return false, contract.NewFault(contract.ErrConfigInvalid, fmt.Sprintf("edge %s->%s missing trigger xy", edge.FromURI, edge.ToURI))
+	}
+	return true, r.doClickRef(sess, bus, p.XY[0], p.XY[1], anchor, allowRedline)
+}
+
+func (r *Router) executeApproachEdge(eng *vision.Engine, bus *platform.InputBus, p TriggerParam) (bool, error) {
+	skillName := p.Skill
+	if skillName == "" {
+		skillName = p.ApproachSkill
+	}
+	if r.approachFn != nil {
+		return true, r.approachFn(skillName)
+	}
+	sess, lay := eng.Session(), c3.DefaultLayout()
+	act := c3.NewActuators(bus, sess.Config().C3, lay)
+	homing := c3.NewWorldMarkerHomingSkill(eng, act, c3.NewCameraServo(act, c3.NewCompassSensor(lay), sess.Config().C3.Camera, sess.Paths().UserDataDir), sess.Config().C3)
+	terms, stepMs := r.approach.DefaultTerms, sess.Config().C3.Locomotion.StepHoldMs
+	if sk, ok := r.approach.Skills[skillName]; ok {
+		terms = sk.Terms
+		if sk.StepMs > 0 {
+			stepMs = sk.StepMs
+		}
+	}
+	return homing.Run(sess, c3.HomingOptions{
+		InteractROI: contract.RectFromArray(r.approach.InteractPromptROI.Box), InteractAnchor: r.approach.InteractPromptROI.Anchor,
+		InteractTerms: terms, FloatingROI: contract.RectFromArray(r.approach.FloatingMarkerROI.Box), StepHoldMs: stepMs,
+	})
+}
+
 func (r *Router) clickMatchedLine(sess *platform.Session, img *image.RGBA, ln vision.OCRLine, offsetY int, allowRedline bool) error {
-	b := img.Bounds()
-	c := ln.Box.Center()
+	b, c := img.Bounds(), ln.Box.Center()
 	cx, cy := c.X, c.Y
 	if offsetY != 0 {
-		scaleY := float64(b.Dy()) / float64(max(r.topo.ReferenceResolution[1], 1))
-		cy = int(float64(cy) + float64(offsetY)*scaleY)
+		cy += int(float64(offsetY) * float64(b.Dy()) / float64(max(r.topo.ReferenceResolution[1], 1)))
 	}
-	if b.Dx() > 2 {
-		cx = min(max(cx, 1), b.Dx()-2)
-	}
-	if b.Dy() > 2 {
-		cy = min(max(cy, 1), b.Dy()-2)
+	if b.Dx() > 2 && b.Dy() > 2 {
+		cx, cy = min(max(cx, 1), b.Dx()-2), min(max(cy, 1), b.Dy()-2)
 	}
 	return r.doClickActual(sess, cx, cy, allowRedline)
 }
 
-func (r *Router) doCapture(sess *platform.Session) (*image.RGBA, error) {
+func (r *Router) doCapture(s *platform.Session) (*image.RGBA, error) {
 	if r.captureFn != nil {
 		return r.captureFn()
 	}
-	return sess.Capture()
+	return s.Capture()
 }
-
-func (r *Router) doClickRef(sess *platform.Session, bus *platform.InputBus, x, y int, anchor contract.AnchorMode, allowRedline bool) error {
+func (r *Router) doClickRef(s *platform.Session, b *platform.InputBus, x, y int, a contract.AnchorMode, red bool) error {
 	if r.clickRefFn != nil {
-		return r.clickRefFn(x, y, anchor, allowRedline)
+		return r.clickRefFn(x, y, a, red)
 	}
-	return bus.ClickRef(sess, x, y, anchor, allowRedline)
+	return b.ClickRef(s, x, y, a, red)
 }
-
-func (r *Router) doClickActual(sess *platform.Session, x, y int, allowRedline bool) error {
+func (r *Router) doClickActual(s *platform.Session, x, y int, red bool) error {
 	if r.clickActualFn != nil {
-		return r.clickActualFn(x, y, allowRedline)
+		return r.clickActualFn(x, y, red)
 	}
-	return sess.ClickActual(x, y, allowRedline)
+	return s.ClickActual(x, y, red)
 }
-
-func (r *Router) doTapKey(sess *platform.Session, bus *platform.InputBus, vk, holdMs int) error {
+func (r *Router) doTapKey(s *platform.Session, b *platform.InputBus, vk int) error {
 	if r.tapKeyFn != nil {
 		return r.tapKeyFn(vk)
 	}
-	return bus.TapKey(sess, vk, holdMs)
+	return b.TapKey(s, vk, 0)
 }
-
-func (r *Router) doSleep(sess *platform.Session, d time.Duration) error {
+func (r *Router) doSleep(s *platform.Session, d time.Duration) error {
 	if r.sleepFn != nil {
 		return r.sleepFn(d)
 	}
-	return sess.SleepInterruptible(d)
+	return s.SleepInterruptible(d)
 }
-
 func (r *Router) doNow() time.Time {
 	if r.nowFn != nil {
 		return r.nowFn()
@@ -572,37 +546,15 @@ func (r *Router) doNow() time.Time {
 	return time.Now()
 }
 
-func (r *Router) isVerifiedSafeTopRight(xy [2]int) bool {
-	return (xy[0] == r.topo.Globals.HomeXY[0] && xy[1] == r.topo.Globals.HomeXY[1]) ||
-		(xy[0] == r.topo.Globals.CloseXY[0] && xy[1] == r.topo.Globals.CloseXY[1])
-}
-
-func (r *Router) matchNodeLine(eng *vision.Engine, img *image.RGBA, n NodeSpec) (vision.OCRLine, bool) {
-	rc, hasROI := n.Rect()
-	if !hasROI || len(n.Keywords) == 0 {
-		return vision.OCRLine{}, false
-	}
-	ln, _, hit := eng.MatchKeywords(img, rc, n.Anchor, n.Keywords)
-	return ln, hit
-}
-
 type dijkstraItem struct {
-	key  any
 	base StateURI
 	spot string
 	cost float64
 }
-
 type dijkstraHeap []dijkstraItem
 
 func (h dijkstraHeap) Len() int           { return len(h) }
 func (h dijkstraHeap) Less(i, j int) bool { return h[i].cost < h[j].cost }
 func (h dijkstraHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
 func (h *dijkstraHeap) Push(x any)        { *h = append(*h, x.(dijkstraItem)) }
-func (h *dijkstraHeap) Pop() any {
-	old := *h
-	n := len(old)
-	it := old[n-1]
-	*h = old[:n-1]
-	return it
-}
+func (h *dijkstraHeap) Pop() any          { old := *h; it := old[len(old)-1]; *h = old[:len(old)-1]; return it }

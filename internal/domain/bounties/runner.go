@@ -122,8 +122,11 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 	c3Lay := c3.DefaultLayout()
 	act := c3.NewActuators(bus, sess.Config().C3, c3Lay)
 	servo := c3.NewCameraServo(act, c3.NewCompassSensor(c3Lay), sess.Config().C3.Camera, sess.Paths().UserDataDir)
+	radar := c3.NewRadarSensor(c3Lay)
 	homing := c3.NewWorldMarkerHomingSkill(eng, act, servo, sess.Config().C3)
-	kernel := c3.NewCombatKernel(act, c3.NewQTESensor(eng, c3Lay), c3.NewRadarSensor(c3Lay), servo, sess.Config().C3.Combat)
+	engage := c3.NewEngageCombatSkill(eng, act, servo, radar, sess.Config().C3)
+	kernel := c3.NewCombatKernel(act, c3.NewQTESensor(eng, c3Lay), radar, servo, sess.Config().C3.Combat)
+	router, _ := ariadne.NewRouter(sess.Config().Navigation)
 	clueTpl, _ := eng.LoadTemplate(clueEyeTemplateRel, 0)
 
 	deadline := time.Now().Add(time.Duration(max(p.SessionTimeoutS, 30.0) * float64(time.Second)))
@@ -148,7 +151,7 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 		}
 
 		switch {
-		case matchKW(eng, img, lay.ROIs["loading"], lay.OCRKeywords["loading"]):
+		case matchKWAt(eng, img, lay.ROIs["loading"], contract.AnchorProportional, lay.OCRKeywords["loading"]):
 			unknownStreak = 0
 			_ = sess.SleepInterruptible(800 * time.Millisecond)
 
@@ -191,16 +194,18 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 			}
 			_ = sess.SleepInterruptible(500 * time.Millisecond)
 
-		case matchKW(eng, img, lay.ROIs["combat_objective"], lay.OCRKeywords["combat_active"]):
+		case matchKWAt(eng, img, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]):
 			unknownStreak = 0
 			_, _ = kernel.Run(sess, c3.CombatKernelConfig{
 				Timeout:         time.Duration(max(p.CombatTimeoutS, 20.0) * float64(time.Second)),
+				Mode:            c3.CombatModeSimplifiedAssist,
+				ArenaMinimap:    false,
 				MainDPSSlot:     p.MainDPSSlot,
 				AttackHoldMs:    p.AttackHoldMs,
 				IncludeSkill:    true,
 				IncludeUltimate: true,
 				CheckTerminal: func(f *image.RGBA, _ int) (c3.CombatOutcome, bool) {
-					if !matchKW(eng, f, lay.ROIs["combat_objective"], lay.OCRKeywords["combat_active"]) {
+					if !matchKWAt(eng, f, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]) {
 						return c3.CombatVictory, true
 					}
 					return "", false
@@ -208,19 +213,19 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 			})
 			_ = sess.SleepInterruptible(900 * time.Millisecond)
 
-		case matchKW(eng, img, lay.ROIs["target_panel_action"], lay.OCRKeywords["map_fast_travel"]):
+		case matchKWAt(eng, img, lay.ROIs["target_panel_action"], contract.AnchorRight, lay.OCRKeywords["map_fast_travel"]):
 			unknownStreak = 0
 			xy := lay.ClickPoints["map_fast_travel"]
 			_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorRight, false)
 			_ = sess.SleepInterruptible(2200 * time.Millisecond)
 
-		case matchKW(eng, img, lay.ROIs["target_panel_action"], lay.OCRKeywords["panel_track"]):
+		case matchKWAt(eng, img, lay.ROIs["target_panel_action"], contract.AnchorRight, lay.OCRKeywords["panel_track"]):
 			unknownStreak = 0
 			xy := lay.ClickPoints["panel_track"]
 			_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorRight, false)
 			_ = sess.SleepInterruptible(1200 * time.Millisecond)
 
-		case matchKW(eng, img, lay.ROIs["detail_header"], lay.OCRKeywords["detail_page"]):
+		case matchKWAt(eng, img, lay.ROIs["detail_header"], contract.AnchorLeft, lay.OCRKeywords["detail_page"]):
 			unknownStreak = 0
 			done, resOut := handleDetailPage(sess, bus, eng, img, lay, p, &res, &subIdx, &boardSkips, &skipCurrentBoardCard)
 			if done {
@@ -228,12 +233,12 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 			}
 
 		default:
-			if !sgApplied && matchKW(eng, img, lay.ROIs["world_hud"], lay.OCRKeywords["world_idle"]) && applyGuardOnWorld() {
+			if !sgApplied && matchKWAt(eng, img, lay.ROIs["world_hud"], contract.AnchorRight, lay.OCRKeywords["world_idle"]) && applyGuardOnWorld() {
 				unknownStreak = 0
 				continue
 			}
 			var handled bool
-			boardCycles, handled = handleBountyBoardAndWorld(sess, bus, eng, act, homing, img, lay, res.SmallCompleted, boardCycles, &skipCurrentBoardCard)
+			boardCycles, handled = handleBountyBoardAndWorld(sess, bus, eng, homing, engage, router, img, lay, res.SmallCompleted, boardCycles, &skipCurrentBoardCard)
 			if handled {
 				unknownStreak = 0
 			} else {
@@ -306,10 +311,14 @@ func handleDetailPage(
 }
 
 func matchKW(eng *vision.Engine, img *image.RGBA, roi [4]int, kws []string) bool {
+	return matchKWAt(eng, img, roi, contract.AnchorCenter, kws)
+}
+
+func matchKWAt(eng *vision.Engine, img *image.RGBA, roi [4]int, anchor contract.AnchorMode, kws []string) bool {
 	if len(kws) == 0 {
 		return false
 	}
-	txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorCenter, false)
+	txt, err := eng.OCRText(img, contract.RectFromArray(roi), anchor, false)
 	if err != nil {
 		return false
 	}
@@ -384,8 +393,9 @@ func handleBountyBoardAndWorld(
 	sess *platform.Session,
 	bus *platform.InputBus,
 	eng *vision.Engine,
-	act *c3.Actuators,
 	homing *c3.WorldMarkerHomingSkill,
+	engage *c3.EngageCombatSkill,
+	router *ariadne.Router,
 	img *image.RGBA,
 	lay Layout,
 	smallDone, boardCycles int,
@@ -415,17 +425,7 @@ func handleBountyBoardAndWorld(
 		_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
 		_ = sess.SleepInterruptible(1200 * time.Millisecond)
 		return boardCycles, true
-	case matchKW(eng, img, lay.ROIs["esc_p2_tiles"], lay.OCRKeywords["esc_p2_bounty_tile"]):
-		xy := lay.ClickPoints["esc_bounties_tile"]
-		_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(1200 * time.Millisecond)
-		return boardCycles, true
-	case matchKW(eng, img, lay.ROIs["esc_p1_markers"], lay.OCRKeywords["esc_menu"]):
-		xy := lay.ClickPoints["esc_next_page"]
-		_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(700 * time.Millisecond)
-		return boardCycles, true
-	case matchKW(eng, img, lay.ROIs["world_hud"], lay.OCRKeywords["world_idle"]):
+	case matchKWAt(eng, img, lay.ROIs["world_hud"], contract.AnchorRight, lay.OCRKeywords["world_idle"]):
 		if smallDone > 0 || boardCycles > 0 {
 			_, _ = homing.Run(sess, c3.HomingOptions{
 				MarkerTemplateRel: lay.MarkerTemplate,
@@ -435,15 +435,25 @@ func handleBountyBoardAndWorld(
 				FloatingROI:       contract.Rect{},
 				MaxSteps:          12,
 				EngageAttackClose: true,
+				AllowMount:        true,
 			})
-			// Passive enemies behind their facing angle require a left-click attack to declare combat.
+			// Passive enemies facing away require lock-on + opening LMB ("宣战") + aggro verification.
 			if afterImg, cErr := sess.Capture(); cErr == nil &&
-				!matchKW(eng, afterImg, lay.ROIs["combat_objective"], lay.OCRKeywords["combat_active"]) &&
-				!matchKW(eng, afterImg, lay.ROIs["dialogue_controls"], lay.OCRKeywords["dialogue_controls"]) {
-				_ = act.TapAttack(sess, 80)
-				_ = sess.SleepInterruptible(250 * time.Millisecond)
+				!matchKWAt(eng, afterImg, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]) &&
+				!matchKW(eng, afterImg, lay.ROIs["dialogue_controls"], lay.OCRKeywords["dialogue_controls"]) && engage != nil {
+				_ = engage.Engage(sess, c3.EngageOptions{
+					ArenaMinimap:      false,
+					OpeningStrikes:    2,
+					CombatCheckROI:    contract.RectFromArray(lay.ROIs["combat_objective"]),
+					CombatCheckAnchor: contract.AnchorLeft,
+					CombatTerms:       map[string][]string{"zh_cn": lay.OCRKeywords["combat_active"], "en_us": lay.OCRKeywords["combat_active"]},
+				})
 			}
 		} else {
+			if router != nil && router.Goto(eng, bus, ariadne.URIMenuBounties) == nil {
+				boardCycles++
+				return boardCycles, true
+			}
 			_ = bus.TapKey(sess, platform.VKEscape, 0)
 			_ = sess.SleepInterruptible(900 * time.Millisecond)
 			boardCycles++

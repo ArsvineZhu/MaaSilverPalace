@@ -37,3 +37,5 @@ func openProtocolURLMediumIntegrity(rawURL string) error {
 }
 
 func cleanupLauncherWindows(_ config.ChannelSpec) {}
+
+func isTrayLauncherRunning() bool { return false }

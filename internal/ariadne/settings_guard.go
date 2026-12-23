@@ -82,19 +82,17 @@ type DropdownSettingSpec struct {
 }
 
 type SettingsSnapshot struct {
-	HasMinimap      bool
-	WasNorthLocked  bool
-	HasCombat       bool
-	WasSimplified   bool
-	AssistsWereOff  map[string]bool
-	Captured        bool
+	HasMinimap     bool
+	WasNorthLocked bool
+	HasCombat      bool
+	WasSimplified  bool
+	AssistsWereOff map[string]bool
+	Captured       bool
 }
 
 // SettingsGuard traverses the 9-tab circular Settings ring to enforce and optionally restore
-// locked-north minimap and simplified combat mode.
-type SettingsGuard struct {
-	layout SettingsLayout
-}
+// locked-north minimap, simplified combat mode, and Tab 7's 4 built-in combat assists.
+type SettingsGuard struct{ layout SettingsLayout }
 
 func NewSettingsGuard() (*SettingsGuard, error) {
 	var lay SettingsLayout
@@ -107,54 +105,33 @@ func NewSettingsGuard() (*SettingsGuard, error) {
 func (sg *SettingsGuard) Apply(eng *vision.Engine, bus *platform.InputBus, lockNorth, simplified bool) (SettingsSnapshot, error) {
 	var snap SettingsSnapshot
 	sess := eng.Session()
-	poll := time.Duration(max(sess.Config().Input.PollIntervalMs, 250)) * time.Millisecond
-
-	if err := sg.openSettings(eng, bus, poll); err != nil {
+	poll := time.Duration(max(sess.Config().Input.PollIntervalMs, 1)) * time.Millisecond
+	if err := sg.openSettings(eng, bus); err != nil {
 		return snap, err
 	}
 	tm := sg.layout.Timings
-	defer func() {
-		_ = bus.ClickRef(sess, sg.layout.HomeExitXY[0], sg.layout.HomeExitXY[1], sg.layout.HomeExitAnchor, true)
-		_ = sess.SleepInterruptible(time.Duration(tm.ExitSettleMs) * time.Millisecond)
-	}()
+	defer sg.exitSettings(sess, bus, tm.ExitSettleMs)
 
-	if lockNorth {
-		if err := sg.navigateToTab(eng, bus, sg.layout.MinimapLock.TabIndex, poll); err == nil {
-			img, _ := sess.Capture()
-			valROI := contract.RectFromArray(sg.layout.MinimapLock.ValueROI)
-			_, _, isLocked := eng.MatchKeywords(img, valROI, sg.layout.MinimapLock.Anchor, sg.layout.MinimapLock.Keywords["lock_direction"])
-			_, _, isView := eng.MatchKeywords(img, valROI, sg.layout.MinimapLock.Anchor, sg.layout.MinimapLock.Keywords["lock_player_view"])
-			if isLocked || isView {
-				snap.HasMinimap = true
-				snap.WasNorthLocked = isLocked
-			}
-			if snap.HasMinimap && !snap.WasNorthLocked {
-				_ = bus.ClickRef(sess, sg.layout.MinimapLock.DropdownXY[0], sg.layout.MinimapLock.DropdownXY[1], sg.layout.MinimapLock.Anchor, false)
-				_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
-				_ = bus.ClickRef(sess, sg.layout.MinimapLock.OptionNorthXY[0], sg.layout.MinimapLock.OptionNorthXY[1], sg.layout.MinimapLock.Anchor, false)
-				_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
-			}
+	if lockNorth && sg.navigateToTab(eng, bus, sg.layout.MinimapLock.TabIndex, poll) == nil {
+		img, _ := sess.Capture()
+		ml := sg.layout.MinimapLock
+		_, _, isLocked := eng.MatchKeywords(img, contract.RectFromArray(ml.ValueROI), ml.Anchor, ml.Keywords["lock_direction"])
+		_, _, isView := eng.MatchKeywords(img, contract.RectFromArray(ml.ValueROI), ml.Anchor, ml.Keywords["lock_player_view"])
+		snap.HasMinimap, snap.WasNorthLocked = isLocked || isView, isLocked
+		if snap.HasMinimap && !snap.WasNorthLocked {
+			sg.selectDropdown(sess, bus, ml.DropdownXY, ml.OptionNorthXY, ml.Anchor, tm.DropdownSettleMs)
 		}
 	}
-
-	if simplified {
-		if err := sg.navigateToTab(eng, bus, sg.layout.CombatMode.TabIndex, poll); err == nil {
-			img, _ := sess.Capture()
-			valROI := contract.RectFromArray(sg.layout.CombatMode.ValueROI)
-			_, _, isSimp := eng.MatchKeywords(img, valROI, sg.layout.CombatMode.Anchor, sg.layout.CombatMode.Keywords["simplified"])
-			_, _, isClassic := eng.MatchKeywords(img, valROI, sg.layout.CombatMode.Anchor, sg.layout.CombatMode.Keywords["classic"])
-			if isSimp || isClassic {
-				snap.HasCombat = true
-				snap.WasSimplified = isSimp
-			}
-			if snap.HasCombat && !snap.WasSimplified {
-				_ = bus.ClickRef(sess, sg.layout.CombatMode.DropdownXY[0], sg.layout.CombatMode.DropdownXY[1], sg.layout.CombatMode.Anchor, false)
-				_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
-				_ = bus.ClickRef(sess, sg.layout.CombatMode.OptionSimplifiedXY[0], sg.layout.CombatMode.OptionSimplifiedXY[1], sg.layout.CombatMode.Anchor, false)
-				_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
-			}
-			snap.AssistsWereOff = sg.enforceCombatAssists(eng, bus, tm.DropdownSettleMs)
+	if simplified && sg.navigateToTab(eng, bus, sg.layout.CombatMode.TabIndex, poll) == nil {
+		img, _ := sess.Capture()
+		cm := sg.layout.CombatMode
+		_, _, isSimp := eng.MatchKeywords(img, contract.RectFromArray(cm.ValueROI), cm.Anchor, cm.Keywords["simplified"])
+		_, _, isClassic := eng.MatchKeywords(img, contract.RectFromArray(cm.ValueROI), cm.Anchor, cm.Keywords["classic"])
+		snap.HasCombat, snap.WasSimplified = isSimp || isClassic, isSimp
+		if snap.HasCombat && !snap.WasSimplified {
+			sg.selectDropdown(sess, bus, cm.DropdownXY, cm.OptionSimplifiedXY, cm.Anchor, tm.DropdownSettleMs)
 		}
+		snap.AssistsWereOff = sg.syncCombatAssists(eng, bus, nil, tm.DropdownSettleMs)
 	}
 	snap.Captured = true
 	return snap, nil
@@ -167,40 +144,42 @@ func (sg *SettingsGuard) Restore(eng *vision.Engine, bus *platform.InputBus, sna
 		return
 	}
 	sess := eng.Session()
-	poll := time.Duration(max(sess.Config().Input.PollIntervalMs, 250)) * time.Millisecond
-	if err := sg.openSettings(eng, bus, poll); err != nil {
+	poll := time.Duration(max(sess.Config().Input.PollIntervalMs, 1)) * time.Millisecond
+	if sg.openSettings(eng, bus) != nil {
 		return
 	}
 	tm := sg.layout.Timings
-	defer func() {
-		_ = bus.ClickRef(sess, sg.layout.HomeExitXY[0], sg.layout.HomeExitXY[1], sg.layout.HomeExitAnchor, true)
-		_ = sess.SleepInterruptible(time.Duration(tm.ExitSettleMs) * time.Millisecond)
-	}()
+	defer sg.exitSettings(sess, bus, tm.ExitSettleMs)
 
-	if needMinimap {
-		if sg.navigateToTab(eng, bus, sg.layout.MinimapLock.TabIndex, poll) == nil {
-			_ = bus.ClickRef(sess, sg.layout.MinimapLock.DropdownXY[0], sg.layout.MinimapLock.DropdownXY[1], sg.layout.MinimapLock.Anchor, false)
-			_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
-			_ = bus.ClickRef(sess, sg.layout.MinimapLock.OptionViewXY[0], sg.layout.MinimapLock.OptionViewXY[1], sg.layout.MinimapLock.Anchor, false)
-			_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
-		}
+	if needMinimap && sg.navigateToTab(eng, bus, sg.layout.MinimapLock.TabIndex, poll) == nil {
+		ml := sg.layout.MinimapLock
+		sg.selectDropdown(sess, bus, ml.DropdownXY, ml.OptionViewXY, ml.Anchor, tm.DropdownSettleMs)
 	}
-	if needCombat {
-		if sg.navigateToTab(eng, bus, sg.layout.CombatMode.TabIndex, poll) == nil {
-			if len(snap.AssistsWereOff) > 0 {
-				sg.restoreCombatAssists(eng, bus, snap.AssistsWereOff, tm.DropdownSettleMs)
-			}
-			if snap.HasCombat && !snap.WasSimplified {
-				_ = bus.ClickRef(sess, sg.layout.CombatMode.DropdownXY[0], sg.layout.CombatMode.DropdownXY[1], sg.layout.CombatMode.Anchor, false)
-				_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
-				_ = bus.ClickRef(sess, sg.layout.CombatMode.OptionClassicXY[0], sg.layout.CombatMode.OptionClassicXY[1], sg.layout.CombatMode.Anchor, false)
-				_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
-			}
+	if needCombat && sg.navigateToTab(eng, bus, sg.layout.CombatMode.TabIndex, poll) == nil {
+		if len(snap.AssistsWereOff) > 0 {
+			_ = sg.syncCombatAssists(eng, bus, snap.AssistsWereOff, tm.DropdownSettleMs)
+		}
+		if snap.HasCombat && !snap.WasSimplified {
+			cm := sg.layout.CombatMode
+			sg.selectDropdown(sess, bus, cm.DropdownXY, cm.OptionClassicXY, cm.Anchor, tm.DropdownSettleMs)
 		}
 	}
 }
 
-func (sg *SettingsGuard) enforceCombatAssists(eng *vision.Engine, bus *platform.InputBus, settleMs int) map[string]bool {
+func (sg *SettingsGuard) selectDropdown(sess *platform.Session, bus *platform.InputBus, dropXY, optXY [2]int, anchor contract.AnchorMode, settleMs int) {
+	_ = bus.ClickRef(sess, dropXY[0], dropXY[1], anchor, false)
+	_ = sess.SleepInterruptible(time.Duration(settleMs) * time.Millisecond)
+	_ = bus.ClickRef(sess, optXY[0], optXY[1], anchor, false)
+	_ = sess.SleepInterruptible(time.Duration(settleMs) * time.Millisecond)
+}
+
+func (sg *SettingsGuard) exitSettings(sess *platform.Session, bus *platform.InputBus, settleMs int) {
+	_ = bus.ClickRef(sess, sg.layout.HomeExitXY[0], sg.layout.HomeExitXY[1], sg.layout.HomeExitAnchor, true)
+	_ = sess.SleepInterruptible(time.Duration(settleMs) * time.Millisecond)
+}
+
+// syncCombatAssists enables off assists when restoreFilter == nil, or restores previously-off assists when non-nil.
+func (sg *SettingsGuard) syncCombatAssists(eng *vision.Engine, bus *platform.InputBus, restoreFilter map[string]bool, settleMs int) map[string]bool {
 	spec := sg.layout.CombatAssists
 	if len(spec.Items) == 0 {
 		return nil
@@ -217,39 +196,7 @@ func (sg *SettingsGuard) enforceCombatAssists(eng *vision.Engine, bus *platform.
 	turnedOn := map[string]bool{}
 	scaleY := sess.Viewport().ScaleY(img.Bounds().Dy())
 	for _, item := range spec.Items {
-		terms := eng.Locales().Terms(item.Keywords)
-		for _, ln := range lines {
-			if _, ok := vision.ContainsAnyNormalized(ln.Text, terms); !ok {
-				continue
-			}
-			refY := int(float64(ln.Box.Center().Y) / scaleY)
-			halfH := spec.StateH / 2
-			stROI := contract.Rect{X: spec.StateX, Y: refY - halfH, W: spec.StateW, H: spec.StateH}
-			if _, _, isOff := eng.MatchKeywords(img, stROI, spec.StateAnchor, spec.OffTerms); isOff {
-				turnedOn[item.ID] = true
-				_ = bus.ClickRef(sess, spec.ToggleX, refY, spec.StateAnchor, false)
-				_ = sess.SleepInterruptible(time.Duration(settleMs) * time.Millisecond)
-			}
-			break
-		}
-	}
-	return turnedOn
-}
-
-func (sg *SettingsGuard) restoreCombatAssists(eng *vision.Engine, bus *platform.InputBus, wereOff map[string]bool, settleMs int) {
-	spec := sg.layout.CombatAssists
-	sess := eng.Session()
-	img, err := sess.Capture()
-	if err != nil || img == nil {
-		return
-	}
-	lines, err := eng.OCR(img, contract.RectFromArray(spec.ScanROI), spec.ScanAnchor, false)
-	if err != nil || len(lines) == 0 {
-		return
-	}
-	scaleY := sess.Viewport().ScaleY(img.Bounds().Dy())
-	for _, item := range spec.Items {
-		if !wereOff[item.ID] {
+		if restoreFilter != nil && !restoreFilter[item.ID] {
 			continue
 		}
 		terms := eng.Locales().Terms(item.Keywords)
@@ -258,11 +205,19 @@ func (sg *SettingsGuard) restoreCombatAssists(eng *vision.Engine, bus *platform.
 				continue
 			}
 			refY := int(float64(ln.Box.Center().Y) / scaleY)
+			if restoreFilter == nil {
+				stROI := contract.Rect{X: spec.StateX, Y: refY - spec.StateH/2, W: spec.StateW, H: spec.StateH}
+				if _, _, isOff := eng.MatchKeywords(img, stROI, spec.StateAnchor, spec.OffTerms); !isOff {
+					break
+				}
+				turnedOn[item.ID] = true
+			}
 			_ = bus.ClickRef(sess, spec.ToggleX, refY, spec.StateAnchor, false)
 			_ = sess.SleepInterruptible(time.Duration(settleMs) * time.Millisecond)
 			break
 		}
 	}
+	return turnedOn
 }
 
 func (sg *SettingsGuard) detectTab(eng *vision.Engine, img *image.RGBA, roi contract.Rect) int {
@@ -274,22 +229,25 @@ func (sg *SettingsGuard) detectTab(eng *vision.Engine, img *image.RGBA, roi cont
 	return -1
 }
 
-func (sg *SettingsGuard) openSettings(eng *vision.Engine, bus *platform.InputBus, _ time.Duration) error {
+func (sg *SettingsGuard) openSettings(eng *vision.Engine, bus *platform.InputBus) error {
 	sess := eng.Session()
-	headerROI := contract.RectFromArray(sg.layout.TabHeaderROI)
+	headerROI, escROI, tm := contract.RectFromArray(sg.layout.TabHeaderROI), contract.RectFromArray(sg.layout.EscMenuROI), sg.layout.Timings
+	isEsc := func() bool {
+		img, err := sess.Capture()
+		if err != nil {
+			return false
+		}
+		_, _, ok := eng.MatchKeywords(img, escROI, contract.AnchorCenter, sg.layout.EscMenuTerms)
+		return ok
+	}
 	if img, err := sess.Capture(); err == nil && sg.detectTab(eng, img, headerROI) >= 0 {
 		return nil
 	}
-	tm := sg.layout.Timings
-	inEsc := false
-	sentEsc := false
-	escROI := contract.RectFromArray(sg.layout.EscMenuROI)
+	inEsc, sentEsc := false, false
 	for attempt := range tm.OpenPollAttempts {
-		if img, err := sess.Capture(); err == nil {
-			if _, _, ok := eng.MatchKeywords(img, escROI, contract.AnchorCenter, sg.layout.EscMenuTerms); ok {
-				inEsc = true
-				break
-			}
+		if isEsc() {
+			inEsc = true
+			break
 		}
 		if attempt == 0 {
 			if err := bus.TapKey(sess, sg.layout.VK.Esc, 0); err != nil {
@@ -318,43 +276,27 @@ func (sg *SettingsGuard) openSettings(eng *vision.Engine, bus *platform.InputBus
 			}
 			_ = sess.SleepInterruptible(time.Duration(tm.GearPollMs) * time.Millisecond)
 		}
-		if attempt == 0 {
-			if img, err := sess.Capture(); err == nil {
-				if _, _, stillEsc := eng.MatchKeywords(img, escROI, contract.AnchorCenter, sg.layout.EscMenuTerms); stillEsc {
-					_ = sess.SleepInterruptible(time.Duration(tm.GearPollMs) * time.Millisecond)
-					continue
-				}
-			}
+		if attempt != 0 || !isEsc() {
 			break
 		}
+		_ = sess.SleepInterruptible(time.Duration(tm.GearPollMs) * time.Millisecond)
 	}
-	if img, err := sess.Capture(); err == nil {
-		if _, _, stillEsc := eng.MatchKeywords(img, escROI, contract.AnchorCenter, sg.layout.EscMenuTerms); stillEsc {
-			_ = bus.TapKey(sess, sg.layout.VK.Esc, 0)
-			_ = sess.SleepInterruptible(time.Duration(tm.ExitSettleMs) * time.Millisecond)
-		}
+	if isEsc() {
+		_ = bus.TapKey(sess, sg.layout.VK.Esc, 0)
+		_ = sess.SleepInterruptible(time.Duration(tm.ExitSettleMs) * time.Millisecond)
 	}
 	return contract.NewFault(contract.ErrNavigationTimeout, "settings guard: settings tab header not visible")
 }
 
 func (sg *SettingsGuard) navigateToTab(eng *vision.Engine, bus *platform.InputBus, targetIdx int, poll time.Duration) error {
 	sess := eng.Session()
-	ring := max(len(sg.layout.Tabs), sess.Config().Navigation.SettingsTabRingSize)
-	headerROI := contract.RectFromArray(sg.layout.TabHeaderROI)
-	misses := 0
-
+	ring, headerROI, misses := max(len(sg.layout.Tabs), sess.Config().Navigation.SettingsTabRingSize), contract.RectFromArray(sg.layout.TabHeaderROI), 0
 	for range ring + 1 {
 		img, err := sess.Capture()
 		if err != nil {
 			return err
 		}
-		curIdx := -1
-		for _, t := range sg.layout.Tabs {
-			if _, _, ok := eng.MatchKeywords(img, headerROI, sg.layout.TabHeaderAnchor, t.Keywords); ok {
-				curIdx = t.Index
-				break
-			}
-		}
+		curIdx := sg.detectTab(eng, img, headerROI)
 		if curIdx == targetIdx {
 			return nil
 		}
@@ -367,12 +309,8 @@ func (sg *SettingsGuard) navigateToTab(eng *vision.Engine, bus *platform.InputBu
 			misses = 0
 		}
 		vk := sg.layout.VK.Next
-		if curIdx >= 0 {
-			fwd := (targetIdx - curIdx + ring) % ring
-			bwd := (curIdx - targetIdx + ring) % ring
-			if bwd < fwd {
-				vk = sg.layout.VK.Prev
-			}
+		if curIdx >= 0 && (curIdx-targetIdx+ring)%ring < (targetIdx-curIdx+ring)%ring {
+			vk = sg.layout.VK.Prev
 		}
 		if err := bus.TapKey(sess, vk, 0); err != nil {
 			return err

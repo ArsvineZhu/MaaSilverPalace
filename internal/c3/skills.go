@@ -226,29 +226,16 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 				}
 			}
 
-			if targetPt.X < frameW*250/1280 || targetPt.X > frameW*1030/1280 {
-				justSteppedForward, prevFrame = false, nil
-				if err := h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, 680), 0); err != nil {
+			if targetPt.X < frameW*250/1280 || targetPt.X > frameW*1030/1280 || targetPt.Y > frameH*500/720 {
+				handled, err := h.handleEdgeOrOvershoot(sess, targetPt, frameW, frameH, &justSteppedForward)
+				prevFrame = nil
+				if err != nil {
 					return err
 				}
-				continue
-			}
-			if targetPt.Y > frameH*500/720 {
-				prevFrame = nil
-				if justSteppedForward {
-					justSteppedForward = false
-					if err := h.act.StepMove(sess, MoveBackward, 240); err != nil {
-						return err
-					}
-					_ = sess.SleepInterruptible(160 * time.Millisecond)
+				if handled {
 					continue
 				}
-				if err := h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, 920), 0); err != nil {
-					return err
-				}
-				continue
 			}
-
 			aligned, err := h.servo.StepScreenTracking2D(sess, targetPt, contract.Point{X: frameW * 610 / 1280, Y: frameH * 310 / 720}, h.cfg.Calibration)
 			if err != nil {
 				return err
@@ -257,19 +244,8 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 				justSteppedForward, prevFrame = false, nil
 				continue
 			}
-
-			if opts.AllowMount && distM >= 0 {
-				if !mounted && float64(distM) >= nonZeroOr(h.cfg.Calibration.MountThresholdM, 40.0) {
-					if h.act.ToggleMount(sess) == nil {
-						mounted = true
-						_ = sess.SleepInterruptible(1500 * time.Millisecond)
-						continue
-					}
-				} else if mounted && float64(distM) <= nonZeroOr(h.cfg.Calibration.DismountThresholdM, 12.0) {
-					_ = h.act.ToggleMount(sess)
-					mounted = false
-					_ = sess.SleepInterruptible(400 * time.Millisecond)
-				}
+			if opts.AllowMount && h.handleAutoMount(sess, distM, &mounted) {
+				continue
 			}
 
 			prevFrame = vision.CloneRGBA(img)
@@ -287,6 +263,42 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 		return nil
 	})
 	return interacted, loopErr
+}
+
+func (h *WorldMarkerHomingSkill) handleEdgeOrOvershoot(sess *platform.Session, targetPt contract.Point, frameW, frameH int, justStepped *bool) (bool, error) {
+	if targetPt.X < frameW*250/1280 || targetPt.X > frameW*1030/1280 {
+		*justStepped = false
+		return true, h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, 680), 0)
+	}
+	if targetPt.Y > frameH*500/720 {
+		if *justStepped {
+			*justStepped = false
+			if err := h.act.StepMove(sess, MoveBackward, 240); err != nil {
+				return true, err
+			}
+			return true, sess.SleepInterruptible(160 * time.Millisecond)
+		}
+		return true, h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, 920), 0)
+	}
+	return false, nil
+}
+
+func (h *WorldMarkerHomingSkill) handleAutoMount(sess *platform.Session, distM int, mounted *bool) bool {
+	if distM < 0 {
+		return false
+	}
+	if !*mounted && float64(distM) >= nonZeroOr(h.cfg.Calibration.MountThresholdM, 40.0) {
+		if h.act.ToggleMount(sess) == nil {
+			*mounted = true
+			_ = sess.SleepInterruptible(1500 * time.Millisecond)
+			return true
+		}
+	} else if *mounted && float64(distM) <= nonZeroOr(h.cfg.Calibration.DismountThresholdM, 12.0) {
+		_ = h.act.ToggleMount(sess)
+		*mounted = false
+		_ = sess.SleepInterruptible(400 * time.Millisecond)
+	}
+	return false
 }
 
 func (h *WorldMarkerHomingSkill) pickStep(baseMs, distM, targetY, frameH int, mounted bool) (MoveMode, int) {

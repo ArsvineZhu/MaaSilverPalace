@@ -102,7 +102,7 @@ func EstimateShift2D(prev, curr *image.RGBA, roi contract.Rect, maxShiftPx int) 
 		if fScore <= 0 {
 			return 0, 0, 0
 		}
-		subDX, subDY := refineSubpixelZNCC(pFull, cFull, rw, rh, maxShift, fdx, fdy, fScore)
+		subDX, subDY := refineSubpixelZNCC(pFull, cFull, rw, rh, maxShift, fdx, fdy, fScore, 2)
 		return subDX, subDY, min(max(fScore, 0), 1)
 	}
 
@@ -110,7 +110,7 @@ func EstimateShift2D(prev, curr *image.RGBA, roi contract.Rect, maxShiftPx int) 
 	if fScore <= 0 {
 		return 0, 0, 0
 	}
-	subDX, subDY := refineSubpixelZNCC(pFull, cFull, rw, rh, maxShift, fdx, fdy, fScore)
+	subDX, subDY := refineSubpixelZNCC(pFull, cFull, rw, rh, maxShift, fdx, fdy, fScore, 1)
 	return subDX, subDY, min(max(fScore, 0), 1)
 }
 
@@ -194,18 +194,18 @@ func evalZNCC(prev, curr []float32, w, h, margin, dx, dy, step int) float64 {
 	return cov / math.Sqrt(varP*varC)
 }
 
-func refineSubpixelZNCC(prev, curr []float32, w, h, margin, dx, dy int, center float64) (float64, float64) {
+func refineSubpixelZNCC(prev, curr []float32, w, h, margin, dx, dy int, center float64, sampleStep int) (float64, float64) {
 	rx, ry := float64(dx), float64(dy)
 	if dx > -margin && dx < margin {
-		l := evalZNCC(prev, curr, w, h, margin, dx-1, dy, 2)
-		r := evalZNCC(prev, curr, w, h, margin, dx+1, dy, 2)
+		l := evalZNCC(prev, curr, w, h, margin, dx-1, dy, sampleStep)
+		r := evalZNCC(prev, curr, w, h, margin, dx+1, dy, sampleStep)
 		if denom := 2.0 * (2.0*center - l - r); math.Abs(denom) > 1e-6 {
 			rx += min(max((l-r)/denom, -0.5), 0.5)
 		}
 	}
 	if dy > -margin && dy < margin {
-		u := evalZNCC(prev, curr, w, h, margin, dx, dy-1, 2)
-		d := evalZNCC(prev, curr, w, h, margin, dx, dy+1, 2)
+		u := evalZNCC(prev, curr, w, h, margin, dx, dy-1, sampleStep)
+		d := evalZNCC(prev, curr, w, h, margin, dx, dy+1, sampleStep)
 		if denom := 2.0 * (2.0*center - u - d); math.Abs(denom) > 1e-6 {
 			ry += min(max((u-d)/denom, -0.5), 0.5)
 		}

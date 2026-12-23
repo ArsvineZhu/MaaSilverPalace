@@ -137,8 +137,8 @@ func LaunchOrAttach(cfg config.Snapshot, ch contract.ChannelID, mode LaunchMode,
 		}
 		return info, nil
 	}
-	// Bilibili channel client exits within ~5s if launched directly without launcher context.
-	if (ch == contract.ChannelBilibiliCN || info.HasBilibiliSDK) && mode == LaunchClientOrLaunch {
+	// Bilibili client requires launcher IPC, and tray-minimized CN/Global launchers must be restored via launcher flow.
+	if (ch == contract.ChannelBilibiliCN || info.HasBilibiliSDK || (info.LauncherPath != "" && isTrayLauncherRunning())) && mode == LaunchClientOrLaunch {
 		mode = LaunchViaLauncher
 	}
 	if mode == LaunchViaLauncher {
