@@ -10,6 +10,7 @@
   "empty_dismiss_xy": [320, 160],
   "floor_btn_roi": [45, 585, 160, 42],
   "floor_btn_xy": [100, 600],
+  "floor_keywords": { "zh_cn": ["地面", "地下"], "en_us": ["Ground", "Floor"] },
   "disambig_roi": [200, 140, 920, 480],
   "drawer_title_roi": [880, 15, 260, 55],
   "buttons": {

@@ -27,29 +27,29 @@ type DrawerBtnSpec struct {
 }
 
 type WorldMapLayout struct {
-	ReferenceResolution [2]int                      `json:"reference_resolution"`
-	HeaderROI           [4]int                      `json:"header_roi"`
-	HeaderAnchor        contract.AnchorMode         `json:"header_anchor"`
-	HeaderKeywords      map[string][]string         `json:"header_keywords"`
-	SafeClickRect       [4]int                      `json:"safe_click_rect"`
-	ScanRect            [4]int                      `json:"scan_rect"`
-	PanCenterXY         [2]int                      `json:"pan_center_xy"`
-	PanTerrainROI       [4]int                      `json:"pan_terrain_roi"`
-	EmptyDismissXY      [2]int                      `json:"empty_dismiss_xy"`
-	FloorBtnROI         [4]int                      `json:"floor_btn_roi"`
-	FloorBtnXY          [2]int                      `json:"floor_btn_xy"`
-	DisambigROI         [4]int                      `json:"disambig_roi"`
-	DrawerTitleROI      [4]int                      `json:"drawer_title_roi"`
-	Buttons             map[MapAction]DrawerBtnSpec `json:"buttons"`
-	WheelTickDelta      int                         `json:"wheel_tick_delta"`
-	PanDurMs            int                         `json:"pan_dur_ms"`
-	PanSettleMs         int                         `json:"pan_settle_ms"`
-	ClickSettleMs       int                         `json:"click_settle_ms"`
-	OpenSettleMs        int                         `json:"open_settle_ms"`
-	MinFlowPx           float64                     `json:"min_flow_px"`
-	MaxFlowShiftPx      int                         `json:"max_flow_shift_px"`
-	MaxAttempts         int                         `json:"max_attempts"`
-	SpiralDirs          [][2]int                    `json:"spiral_dirs"`
+	HeaderROI      [4]int                      `json:"header_roi"`
+	HeaderAnchor   contract.AnchorMode         `json:"header_anchor"`
+	HeaderKeywords map[string][]string         `json:"header_keywords"`
+	SafeClickRect  [4]int                      `json:"safe_click_rect"`
+	ScanRect       [4]int                      `json:"scan_rect"`
+	PanCenterXY    [2]int                      `json:"pan_center_xy"`
+	PanTerrainROI  [4]int                      `json:"pan_terrain_roi"`
+	EmptyDismissXY [2]int                      `json:"empty_dismiss_xy"`
+	FloorBtnROI    [4]int                      `json:"floor_btn_roi"`
+	FloorBtnXY     [2]int                      `json:"floor_btn_xy"`
+	FloorKeywords  map[string][]string         `json:"floor_keywords"`
+	DisambigROI    [4]int                      `json:"disambig_roi"`
+	DrawerTitleROI [4]int                      `json:"drawer_title_roi"`
+	Buttons        map[MapAction]DrawerBtnSpec `json:"buttons"`
+	WheelTickDelta int                         `json:"wheel_tick_delta"`
+	PanDurMs       int                         `json:"pan_dur_ms"`
+	PanSettleMs    int                         `json:"pan_settle_ms"`
+	ClickSettleMs  int                         `json:"click_settle_ms"`
+	OpenSettleMs   int                         `json:"open_settle_ms"`
+	MinFlowPx      float64                     `json:"min_flow_px"`
+	MaxFlowShiftPx int                         `json:"max_flow_shift_px"`
+	MaxAttempts    int                         `json:"max_attempts"`
+	SpiralDirs     [][2]int                    `json:"spiral_dirs"`
 }
 
 type MapTarget struct {
@@ -102,7 +102,7 @@ func (wm *WorldMap) TeleportTo(sess *platform.Session, target MapTarget) error {
 	}
 	if target.ToggleFloor {
 		if img, err := wm.capture(sess); err == nil {
-			if _, _, ok := wm.eng.MatchKeywords(img, contract.RectFromArray(wm.layout.FloorBtnROI), contract.AnchorLeft, wm.layout.HeaderKeywords); ok {
+			if _, _, ok := wm.eng.MatchKeywords(img, contract.RectFromArray(wm.layout.FloorBtnROI), contract.AnchorLeft, wm.layout.FloorKeywords); ok {
 				_ = wm.clickRef(sess, wm.layout.FloorBtnXY[0], wm.layout.FloorBtnXY[1], contract.AnchorLeft, false)
 				_ = wm.sleep(sess, settle)
 			}
@@ -138,10 +138,8 @@ func (wm *WorldMap) TeleportTo(sess *platform.Session, target MapTarget) error {
 			return err
 		}
 		_ = wm.sleep(sess, settle)
-		if done, err := wm.resolvePostClick(sess, target, settle); err != nil {
+		if done, err := wm.resolvePostClick(sess, target, settle); done || err != nil {
 			return err
-		} else if done {
-			return nil
 		}
 	}
 	return contract.NewFault(contract.ErrNavigationStuck, "world map teleport exhausted retries")
@@ -207,23 +205,25 @@ func (wm *WorldMap) resolvePostClick(sess *platform.Session, target MapTarget, s
 		return false, err
 	}
 	if len(target.PinKeywords) > 0 {
-		if ln, _, ok := wm.eng.MatchKeywords(img, contract.RectFromArray(wm.layout.DisambigROI), contract.AnchorCenter, target.PinKeywords); ok && !ln.Box.Empty() {
-			if err := wm.clickActual(sess, ln.Box.Center().X, ln.Box.Center().Y, false); err != nil {
-				return false, err
+		titleROI := contract.RectFromArray(wm.layout.DrawerTitleROI)
+		if _, _, matchTitle := wm.eng.MatchKeywords(img, titleROI, contract.AnchorRight, target.PinKeywords); !matchTitle {
+			if ln, _, ok := wm.eng.MatchKeywords(img, contract.RectFromArray(wm.layout.DisambigROI), contract.AnchorCenter, target.PinKeywords); ok && !ln.Box.Empty() {
+				if err = wm.clickActual(sess, ln.Box.Center().X, ln.Box.Center().Y, false); err != nil {
+					return false, err
+				}
+				_ = wm.sleep(sess, settle)
+				if img, err = wm.capture(sess); err != nil {
+					return false, err
+				}
+				_, _, matchTitle = wm.eng.MatchKeywords(img, titleROI, contract.AnchorRight, target.PinKeywords)
 			}
-			_ = wm.sleep(sess, settle)
-			if img, err = wm.capture(sess); err != nil {
-				return false, err
+			if !matchTitle {
+				_ = wm.clickRef(sess, wm.layout.EmptyDismissXY[0], wm.layout.EmptyDismissXY[1], contract.AnchorCenter, false)
+				return false, wm.sleep(sess, settle)
 			}
-		}
-		if _, _, matchTitle := wm.eng.MatchKeywords(img, contract.RectFromArray(wm.layout.DrawerTitleROI), contract.AnchorRight, target.PinKeywords); !matchTitle {
-			_ = wm.clickRef(sess, wm.layout.EmptyDismissXY[0], wm.layout.EmptyDismissXY[1], contract.AnchorCenter, false)
-			_ = wm.sleep(sess, settle)
-			return false, nil
 		}
 	}
-	btn, ok := wm.layout.Buttons[target.Action]
-	if ok {
+	if btn, ok := wm.layout.Buttons[target.Action]; ok {
 		if _, _, hit := wm.eng.MatchKeywords(img, contract.RectFromArray(btn.ROI), contract.AnchorRight, btn.Keywords); hit {
 			return true, wm.clickRef(sess, btn.XY[0], btn.XY[1], contract.AnchorRight, false)
 		}

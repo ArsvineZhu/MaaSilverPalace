@@ -109,8 +109,10 @@
     },
     {
       "uri": "sp://menu/bounties/card", "kind": "stack_view", "chrome_class": "class_d_back_arrow", "parent_uri": "sp://menu/bounties",
-      "bucket": "top_left", "roi": [50, 15, 220, 60], "anchor": "left",
-      "keywords": { "zh_cn": ["悬赏详情"], "en_us": ["Bounty Detail"] }
+      "roi": [520, 250, 160, 45], "anchor": "center",
+      "alt_roi": [630, 440, 210, 75], "alt_anchor": "center",
+      "keywords": { "zh_cn": ["悬赏奖励"], "en_us": ["Bounty Reward"] },
+      "alt_keywords": { "zh_cn": ["查看"], "en_us": ["View"] }
     },
     {
       "uri": "sp://menu/newspaper", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://menu/root/p2",
@@ -130,7 +132,7 @@
     {
       "uri": "sp://menu/exploration", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://menu/root/p2",
       "bucket": "top_left", "roi": [40, 15, 160, 52], "anchor": "left",
-      "keywords": { "zh_cn": ["城区探索"], "en_us": ["Exploration"] }
+      "keywords": { "zh_cn": ["城区探索"], "en_us": ["District Exploration", "Exploration Progress"] }
     },
     {
       "uri": "sp://menu/stage_plan", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
@@ -170,7 +172,7 @@
     {
       "uri": "sp://combat/pause", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://combat/arena",
       "roi": [40, 580, 260, 120], "anchor": "left",
-      "keywords": { "zh_cn": ["退出战斗", "继续战斗"], "en_us": ["Exit Battle", "Resume"] }
+      "keywords": { "zh_cn": ["退出战斗", "继续"], "en_us": ["Exit Battle", "Resume"] }
     },
     {
       "uri": "sp://combat/exit_confirm", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://combat/pause",
