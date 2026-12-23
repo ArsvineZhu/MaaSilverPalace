@@ -15,7 +15,9 @@ func TestAvatarMatcher_LoadsLiveTemplatesAndDiscriminates(t *testing.T) {
 		t.Fatalf("expected >=17 live avatar templates, got %d", m.Count())
 	}
 	cases := [][2]string{
-		{"ashley", "skin_blue_hair.png"},
+		{"ashley", "default.png"},
+		{"ashley", "skin_new_assistant.png"},
+		{"ashley", "skin_magical_night.png"},
 		{"gratia", "default.png"},
 		{"cynthia_ii", "default.png"},
 		{"tinsley", "default.png"},
