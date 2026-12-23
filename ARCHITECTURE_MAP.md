@@ -21,11 +21,11 @@
 | `L4` | `internal/host` | 4 | 762 |
 | `L4` | `internal/cli` | 2 | 733 |
 | `L5` | `cmd/maasp` | 1 | 11 |
-| `L5` | `cmd/launcher` | 1 | 443 |
+| `L5` | `cmd/launcher` | 1 | 459 |
 | `L5` | `tools/configgen` | 1 | 365 |
 | `L5` | `tools/archgate` | 3 | 625 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **20 Go packages** | **66** | **15,375** |
+| **Total** | **20 Go packages** | **66** | **15,391** |
 
 ## MaaFramework Pipelines (54 files, 429 nodes, 0 dangling)
 | Pipeline | Nodes |

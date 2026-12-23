@@ -43,6 +43,9 @@ func TestLauncherCheckBootstrapAndTamperVerification(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "interface.json"), []byte(`{"interface_version":2}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(root, "LICENSE"), []byte("AGPL-3.0-OWN"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(root, "agent", "maasp"), []byte("ELF"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -55,6 +58,8 @@ func TestLauncherCheckBootstrapAndTamperVerification(t *testing.T) {
 	mxuZip, mxuSHA := buildZipBytes(t, map[string][]byte{
 		"MXU.exe": []byte("MZ-MXU"),
 		"mxu":     []byte("ELF-MXU"),
+		"mxu.pdb": []byte("PDB-SKIP"),
+		"LICENSE": []byte("MXU-LICENSE-SKIP"),
 	})
 	maaZip, maaSHA := buildZipBytes(t, map[string][]byte{
 		"bin/libMaaFramework.so": []byte("ELF-MAAFW"),
@@ -105,6 +110,13 @@ func TestLauncherCheckBootstrapAndTamperVerification(t *testing.T) {
 	if isFile(filepath.Join(root, "maafw", "MaaNode.node")) {
 		t.Fatal("MaaNode binding artifact should have been stripped during extraction")
 	}
+	if isFile(filepath.Join(root, "mxu.pdb")) {
+		t.Fatal("mxu.pdb should have been stripped during extraction")
+	}
+	licBody, err := os.ReadFile(filepath.Join(root, "LICENSE"))
+	if err != nil || string(licBody) != "AGPL-3.0-OWN" {
+		t.Fatalf("expected project LICENSE preserved, got %q (err=%v)", string(licBody), err)
+	}
 	readyAfter, missingAfter := CheckRuntimeReady(root)
 	if !readyAfter {
 		t.Fatalf("expected runtime ready after bootstrap, still missing: %v", missingAfter)
@@ -131,5 +143,17 @@ func TestLauncherCheckBootstrapAndTamperVerification(t *testing.T) {
 	urls := filterURLs([]string{"https://gh-proxy.org/https://github.com/a.zip", "https://github.com/a.zip"}, true)
 	if len(urls) != 1 || urls[0] != "https://github.com/a.zip" {
 		t.Fatalf("filterURLs(noMirror=true) = %v, want direct github URL only", urls)
+	}
+
+	macRoot := t.TempDir()
+	macBin := filepath.Join(macRoot, "mxu.app", "Contents", "MacOS", "mxu")
+	if err := os.MkdirAll(filepath.Dir(macBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(macBin, []byte("MACHO"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := findMXUBinaryForOS(macRoot, "darwin"); got != macBin {
+		t.Fatalf("findMXUBinaryForOS(darwin) = %q, want %q", got, macBin)
 	}
 }

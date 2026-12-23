@@ -283,18 +283,18 @@ func installArtifact(root, archivePath string, art ArtifactSpec) error {
 			return err
 		}
 		if strings.HasSuffix(strings.ToLower(art.Name), ".zip") {
-			return extractZip(archivePath, ocrDir, "")
+			return extractZip(archivePath, ocrDir, "", false)
 		}
 		return copyFile(archivePath, filepath.Join(ocrDir, filepath.Base(art.Name)))
 	case "maafw":
 		dst := filepath.Join(root, "maafw")
-		return extractZip(archivePath, dst, "bin/")
+		return extractZip(archivePath, dst, "bin/", false)
 	default:
-		return extractZip(archivePath, root, "")
+		return extractZip(archivePath, root, "", true)
 	}
 }
 
-func extractZip(zipPath, destDir, stripPrefix string) error {
+func extractZip(zipPath, destDir, stripPrefix string, skipRootMeta bool) error {
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
 		return err
@@ -303,7 +303,7 @@ func extractZip(zipPath, destDir, stripPrefix string) error {
 	cleanDest := filepath.Clean(destDir)
 	for _, f := range zr.File {
 		name := filepath.ToSlash(f.Name)
-		if strings.Contains(name, "MaaNode") {
+		if strings.Contains(name, "MaaNode") || strings.HasSuffix(strings.ToLower(name), ".pdb") {
 			continue
 		}
 		if stripPrefix != "" {
@@ -318,6 +318,9 @@ func extractZip(zipPath, destDir, stripPrefix string) error {
 			}
 		}
 		if name == "" || strings.HasSuffix(name, "/") {
+			continue
+		}
+		if skipRootMeta && (name == "LICENSE" || name == "README.md") {
 			continue
 		}
 		target := filepath.Join(cleanDest, filepath.FromSlash(name))
@@ -405,11 +408,24 @@ func findMaaFWLibrary(root string) string {
 }
 
 func findMXUBinary(root string) string {
+	return findMXUBinaryForOS(root, runtime.GOOS)
+}
+
+func findMXUBinaryForOS(root, goos string) string {
 	exeSelf, _ := os.Executable()
 	var names []string
-	if runtime.GOOS == "windows" {
+	switch goos {
+	case "windows":
 		names = []string{"MXU.exe", "mxu.exe", "MaaSilverPalaceGUI.exe"}
-	} else {
+	case "darwin":
+		names = []string{
+			filepath.Join("mxu.app", "Contents", "MacOS", "mxu"),
+			filepath.Join("MXU.app", "Contents", "MacOS", "MXU"),
+			"mxu",
+			"MXU",
+			"MaaSilverPalaceGUI",
+		}
+	default:
 		names = []string{"mxu", "MXU", "MaaSilverPalaceGUI"}
 	}
 	for _, n := range names {
