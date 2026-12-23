@@ -178,6 +178,12 @@ func TestClientInspectionDistinguishesOfficialAndBilibiliSDK(t *testing.T) {
 	if matchesChannelIdentity(biliSpec, "", cnRoot) {
 		t.Fatal("bilibili_cn must reject Official CN install directory")
 	}
+	if !matchesChannelIdentity(biliSpec, "SilverPalace Bilibili", offDir) {
+		t.Fatal("bilibili_cn must accept matching display/key name")
+	}
+	if matchesChannelIdentity(offSpec, "SilverPalace Bilibili", offDir) {
+		t.Fatal("official_cn must reject Bilibili display/key name")
+	}
 
 	// Case 6: LaunchCheckOnly and dry-run LaunchViaLauncher return cleanly without spawning.
 	if _, err := LaunchOrAttach(cfg, contract.ChannelOfficialCN, LaunchCheckOnly, cnRoot, false); err != nil && IsElevated() {

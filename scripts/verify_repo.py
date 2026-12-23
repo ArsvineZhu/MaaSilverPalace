@@ -352,7 +352,14 @@ def run_scope(scope: Scope, *, root: Path = ROOT) -> list[CheckResult]:
         ]
         env = _toolchain_env(root)
         if shutil.which("golangci-lint", path=env.get("PATH")):
-            checks.append(run_cmd("lint/golangci-linux", ["golangci-lint", "run", "./..."], cwd=root))
+            checks.append(
+                run_cmd(
+                    "lint/golangci-linux",
+                    ["golangci-lint", "run", "./..."],
+                    cwd=root,
+                    env={"GOOS": "linux", "GOARCH": "amd64"},
+                )
+            )
             checks.append(
                 run_cmd(
                     "lint/golangci-windows",

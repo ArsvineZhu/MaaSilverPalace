@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import subprocess
+import tarfile
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -54,7 +55,7 @@ TARGETS: dict[PlatformID, TargetSpec] = {
         goos="linux",
         goarch="amd64",
         exe_ext="",
-        mxu_asset=f"MXU-linux-x86_64-{MXU_TAG}.zip",
+        mxu_asset=f"MXU-linux-x86_64-{MXU_TAG}.tar.gz",
         maafw_asset=f"MAA-linux-x86_64-{MAAFW_TAG}.zip",
     ),
     "macos-arm64": TargetSpec(
@@ -62,7 +63,7 @@ TARGETS: dict[PlatformID, TargetSpec] = {
         goos="darwin",
         goarch="arm64",
         exe_ext="",
-        mxu_asset=f"MXU-macos-aarch64-{MXU_TAG}.zip",
+        mxu_asset=f"MXU-macos-aarch64-{MXU_TAG}.tar.gz",
         maafw_asset=f"MAA-macos-aarch64-{MAAFW_TAG}.zip",
     ),
     "macos-x86_64": TargetSpec(
@@ -70,7 +71,7 @@ TARGETS: dict[PlatformID, TargetSpec] = {
         goos="darwin",
         goarch="amd64",
         exe_ext="",
-        mxu_asset=f"MXU-macos-x86_64-{MXU_TAG}.zip",
+        mxu_asset=f"MXU-macos-x86_64-{MXU_TAG}.tar.gz",
         maafw_asset=f"MAA-macos-x86_64-{MAAFW_TAG}.zip",
     ),
 }
@@ -174,6 +175,59 @@ def _extract_zip_filtered(
                 shutil.copyfileobj(src, dst)
             if os.name != "nt" and out_path.suffix in ("", ".so", ".dylib"):
                 out_path.chmod(0o755)
+
+
+def _extract_tar_filtered(
+    tar_path: Path,
+    dst_dir: Path,
+    *,
+    strip_prefix: str = "",
+    exclude_names: frozenset[str] = frozenset(),
+) -> None:
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(tar_path, "r:gz") as tf:
+        for member in tf.getmembers():
+            if not member.isfile():
+                continue
+            name = member.name.replace("\\", "/")
+            while name.startswith("./"):
+                name = name[2:]
+            if "MaaNode" in name or name.lower().endswith(".pdb") or name.endswith("/"):
+                continue
+            if strip_prefix:
+                if name.startswith(strip_prefix):
+                    name = name[len(strip_prefix) :]
+                elif name.startswith("share/MaaAgentBinary"):
+                    name = name[len("share/") :]
+                else:
+                    continue
+            if not name or name in exclude_names:
+                continue
+            out_path = (dst_dir / name).resolve()
+            if not str(out_path).startswith(str(dst_dir.resolve())):
+                raise ValueError(f"Unsafe tar member: {member.name}")
+            src = tf.extractfile(member)
+            if src is None:
+                continue
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            with src, out_path.open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+            if os.name != "nt" and out_path.suffix in ("", ".so", ".dylib"):
+                out_path.chmod(0o755)
+
+
+def _extract_archive_filtered(
+    archive_path: Path,
+    dst_dir: Path,
+    *,
+    strip_prefix: str = "",
+    exclude_names: frozenset[str] = frozenset(),
+) -> None:
+    lower = archive_path.name.lower()
+    if lower.endswith((".tar.gz", ".tgz")):
+        _extract_tar_filtered(archive_path, dst_dir, strip_prefix=strip_prefix, exclude_names=exclude_names)
+    else:
+        _extract_zip_filtered(archive_path, dst_dir, strip_prefix=strip_prefix, exclude_names=exclude_names)
 
 
 def _compile_go_binaries(root: Path, target: TargetSpec, version: str, stage_root: Path) -> None:
@@ -287,7 +341,7 @@ def _write_bootstrap_manifest(stage_root: Path, target: TargetSpec, version: str
 def _populate_full_runtime(root: Path, stage_root: Path, target: TargetSpec, cache_dir: Path) -> None:
     mxu_upstream = f"https://github.com/MaaXYZ/MXU/releases/download/{MXU_TAG}/{target.mxu_asset}"
     mxu_zip = _download_first(_mirror_urls(mxu_upstream), cache_dir / target.mxu_asset)
-    _extract_zip_filtered(mxu_zip, stage_root, exclude_names=frozenset({"LICENSE", "README.md"}))
+    _extract_archive_filtered(mxu_zip, stage_root, exclude_names=frozenset({"LICENSE", "README.md"}))
 
     local_maafw = root.parent / ".toolchains" / f"maafw-{target.platform_id}"
     if local_maafw.is_dir():
@@ -308,13 +362,23 @@ def _populate_full_runtime(root: Path, stage_root: Path, target: TargetSpec, cac
             shutil.copy2(cached, target_model)
 
 
-def _zip_directory(src_dir: Path, archive_path: Path) -> None:
+def _zip_directory(src_dir: Path, archive_path: Path, *, unix_exec: bool = False) -> None:
     archive_path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for file_path in sorted(src_dir.rglob("*")):
-            if file_path.is_file():
-                arcname = f"{src_dir.name}/{file_path.relative_to(src_dir).as_posix()}"
+            if not file_path.is_file():
+                continue
+            arcname = f"{src_dir.name}/{file_path.relative_to(src_dir).as_posix()}"
+            if not unix_exec:
                 zf.write(file_path, arcname)
+                continue
+            info = zipfile.ZipInfo.from_file(file_path, arcname)
+            info.create_system = 3
+            info.compress_type = zipfile.ZIP_DEFLATED
+            is_exec = file_path.suffix in ("", ".so", ".dylib")
+            info.external_attr = (0o100755 if is_exec else 0o100644) << 16
+            with file_path.open("rb") as src, zf.open(info, "w") as dst:
+                shutil.copyfileobj(src, dst)
 
 
 def build_bundles(
@@ -351,7 +415,7 @@ def build_bundles(
         _write_build_metadata(stage_root, target, version, channel, cur_mode)
 
         archive = out_dir / f"{pkg_name}.zip"
-        _zip_directory(stage_root, archive)
+        _zip_directory(stage_root, archive, unix_exec=(target.goos != "windows"))
         shutil.rmtree(stage_root)
         created.append(archive)
 

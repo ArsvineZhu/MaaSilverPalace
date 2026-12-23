@@ -336,7 +336,7 @@ func hasBilibiliMarkers(dir string) bool {
 	return false
 }
 
-func matchesChannelIdentity(spec config.ChannelSpec, keyAndName, baseDir string) bool {
+func matchesChannelIdentity(spec config.ChannelSpec, keyAndName, baseDir string) bool { //nolint:unparam // keyAndName is populated on Windows by client_windows.go registry discovery.
 	lowKey := strings.ToLower(keyAndName)
 	lowBase := strings.ToLower(filepath.Base(baseDir))
 	isBili := strings.Contains(lowKey, "bili") || hasBilibiliMarkers(baseDir)
