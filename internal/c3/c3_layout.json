@@ -178,8 +178,8 @@
     "vault_jump_hold_ms": 80,
     "unstuck_back_ms": 350,
     "calibration_settle_s": 0.06,
-    "turn_settle_s": 0.05,
-    "approach_poll_s": 0.05,
+    "turn_settle_s": 0.03,
+    "approach_poll_s": 0.04,
     "combat_poll_s": 0.05
   }
 }

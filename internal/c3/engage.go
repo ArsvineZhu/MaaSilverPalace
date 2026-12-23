@@ -131,11 +131,6 @@ func (ec *EngageCombatSkill) isCombatActive(sess *platform.Session, img *image.R
 	if ec.hud != nil && ec.hud.InCombatHUD(img, vp) {
 		return true
 	}
-	if ec.radar != nil {
-		if rd := ec.radar.ReadMode(img, vp, opts.ArenaMinimap); rd.Cue == RadarCueParry || rd.Cue == RadarCueDodge {
-			return true
-		}
-	}
 	if ec.eng != nil && len(opts.CombatTerms) > 0 && !opts.CombatCheckROI.Empty() {
 		_, _, hit := ec.eng.MatchKeywords(img, opts.CombatCheckROI, opts.CombatCheckAnchor, opts.CombatTerms)
 		return hit

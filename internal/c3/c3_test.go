@@ -39,27 +39,31 @@ func TestCompassAndRadarMinimapSensors(t *testing.T) {
 		t.Fatalf("CompassSensor expected ~90 deg East yaw, got yaw=%.1f conf=%.2f ok=%v", yaw, conf, ok)
 	}
 
-	// Interior red enemy dot (< RimInnerRadiusPx) must NOT trigger a rim dodge cue.
+	// Interior red enemy dot = active attacking target (never rim attack alert).
 	for dy := -3; dy <= 3; dy++ {
 		for dx := -3; dx <= 3; dx++ {
 			frame.SetRGBA(cx+dx, cy+24+dy, color.RGBA{R: 245, G: 30, B: 25, A: 255})
 		}
 	}
-	if rdInner := radar.Read(frame, vp); rdInner.Cue == RadarCueDodge {
-		t.Fatalf("interior red enemy dot must not trigger RadarCueDodge: %+v", rdInner)
+	if rdInner := radar.Read(frame, vp); rdInner.Cue != RadarCueTarget || !rdInner.Attacking {
+		t.Fatalf("interior red enemy dot should return attacking RadarCueTarget: %+v", rdInner)
 	}
 
-	// Paint a bright red enemy flash arc on the South side (180 deg) of the radar rim.
-	rIn := int(lay.Minimap.Radar.RimInnerRadiusPx) + 1
-	rOut := int(lay.Minimap.Radar.RimOuterRadiusPx) - 1
+	// Outer-rim RED arc (South 180 deg) = real incoming attack warning (RadarCueAttackAlert).
+	rimRed := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	rimYellow := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	rIn, rOut := int(lay.Minimap.Radar.RimInnerRadiusPx)+1, int(lay.Minimap.Radar.RimOuterRadiusPx)-1
 	for r := rIn; r <= rOut; r++ {
 		for dx := -10; dx <= 10; dx++ {
-			frame.SetRGBA(cx+dx, cy+r, color.RGBA{R: 245, G: 30, B: 25, A: 255})
+			rimRed.SetRGBA(cx+dx, cy+r, color.RGBA{R: 245, G: 30, B: 25, A: 255})
+			rimYellow.SetRGBA(cx+dx, cy+r, color.RGBA{R: 250, G: 210, B: 30, A: 255})
 		}
 	}
-	rd := radar.Read(frame, vp)
-	if rd.Cue == RadarCueNone {
-		t.Fatalf("RadarSensor failed to detect red threat arc on minimap: %+v", rd)
+	if rd := radar.Read(rimRed, vp); rd.Cue != RadarCueAttackAlert || !rd.Attacking {
+		t.Fatalf("outer-rim red arc must trigger RadarCueAttackAlert, got %+v", rd)
+	}
+	if rd := radar.Read(rimYellow, vp); rd.Cue != RadarCueTarget || !rd.HasDistantEnemy || rd.InMelee || math.Abs(ShortestAngleDiff(rd.BearingDeg, 180.0)) > 15.0 {
+		t.Fatalf("outer-rim yellow arc must report distant enemy bearing (~180 deg, never alert), got %+v", rd)
 	}
 }
 
@@ -127,9 +131,9 @@ func TestStepScreenTracking2D_NoPitchCreepAndAnalyzeSquad(t *testing.T) {
 	bus := platform.NewInputBus(def.Input, "", "")
 	act := NewActuators(bus, def.C3, DefaultLayout())
 	servo := NewCameraServo(act, NewCompassSensor(DefaultLayout()), def.C3.Camera, t.TempDir())
-	aligned, err := servo.StepScreenTracking2D(nil, contract.Point{X: 610, Y: 150}, contract.Point{X: 610, Y: 310}, def.C3.Calibration)
+	aligned, err := servo.StepScreenTracking2D(nil, contract.Point{X: 810, Y: 150}, contract.Point{X: 610, Y: 310}, def.C3.Calibration)
 	if err != nil || !aligned || servo.pitchAccumPx != 0 {
-		t.Fatalf("floating marker at Y=150 must stay aligned with zero pitch creep: aligned=%v pitch=%d err=%v", aligned, servo.pitchAccumPx, err)
+		t.Fatalf("front-hemisphere marker (errX=200, Y=150) must turn+walk in same tick with zero pitch: aligned=%v pitch=%d err=%v", aligned, servo.pitchAccumPx, err)
 	}
 	plan := AnalyzeSquad([4]vision.AvatarMatch{
 		{CharID: "gratia", Hit: true}, {CharID: "ashley", Hit: true}, {CharID: "tinsley", Hit: true},

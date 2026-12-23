@@ -168,7 +168,7 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 	hudExcludes := homingHUDExcludes(h.act.Layout(), frameW, frameH)
 	maxMisses := max(opts.MaxConsecutiveMisses, 6)
 	var consecutiveMisses int
-	var justSteppedForward, interacted, mounted bool
+	var justSteppedForward, interacted, mounted, blindPitchReset bool
 	var prevFrame *image.RGBA
 	var lastStepMode MoveMode
 	var lastStepDur time.Duration
@@ -211,15 +211,9 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 			if !found {
 				consecutiveMisses++
 				justSteppedForward, prevFrame = false, nil
-				if opts.SearchYawOnMiss && h.servo != nil && consecutiveMisses < maxMisses {
-					_ = h.act.RotateCamera(sess, 640, 0)
-					_ = sess.SleepInterruptible(200 * time.Millisecond)
-					continue
-				}
-				if consecutiveMisses >= maxMisses {
+				if h.handleMissSearch(sess, opts, consecutiveMisses, maxMisses, &blindPitchReset) {
 					return nil
 				}
-				_ = sess.SleepInterruptible(220 * time.Millisecond)
 				continue
 			}
 			consecutiveMisses = 0
@@ -235,7 +229,7 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 				}
 			}
 
-			if targetPt.X < frameW*250/1280 || targetPt.X > frameW*1030/1280 || targetPt.Y > frameH*500/720 {
+			if targetPt.X < frameW*180/1280 || targetPt.X > frameW*1100/1280 || targetPt.Y > frameH*540/720 {
 				handled, err := h.handleEdgeOrOvershoot(sess, targetPt, frameW, frameH, &justSteppedForward)
 				prevFrame = nil
 				if err != nil {
@@ -274,18 +268,35 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 	return interacted, loopErr
 }
 
-func (h *WorldMarkerHomingSkill) handleEdgeOrOvershoot(sess *platform.Session, targetPt contract.Point, frameW, frameH int, justStepped *bool) (bool, error) {
-	if targetPt.X < frameW*250/1280 || targetPt.X > frameW*1030/1280 {
-		*justStepped = false
-		return true, h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, 680), 0)
+func (h *WorldMarkerHomingSkill) handleMissSearch(sess *platform.Session, opts HomingOptions, misses, maxMisses int, blindPitchReset *bool) bool {
+	if opts.SearchYawOnMiss && h.servo != nil && misses < maxMisses {
+		dy := 0
+		if !*blindPitchReset && misses == 2 {
+			*blindPitchReset, dy = true, -240
+		}
+		_ = h.act.RotateCamera(sess, 840, dy)
+		_ = sess.SleepInterruptible(120 * time.Millisecond)
+		return false
 	}
-	if targetPt.Y > frameH*500/720 {
+	if misses >= maxMisses {
+		return true
+	}
+	_ = sess.SleepInterruptible(160 * time.Millisecond)
+	return false
+}
+
+func (h *WorldMarkerHomingSkill) handleEdgeOrOvershoot(sess *platform.Session, targetPt contract.Point, frameW, frameH int, justStepped *bool) (bool, error) {
+	if targetPt.X < frameW*180/1280 || targetPt.X > frameW*1100/1280 {
+		*justStepped = false
+		return true, h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, 840), 0)
+	}
+	if targetPt.Y > frameH*540/720 {
 		if *justStepped {
 			*justStepped = false
 			if err := h.act.StepMove(sess, MoveBackward, 240); err != nil {
 				return true, err
 			}
-			return true, sess.SleepInterruptible(160 * time.Millisecond)
+			return true, sess.SleepInterruptible(120 * time.Millisecond)
 		}
 		return true, h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, 920), 0)
 	}
@@ -321,9 +332,9 @@ func (h *WorldMarkerHomingSkill) pickStep(baseMs, distM, targetY, frameH int, mo
 		return MoveSprint, h.calibrator.HoldMsForDistance(MoveSprint, float64(distM)-3.0, 650, 1100)
 	}
 	if distM >= 6 {
-		return MoveRun, h.calibrator.HoldMsForDistance(MoveRun, float64(distM)-2.0, 450, 900)
+		return MoveRun, h.calibrator.HoldMsForDistance(MoveRun, float64(distM)-2.0, 500, 950)
 	}
-	return MoveRun, h.calibrator.HoldMsForDistance(MoveRun, float64(distM)-1.0, 260, 420)
+	return MoveRun, h.calibrator.HoldMsForDistance(MoveRun, float64(distM)-1.0, 320, 500)
 }
 
 func signedTurn(x, mid, mag int) int {

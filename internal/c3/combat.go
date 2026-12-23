@@ -51,22 +51,23 @@ type CombatKernelConfig struct {
 // CombatKernel runs a non-blocking 25Hz atomic-action loop cooperating with Simplified Mode
 // (or optional classic_rotation) using QTESensor, RadarSensor, and zero-OCR CombatHUDSensor.
 type CombatKernel struct {
-	act       *Actuators
-	qte       *QTESensor
-	radar     *RadarSensor
-	servo     *CameraServo
-	hud       *CombatHUDSensor
-	cfg       config.C3CombatConfig
-	captureFn func() (*image.RGBA, error)
-	qteFn     func(*image.RGBA) QTEKind
-	parryFn   func() error
-	dodgeFn   func() error
-	executeFn func() error
-	attackFn  func(int) error
-	skillFn   func() error
-	ultFn     func() error
-	swapFn    func(int) error
-	sleepFn   func(time.Duration) error
+	act        *Actuators
+	qte        *QTESensor
+	radar      *RadarSensor
+	servo      *CameraServo
+	hud        *CombatHUDSensor
+	cfg        config.C3CombatConfig
+	captureFn  func() (*image.RGBA, error)
+	qteFn      func(*image.RGBA) QTEKind
+	parryFn    func() error
+	dodgeFn    func() error
+	executeFn  func() error
+	attackFn   func(int) error
+	skillFn    func() error
+	ultFn      func() error
+	swapFn     func(int) error
+	gapCloseFn func(float64) error
+	sleepFn    func(time.Duration) error
 }
 
 func NewCombatKernel(act *Actuators, qte *QTESensor, radar *RadarSensor, servo *CameraServo, cfg config.C3CombatConfig) *CombatKernel {
@@ -186,13 +187,10 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 		return true
 	}
 	rd := ck.radar.ReadMode(img, vp, kcfg.ArenaMinimap)
-	if time.Since(st.lastRadarDef) > 550*time.Millisecond && (rd.Cue == RadarCueParry || rd.Cue == RadarCueDodge) {
+	// Outer-rim RED arc is a real incoming attack warning (650ms cooldown); yellow is strictly enemy position/bearing.
+	if rd.Cue == RadarCueAttackAlert && time.Since(st.lastRadarDef) > 650*time.Millisecond {
 		st.lastRadarDef, st.pendingCounter = time.Now(), true
-		if rd.Cue == RadarCueParry {
-			_ = ck.callOr(ck.parryFn, func() error { return ck.act.TapParry(sess) })
-		} else {
-			_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
-		}
+		_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
 		return true
 	}
 	if kcfg.LowHPSwapSlot >= 1 && kcfg.LowHPSwapSlot <= 4 && time.Since(st.lastSurvivalSwap) > 8*time.Second {
@@ -202,15 +200,21 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 			return true
 		}
 	}
-	if rd.HasEnemy && !rd.InMelee && time.Since(st.lastGapClose) > 850*time.Millisecond && sess != nil {
-		if ck.servo != nil {
-			_ = ck.servo.RotateToYaw(sess, rd.BearingDeg)
+	if rd.HasEnemy && !rd.InMelee && time.Since(st.lastGapClose) > 850*time.Millisecond {
+		if ck.gapCloseFn != nil {
+			_ = ck.gapCloseFn(rd.BearingDeg)
+			st.lastGapClose = time.Now()
+			return true
 		}
-		_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
-		_ = ck.act.StepMove(sess, MoveForward, 200)
-		_ = ck.act.TapLockOn(sess)
-		st.lastGapClose = time.Now()
-		return true
+		if sess != nil {
+			if ck.servo != nil {
+				_ = ck.servo.RotateToYaw(sess, rd.BearingDeg)
+			}
+			_ = ck.act.SprintForward(sess, 280)
+			_ = ck.act.TapLockOn(sess)
+			st.lastGapClose = time.Now()
+			return true
+		}
 	}
 	return false
 }

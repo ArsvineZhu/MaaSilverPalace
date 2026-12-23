@@ -145,4 +145,38 @@ func TestCombatKernel_SimplifiedAssistNonBlockingPriority(t *testing.T) {
 	if !hasParry || !hasExec || !hasSwap || !hasLMB {
 		t.Fatalf("missing expected priority actions in simplified_assist: log=%v", log)
 	}
+
+	// Verify outer-rim YELLOW arc -> gap_close toward enemy (NEVER dodge/parry), while outer-rim RED arc -> dodge.
+	rimYellow := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	rimRed := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	cx, cy := lay.Minimap.ArenaCenter[0], lay.Minimap.ArenaCenter[1]
+	for r := int(lay.Minimap.Radar.RimInnerRadiusPx) + 1; r <= int(lay.Minimap.Radar.RimOuterRadiusPx)-1; r++ {
+		for dx := -10; dx <= 10; dx++ {
+			rimYellow.SetRGBA(cx+dx, cy+r, color.RGBA{R: 250, G: 210, B: 30, A: 255})
+			rimRed.SetRGBA(cx+dx, cy+r, color.RGBA{R: 245, G: 30, B: 25, A: 255})
+		}
+	}
+	var yLog []string
+	kY := NewCombatKernel(act, qte, radar, nil, def.C3.Combat)
+	kY.captureFn, kY.qteFn = func() (*image.RGBA, error) { return rimYellow, nil }, func(_ *image.RGBA) QTEKind { return QTENone }
+	kY.parryFn, kY.dodgeFn = func() error { yLog = append(yLog, "parry"); return nil }, func() error { yLog = append(yLog, "dodge"); return nil }
+	kY.attackFn, kY.sleepFn = func(_ int) error { return nil }, func(_ time.Duration) error { return nil }
+	kY.gapCloseFn = func(b float64) error {
+		if math.Abs(ShortestAngleDiff(b, 180.0)) <= 15.0 {
+			yLog = append(yLog, "gap_close")
+		}
+		return nil
+	}
+	_, _ = kY.Run(nil, CombatKernelConfig{Timeout: time.Second, Mode: CombatModeSimplifiedAssist, ArenaMinimap: true, CheckTerminal: func(_ *image.RGBA, tk int) (CombatOutcome, bool) { return CombatVictory, tk >= 2 }})
+	if len(yLog) == 0 || yLog[0] != "gap_close" {
+		t.Fatalf("yellow rim arc must trigger gap_close and NEVER dodge/parry, got %v", yLog)
+	}
+	var rDodged bool
+	kR := NewCombatKernel(act, qte, radar, nil, def.C3.Combat)
+	kR.captureFn, kR.qteFn = func() (*image.RGBA, error) { return rimRed, nil }, func(_ *image.RGBA) QTEKind { return QTENone }
+	kR.dodgeFn, kR.attackFn, kR.sleepFn = func() error { rDodged = true; return nil }, func(_ int) error { return nil }, func(_ time.Duration) error { return nil }
+	_, _ = kR.Run(nil, CombatKernelConfig{Timeout: time.Second, Mode: CombatModeSimplifiedAssist, ArenaMinimap: true, CheckTerminal: func(_ *image.RGBA, tk int) (CombatOutcome, bool) { return CombatVictory, tk >= 2 }})
+	if !rDodged {
+		t.Fatal("outer-rim red arc must trigger reactive dodge")
+	}
 }

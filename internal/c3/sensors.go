@@ -125,8 +125,7 @@ func (cs *CompassSensor) ReadYawMode(img *image.RGBA, vp interface {
 	sigNorm := float32(math.Sqrt(sigSq))
 
 	var scores [360]float64
-	bestDeg := 0
-	bestScore := -1.0
+	bestDeg, bestScore := 0, -1.0
 	for deg := range 360 {
 		tpl := cs.templates[deg]
 		var dot float32
@@ -138,8 +137,7 @@ func (cs *CompassSensor) ReadYawMode(img *image.RGBA, vp interface {
 		sc := float64(dot / sigNorm)
 		scores[deg] = sc
 		if sc > bestScore {
-			bestScore = sc
-			bestDeg = deg
+			bestScore, bestDeg = sc, deg
 		}
 	}
 	if bestScore < 0.12 {
@@ -159,21 +157,24 @@ func (cs *CompassSensor) ReadYawMode(img *image.RGBA, vp interface {
 type RadarCueKind string
 
 const (
-	RadarCueNone   RadarCueKind = "none"
-	RadarCueParry  RadarCueKind = "parry"
-	RadarCueDodge  RadarCueKind = "dodge"
-	RadarCueTarget RadarCueKind = "target"
+	RadarCueNone        RadarCueKind = "none"
+	RadarCueAttackAlert RadarCueKind = "attack_alert"
+	RadarCueTarget      RadarCueKind = "target"
 )
 
 type RadarReading struct {
-	Cue        RadarCueKind
-	HasEnemy   bool
-	InMelee    bool
-	BearingDeg float64
-	DistancePx float64
+	Cue             RadarCueKind
+	HasEnemy        bool
+	HasDistantEnemy bool
+	Attacking       bool
+	InMelee         bool
+	BearingDeg      float64
+	DistancePx      float64
 }
 
-// RadarSensor detects enemy and telegraph bearings on the minimap HSV annulus.
+// RadarSensor enforces unified minimap semantics across interior + outer rim:
+// RED = attacking / incoming attack (outer-rim red arc -> AttackAlert; interior red dot -> priority attacking target),
+// YELLOW/GOLD = enemy position / off-minimap distant enemy bearing ONLY (never triggers parry/dodge).
 type RadarSensor struct {
 	layout Layout
 }
@@ -201,11 +202,9 @@ func (rs *RadarSensor) ReadMode(img *image.RGBA, vp interface {
 		center = vp.MapPoint(center, b.Dx(), b.Dy(), rs.layout.Minimap.Anchor)
 	}
 	rad := int(math.Ceil(rs.layout.Minimap.Radar.RimOuterRadiusPx)) + 2
-	side := 2*rad + 1
-	parryMask := make([]uint8, side*side)
-	dodgeMask := make([]uint8, side*side)
-	enemyMask := make([]uint8, side*side)
-	spec := rs.layout.Minimap.Radar
+	side, spec := 2*rad+1, rs.layout.Minimap.Radar
+	rimRedMask, innerRedMask := make([]uint8, side*side), make([]uint8, side*side)
+	innerYellowMask, rimYellowMask := make([]uint8, side*side), make([]uint8, side*side)
 
 	for y := range side {
 		sy := center.Y - rad + y
@@ -218,38 +217,45 @@ func (rs *RadarSensor) ReadMode(img *image.RGBA, vp interface {
 			if sx < 0 || sx >= b.Dx() {
 				continue
 			}
-			dx, dy := float64(x-rad), float64(y-rad)
-			dist := math.Hypot(dx, dy)
+			dist := math.Hypot(float64(x-rad), float64(y-rad))
 			if dist < spec.InnerExcludeRadiusPx || dist > spec.RimOuterRadiusPx {
 				continue
 			}
 			p := off + sx*4
 			h, s, v := vision.RGBToHSV(img.Pix[p], img.Pix[p+1], img.Pix[p+2])
 			idx := y*side + x
-			// Parry/dodge threat flashes live strictly on the outer minimap rim annulus [RimInner, RimOuter];
-			// scanning the minimap interior falsely triggers nonstop dodge on red enemy dots and sunlit roofs.
-			if dist >= spec.RimInnerRadiusPx {
-				if matchHSV(h, s, v, spec.ParryOrange, false) {
-					parryMask[idx] = 1
-				}
-				if matchHSV(h, s, v, spec.DodgeRed, true) {
-					dodgeMask[idx] = 1
-				}
-			}
-			if matchHSV(h, s, v, spec.CalmYellow, false) || matchHSV(h, s, v, spec.RimArcGold, false) {
-				enemyMask[idx] = 1
+			isRed := matchHSV(h, s, v, spec.DodgeRed, true)
+			isYellow := !isRed && (matchHSV(h, s, v, spec.CalmYellow, false) || matchHSV(h, s, v, spec.RimArcGold, false))
+			switch {
+			case dist >= spec.RimInnerRadiusPx && isRed:
+				rimRedMask[idx] = 1
+			case dist >= spec.RimInnerRadiusPx && isYellow:
+				rimYellowMask[idx] = 1
+			case isRed:
+				innerRedMask[idx] = 1
+			case isYellow:
+				innerYellowMask[idx] = 1
 			}
 		}
 	}
 
-	if comps := vision.ConnectedComponents8(parryMask, side, side, spec.ParryOrange.MinPixels); len(comps) > 0 {
-		return componentToRadar(comps[0], float64(rad), spec.MeleeRadiusPx, RadarCueParry)
+	if c := vision.ConnectedComponents8(rimRedMask, side, side, spec.DodgeRed.MinPixels); len(c) > 0 {
+		rd := componentToRadar(c[0], float64(rad), spec.MeleeRadiusPx, RadarCueAttackAlert)
+		rd.Attacking, rd.InMelee = true, false
+		return rd
 	}
-	if comps := vision.ConnectedComponents8(dodgeMask, side, side, spec.DodgeRed.MinPixels); len(comps) > 0 {
-		return componentToRadar(comps[0], float64(rad), spec.MeleeRadiusPx, RadarCueDodge)
+	if c := vision.ConnectedComponents8(innerRedMask, side, side, spec.CalmYellow.MinPixels); len(c) > 0 {
+		rd := componentToRadar(c[0], float64(rad), spec.MeleeRadiusPx, RadarCueTarget)
+		rd.Attacking = true
+		return rd
 	}
-	if comps := vision.ConnectedComponents8(enemyMask, side, side, spec.CalmYellow.MinPixels); len(comps) > 0 {
-		return componentToRadar(comps[0], float64(rad), spec.MeleeRadiusPx, RadarCueTarget)
+	if c := vision.ConnectedComponents8(innerYellowMask, side, side, spec.CalmYellow.MinPixels); len(c) > 0 {
+		return componentToRadar(c[0], float64(rad), spec.MeleeRadiusPx, RadarCueTarget)
+	}
+	if c := vision.ConnectedComponents8(rimYellowMask, side, side, spec.RimArcGold.MinPixels); len(c) > 0 {
+		rd := componentToRadar(c[0], float64(rad), spec.MeleeRadiusPx, RadarCueTarget)
+		rd.HasDistantEnemy, rd.InMelee = true, false
+		return rd
 	}
 	return RadarReading{Cue: RadarCueNone}
 }
@@ -266,16 +272,11 @@ func matchHSV(h, s, v uint8, rng HSVRange, wrapRed bool) bool {
 }
 
 func componentToRadar(c vision.Component, center float64, meleeRad float64, cue RadarCueKind) RadarReading {
-	dx := c.CentroidX - center
-	dy := c.CentroidY - center
+	dx, dy := c.CentroidX-center, c.CentroidY-center
 	dist := math.Hypot(dx, dy)
-	bearing := math.Mod(math.Atan2(dx, -dy)*180.0/math.Pi+360.0, 360.0)
 	return RadarReading{
-		Cue:        cue,
-		HasEnemy:   true,
-		InMelee:    dist <= meleeRad,
-		BearingDeg: bearing,
-		DistancePx: dist,
+		Cue: cue, HasEnemy: true, InMelee: dist <= meleeRad,
+		BearingDeg: math.Mod(math.Atan2(dx, -dy)*180.0/math.Pi+360.0, 360.0), DistancePx: dist,
 	}
 }
 
@@ -325,7 +326,6 @@ func (qs *QTESensor) Detect(img *image.RGBA) QTEKind {
 		roi = qs.eng.Session().Viewport().MapRect(roi, b.Dx(), b.Dy(), qs.layout.QTEIcons.Anchor)
 	}
 
-	var parryScore, dodgeScore, execScore float64
 	match := func(tpl *vision.GrayTemplate, th float64) float64 {
 		if tpl == nil || !tpl.Valid {
 			return 0
@@ -333,9 +333,7 @@ func (qs *QTESensor) Detect(img *image.RGBA) QTEKind {
 		return vision.MatchTemplateNCC(img, roi, tpl, th, nil, 1).Score
 	}
 	q := qs.layout.QTEIcons
-	parryScore = match(qs.parryTpl, q.ParryPreAlertThreshold)
-	dodgeScore = match(qs.dodgeTpl, q.DodgePreAlertThreshold)
-	execScore = match(qs.executeTpl, q.ExecuteThreshold)
+	parryScore, dodgeScore, execScore := match(qs.parryTpl, q.ParryPreAlertThreshold), match(qs.dodgeTpl, q.DodgePreAlertThreshold), match(qs.executeTpl, q.ExecuteThreshold)
 
 	if !inCooldown {
 		if parryScore >= q.ParryThreshold && parryScore >= dodgeScore {
