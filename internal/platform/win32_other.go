@@ -55,7 +55,11 @@ func sendOSScancodeTap(_ int, _ time.Duration) bool { return false }
 
 func sendOSScancodeHold(_ int, _ time.Duration) bool { return false }
 
+func sendOSScancodeHoldChord(_, _ int, _ time.Duration) bool { return false }
+
 func sendOSMouseButton(_ MouseButton, _ time.Duration) bool { return false }
+
+func sendOSMouseWheel(_ int) bool { return false }
 
 func sendOSRelativeMouseMove(_, _ int) bool { return false }
 

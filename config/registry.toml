@@ -42,13 +42,27 @@ burst_click_gap_ms = 55
 max_arena_duration_s = 150.0
 combat_entry_timeout_s = 18.0
 
+[c3.calibration]
+default_yaw_deg_per_px = 0.0445
+walk_mps = 1.67
+run_mps = 4.67
+sprint_mps = 7.0
+mount_trot_mps = 10.0
+mount_gallop_mps = 11.6
+mount_threshold_m = 40.0
+dismount_threshold_m = 12.0
+ewma_alpha = 0.25
+pitch_clamp_down_px = 1500
+pitch_clamp_up_px = -2000
+mouse_step_quantum_px = 60
+
 [navigation]
 boot_loading_ttl_s = 50.0
 world_loading_ttl_s = 30.0
 cutscene_ttl_s = 25.0
 edge_retry_limit = 3
 stuck_frame_limit = 6
-esc_unwind_max_steps = 6
+esc_unwind_max_steps = 4
 poll_interval_ms = 900
 max_route_steps = 16
 blank_loading_ttl_s = 30.0
@@ -56,9 +70,13 @@ blank_luma_max = 8.0
 max_overlay_dismissals = 8
 settings_tab_ring_size = 9
 cost_2d_click = 1.0
-cost_home_shortcut = 1.5
+cost_home_shortcut = 2.5
 cost_fast_travel = 4.0
 cost_3c_approach = 25.0
+splash_default_ttl_ms = 2000
+map_zoom_reset_ticks = 6
+map_pan_step_px = 260
+map_pan_min_flow_conf = 0.35
 
 [safety]
 default_min_stamina_reserve = 0

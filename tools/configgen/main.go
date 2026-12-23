@@ -39,9 +39,10 @@ type rawInput struct {
 }
 
 type rawC3 struct {
-	Camera     rawC3Camera     `toml:"camera"`
-	Locomotion rawC3Locomotion `toml:"locomotion"`
-	Combat     rawC3Combat     `toml:"combat"`
+	Camera      rawC3Camera      `toml:"camera"`
+	Locomotion  rawC3Locomotion  `toml:"locomotion"`
+	Combat      rawC3Combat      `toml:"combat"`
+	Calibration rawC3Calibration `toml:"calibration"`
 }
 
 type rawC3Camera struct {
@@ -74,6 +75,21 @@ type rawC3Combat struct {
 	CombatEntryTimeoutS float64 `toml:"combat_entry_timeout_s"`
 }
 
+type rawC3Calibration struct {
+	DefaultYawDegPerPx float64 `toml:"default_yaw_deg_per_px"`
+	WalkMPS            float64 `toml:"walk_mps"`
+	RunMPS             float64 `toml:"run_mps"`
+	SprintMPS          float64 `toml:"sprint_mps"`
+	MountTrotMPS       float64 `toml:"mount_trot_mps"`
+	MountGallopMPS     float64 `toml:"mount_gallop_mps"`
+	MountThresholdM    float64 `toml:"mount_threshold_m"`
+	DismountThresholdM float64 `toml:"dismount_threshold_m"`
+	EWMAAlpha          float64 `toml:"ewma_alpha"`
+	PitchClampDownPx   int     `toml:"pitch_clamp_down_px"`
+	PitchClampUpPx     int     `toml:"pitch_clamp_up_px"`
+	MouseStepQuantumPx int     `toml:"mouse_step_quantum_px"`
+}
+
 type rawNavigation struct {
 	BootLoadingTTLS      float64 `toml:"boot_loading_ttl_s"`
 	WorldLoadingTTLS     float64 `toml:"world_loading_ttl_s"`
@@ -91,6 +107,10 @@ type rawNavigation struct {
 	CostHomeShortcut     float64 `toml:"cost_home_shortcut"`
 	CostFastTravel       float64 `toml:"cost_fast_travel"`
 	Cost3CApproach       float64 `toml:"cost_3c_approach"`
+	SplashDefaultTTLMs   int     `toml:"splash_default_ttl_ms"`
+	MapZoomResetTicks    int     `toml:"map_zoom_reset_ticks"`
+	MapPanStepPx         int     `toml:"map_pan_step_px"`
+	MapPanMinFlowConf    float64 `toml:"map_pan_min_flow_conf"`
 }
 
 type rawSafety struct {
@@ -227,9 +247,10 @@ type InputConfig struct {
 }
 
 type C3Config struct {
-	Camera     C3CameraConfig     ` + "`toml:\"camera\" json:\"camera\"`" + `
-	Locomotion C3LocomotionConfig ` + "`toml:\"locomotion\" json:\"locomotion\"`" + `
-	Combat     C3CombatConfig     ` + "`toml:\"combat\" json:\"combat\"`" + `
+	Camera      C3CameraConfig      ` + "`toml:\"camera\" json:\"camera\"`" + `
+	Locomotion  C3LocomotionConfig  ` + "`toml:\"locomotion\" json:\"locomotion\"`" + `
+	Combat      C3CombatConfig      ` + "`toml:\"combat\" json:\"combat\"`" + `
+	Calibration C3CalibrationConfig ` + "`toml:\"calibration\" json:\"calibration\"`" + `
 }
 
 type C3CameraConfig struct {
@@ -262,6 +283,21 @@ type C3CombatConfig struct {
 	CombatEntryTimeoutS float64 ` + "`toml:\"combat_entry_timeout_s\" json:\"combat_entry_timeout_s\"`" + `
 }
 
+type C3CalibrationConfig struct {
+	DefaultYawDegPerPx float64 ` + "`toml:\"default_yaw_deg_per_px\" json:\"default_yaw_deg_per_px\"`" + `
+	WalkMPS            float64 ` + "`toml:\"walk_mps\" json:\"walk_mps\"`" + `
+	RunMPS             float64 ` + "`toml:\"run_mps\" json:\"run_mps\"`" + `
+	SprintMPS          float64 ` + "`toml:\"sprint_mps\" json:\"sprint_mps\"`" + `
+	MountTrotMPS       float64 ` + "`toml:\"mount_trot_mps\" json:\"mount_trot_mps\"`" + `
+	MountGallopMPS     float64 ` + "`toml:\"mount_gallop_mps\" json:\"mount_gallop_mps\"`" + `
+	MountThresholdM    float64 ` + "`toml:\"mount_threshold_m\" json:\"mount_threshold_m\"`" + `
+	DismountThresholdM float64 ` + "`toml:\"dismount_threshold_m\" json:\"dismount_threshold_m\"`" + `
+	EWMAAlpha          float64 ` + "`toml:\"ewma_alpha\" json:\"ewma_alpha\"`" + `
+	PitchClampDownPx   int     ` + "`toml:\"pitch_clamp_down_px\" json:\"pitch_clamp_down_px\"`" + `
+	PitchClampUpPx     int     ` + "`toml:\"pitch_clamp_up_px\" json:\"pitch_clamp_up_px\"`" + `
+	MouseStepQuantumPx int     ` + "`toml:\"mouse_step_quantum_px\" json:\"mouse_step_quantum_px\"`" + `
+}
+
 type NavigationConfig struct {
 	BootLoadingTTLS      float64 ` + "`toml:\"boot_loading_ttl_s\" json:\"boot_loading_ttl_s\"`" + `
 	WorldLoadingTTLS     float64 ` + "`toml:\"world_loading_ttl_s\" json:\"world_loading_ttl_s\"`" + `
@@ -279,6 +315,10 @@ type NavigationConfig struct {
 	CostHomeShortcut     float64 ` + "`toml:\"cost_home_shortcut\" json:\"cost_home_shortcut\"`" + `
 	CostFastTravel       float64 ` + "`toml:\"cost_fast_travel\" json:\"cost_fast_travel\"`" + `
 	Cost3CApproach       float64 ` + "`toml:\"cost_3c_approach\" json:\"cost_3c_approach\"`" + `
+	SplashDefaultTTLMs   int     ` + "`toml:\"splash_default_ttl_ms\" json:\"splash_default_ttl_ms\"`" + `
+	MapZoomResetTicks    int     ` + "`toml:\"map_zoom_reset_ticks\" json:\"map_zoom_reset_ticks\"`" + `
+	MapPanStepPx         int     ` + "`toml:\"map_pan_step_px\" json:\"map_pan_step_px\"`" + `
+	MapPanMinFlowConf    float64 ` + "`toml:\"map_pan_min_flow_conf\" json:\"map_pan_min_flow_conf\"`" + `
 }
 
 type SafetyConfig struct {
@@ -333,11 +373,16 @@ type ChannelSpec struct {
 		r.C3.Locomotion.StepHoldMs, r.C3.Locomotion.VaultHoldMs, r.C3.Locomotion.StrafeHoldMs, r.C3.Locomotion.StuckPixelEps, r.C3.Locomotion.StuckStreakLimit, r.C3.Locomotion.MaxApproachSteps)
 	fmt.Fprintf(&b, "\t\t\tCombat: C3CombatConfig{BurstClicks: %d, BurstClickHoldMs: %d, BurstClickGapMs: %d, MaxArenaDurationS: %v, CombatEntryTimeoutS: %v},\n",
 		r.C3.Combat.BurstClicks, r.C3.Combat.BurstClickHoldMs, r.C3.Combat.BurstClickGapMs, r.C3.Combat.MaxArenaDurationS, r.C3.Combat.CombatEntryTimeoutS)
+	fmt.Fprintf(&b, "\t\t\tCalibration: C3CalibrationConfig{DefaultYawDegPerPx: %v, WalkMPS: %v, RunMPS: %v, SprintMPS: %v, MountTrotMPS: %v, MountGallopMPS: %v, MountThresholdM: %v, DismountThresholdM: %v, EWMAAlpha: %v, PitchClampDownPx: %d, PitchClampUpPx: %d, MouseStepQuantumPx: %d},\n",
+		r.C3.Calibration.DefaultYawDegPerPx, r.C3.Calibration.WalkMPS, r.C3.Calibration.RunMPS, r.C3.Calibration.SprintMPS, r.C3.Calibration.MountTrotMPS,
+		r.C3.Calibration.MountGallopMPS, r.C3.Calibration.MountThresholdM, r.C3.Calibration.DismountThresholdM, r.C3.Calibration.EWMAAlpha,
+		r.C3.Calibration.PitchClampDownPx, r.C3.Calibration.PitchClampUpPx, r.C3.Calibration.MouseStepQuantumPx)
 	fmt.Fprintf(&b, "\t\t},\n")
-	fmt.Fprintf(&b, "\t\tNavigation: NavigationConfig{BootLoadingTTLS: %v, WorldLoadingTTLS: %v, CutsceneTTLS: %v, EdgeRetryLimit: %d, StuckFrameLimit: %d, EscUnwindMaxSteps: %d, PollIntervalMs: %d, MaxRouteSteps: %d, BlankLoadingTTLS: %v, BlankLumaMax: %v, MaxOverlayDismissals: %d, SettingsTabRingSize: %d, Cost2DClick: %v, CostHomeShortcut: %v, CostFastTravel: %v, Cost3CApproach: %v},\n",
+	fmt.Fprintf(&b, "\t\tNavigation: NavigationConfig{BootLoadingTTLS: %v, WorldLoadingTTLS: %v, CutsceneTTLS: %v, EdgeRetryLimit: %d, StuckFrameLimit: %d, EscUnwindMaxSteps: %d, PollIntervalMs: %d, MaxRouteSteps: %d, BlankLoadingTTLS: %v, BlankLumaMax: %v, MaxOverlayDismissals: %d, SettingsTabRingSize: %d, Cost2DClick: %v, CostHomeShortcut: %v, CostFastTravel: %v, Cost3CApproach: %v, SplashDefaultTTLMs: %d, MapZoomResetTicks: %d, MapPanStepPx: %d, MapPanMinFlowConf: %v},\n",
 		r.Navigation.BootLoadingTTLS, r.Navigation.WorldLoadingTTLS, r.Navigation.CutsceneTTLS, r.Navigation.EdgeRetryLimit, r.Navigation.StuckFrameLimit,
 		r.Navigation.EscUnwindMaxSteps, r.Navigation.PollIntervalMs, r.Navigation.MaxRouteSteps, r.Navigation.BlankLoadingTTLS, r.Navigation.BlankLumaMax, r.Navigation.MaxOverlayDismissals,
-		r.Navigation.SettingsTabRingSize, r.Navigation.Cost2DClick, r.Navigation.CostHomeShortcut, r.Navigation.CostFastTravel, r.Navigation.Cost3CApproach)
+		r.Navigation.SettingsTabRingSize, r.Navigation.Cost2DClick, r.Navigation.CostHomeShortcut, r.Navigation.CostFastTravel, r.Navigation.Cost3CApproach,
+		r.Navigation.SplashDefaultTTLMs, r.Navigation.MapZoomResetTicks, r.Navigation.MapPanStepPx, r.Navigation.MapPanMinFlowConf)
 	fmt.Fprintf(&b, "\t\tSafety: SafetyConfig{DefaultMinStaminaReserve: %d, SingleTrialMinStamina: %d, DoubleTrialMinStamina: %d},\n",
 		r.Safety.DefaultMinStaminaReserve, r.Safety.SingleTrialMinStamina, r.Safety.DoubleTrialMinStamina)
 	fmt.Fprintf(&b, "\t\tDiag: DiagConfig{MaxStreamBytes: %d, BackupCount: %d, ParentPollMs: %d},\n",

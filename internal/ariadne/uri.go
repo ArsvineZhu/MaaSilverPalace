@@ -28,6 +28,20 @@ const (
 	URICombatArena          StateURI = "sp://combat/arena"
 	URIMinigameCoffee       StateURI = "sp://minigame/coffeehouse"
 	URIMinigameSG           StateURI = "sp://minigame/scarlet_gambit"
+	URIUnknown              StateURI = "sp://unknown"
+	URIMapWorld             StateURI = "sp://map/world"
+	URIMapPinDrawer         StateURI = "sp://map/pin_drawer"
+	URIMapDisambig          StateURI = "sp://map/disambig"
+	URICombatPause          StateURI = "sp://combat/pause"
+	URICombatExitConfirm    StateURI = "sp://combat/exit_confirm"
+	URITrialsTierSelect     StateURI = "sp://combat/tier_select"
+	URIMenuNewspaper        StateURI = "sp://menu/newspaper"
+	URIMenuAccomplices      StateURI = "sp://menu/accomplices"
+	URIMenuAccompliceGift   StateURI = "sp://menu/accomplice_gift"
+	URIMenuExploration      StateURI = "sp://menu/exploration"
+	URIMenuStagePlan        StateURI = "sp://menu/stage_plan"
+	URIMenuAchievements     StateURI = "sp://menu/achievements"
+	URIMenuTradePort        StateURI = "sp://menu/trade_port"
 )
 
 // Split extracts the base URI and optional "@spot" spatial qualifier (e.g. "sp://world/idle@coffeehouse").

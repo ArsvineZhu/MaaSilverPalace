@@ -81,6 +81,8 @@ const (
 	mouseeventfRightUp  = 0x0010
 	mouseeventfMiddleDn = 0x0020
 	mouseeventfMiddleUp = 0x0040
+	mouseeventfWheel    = 0x0800
+	mouseStepQuantumPx  = 60
 	esContinuous        = 0x80000000
 	esSystemRequired    = 0x00000001
 	esDisplayRequired   = 0x00000002
@@ -429,20 +431,63 @@ func sendOSMouseButton(btn MouseButton, hold time.Duration) bool {
 	return true
 }
 
+func sendOSScancodeHoldChord(primaryVK, modVK int, hold time.Duration) bool {
+	if primaryVK == VKShift {
+		primaryVK = VKLShift
+	}
+	if modVK == VKShift {
+		modVK = VKLShift
+	}
+	pScan, _, _ := procMapVirtualKeyW.Call(uintptr(primaryVK), 0)
+	mScan, _, _ := procMapVirtualKeyW.Call(uintptr(modVK), 0)
+	if pScan == 0 || mScan == 0 {
+		return false
+	}
+	sendKey := func(scan uintptr, flags uint32) bool {
+		var ki keyboardInput
+		ki.Type = inputKeyboard
+		ki.Ki.WScan = uint16(scan)
+		ki.Ki.DwFlags = flags
+		r, _, _ := procSendInput.Call(1, uintptr(unsafe.Pointer(&ki)), unsafe.Sizeof(ki))
+		return r != 0
+	}
+	if !sendKey(mScan, keyeventfScancode) {
+		return false
+	}
+	if !sendKey(pScan, keyeventfScancode) {
+		_ = sendKey(mScan, keyeventfScancode|keyeventfKeyUp)
+		return false
+	}
+	if hold > 0 {
+		time.Sleep(hold)
+	}
+	_ = sendKey(pScan, keyeventfScancode|keyeventfKeyUp)
+	_ = sendKey(mScan, keyeventfScancode|keyeventfKeyUp)
+	return true
+}
+
+func sendOSMouseWheel(delta int) bool {
+	if delta == 0 {
+		return true
+	}
+	var mv mouseInput
+	mv.Type = inputMouse
+	mv.Mi.MouseData = uint32(int32(delta))
+	mv.Mi.DwFlags = mouseeventfWheel
+	r, _, _ := procSendInput.Call(1, uintptr(unsafe.Pointer(&mv)), unsafe.Sizeof(mv))
+	return r != 0
+}
+
 func sendOSRelativeMouseMove(dx, dy int) bool {
-	absSum := dx
-	if absSum < 0 {
-		absSum = -absSum
+	absX, absY := dx, dy
+	if absX < 0 {
+		absX = -absX
 	}
-	if dy < 0 {
-		absSum += -dy
-	} else {
-		absSum += dy
+	if absY < 0 {
+		absY = -absY
 	}
-	steps := 1
-	if absSum > 40 {
-		steps = min(max(absSum/40, 6), 12)
-	}
+	maxAxis := max(absX, absY)
+	steps := max((maxAxis+mouseStepQuantumPx-1)/mouseStepQuantumPx, 1)
 	var sentX, sentY int
 	ok := true
 	for idx := 1; idx <= steps; idx++ {
@@ -469,7 +514,7 @@ func sendOSRelativeMouseMove(dx, dy int) bool {
 			ok = false
 		}
 		if idx < steps {
-			time.Sleep(8 * time.Millisecond)
+			time.Sleep(4 * time.Millisecond)
 		}
 	}
 	return ok

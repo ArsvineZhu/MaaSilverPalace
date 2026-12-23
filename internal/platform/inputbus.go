@@ -201,3 +201,74 @@ func (b *InputBus) RotateCameraDelta(sess *Session, dx, dy int) error {
 func (b *InputBus) ClickRef(sess *Session, refX, refY int, anchor contract.AnchorMode, allowRedline bool) error {
 	return sess.ClickRef(refX, refY, anchor, allowRedline)
 }
+
+// MouseWheel dispatches a vertical mouse wheel scroll delta (e.g. -120 zoom out, +120 zoom in).
+func (b *InputBus) MouseWheel(sess *Session, delta int) error {
+	if delta == 0 || sess == nil {
+		return nil
+	}
+	b.mu.Lock()
+	inForeground := b.leaseDepth > 0
+	b.mu.Unlock()
+	if inForeground {
+		_ = sendOSMouseWheel(delta)
+		return nil
+	}
+	return b.WithForegroundLease(sess, func() error {
+		_ = sendOSMouseWheel(delta)
+		return nil
+	})
+}
+
+// DragRef maps reference endpoints under anchor, enforces the top-right redline guard on both
+// endpoints, performs a smooth swipe, and waits settleMs to let UI inertia subside.
+func (b *InputBus) DragRef(sess *Session, x1, y1, x2, y2 int, anchor contract.AnchorMode, dur time.Duration, settleMs int, allowRedline bool) error {
+	if sess == nil {
+		return nil
+	}
+	w, h := sess.FrameSize()
+	vp := sess.Viewport()
+	p1 := vp.MapPoint(contract.Point{X: x1, Y: y1}, w, h, anchor)
+	p2 := vp.MapPoint(contract.Point{X: x2, Y: y2}, w, h, anchor)
+	if err := vp.AssertClickSafe(p1.X, p1.Y, w, h, allowRedline); err != nil {
+		return err
+	}
+	if err := vp.AssertClickSafe(p2.X, p2.Y, w, h, allowRedline); err != nil {
+		return err
+	}
+	if dur <= 0 {
+		dur = 300 * time.Millisecond
+	}
+	if err := sess.SwipeActual(p1.X, p1.Y, p2.X, p2.Y, dur, allowRedline); err != nil {
+		return err
+	}
+	if settleMs > 0 {
+		return sess.SleepInterruptible(time.Duration(settleMs) * time.Millisecond)
+	}
+	return nil
+}
+
+// HoldChord holds modVK alongside primaryVK for hold duration (e.g. W + Shift sprint).
+func (b *InputBus) HoldChord(sess *Session, primaryVK, modVK int, hold time.Duration) error {
+	if modVK == 0 || modVK == primaryVK {
+		return b.HoldKey(sess, primaryVK, hold)
+	}
+	b.mu.Lock()
+	inForeground := b.leaseDepth > 0
+	b.mu.Unlock()
+	if inForeground && sendOSScancodeHoldChord(primaryVK, modVK, hold) {
+		return nil
+	}
+	if sess == nil {
+		return nil
+	}
+	if err := sess.KeyDown(modVK); err != nil {
+		return err
+	}
+	defer func() { _ = sess.KeyUp(modVK) }()
+	if err := sess.KeyDown(primaryVK); err != nil {
+		return err
+	}
+	defer func() { _ = sess.KeyUp(primaryVK) }()
+	return sess.SleepInterruptible(hold)
+}

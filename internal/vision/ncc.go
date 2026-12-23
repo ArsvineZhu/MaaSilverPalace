@@ -168,3 +168,104 @@ func isExcluded(x, y int, rects []contract.Rect) bool {
 	}
 	return false
 }
+
+// MatchTemplateNCCMasked evaluates zero-mean TM_CCOEFF_NORMED strictly over active mask pixels
+// (where mask[y*tmpl.W+x] == true), ignoring unmasked border/background corners.
+func MatchTemplateNCCMasked(img *image.RGBA, tmpl *GrayTemplate, mask []bool, roi contract.Rect, threshold float64, stride int, exclude []contract.Rect) MatchResult {
+	if img == nil || tmpl == nil || !tmpl.Valid || tmpl.W <= 0 || tmpl.H <= 0 {
+		return MatchResult{}
+	}
+	if len(mask) != tmpl.W*tmpl.H {
+		return MatchTemplateNCC(img, roi, tmpl, threshold, exclude, stride)
+	}
+	type maskTap struct {
+		x, y int
+		val  float64
+	}
+	taps := make([]maskTap, 0, len(mask))
+	var sumT float64
+	for ty := range tmpl.H {
+		off := ty * tmpl.W
+		for tx := range tmpl.W {
+			if mask[off+tx] {
+				v := float64(tmpl.Norm[off+tx])
+				taps = append(taps, maskTap{x: tx, y: ty, val: v})
+				sumT += v
+			}
+		}
+	}
+	if len(taps) == len(mask) {
+		return MatchTemplateNCC(img, roi, tmpl, threshold, exclude, stride)
+	}
+	if len(taps) < 4 {
+		return MatchResult{}
+	}
+	meanT := sumT / float64(len(taps))
+	var sqT float64
+	for i := range taps {
+		taps[i].val -= meanT
+		sqT += taps[i].val * taps[i].val
+	}
+	normT := math.Sqrt(sqT)
+	if normT < 1e-6 {
+		return MatchResult{}
+	}
+	for i := range taps {
+		taps[i].val /= normT
+	}
+
+	if stride <= 0 {
+		stride = 1
+	}
+	b := img.Bounds()
+	if roi.Empty() {
+		roi = contract.Rect{X: 0, Y: 0, W: b.Dx(), H: b.Dy()}
+	}
+	x0 := max(roi.X, 0)
+	y0 := max(roi.Y, 0)
+	x1 := min(roi.X+roi.W, b.Dx())
+	y1 := min(roi.Y+roi.H, b.Dy())
+	rw, rh := x1-x0, y1-y0
+	if rw < tmpl.W || rh < tmpl.H {
+		return MatchResult{}
+	}
+	gray := extractGrayPlane(img, x0, y0, rw, rh)
+	nActive := float64(len(taps))
+	bestScore := -1.0
+	bestX, bestY := x0, y0
+
+	for ry := 0; ry <= rh-tmpl.H; ry += stride {
+		for rx := 0; rx <= rw-tmpl.W; rx += stride {
+			cx := x0 + rx + tmpl.W/2
+			cy := y0 + ry + tmpl.H/2
+			if isExcluded(cx, cy, exclude) {
+				continue
+			}
+			var sumP, sqP, dot float64
+			for _, tap := range taps {
+				pv := float64(gray[(ry+tap.y)*rw+(rx+tap.x)])
+				sumP += pv
+				sqP += pv * pv
+				dot += pv * tap.val
+			}
+			variance := sqP - (sumP*sumP)/nActive
+			if variance <= 1e-5 {
+				continue
+			}
+			score := dot / math.Sqrt(variance)
+			if score > bestScore {
+				bestScore = score
+				bestX = x0 + rx
+				bestY = y0 + ry
+			}
+		}
+	}
+
+	box := contract.Rect{X: bestX, Y: bestY, W: tmpl.W, H: tmpl.H}
+	return MatchResult{
+		Hit:    bestScore >= threshold,
+		Score:  bestScore,
+		Box:    box,
+		Center: box.Center(),
+	}
+}

@@ -29,9 +29,10 @@ type InputConfig struct {
 }
 
 type C3Config struct {
-	Camera     C3CameraConfig     `toml:"camera" json:"camera"`
-	Locomotion C3LocomotionConfig `toml:"locomotion" json:"locomotion"`
-	Combat     C3CombatConfig     `toml:"combat" json:"combat"`
+	Camera      C3CameraConfig      `toml:"camera" json:"camera"`
+	Locomotion  C3LocomotionConfig  `toml:"locomotion" json:"locomotion"`
+	Combat      C3CombatConfig      `toml:"combat" json:"combat"`
+	Calibration C3CalibrationConfig `toml:"calibration" json:"calibration"`
 }
 
 type C3CameraConfig struct {
@@ -64,6 +65,21 @@ type C3CombatConfig struct {
 	CombatEntryTimeoutS float64 `toml:"combat_entry_timeout_s" json:"combat_entry_timeout_s"`
 }
 
+type C3CalibrationConfig struct {
+	DefaultYawDegPerPx float64 `toml:"default_yaw_deg_per_px" json:"default_yaw_deg_per_px"`
+	WalkMPS            float64 `toml:"walk_mps" json:"walk_mps"`
+	RunMPS             float64 `toml:"run_mps" json:"run_mps"`
+	SprintMPS          float64 `toml:"sprint_mps" json:"sprint_mps"`
+	MountTrotMPS       float64 `toml:"mount_trot_mps" json:"mount_trot_mps"`
+	MountGallopMPS     float64 `toml:"mount_gallop_mps" json:"mount_gallop_mps"`
+	MountThresholdM    float64 `toml:"mount_threshold_m" json:"mount_threshold_m"`
+	DismountThresholdM float64 `toml:"dismount_threshold_m" json:"dismount_threshold_m"`
+	EWMAAlpha          float64 `toml:"ewma_alpha" json:"ewma_alpha"`
+	PitchClampDownPx   int     `toml:"pitch_clamp_down_px" json:"pitch_clamp_down_px"`
+	PitchClampUpPx     int     `toml:"pitch_clamp_up_px" json:"pitch_clamp_up_px"`
+	MouseStepQuantumPx int     `toml:"mouse_step_quantum_px" json:"mouse_step_quantum_px"`
+}
+
 type NavigationConfig struct {
 	BootLoadingTTLS      float64 `toml:"boot_loading_ttl_s" json:"boot_loading_ttl_s"`
 	WorldLoadingTTLS     float64 `toml:"world_loading_ttl_s" json:"world_loading_ttl_s"`
@@ -81,6 +97,10 @@ type NavigationConfig struct {
 	CostHomeShortcut     float64 `toml:"cost_home_shortcut" json:"cost_home_shortcut"`
 	CostFastTravel       float64 `toml:"cost_fast_travel" json:"cost_fast_travel"`
 	Cost3CApproach       float64 `toml:"cost_3c_approach" json:"cost_3c_approach"`
+	SplashDefaultTTLMs   int     `toml:"splash_default_ttl_ms" json:"splash_default_ttl_ms"`
+	MapZoomResetTicks    int     `toml:"map_zoom_reset_ticks" json:"map_zoom_reset_ticks"`
+	MapPanStepPx         int     `toml:"map_pan_step_px" json:"map_pan_step_px"`
+	MapPanMinFlowConf    float64 `toml:"map_pan_min_flow_conf" json:"map_pan_min_flow_conf"`
 }
 
 type SafetyConfig struct {
@@ -126,11 +146,12 @@ func Default() Snapshot {
 		Viewport: ViewportConfig{ReferenceWidth: 1280, ReferenceHeight: 720, StaminaPlusGuardRightPx: 280, StaminaPlusGuardTopPx: 65},
 		Input:    InputConfig{ForegroundSettleMs: 80, KeyTapHoldMs: 50, MouseHoldMs: 75, PollIntervalMs: 350, ClickJitterRadiusPx: 4},
 		C3: C3Config{
-			Camera:     C3CameraConfig{ProbeDxPx: 1800, CalibrationPairs: 2, MaxAsymmetryRatio: 0.25, YawToleranceDeg: 6, MaxTurnIters: 5, ServoGain: 0.72, ServoDeadbandPx: 125, ServoMaxStepDx: 420, ServoMaxTurnStreak: 2, MarkerMinConfidence: 0.6},
-			Locomotion: C3LocomotionConfig{StepHoldMs: 360, VaultHoldMs: 580, StrafeHoldMs: 650, StuckPixelEps: 22, StuckStreakLimit: 3, MaxApproachSteps: 45},
-			Combat:     C3CombatConfig{BurstClicks: 10, BurstClickHoldMs: 70, BurstClickGapMs: 55, MaxArenaDurationS: 150, CombatEntryTimeoutS: 18},
+			Camera:      C3CameraConfig{ProbeDxPx: 1800, CalibrationPairs: 2, MaxAsymmetryRatio: 0.25, YawToleranceDeg: 6, MaxTurnIters: 5, ServoGain: 0.72, ServoDeadbandPx: 125, ServoMaxStepDx: 420, ServoMaxTurnStreak: 2, MarkerMinConfidence: 0.6},
+			Locomotion:  C3LocomotionConfig{StepHoldMs: 360, VaultHoldMs: 580, StrafeHoldMs: 650, StuckPixelEps: 22, StuckStreakLimit: 3, MaxApproachSteps: 45},
+			Combat:      C3CombatConfig{BurstClicks: 10, BurstClickHoldMs: 70, BurstClickGapMs: 55, MaxArenaDurationS: 150, CombatEntryTimeoutS: 18},
+			Calibration: C3CalibrationConfig{DefaultYawDegPerPx: 0.0445, WalkMPS: 1.67, RunMPS: 4.67, SprintMPS: 7, MountTrotMPS: 10, MountGallopMPS: 11.6, MountThresholdM: 40, DismountThresholdM: 12, EWMAAlpha: 0.25, PitchClampDownPx: 1500, PitchClampUpPx: -2000, MouseStepQuantumPx: 60},
 		},
-		Navigation: NavigationConfig{BootLoadingTTLS: 50, WorldLoadingTTLS: 30, CutsceneTTLS: 25, EdgeRetryLimit: 3, StuckFrameLimit: 6, EscUnwindMaxSteps: 6, PollIntervalMs: 900, MaxRouteSteps: 16, BlankLoadingTTLS: 30, BlankLumaMax: 8, MaxOverlayDismissals: 8, SettingsTabRingSize: 9, Cost2DClick: 1, CostHomeShortcut: 1.5, CostFastTravel: 4, Cost3CApproach: 25},
+		Navigation: NavigationConfig{BootLoadingTTLS: 50, WorldLoadingTTLS: 30, CutsceneTTLS: 25, EdgeRetryLimit: 3, StuckFrameLimit: 6, EscUnwindMaxSteps: 4, PollIntervalMs: 900, MaxRouteSteps: 16, BlankLoadingTTLS: 30, BlankLumaMax: 8, MaxOverlayDismissals: 8, SettingsTabRingSize: 9, Cost2DClick: 1, CostHomeShortcut: 2.5, CostFastTravel: 4, Cost3CApproach: 25, SplashDefaultTTLMs: 2000, MapZoomResetTicks: 6, MapPanStepPx: 260, MapPanMinFlowConf: 0.35},
 		Safety:     SafetyConfig{DefaultMinStaminaReserve: 0, SingleTrialMinStamina: 30, DoubleTrialMinStamina: 60},
 		Diag:       DiagConfig{MaxStreamBytes: 5242880, BackupCount: 3, ParentPollMs: 1000},
 		Preflight:  PreflightConfig{WarnAutoHDR: true, WarnOcclusion: true, OcclusionGridCols: 64, OcclusionGridRows: 36, OcclusionRatioWarn: 0.08},

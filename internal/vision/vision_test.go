@@ -118,3 +118,91 @@ func TestFingerprintMeanLumaAndOCRNormalization(t *testing.T) {
 		t.Fatalf("expected memoized single OCR call, calls=%d hit1=%v hit2=%v", calls, hit1, hit2)
 	}
 }
+
+func TestMatchTemplateNCCMasked_IgnoresMaskedCorners(t *testing.T) {
+	canvas := image.NewRGBA(image.Rect(0, 0, 120, 90))
+	for y := range 90 {
+		for x := range 120 {
+			canvas.SetRGBA(x, y, color.RGBA{R: 45, G: 48, B: 52, A: 255})
+		}
+	}
+	// Build 20x20 circular icon template on black corners.
+	stamp := image.NewRGBA(image.Rect(0, 0, 20, 20))
+	mask := make([]bool, 20*20)
+	for y := range 20 {
+		for x := range 20 {
+			dx, dy := float64(x)-9.5, float64(y)-9.5
+			if dx*dx+dy*dy <= 7.5*7.5 {
+				mask[y*20+x] = true
+				val := uint8(70)
+				if x == 10 || y == 10 || (x >= 7 && x <= 12 && y >= 7 && y <= 12) {
+					val = 235
+				}
+				stamp.SetRGBA(x, y, color.RGBA{R: val, G: val, B: val, A: 255})
+			} else {
+				stamp.SetRGBA(x, y, color.RGBA{R: 0, G: 0, B: 0, A: 255})
+			}
+		}
+	}
+	// Paste circular interior onto bright noisy background at (54, 32).
+	ox, oy := 54, 32
+	for y := range 20 {
+		for x := range 20 {
+			if mask[y*20+x] {
+				canvas.SetRGBA(ox+x, oy+y, stamp.RGBAAt(x, y))
+			} else {
+				canvas.SetRGBA(ox+x, oy+y, color.RGBA{R: 250, G: 250, B: 250, A: 255})
+			}
+		}
+	}
+
+	tpl := NewGrayTemplate(stamp, 0)
+	res := MatchTemplateNCCMasked(canvas, tpl, mask, contract.Rect{X: 0, Y: 0, W: 120, H: 90}, 0.90, 1, nil)
+	if !res.Hit || res.Box.X != ox || res.Box.Y != oy {
+		t.Fatalf("MatchTemplateNCCMasked = %+v, want hit at (%d,%d)", res, ox, oy)
+	}
+}
+
+func TestOCRCache_KeyedByROI(t *testing.T) {
+	img1 := image.NewRGBA(image.Rect(0, 0, 320, 180))
+	for y := range 180 {
+		for x := range 320 {
+			img1.SetRGBA(x, y, color.RGBA{R: 120, G: 120, B: 120, A: 255})
+		}
+	}
+	img2 := CloneRGBA(img1)
+	// Mutate pixels far outside the queried top-left ROI.
+	for y := 100; y < 170; y++ {
+		for x := 180; x < 300; x++ {
+			img2.SetRGBA(x, y, color.RGBA{R: 245, G: 20, B: 20, A: 255})
+		}
+	}
+	calls := 0
+	eng := NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, r contract.Rect, _ bool) ([]OCRLine, error) {
+		calls++
+		return []OCRLine{{Text: "发报", Score: 0.99, Box: r}}, nil
+	})
+	roi := contract.Rect{X: 10, Y: 10, W: 80, H: 32}
+	if _, err := eng.OCR(img1, roi, contract.AnchorLeft, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := eng.OCR(img2, roi, contract.AnchorLeft, false); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 1 {
+		t.Fatalf("expected ROI-scoped OCR cache hit when pixels outside ROI changed, got calls=%d", calls)
+	}
+	// Mutating inside ROI must invalidate the cache.
+	img3 := CloneRGBA(img2)
+	for y := 12; y < 38; y++ {
+		for x := 12; x < 85; x++ {
+			img3.SetRGBA(x, y, color.RGBA{R: 15, G: 15, B: 15, A: 255})
+		}
+	}
+	if _, err := eng.OCR(img3, roi, contract.AnchorLeft, false); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("expected ROI mutation to trigger fresh OCR call, got calls=%d", calls)
+	}
+}

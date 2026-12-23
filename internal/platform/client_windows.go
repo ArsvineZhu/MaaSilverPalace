@@ -83,6 +83,11 @@ func matchesAnyToken(haystack string, tokens []string) bool {
 }
 
 func spawnDetachedExecutable(exePath, workDir string) error {
+	if isTrayMinimizedLauncher(exePath) {
+		if shellOpenExecutable(exePath, workDir) == nil {
+			return nil
+		}
+	}
 	cmd := exec.Command(exePath)
 	cmd.Dir = workDir
 	cmd.SysProcAttr = &syscall.SysProcAttr{
@@ -92,6 +97,10 @@ func spawnDetachedExecutable(exePath, workDir string) error {
 		_ = cmd.Process.Release()
 		return nil
 	}
+	return shellOpenExecutable(exePath, workDir)
+}
+
+func shellOpenExecutable(exePath, workDir string) error {
 	verb, _ := syscall.UTF16PtrFromString("open")
 	file, _ := syscall.UTF16PtrFromString(exePath)
 	dir, _ := syscall.UTF16PtrFromString(workDir)
@@ -100,6 +109,19 @@ func spawnDetachedExecutable(exePath, workDir string) error {
 		return syscall.Errno(r)
 	}
 	return nil
+}
+
+// isTrayMinimizedLauncher reports whether the channel Qt launcher process is already running
+// minimized to the system tray with zero visible top-level windows (requiring ShellExecuteW re-exec).
+func isTrayMinimizedLauncher(exePath string) bool {
+	base := strings.ToLower(filepath.Base(exePath))
+	if !strings.Contains(base, "launcher") {
+		return false
+	}
+	if !IsProcessNameRunning("SilverPalaceLauncherCN.exe", "SilverPalaceLauncherBilibili.exe", "SilverPalaceLauncherGlobal.exe", "Launcher.exe") {
+		return false
+	}
+	return len(FindAllMatchingWindows(`^Qt.*QWindow.*$`, `^(白银之城|Silver\s*Palace.*)$`)) == 0
 }
 
 // openProtocolURLMediumIntegrity opens external launcher URLs (e.g. Steam/Epic) via ShellExecuteW

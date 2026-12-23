@@ -239,3 +239,35 @@ func TestClickJitterDiskBoundsAndRedlinePreservation(t *testing.T) {
 		t.Fatalf("clamped jitter out of frame: (%d,%d)", jx, jy)
 	}
 }
+
+func TestDragRef_BlocksTopRightRedline(t *testing.T) {
+	cfg := config.Default()
+	bus := NewInputBus(cfg.Input, "", "")
+	sess := &Session{
+		frameW:   1280,
+		frameH:   720,
+		cfg:      cfg,
+		viewport: NewViewport(cfg.Viewport),
+	}
+
+	errStart := bus.DragRef(sess, 1120, 40, 640, 360, contract.AnchorRight, 0, 0, false)
+	if !contract.IsRedline(errStart) {
+		t.Fatalf("expected DragRef starting in top-right redline to fail with redline error, got %v", errStart)
+	}
+	errEnd := bus.DragRef(sess, 640, 360, 1120, 40, contract.AnchorRight, 0, 0, false)
+	if !contract.IsRedline(errEnd) {
+		t.Fatalf("expected DragRef ending in top-right redline to fail with redline error, got %v", errEnd)
+	}
+	if err := bus.DragRef(sess, 640, 360, 440, 360, contract.AnchorCenter, 0, 0, false); err != nil {
+		t.Fatalf("expected safe center DragRef to pass, got %v", err)
+	}
+	if err := bus.DragRef(sess, 1179, 42, 640, 360, contract.AnchorRight, 0, 0, true); err != nil {
+		t.Fatalf("expected allowRedline=true DragRef to pass, got %v", err)
+	}
+	if err := bus.MouseWheel(nil, -120); err != nil {
+		t.Fatalf("expected MouseWheel(nil) safe no-op, got %v", err)
+	}
+	if err := bus.HoldChord(sess, VKW, VKShift, 0); err != nil {
+		t.Fatalf("expected HoldChord with nil ctrl safe no-op, got %v", err)
+	}
+}

@@ -22,7 +22,7 @@ type OCRLine struct {
 type OCRFunc func(img *image.RGBA, roi contract.Rect, onlyRec bool) ([]OCRLine, error)
 
 type ocrCacheKey struct {
-	fp      [576]uint8
+	fp      [128]uint8
 	roi     contract.Rect
 	onlyRec bool
 }
@@ -80,7 +80,7 @@ func (e *Engine) OCR(img *image.RGBA, refROI contract.Rect, anchor contract.Anch
 		actualROI = e.sess.Viewport().MapRect(refROI, b.Dx(), b.Dy(), anchor)
 	}
 
-	key := ocrCacheKey{fp: Fingerprint32x18(img), roi: actualROI, onlyRec: onlyRec}
+	key := ocrCacheKey{fp: FingerprintROI(img, actualROI), roi: actualROI, onlyRec: onlyRec}
 	e.mu.Lock()
 	if cached, ok := e.ocrCache[key]; ok {
 		e.mu.Unlock()
