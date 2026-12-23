@@ -44,16 +44,27 @@ func sendOSDrag(classRe, titleRe string, rx1, ry1, rx2, ry2 float64, dur time.Du
 
 	const steps = 18
 	stepWait := max(dur/steps, 8*time.Millisecond)
-	for i := 1; i <= steps; i++ {
-		t := float64(i) / float64(steps)
-		sx := int32(math.Round(float64(pt1.X) + float64(pt2.X-pt1.X)*t))
-		sy := int32(math.Round(float64(pt1.Y) + float64(pt2.Y-pt1.Y)*t))
-		_, _, _ = procSetCursorPos.Call(uintptr(sx), uintptr(sy))
-		time.Sleep(stepWait)
+	if rx1 > 0.75 && rx2 < rx1 {
+		// L-shaped horizontal-first detach keeps UE5 right-sidebar SScrollBox from hijacking diagonal drags.
+		midX := max(pt1.X-int32(math.Round(0.17*cw)), pt2.X)
+		moveDragSegment(pt1.X, pt1.Y, midX, pt1.Y, 6, stepWait)
+		moveDragSegment(midX, pt1.Y, pt2.X, pt2.Y, 12, stepWait)
+	} else {
+		moveDragSegment(pt1.X, pt1.Y, pt2.X, pt2.Y, steps, stepWait)
 	}
 	time.Sleep(60 * time.Millisecond)
 
 	up.Type, up.Mi.DwFlags = inputMouse, mouseeventfLeftUp
 	_, _, _ = procSendInput.Call(1, uintptr(unsafe.Pointer(&up)), unsafe.Sizeof(up))
 	return true
+}
+
+func moveDragSegment(x1, y1, x2, y2 int32, steps int, stepWait time.Duration) {
+	for i := 1; i <= steps; i++ {
+		t := float64(i) / float64(steps)
+		sx := int32(math.Round(float64(x1) + float64(x2-x1)*t))
+		sy := int32(math.Round(float64(y1) + float64(y2-y1)*t))
+		_, _, _ = procSetCursorPos.Call(uintptr(sx), uintptr(sy))
+		time.Sleep(stepWait)
+	}
 }

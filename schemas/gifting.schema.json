@@ -16,6 +16,7 @@
     "empty_slot_luma_max",
     "wheel_down_delta",
     "max_steps",
+    "idle_switch_polls",
     "timings_ms",
     "ocr_keywords"
   ],
@@ -84,6 +85,7 @@
     "empty_slot_luma_max": { "type": "number", "minimum": 0, "maximum": 255 },
     "wheel_down_delta": { "type": "integer" },
     "max_steps": { "type": "integer", "minimum": 1, "maximum": 100 },
+    "idle_switch_polls": { "type": "integer", "minimum": 1, "maximum": 30 },
     "timings_ms": {
       "type": "object",
       "additionalProperties": { "type": "integer", "minimum": 0 }

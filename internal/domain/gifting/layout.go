@@ -35,6 +35,7 @@ type Layout struct {
 	EmptySlotLumaMax float64             `json:"empty_slot_luma_max"`
 	WheelDownDelta   int                 `json:"wheel_down_delta"`
 	MaxSteps         int                 `json:"max_steps"`
+	IdleSwitchPolls  int                 `json:"idle_switch_polls"`
 	TimingsMs        TimingsMs           `json:"timings_ms"`
 	OCRKeywords      map[string][]string `json:"ocr_keywords"`
 }

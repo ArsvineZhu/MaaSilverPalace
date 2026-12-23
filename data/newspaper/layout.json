@@ -47,7 +47,7 @@
     "page_title": ["发报", "newspaper", "telegraph"],
     "candidate_header": ["待选讯息", "candidates", "news"],
     "incomplete_cta": ["未完成", "未完成版面选稿", "incomplete"],
-    "publish_ready": ["发报", "发布", "印刷", "publish", "print"],
+    "publish_ready": ["交付印版", "印版", "发报", "发布", "印刷", "publish", "print"],
     "leave_modal": ["离开印版", "确认离开", "leave"],
     "reward_overlay": ["获得奖励", "获得以下", "点击空白", "点击任意处", "rewards", "tap to continue"]
   }

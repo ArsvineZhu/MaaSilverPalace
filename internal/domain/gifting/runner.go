@@ -72,6 +72,7 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 	autoCycle := isAutoTarget(p.Target)
 	var res RunResult
 	charTryIdx := 0
+	idlePolls := 0
 	charSelected := false
 	enteredAccomplices := false
 
@@ -92,6 +93,7 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 
 		switch {
 		case hasKeywords(drv, img, lay.ROIs["gift_drawer_title"], contract.AnchorLeft, lay.OCRKeywords["gift_drawer"]):
+			idlePolls = 0
 			done, tryNextChar, dErr := handleGiftDrawer(drv, img, lay, targetCount, autoCycle, charTryIdx, &res)
 			if dErr != nil {
 				return res, dErr
@@ -116,12 +118,14 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 			}
 
 		case hasKeywords(drv, img, lay.ROIs["talk_menu"], contract.AnchorRight, lay.OCRKeywords["talk_gift"]):
+			idlePolls = 0
 			xy := lay.ClickPoints["talk_gift_option"]
 			_ = drv.ClickRef(xy[0], xy[1], contract.AnchorRight, false)
 			_ = drv.Sleep(time.Duration(lay.TimingsMs.ClickSettle) * time.Millisecond)
 
 		case hasKeywords(drv, img, lay.ROIs["agency_interact"], contract.AnchorCenter, lay.OCRKeywords["interact_talk"]) ||
 			hasKeywords(drv, img, lay.ROIs["agency_interact"], contract.AnchorCenter, lay.OCRKeywords["interact_action"]):
+			idlePolls = 0
 			// Live agency spawns with Row 1 [F] 互动 highlighted; scroll down 1 tick to select 对话, then press F.
 			_ = drv.MouseWheel(lay.WheelDownDelta)
 			_ = drv.Sleep(time.Duration(lay.TimingsMs.WheelSettle) * time.Millisecond)
@@ -129,11 +133,13 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 			_ = drv.Sleep(time.Duration(lay.TimingsMs.ClickSettle) * time.Millisecond)
 
 		case hasKeywords(drv, img, lay.ROIs["teleport_modal"], contract.AnchorCenter, lay.OCRKeywords["teleport_modal"]):
+			idlePolls = 0
 			xy := lay.ClickPoints["teleport_confirm"]
 			_ = drv.ClickRef(xy[0], xy[1], contract.AnchorCenter, false)
 			_ = drv.Sleep(time.Duration(lay.TimingsMs.TeleportLoad) * time.Millisecond)
 
 		case hasKeywords(drv, img, lay.ROIs["accomplices_header"], contract.AnchorLeft, lay.OCRKeywords["accomplices"]):
+			idlePolls = 0
 			if !charSelected {
 				if autoCycle && charTryIdx > 0 && charTryIdx < len(lay.CharacterSlots) {
 					slotXY := lay.CharacterSlots[charTryIdx]
@@ -153,11 +159,23 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 		default:
 			if !enteredAccomplices {
 				enteredAccomplices = true
+				idlePolls = 0
 				if gErr := drv.Goto(ariadne.URIMenuAccomplices); gErr != nil {
 					return res, gErr
 				}
 				_ = drv.Sleep(time.Duration(lay.TimingsMs.SplashWait) * time.Millisecond)
 			} else {
+				idlePolls++
+				if autoCycle && lay.IdleSwitchPolls > 0 && idlePolls >= lay.IdleSwitchPolls && charTryIdx+1 < len(lay.CharacterSlots) {
+					idlePolls = 0
+					charTryIdx++
+					charSelected = false
+					if gErr := drv.Goto(ariadne.URIMenuAccomplices); gErr != nil {
+						return res, gErr
+					}
+					_ = drv.Sleep(time.Duration(lay.TimingsMs.SplashWait) * time.Millisecond)
+					continue
+				}
 				_ = drv.Sleep(time.Duration(lay.TimingsMs.Poll) * time.Millisecond)
 			}
 		}
