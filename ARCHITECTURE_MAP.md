@@ -9,7 +9,7 @@
 | `L0` | `internal/config` | 2 | 257 |
 | `L0` | `internal/platform` | 16 | 2,883 |
 | `L1` | `internal/vision` | 8 | 1,389 |
-| `L1` | `internal/c3` | 11 | 2,350 |
+| `L1` | `internal/c3` | 11 | 2,358 |
 | `L2` | `internal/ariadne` | 7 | 1,598 |
 | `L3` | `internal/domain/dailies` | 2 | 245 |
 | `L3` | `internal/domain/combat` | 3 | 952 |
@@ -29,7 +29,7 @@
 | `L5` | `tools/configgen` | 1 | 410 |
 | `L5` | `tools/archgate` | 3 | 625 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **24 Go packages** | **99** | **23,483** |
+| **Total** | **24 Go packages** | **99** | **23,491** |
 
 ## MaaFramework Pipelines (68 files, 475 nodes, 0 dangling)
 | Pipeline | Nodes |

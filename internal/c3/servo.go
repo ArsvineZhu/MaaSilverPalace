@@ -49,40 +49,32 @@ func (cs *CameraServo) SetDegPerPx(rate float64) {
 }
 
 func (cs *CameraServo) Calibrate(sess *platform.Session, saveDir string) (float64, bool) {
-	probe, pairs := max(cs.cfg.ProbeDxPx, 1800), max(cs.cfg.CalibrationPairs, 1)
+	probe, pairs := max(cs.cfg.ProbeDxPx, 900), max(cs.cfg.CalibrationPairs, 1)
 	var samples []float64
-	for attempt := range 2 {
-		curProbe := probe * (attempt + 1)
-		for range pairs {
-			img0, err := sess.Capture()
-			if err != nil {
-				break
-			}
-			y0, _, ok0 := cs.compass.ReadYaw(img0, sess.Viewport())
-			if !ok0 || cs.act.RotateCamera(sess, curProbe, 0) != nil {
-				break
-			}
-			img1, err := sess.Capture()
-			if err != nil {
-				break
-			}
-			y1, _, ok1 := cs.compass.ReadYaw(img1, sess.Viewport())
-			_ = cs.act.RotateCamera(sess, -curProbe, 0)
-			img2, err := sess.Capture()
-			if err != nil || !ok1 {
-				break
-			}
-			y2, _, ok2 := cs.compass.ReadYaw(img2, sess.Viewport())
-			if !ok2 {
-				break
-			}
+	for range pairs {
+		img0, err := sess.Capture()
+		if err != nil {
+			break
+		}
+		y0, _, ok0 := cs.compass.ReadYaw(img0, sess.Viewport())
+		if !ok0 || cs.act.RotateCamera(sess, probe, 0) != nil {
+			break
+		}
+		img1, err := sess.Capture()
+		if err != nil {
+			break
+		}
+		y1, _, ok1 := cs.compass.ReadYaw(img1, sess.Viewport())
+		_ = cs.act.RotateCamera(sess, -probe, 0)
+		img2, err := sess.Capture()
+		if err != nil || !ok1 {
+			break
+		}
+		if y2, _, ok2 := cs.compass.ReadYaw(img2, sess.Viewport()); ok2 {
 			d1, d2 := math.Abs(ShortestAngleDiff(y0, y1)), math.Abs(ShortestAngleDiff(y1, y2))
 			if hi := max(d1, d2); hi >= 5.0 && math.Abs(d1-d2)/hi <= cs.cfg.MaxAsymmetryRatio {
-				samples = append(samples, ((d1+d2)*0.5)/float64(curProbe))
+				samples = append(samples, ((d1+d2)*0.5)/float64(probe))
 			}
-		}
-		if len(samples) > 0 {
-			break
 		}
 	}
 	if len(samples) == 0 {
@@ -157,24 +149,21 @@ func (cs *CameraServo) StepScreenTracking2D(sess *platform.Session, targetPt, ai
 	}
 	errX := targetPt.X - aimPt.X
 	absX := int(math.Abs(float64(errX)))
-	deadX := max(min(cs.cfg.ServoDeadbandPx, 60), 55)
-	if absX <= deadX {
+	if absX <= max(min(cs.cfg.ServoDeadbandPx, 60), 55) {
 		cs.turnStreak = 0
 		return true, nil
 	}
 	dx := cs.computeScreenDeltaX(errX, w)
-	if absX <= w*360/1280 || cs.turnStreak >= cs.cfg.ServoMaxTurnStreak {
+	aligned := absX <= w*360/1280 || cs.turnStreak >= cs.cfg.ServoMaxTurnStreak
+	if aligned {
 		cs.turnStreak = 0
-		if sess == nil {
-			return true, nil
-		}
-		return true, cs.act.RotateCamera(sess, dx, 0)
+	} else {
+		cs.turnStreak++
 	}
-	cs.turnStreak++
 	if sess == nil {
-		return false, nil
+		return aligned, nil
 	}
-	return false, cs.act.RotateCamera(sess, dx, 0)
+	return aligned, cs.act.RotateCamera(sess, dx, 0)
 }
 
 func (cs *CameraServo) computeScreenDeltaX(errPx, frameW int) int {

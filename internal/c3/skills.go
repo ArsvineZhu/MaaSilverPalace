@@ -13,7 +13,7 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
-var reDistanceMeters = regexp.MustCompile(`(\d{1,3})\s*[mM米]`)
+var reDistanceMeters = regexp.MustCompile(`(\d{1,3})\s*(?:米|[mM](?:[^a-zA-Z]|$))`)
 
 type UnstuckAction int
 
@@ -176,11 +176,6 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 			}
 			_ = h.calibrator.Save()
 		}()
-		if h.calibrator != nil && h.servo != nil && !h.calibrator.Profile().Calibrated {
-			if rate, _ := h.calibrator.EnsureYawCalibrated(sess, h.servo); rate > 0 {
-				h.servo.SetDegPerPx(rate)
-			}
-		}
 		for step := range maxSteps {
 			if sess.Stopping() {
 				return contract.NewFault(contract.ErrCancelled, "homing cancelled")
@@ -233,7 +228,7 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 					h.estimator.Reset()
 				}
 			}
-			if handled, err := h.handleEdgeOrOvershoot(sess, targetPt, frameW, frameH, &justSteppedForward); err != nil {
+			if handled, err := h.handleEdgeOrOvershoot(sess, targetPt, frameW, frameH, opts.SearchYawOnMiss, &justSteppedForward); err != nil {
 				return err
 			} else if handled {
 				prevFrame, prevDistM = nil, -1
@@ -285,6 +280,31 @@ func (h *WorldMarkerHomingSkill) turnPx(deg float64) int {
 	return int(math.Round(deg / 0.0445))
 }
 
+func (h *WorldMarkerHomingSkill) rotateAndObserveYaw(sess *platform.Session, dx, dy int) error {
+	absDx := int(math.Abs(float64(dx)))
+	if h.calibrator == nil || h.servo == nil || h.servo.compass == nil || absDx < 260 {
+		return h.act.RotateCamera(sess, dx, dy)
+	}
+	img0, _ := sess.Capture()
+	if err := h.act.RotateCamera(sess, dx, dy); err != nil {
+		return err
+	}
+	y0, _, ok0 := h.servo.compass.ReadYaw(img0, sess.Viewport())
+	img1, _ := sess.Capture()
+	if y1, _, ok1 := h.servo.compass.ReadYaw(img1, sess.Viewport()); ok0 && ok1 {
+		if dYaw := math.Abs(ShortestAngleDiff(y0, y1)); dYaw >= 6.0 && dYaw <= 165.0 {
+			if rate := dYaw / float64(absDx); rate > 0.008 && rate < 1.0 {
+				if h.calibrator.Profile().Calibrated {
+					rate = 0.75*h.calibrator.Profile().YawDegPerPx + 0.25*rate
+				}
+				h.calibrator.SetYawDegPerPx(rate)
+				h.servo.SetDegPerPx(rate)
+			}
+		}
+	}
+	return nil
+}
+
 func (h *WorldMarkerHomingSkill) handleMissSearch(sess *platform.Session, opts HomingOptions, misses, maxMisses int, blindPitchReset *bool) bool {
 	if opts.SearchYawOnMiss && h.servo != nil && misses < maxMisses {
 		dy := 0
@@ -293,28 +313,27 @@ func (h *WorldMarkerHomingSkill) handleMissSearch(sess *platform.Session, opts H
 		} else if misses == 4 {
 			dy = 260
 		}
-		_ = h.act.RotateCamera(sess, h.turnPx(68), dy)
+		_ = h.rotateAndObserveYaw(sess, h.turnPx(68), dy)
 		_ = sess.SleepInterruptible(120 * time.Millisecond)
 		return false
 	}
-	if misses >= maxMisses {
-		return true
+	if misses < maxMisses {
+		_ = sess.SleepInterruptible(160 * time.Millisecond)
 	}
-	_ = sess.SleepInterruptible(160 * time.Millisecond)
-	return false
+	return misses >= maxMisses
 }
 
-func (h *WorldMarkerHomingSkill) handleEdgeOrOvershoot(sess *platform.Session, targetPt contract.Point, frameW, frameH int, justStepped *bool) (bool, error) {
+func (h *WorldMarkerHomingSkill) handleEdgeOrOvershoot(sess *platform.Session, targetPt contract.Point, frameW, frameH int, allowTopBehind bool, justStepped *bool) (bool, error) {
 	if targetPt.X < frameW*180/1280 || targetPt.X > frameW*1100/1280 {
 		*justStepped = false
-		return true, h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(82)), 0)
+		return true, h.rotateAndObserveYaw(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(82)), 0)
 	}
-	if targetPt.Y < frameH*122/720 {
+	if allowTopBehind && targetPt.Y < frameH*92/720 {
 		*justStepped = false
 		if h.servo != nil {
 			_ = h.servo.LevelPitch(sess, 260, h.cfg.Calibration)
 		}
-		return true, h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(125)), 0)
+		return true, h.rotateAndObserveYaw(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(125)), 0)
 	}
 	if targetPt.Y > frameH*545/720 {
 		if *justStepped {
@@ -327,7 +346,7 @@ func (h *WorldMarkerHomingSkill) handleEdgeOrOvershoot(sess *platform.Session, t
 		if h.servo != nil {
 			_ = h.servo.LevelPitch(sess, -260, h.cfg.Calibration)
 		}
-		return true, h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(125)), 0)
+		return true, h.rotateAndObserveYaw(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(125)), 0)
 	}
 	return false, nil
 }

@@ -5,7 +5,7 @@
     "label": "c3.interact_prompt"
   },
   "floating_marker_roi": {
-    "box": [380, 90, 420, 250],
+    "box": [260, 50, 760, 340],
     "anchor": "center",
     "label": "c3.floating_marker"
   },
