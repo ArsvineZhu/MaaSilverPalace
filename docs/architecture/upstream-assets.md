@@ -61,7 +61,7 @@ YXHXianYu/MaaSP/
 - **Controllers** (`display_short_side: 720`, `permission_required: true`, `class_regex: "^UnrealWindow$"`, `window_regex: "^SilverPalace\\s*$"`):
   - `Win32-Front`: `FramePool` + `Seize` (mouse & keyboard) — recommended for combat/stamina.
   - `Win32-Background`: `FramePool` + `PostMessageWithCursorPos` (mouse & keyboard).
-    - **Important Discrepancy**: Live verification on `SilverPalace` ([Scarlet Gambit rules](../domains/minigames/scarlet-gambit/rules.md) and [platform GOTCHAS.md](../platform/GOTCHAS.md)) proved `PostMessageWithCursorPos` clicks do **not** reliably register in `UnrealWindow`, whereas **`SendMessageWithCursorPos`** works reliably without stealing focus. When collaborating with `YXHXianYu/MaaSP`, flag this upstream fix for `Win32-Background`.
+    - **Important Discrepancy**: Live verification on `SilverPalace` ([Scarlet Gambit rules](../domains/minigames/scarlet-gambit/rules.md) and [platform GOTCHAS.md](../playbook/PLAYBOOK.md)) proved `PostMessageWithCursorPos` clicks do **not** reliably register in `UnrealWindow`, whereas **`SendMessageWithCursorPos`** works reliably without stealing focus. When collaborating with `YXHXianYu/MaaSP`, flag this upstream fix for `Win32-Background`.
 - **Resource**: Single `"CN"` profile pointing to `["./resource"]` (no `base` / `zh_cn` / `en_us` split yet).
 - **OCR Model**: `tools/configure.py` copies `assets/MaaCommonAssets/OCR/ppocr_v6/small` into `assets/resource/model/ocr/`.
 - **Agent & Pretask**:

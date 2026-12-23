@@ -1,12 +1,14 @@
-"""Unified verification runner for MaaSilverPalace (modeled on Comfy-Workbench/scripts/verify_repo.py)."""
+"""Unified verification runner for MaaSilverPalace Go runtime (modeled on Comfy-Workbench)."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,7 +25,7 @@ Scope = Literal[
     "schemas",
     "pipelines",
     "lint",
-    "typecheck",
+    "build",
     "loc",
     "tests",
 ]
@@ -48,15 +50,43 @@ class CheckResult:
         return row
 
 
+def _toolchain_env(root: Path) -> dict[str, str]:
+    env = {**os.environ, "PYTHONUTF8": "1", "CGO_ENABLED": "0"}
+    candidates = [
+        root / ".toolchains" / "go" / "bin",
+        root.parent / ".toolchains" / "go" / "bin",
+    ]
+    path_parts = [str(p) for p in candidates if p.is_dir()]
+    if path_parts:
+        env["PATH"] = os.pathsep.join([*path_parts, env.get("PATH", "")])
+    if not env.get("MAAFW_BINARY_PATH"):
+        for maafw_dir in (
+            root / ".toolchains" / "maafw-linux-x86_64",
+            root.parent / ".toolchains" / "maafw-linux-x86_64",
+            root / "dist" / "gui" / "maafw",
+        ):
+            if maafw_dir.is_dir():
+                env["MAAFW_BINARY_PATH"] = str(maafw_dir)
+                break
+    return env
+
+
+def _find_tool(name: str, env: dict[str, str]) -> str:
+    found = shutil.which(name, path=env.get("PATH"))
+    return found if found else name
+
+
 def run_cmd(
     name: str, args: list[str], cwd: Path = ROOT, *, env: dict[str, str] | None = None
 ) -> CheckResult:
     started = perf_counter()
+    merged_env = {**_toolchain_env(cwd), **(env or {})}
+    resolved_args = [_find_tool(args[0], merged_env), *args[1:]]
     try:
         proc = subprocess.run(
-            args,
+            resolved_args,
             cwd=cwd,
-            env={**os.environ, "PYTHONUTF8": "1", **(env or {})},
+            env=merged_env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             encoding="utf-8",
@@ -159,22 +189,21 @@ def _check_schemas(root: Path) -> CheckResult:
                     checked += 1
             except (OSError, json.JSONDecodeError) as exc:
                 errors.append(f"data/combat/*: {exc}")
-        bounties_layout = data_dir / "bounties" / "layout.json"
-        if bounties_layout.is_file() and "bounties.schema.json" in schemas:
-            try:
-                doc = json.loads(bounties_layout.read_text(encoding="utf-8"))
-                _validate_doc(doc, schemas["bounties.schema.json"], "data/bounties/layout.json", errors)
-                checked += 1
-            except (OSError, json.JSONDecodeError) as exc:
-                errors.append(f"data/bounties/layout.json: {exc}")
-        hilbert_layout = data_dir / "hilbert" / "layout.json"
-        if hilbert_layout.is_file() and "hilbert.schema.json" in schemas:
-            try:
-                doc = json.loads(hilbert_layout.read_text(encoding="utf-8"))
-                _validate_doc(doc, schemas["hilbert.schema.json"], "data/hilbert/layout.json", errors)
-                checked += 1
-            except (OSError, json.JSONDecodeError) as exc:
-                errors.append(f"data/hilbert/layout.json: {exc}")
+
+        for rel_file, schema_name in (
+            ("bounties/layout.json", "bounties.schema.json"),
+            ("hilbert/layout.json", "hilbert.schema.json"),
+            ("coffeehouse/ui_layout.json", "coffeehouse_layout.schema.json"),
+        ):
+            fp = data_dir / rel_file
+            if fp.is_file() and schema_name in schemas:
+                try:
+                    doc = json.loads(fp.read_text(encoding="utf-8"))
+                    _validate_doc(doc, schemas[schema_name], f"data/{rel_file}", errors)
+                    checked += 1
+                except (OSError, json.JSONDecodeError) as exc:
+                    errors.append(f"data/{rel_file}: {exc}")
+
         sg_dir = data_dir / "scarlet_gambit"
         if sg_dir.is_dir():
             for jf in sorted(sg_dir.glob("*.json")):
@@ -264,24 +293,52 @@ def _check_pipelines(root: Path) -> CheckResult:
     return CheckResult("pipelines/dag", 1 if errors else 0, perf_counter() - started, summary)
 
 
+def _check_gofmt(root: Path) -> CheckResult:
+    res = run_cmd("lint/gofmt", ["gofmt", "-l", "cmd", "internal", "tools", "tests"], cwd=root)
+    if res.exit_code == 0 and res.output:
+        return CheckResult("lint/gofmt", 1, res.seconds, f"Unformatted Go files:\n{res.output}")
+    return res
+
+
+def _check_cross_builds(root: Path) -> list[CheckResult]:
+    targets = (
+        ("linux", "amd64", ""),
+        ("windows", "amd64", ".exe"),
+        ("darwin", "arm64", ""),
+    )
+    results: list[CheckResult] = []
+    with tempfile.TemporaryDirectory(prefix="maasp-build-") as tmp:
+        tmp_dir = Path(tmp)
+        for goos, goarch, ext in targets:
+            out_maasp = tmp_dir / f"maasp-{goos}-{goarch}{ext}"
+            out_launcher = tmp_dir / f"launcher-{goos}-{goarch}{ext}"
+            env = {"GOOS": goos, "GOARCH": goarch, "CGO_ENABLED": "0"}
+            r1 = run_cmd(
+                f"build/maasp-{goos}-{goarch}",
+                ["go", "build", "-trimpath", "-o", str(out_maasp), "./cmd/maasp"],
+                cwd=root,
+                env=env,
+            )
+            r2 = run_cmd(
+                f"build/launcher-{goos}-{goarch}",
+                ["go", "build", "-trimpath", "-o", str(out_launcher), "./cmd/launcher"],
+                cwd=root,
+                env=env,
+            )
+            results.extend([r1, r2])
+    return results
+
+
 def run_scope(scope: Scope, *, root: Path = ROOT) -> list[CheckResult]:
     py = sys.executable
     if scope == "contracts":
-        out = [
-            run_cmd(
-                "contracts/interface-json",
-                [py, "-m", "maasp.catalog.interface_compiler", "--check"],
-                cwd=root,
-                env={"PYTHONPATH": str(root / "src")},
-            )
+        return [
+            run_cmd("contracts/configgen", ["go", "run", "./tools/configgen", "--check"], cwd=root),
+            run_cmd("contracts/interface-json", ["go", "run", "./tools/ifgen", "--check"], cwd=root),
+            run_cmd("contracts/archmap", [py, "scripts/gen_architecture_map.py", "--check"], cwd=root),
         ]
-        if (root / "ARCHITECTURE_MAP.md").is_file():
-            out.append(
-                run_cmd("contracts/archmap", [py, "scripts/gen_architecture_map.py", "--check"], cwd=root)
-            )
-        return out
     if scope == "archgate":
-        return [run_cmd("archgate/ag-01-05", [py, "scripts/archgate.py"], cwd=root)]
+        return [run_cmd("archgate/ag-01-08", ["go", "run", "./tools/archgate"], cwd=root)]
     if scope == "resgate":
         return [run_cmd("resgate/rg-01-04", [py, "scripts/resgate.py"], cwd=root)]
     if scope == "schemas":
@@ -289,23 +346,34 @@ def run_scope(scope: Scope, *, root: Path = ROOT) -> list[CheckResult]:
     if scope == "pipelines":
         return [_check_pipelines(root)]
     if scope == "lint":
-        return [
-            run_cmd(
-                "lint/ruff-check", [py, "-m", "ruff", "check", "src", "agent", "scripts", "tests"], cwd=root
-            ),
-            run_cmd(
-                "lint/ruff-format",
-                [py, "-m", "ruff", "format", "--check", "src", "agent", "scripts", "tests"],
-                cwd=root,
-            ),
+        checks = [
+            _check_gofmt(root),
+            run_cmd("lint/go-vet", ["go", "vet", "./..."], cwd=root),
         ]
-    if scope == "typecheck":
-        return [
-            run_cmd("typecheck/basedpyright", [py, "-m", "basedpyright", "src", "agent", "scripts"], cwd=root)
-        ]
+        env = _toolchain_env(root)
+        if shutil.which("golangci-lint", path=env.get("PATH")):
+            checks.append(run_cmd("lint/golangci-linux", ["golangci-lint", "run", "./..."], cwd=root))
+            checks.append(
+                run_cmd(
+                    "lint/golangci-windows",
+                    ["golangci-lint", "run", "./..."],
+                    cwd=root,
+                    env={"GOOS": "windows", "GOARCH": "amd64"},
+                )
+            )
+        checks.extend(
+            [
+                run_cmd("lint/ruff-check", [py, "-m", "ruff", "check", "scripts"], cwd=root),
+                run_cmd("lint/ruff-format", [py, "-m", "ruff", "format", "--check", "scripts"], cwd=root),
+                run_cmd("lint/basedpyright", [py, "-m", "basedpyright", "scripts"], cwd=root),
+            ]
+        )
+        return checks
+    if scope == "build":
+        return _check_cross_builds(root)
     if scope == "loc":
         return [run_cmd("loc/budget", [py, "scripts/loc.py", "--budget"], cwd=root)]
-    return [run_cmd("tests/pytest", [py, "-m", "pytest", "-m", "not live"], cwd=root)]
+    return [run_cmd("tests/go-test", ["go", "test", "-count=1", "./..."], cwd=root)]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -314,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument(
-        "--final", action="store_true", help="Run all governance scopes including tests and loc."
+        "--final", action="store_true", help="Run all governance scopes including build, tests, and loc."
     )
     parser.add_argument("--json", action="store_true", dest="as_json")
     parser.add_argument("--verbose", action="store_true")

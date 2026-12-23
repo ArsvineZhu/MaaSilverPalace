@@ -1,0 +1,91 @@
+package c3
+
+import (
+	"image"
+	"image/color"
+	"math"
+	"testing"
+
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
+)
+
+func TestCompassAndRadarMinimapSensors(t *testing.T) {
+	lay := DefaultLayout()
+	vp := platform.NewViewport(config.Default().Viewport)
+	compass := NewCompassSensor(lay)
+	radar := NewRadarSensor(lay)
+
+	cx, cy := lay.Minimap.Center[0], lay.Minimap.Center[1]
+
+	// Synthesize an East-pointing (90 deg) white camera frustum cone on a dark minimap.
+	frame := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			frame.SetRGBA(x, y, color.RGBA{R: 28, G: 32, B: 38, A: 255})
+		}
+	}
+	inner := int(lay.Minimap.Frustum.InnerRadiusPx) + 2
+	outer := int(lay.Minimap.Frustum.OuterDepthPx) - 2
+	for r := inner; r <= outer; r++ {
+		for dy := -5; dy <= 5; dy++ {
+			frame.SetRGBA(cx+r, cy+dy, color.RGBA{R: 248, G: 248, B: 250, A: 255})
+		}
+	}
+	yaw, conf, ok := compass.ReadYaw(frame, vp)
+	if !ok || conf <= 0 || math.Abs(ShortestAngleDiff(yaw, 90.0)) > 12.0 {
+		t.Fatalf("CompassSensor expected ~90 deg East yaw, got yaw=%.1f conf=%.2f ok=%v", yaw, conf, ok)
+	}
+
+	// Paint a bright red enemy flash arc on the South side (180 deg) of the radar rim.
+	rIn := int(lay.Minimap.Radar.RimInnerRadiusPx) + 1
+	rOut := int(lay.Minimap.Radar.RimOuterRadiusPx) - 1
+	for r := rIn; r <= rOut; r++ {
+		for dx := -10; dx <= 10; dx++ {
+			frame.SetRGBA(cx+dx, cy+r, color.RGBA{R: 245, G: 30, B: 25, A: 255})
+		}
+	}
+	rd := radar.Read(frame, vp)
+	if rd.Cue == RadarCueNone {
+		t.Fatalf("RadarSensor failed to detect red threat arc on minimap: %+v", rd)
+	}
+}
+
+func TestShortestAngleDiffAndUnstuckProgression(t *testing.T) {
+	cases := []struct {
+		from, to, want float64
+	}{
+		{350, 10, 20},
+		{10, 350, -20},
+		{0, 180, 180},
+		{90, 270, 180},
+	}
+	for _, tc := range cases {
+		got := ShortestAngleDiff(tc.from, tc.to)
+		if math.Abs(got-tc.want) > 1e-6 && !(math.Abs(tc.want) == 180 && math.Abs(math.Abs(got)-180) < 1e-6) {
+			t.Fatalf("ShortestAngleDiff(%.1f, %.1f) = %.2f, want %.2f", tc.from, tc.to, got, tc.want)
+		}
+	}
+
+	def := config.Default()
+	locoCfg := def.C3.Locomotion
+	locoCfg.StuckStreakLimit = 2
+	bus := platform.NewInputBus(def.Input, "^UnrealWindow$", "^SilverPalace\\s*$")
+	act := NewActuators(bus, def.C3, DefaultLayout())
+	unstuck := NewUnstuckSkill(act, locoCfg)
+
+	pt := contract.Point{X: 640, Y: 300}
+	if a1, _ := unstuck.ObserveAndRecover(nil, pt); a1 != UnstuckNone {
+		t.Fatalf("first observation should initialize baseline without recovery, got %v", a1)
+	}
+	_, _ = unstuck.ObserveAndRecover(nil, pt)
+	a3, _ := unstuck.ObserveAndRecover(nil, pt)
+	if a3 == UnstuckNone {
+		t.Fatalf("expected UnstuckSkill recovery action after stationary streak >= StuckStreakLimit")
+	}
+	unstuck.Reset()
+	if aReset, _ := unstuck.ObserveAndRecover(nil, contract.Point{X: 700, Y: 300}); aReset != UnstuckNone {
+		t.Fatalf("after Reset(), first observation should be UnstuckNone, got %v", aReset)
+	}
+}

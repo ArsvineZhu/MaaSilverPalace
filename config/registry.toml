@@ -1,6 +1,6 @@
-# Single-source tuning & safety threshold registry for MaaSilverPalace (MaaSP).
-# All parameters here are strictly typed and validated by maasp.platform.registry.
-# Local machine overrides belong in an untracked local.toml file at repository root.
+# Single-source tuning, safety threshold, and multi-channel registry for MaaSilverPalace (MaaSP).
+# Codegen target: `go run ./tools/configgen` -> `internal/config/generated.go`.
+# Local machine overrides belong in an untracked `local.toml` file at repository root or PI_USER_DATA_DIR.
 
 [viewport]
 reference_width = 1280
@@ -13,6 +13,7 @@ foreground_settle_ms = 80
 key_tap_hold_ms = 50
 mouse_hold_ms = 75
 poll_interval_ms = 350
+click_jitter_radius_px = 4
 
 [c3.camera]
 probe_dx_px = 1800
@@ -51,6 +52,7 @@ esc_unwind_max_steps = 6
 poll_interval_ms = 900
 max_route_steps = 16
 blank_loading_ttl_s = 30.0
+blank_luma_max = 8.0
 max_overlay_dismissals = 8
 settings_tab_ring_size = 9
 cost_2d_click = 1.0
@@ -66,3 +68,62 @@ double_trial_min_stamina = 60
 [diag]
 max_stream_bytes = 5242880
 backup_count = 3
+parent_poll_ms = 1000
+
+[preflight]
+warn_auto_hdr = true
+warn_occlusion = true
+occlusion_grid_cols = 64
+occlusion_grid_rows = 36
+occlusion_ratio_warn = 0.08
+
+[[channels]]
+id = "official_cn"
+label = "CN Official (官服)"
+resource_pack = "CN"
+window_class_regex = "^UnrealWindow$"
+window_title_regex = "^SilverPalace\\s*$"
+client_exe = "SilverPalaceClient.exe"
+launcher_exe = "Launcher.exe"
+launcher_class_regex = "^Qt.*QWindow.*$"
+launcher_title_regex = "^(白银之城|Silver\\s*Palace.*)$"
+launcher_start_x = 0.860
+launcher_start_y = 0.801
+sdk_marker_dll = "SilverPalaceSDK.dll"
+uninstall_tokens = ["SilverPalaceLauncherCN", "SilverPalaceCN", "SilverPalace", "白银之城"]
+protocol_url = ""
+has_bilibili_sdk = false
+
+[[channels]]
+id = "bilibili_cn"
+label = "CN Bilibili (B服)"
+resource_pack = "CN"
+window_class_regex = "^UnrealWindow$"
+window_title_regex = "^SilverPalace\\s*$"
+client_exe = "SilverPalaceClient.exe"
+launcher_exe = "Launcher.exe"
+launcher_class_regex = "^Qt.*QWindow.*$"
+launcher_title_regex = "^(白银之城|Silver\\s*Palace.*)$"
+launcher_start_x = 0.860
+launcher_start_y = 0.801
+sdk_marker_dll = "PCGameSDK.dll"
+uninstall_tokens = ["SilverPalaceLauncherBilibili", "SilverPalaceBilibili", "SilverPalace_Bili", "SilverPalaceBili", "BiliBili"]
+protocol_url = ""
+has_bilibili_sdk = true
+
+[[channels]]
+id = "global"
+label = "Global (国际服)"
+resource_pack = "Global-EN"
+window_class_regex = "^UnrealWindow$"
+window_title_regex = "^SilverPalace\\s*$"
+client_exe = "SilverPalaceClient.exe"
+launcher_exe = "Launcher.exe"
+launcher_class_regex = "^Qt.*QWindow.*$"
+launcher_title_regex = "^(Silver\\s*Palace.*|白银之城)$"
+launcher_start_x = 0.860
+launcher_start_y = 0.801
+sdk_marker_dll = "GlobalSDK.dll"
+uninstall_tokens = ["SilverPalaceLauncherGlobal", "SilverPalaceGlobal", "Silver Palace Global"]
+protocol_url = ""
+has_bilibili_sdk = false

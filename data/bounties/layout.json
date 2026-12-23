@@ -14,6 +14,7 @@
     "detail_header": [20, 15, 220, 60],
     "detail_left_rail": [20, 80, 180, 210],
     "detail_left_node_status": [320, 360, 160, 110],
+    "detail_big_complete": [540, 535, 200, 85],
     "target_panel_action": [950, 620, 260, 70],
     "world_hud": [1100, 650, 180, 70],
     "combat_objective": [20, 155, 220, 50],
@@ -45,6 +46,7 @@
     "complete_return": [470, 658],
     "complete_other": [808, 658],
     "home_exit": [1179, 42],
+    "view_bounty_btn": [1175, 640],
     "close_x": [1224, 42],
     "neutral_dismiss": [640, 640]
   },

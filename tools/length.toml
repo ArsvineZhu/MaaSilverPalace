@@ -6,18 +6,22 @@ exclude = [
   "**/venv/**",
   "**/__pycache__/**",
   "**/.ruff_cache/**",
-  "**/.pytest_cache/**",
   "**/debug/**",
+  "**/dist/**",
   "**/docs/captures/**",
-  "**/resource/**",
   "**/assets/resource/**",
   "uv.lock",
+  "go.sum",
 ]
 
-# Python source files (.py) carry zero allow-length waivers.
-# Hard cap enforced by scripts/archgate.py (AG-05): <= 700 LOC.
+# Go source files (.go) and Python dev scripts (.py) carry zero allow-length waivers.
+# Hard cap enforced by tools/archgate (AG-08): <= 700 LOC.
 
 [limits.default]
+warn = 600
+block = 700
+
+[limits.extensions.go]
 warn = 600
 block = 700
 

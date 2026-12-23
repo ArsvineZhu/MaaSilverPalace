@@ -207,7 +207,7 @@ docs/
 
 | 架构层 | 当前已落地路径 | 对应文档层 |
 | :--- | :--- | :--- |
-| **L0 平台运行时** | `src/maasp/platform/`、`scripts/verify_repo.py`、`assets/resource/base/model/ocr/` | [docs/platform/](../platform/PLAYBOOK.md) |
+| **L0 平台运行时** | `src/maasp/platform/`、`scripts/verify_repo.py`、`assets/resource/base/model/ocr/` | [docs/platform/](../playbook/PLAYBOOK.md) |
 | **L1 视觉与 3C 原语** | `src/maasp/vision/`、`src/maasp/c3/`（含 `minimap`、`qte`、`homing`、`combat_kernel`） | [3c-and-camera.md](../game/3c-and-camera.md) |
 | **L2 路由与导航** | `src/maasp/ariadne/`（`AriadneRouter`、`StateURI`、`SettingsGuard`） | [navigation-topology.md](../game/navigation-topology.md) |
 | **L3 隔离领域插件** | `src/maasp/domains/{dailies,combat,bounties,hilbert,minigames/coffeehouse,minigames/scarlet_gambit}/`、`data/{combat,bounties,hilbert,scarlet_gambit}/` | [docs/domains/](../domains/dailies/README.md) |

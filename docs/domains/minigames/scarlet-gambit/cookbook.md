@@ -2,7 +2,7 @@
 
 本文收录红藤秘弈（`SG_*`）模块的专属维护配方：零 Python 代码增补桌边服务商店词条、离线诊断单张红藤秘弈截图与复现状态机故障帧，以及扩展本模块的 JSON 数据目录。
 
-平台级通用配方（双语叠加层、`Resource` + `AgentServer` 双端注册、Pipeline v2 规范、`MaaDebugger` / `MaaSupport`）见 [docs/platform/COOKBOOK.md](../../../platform/COOKBOOK.md)。
+平台级通用配方（双语叠加层、`Resource` + `AgentServer` 双端注册、Pipeline v2 规范、`MaaDebugger` / `MaaSupport`）见 [docs/playbook/cookbook.md](../../../playbook/cookbook.md)。
 
 ---
 

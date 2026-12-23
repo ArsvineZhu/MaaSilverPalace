@@ -1,8 +1,8 @@
 {
   "interface_version": 2,
   "languages": {
-    "zh_cn": "locales/interface/zh_cn.json",
-    "en_us": "locales/interface/en_us.json"
+    "en_us": "locales/interface/en_us.json",
+    "zh_cn": "locales/interface/zh_cn.json"
   },
   "name": "MaaSilverPalace",
   "icon": "locales/logo.png",
@@ -10,50 +10,120 @@
   "version": "20261221",
   "license": "AGPL-3.0",
   "description": "$project.description",
+  "mirrorchyan_rid": "MaaSilverPalace",
+  "mirrorchyan_multiplatform": true,
   "controller": [
     {
-      "name": "Win32-Background",
-      "label": "$controller.Win32-Background.label",
       "description": "$controller.Win32-Background.description",
-      "type": "Win32",
       "display_short_side": 720,
+      "label": "$controller.Win32-Background.label",
+      "name": "Win32-Background",
       "permission_required": true,
+      "type": "Win32",
       "win32": {
         "class_regex": "^UnrealWindow$",
-        "window_regex": "^SilverPalace\\s*$",
-        "screencap": "FramePool",
+        "keyboard": "SendMessageWithCursorPos",
         "mouse": "SendMessageWithCursorPos",
-        "keyboard": "SendMessageWithCursorPos"
+        "screencap": "FramePool",
+        "window_regex": "^SilverPalace\\s*$"
       }
     },
     {
-      "name": "Win32-Front",
-      "label": "$controller.Win32-Front.label",
       "description": "$controller.Win32-Front.description",
-      "type": "Win32",
       "display_short_side": 720,
+      "label": "$controller.Win32-Front.label",
+      "name": "Win32-Front",
       "permission_required": true,
+      "type": "Win32",
       "win32": {
         "class_regex": "^UnrealWindow$",
-        "window_regex": "^SilverPalace\\s*$",
-        "screencap": "FramePool",
+        "keyboard": "Seize",
         "mouse": "Seize",
-        "keyboard": "Seize"
+        "screencap": "FramePool",
+        "window_regex": "^SilverPalace\\s*$"
       }
+    },
+    {
+      "description": "$controller.Linux-Gamescope.description",
+      "display_short_side": 720,
+      "label": "$controller.Linux-Gamescope.label",
+      "linux": {
+        "input": "Libei",
+        "pipewire_source": "Gamescope",
+        "screencap": "PipeWire",
+        "use_win32_vk_code": true
+      },
+      "name": "Linux-Gamescope",
+      "type": "Linux"
+    },
+    {
+      "description": "$controller.Linux-ScreenCast.description",
+      "display_short_side": 720,
+      "label": "$controller.Linux-ScreenCast.label",
+      "linux": {
+        "input": "UInput",
+        "pipewire_source": "Portal",
+        "screencap": "PipeWire",
+        "use_win32_vk_code": true
+      },
+      "name": "Linux-ScreenCast",
+      "type": "Linux"
+    },
+    {
+      "description": "$controller.MacOS-Background.description",
+      "display_short_side": 720,
+      "label": "$controller.MacOS-Background.label",
+      "macos": {
+        "input": "PostToPid",
+        "screencap": "ScreenCaptureKit",
+        "title_regex": "^SilverPalace\\s*$"
+      },
+      "name": "MacOS-Background",
+      "type": "MacOS"
+    },
+    {
+      "description": "$controller.MacOS-Front.description",
+      "display_short_side": 720,
+      "label": "$controller.MacOS-Front.label",
+      "macos": {
+        "input": "GlobalEvent",
+        "screencap": "ScreenCaptureKit",
+        "title_regex": "^SilverPalace\\s*$"
+      },
+      "name": "MacOS-Front",
+      "type": "MacOS"
+    },
+    {
+      "adb": {},
+      "description": "$controller.ADB.description",
+      "display_short_side": 720,
+      "label": "$controller.ADB.label",
+      "name": "ADB",
+      "type": "Adb"
+    },
+    {
+      "description": "$controller.PlayCover.description",
+      "display_short_side": 720,
+      "label": "$controller.PlayCover.label",
+      "name": "PlayCover",
+      "playcover": {
+        "uuid": "maa.playcover"
+      },
+      "type": "PlayCover"
     }
   ],
   "resource": [
     {
-      "name": "CN",
       "label": "$resource.CN.label",
+      "name": "CN",
       "path": [
         "{PROJECT_DIR}/resource/base",
         "{PROJECT_DIR}/resource/zh_cn"
       ]
     },
     {
-      "name": "Global-EN",
       "label": "$resource.Global-EN.label",
+      "name": "Global-EN",
       "path": [
         "{PROJECT_DIR}/resource/base",
         "{PROJECT_DIR}/resource/en_us"
@@ -61,53 +131,54 @@
     }
   ],
   "agent": {
-    "child_exec": "python",
-    "child_args": [
-      "{PROJECT_DIR}/../agent/main.py"
-    ]
+    "child_exec": "{PROJECT_DIR}/../agent/maasp"
   },
   "group": [
     {
-      "name": "daily",
-      "label": "$group.daily.label",
+      "default_expand": true,
       "description": "$group.daily.description",
-      "default_expand": true
+      "label": "$group.daily.label",
+      "name": "daily"
     },
     {
-      "name": "events",
-      "label": "$group.events.label",
+      "default_expand": false,
       "description": "$group.events.description",
-      "default_expand": false
+      "label": "$group.events.label",
+      "name": "events"
     },
     {
-      "name": "tools",
-      "label": "$group.tools.label",
+      "default_expand": false,
       "description": "$group.tools.description",
-      "default_expand": false
+      "label": "$group.tools.label",
+      "name": "tools"
     }
   ],
   "task": [
     {
-      "name": "StartGame",
-      "label": "$task.StartGame.label",
+      "controller": [
+        "Win32-Background",
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": true,
       "description": "$task.StartGame.description",
+      "entry": "SP_StartGame",
       "group": [
         "daily"
       ],
-      "entry": "SP_StartGame",
-      "default_check": true,
-      "resource": [
-        "CN",
-        "Global-EN"
-      ],
-      "controller": [
-        "Win32-Background",
-        "Win32-Front"
+      "label": "$task.StartGame.label",
+      "name": "StartGame",
+      "option": [
+        "StartGame_Channel",
+        "StartGame_LaunchMode",
+        "StartGame_MonthlyCard"
       ],
       "pipeline_override": {
-        "SP_StartGame_ClickMonthlyCard": {
-          "enabled": false
-        },
         "SP_Boot_MonthlyCardInterrupt": {
           "enabled": false
         },
@@ -116,84 +187,105 @@
         },
         "SP_Launch_TryLauncher": {
           "enabled": false
+        },
+        "SP_StartGame_ClickMonthlyCard": {
+          "enabled": false
         }
       },
-      "option": [
-        "StartGame_LaunchMode",
-        "StartGame_MonthlyCard"
-      ]
-    },
-    {
-      "name": "ClaimMail",
-      "label": "$task.ClaimMail.label",
-      "description": "$task.ClaimMail.description",
-      "group": [
-        "daily"
-      ],
-      "entry": "SP_ClaimMail",
-      "default_check": true,
       "resource": [
         "CN",
         "Global-EN"
-      ],
+      ]
+    },
+    {
       "controller": [
         "Win32-Background",
-        "Win32-Front"
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": true,
+      "description": "$task.ClaimMail.description",
+      "entry": "SP_ClaimMail",
+      "group": [
+        "daily"
+      ],
+      "label": "$task.ClaimMail.label",
+      "name": "ClaimMail",
+      "option": [
+        "Mail_Actions"
       ],
       "pipeline_override": {
         "SP_Mail_ClaimAll_Entry": {
           "enabled": false
         }
       },
-      "option": [
-        "Mail_Actions"
-      ]
-    },
-    {
-      "name": "ClaimEstate",
-      "label": "$task.ClaimEstate.label",
-      "description": "$task.ClaimEstate.description",
-      "group": [
-        "daily"
-      ],
-      "entry": "SP_ClaimEstate",
-      "default_check": true,
       "resource": [
         "CN",
         "Global-EN"
-      ],
+      ]
+    },
+    {
       "controller": [
         "Win32-Background",
-        "Win32-Front"
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": true,
+      "description": "$task.ClaimEstate.description",
+      "entry": "SP_ClaimEstate",
+      "group": [
+        "daily"
+      ],
+      "label": "$task.ClaimEstate.label",
+      "name": "ClaimEstate",
+      "option": [
+        "Estate_Actions"
       ],
       "pipeline_override": {
-        "SP_Estate_NormalIncome_Entry": {
+        "SP_Estate_AssistDispatch_Entry": {
           "enabled": false
         },
-        "SP_Estate_AssistDispatch_Entry": {
+        "SP_Estate_NormalIncome_Entry": {
           "enabled": false
         },
         "SP_Estate_StagePlan_Entry": {
           "enabled": false
         }
       },
-      "option": [
-        "Estate_Actions"
+      "resource": [
+        "CN",
+        "Global-EN"
       ]
     },
     {
-      "name": "ScarletGambit",
-      "label": "$task.ScarletGambit.label",
+      "controller": [
+        "Win32-Background",
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": false,
       "description": "$task.ScarletGambit.description",
+      "entry": "SP_Run_ScarletGambit",
       "group": [
         "daily"
       ],
-      "entry": "SP_Run_ScarletGambit",
-      "default_check": false,
-      "controller": [
-        "Win32-Background",
-        "Win32-Front"
-      ],
+      "label": "$task.ScarletGambit.label",
+      "name": "ScarletGambit",
       "option": [
         "SG_AutoNavigate",
         "SG_Difficulty",
@@ -205,69 +297,54 @@
       ]
     },
     {
-      "name": "Coffeehouse",
-      "label": "$task.Coffeehouse.label",
+      "controller": [
+        "Win32-Background",
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": false,
       "description": "$task.Coffeehouse.description",
+      "entry": "SP_Run_Coffeehouse",
       "group": [
         "daily"
       ],
-      "entry": "SP_Run_Coffeehouse",
-      "default_check": false,
-      "resource": [
-        "CN",
-        "Global-EN"
-      ],
-      "controller": [
-        "Win32-Background",
-        "Win32-Front"
-      ],
+      "label": "$task.Coffeehouse.label",
+      "name": "Coffeehouse",
       "option": [
         "Coffee_AutoNavigate",
         "Coffee_Stage",
         "Coffee_Runs",
         "Coffee_ClaimRewards"
-      ]
-    },
-    {
-      "name": "CombatStamina",
-      "label": "$task.CombatStamina.label",
-      "description": "$task.CombatStamina.description",
-      "group": [
-        "daily"
       ],
-      "entry": "SP_ClaimStamina",
-      "default_check": false,
       "resource": [
         "CN",
         "Global-EN"
-      ],
+      ]
+    },
+    {
       "controller": [
         "Win32-Background",
-        "Win32-Front"
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
       ],
-      "pipeline_override": {
-        "SP_Stamina_Cat_DailyPrep": {
-          "enabled": false
-        },
-        "SP_Stamina_Cat_PotentialExplore": {
-          "enabled": false
-        },
-        "SP_Stamina_Cat_EquipmentPrep": {
-          "enabled": false
-        },
-        "SP_Stamina_Cat_SkillAccum": {
-          "enabled": false
-        },
-        "SP_Stamina_Cat_MajorCaseReview": {
-          "enabled": false
-        },
-        "SP_Stamina_CombatRun": {
-          "attach": {
-            "enabled": true,
-            "dry_run": false
-          }
-        }
-      },
+      "default_check": false,
+      "description": "$task.CombatStamina.description",
+      "entry": "SP_ClaimStamina",
+      "group": [
+        "daily"
+      ],
+      "label": "$task.CombatStamina.label",
+      "name": "CombatStamina",
       "option": [
         "Stamina_Category",
         "Stamina_Stage",
@@ -276,97 +353,147 @@
         "Stamina_RewardMultiplier",
         "Stamina_MainDpsSlot",
         "Stamina_SettingsGuard"
-      ]
-    },
-    {
-      "name": "RunBounties",
-      "label": "$task.RunBounties.label",
-      "description": "$task.RunBounties.description",
-      "group": [
-        "daily"
       ],
-      "entry": "SP_RunBounties",
-      "default_check": false,
+      "pipeline_override": {
+        "SP_Stamina_Cat_DailyPrep": {
+          "enabled": false
+        },
+        "SP_Stamina_Cat_EquipmentPrep": {
+          "enabled": false
+        },
+        "SP_Stamina_Cat_MajorCaseReview": {
+          "enabled": false
+        },
+        "SP_Stamina_Cat_PotentialExplore": {
+          "enabled": false
+        },
+        "SP_Stamina_Cat_SkillAccum": {
+          "enabled": false
+        },
+        "SP_Stamina_CombatRun": {
+          "attach": {
+            "dry_run": false,
+            "enabled": true
+          }
+        }
+      },
       "resource": [
         "CN",
         "Global-EN"
-      ],
+      ]
+    },
+    {
       "controller": [
         "Win32-Background",
-        "Win32-Front"
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
       ],
+      "default_check": false,
+      "description": "$task.RunBounties.description",
+      "entry": "SP_RunBounties",
+      "group": [
+        "daily"
+      ],
+      "label": "$task.RunBounties.label",
+      "name": "RunBounties",
       "option": [
         "Bounty_Scope"
-      ]
-    },
-    {
-      "name": "RunHilbert",
-      "label": "$task.RunHilbert.label",
-      "description": "$task.RunHilbert.description",
-      "group": [
-        "daily"
       ],
-      "entry": "SP_RunHilbert",
-      "default_check": false,
       "resource": [
         "CN",
         "Global-EN"
-      ],
+      ]
+    },
+    {
       "controller": [
         "Win32-Background",
-        "Win32-Front"
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
       ],
+      "default_check": false,
+      "description": "$task.RunHilbert.description",
+      "entry": "SP_RunHilbert",
+      "group": [
+        "daily"
+      ],
+      "label": "$task.RunHilbert.label",
+      "name": "RunHilbert",
       "option": [
         "Hilbert_Tier",
         "Hilbert_Difficulty",
         "Hilbert_MaxRooms"
-      ]
-    },
-    {
-      "name": "ClaimTodo",
-      "label": "$task.ClaimTodo.label",
-      "description": "$task.ClaimTodo.description",
-      "group": [
-        "daily"
       ],
-      "entry": "SP_ClaimTodo",
-      "default_check": true,
       "resource": [
         "CN",
         "Global-EN"
-      ],
+      ]
+    },
+    {
       "controller": [
         "Win32-Background",
-        "Win32-Front"
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": true,
+      "description": "$task.ClaimTodo.description",
+      "entry": "SP_ClaimTodo",
+      "group": [
+        "daily"
+      ],
+      "label": "$task.ClaimTodo.label",
+      "name": "ClaimTodo",
+      "option": [
+        "Todo_Actions"
       ],
       "pipeline_override": {
-        "SP_Todo_Tasks_Entry": {
+        "SP_Todo_Milestones_Entry": {
           "enabled": false
         },
-        "SP_Todo_Milestones_Entry": {
+        "SP_Todo_Tasks_Entry": {
           "enabled": false
         }
       },
-      "option": [
-        "Todo_Actions"
-      ]
-    },
-    {
-      "name": "ClaimPass",
-      "label": "$task.ClaimPass.label",
-      "description": "$task.ClaimPass.description",
-      "group": [
-        "daily"
-      ],
-      "entry": "SP_ClaimPass",
-      "default_check": true,
       "resource": [
         "CN",
         "Global-EN"
-      ],
+      ]
+    },
+    {
       "controller": [
         "Win32-Background",
-        "Win32-Front"
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": true,
+      "description": "$task.ClaimPass.description",
+      "entry": "SP_ClaimPass",
+      "group": [
+        "daily"
+      ],
+      "label": "$task.ClaimPass.label",
+      "name": "ClaimPass",
+      "option": [
+        "Pass_Scopes"
       ],
       "pipeline_override": {
         "SP_Pass_Chronicles_Entry": {
@@ -375,57 +502,69 @@
         "SP_Pass_Daily_Entry": {
           "enabled": false
         },
-        "SP_Pass_Weekly_Entry": {
+        "SP_Pass_Rewards_Entry": {
           "enabled": false
         },
         "SP_Pass_Season_Entry": {
           "enabled": false
         },
-        "SP_Pass_Rewards_Entry": {
+        "SP_Pass_Weekly_Entry": {
           "enabled": false
         }
       },
-      "option": [
-        "Pass_Scopes"
+      "resource": [
+        "CN",
+        "Global-EN"
       ]
     },
     {
-      "name": "CloseGame",
-      "label": "$task.CloseGame.label",
+      "controller": [
+        "Win32-Background",
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": false,
       "description": "$task.CloseGame.description",
+      "entry": "SP_CloseGame",
       "group": [
         "daily"
       ],
-      "entry": "SP_CloseGame",
-      "default_check": false,
+      "label": "$task.CloseGame.label",
+      "name": "CloseGame",
+      "option": [
+        "CloseGameCloseLauncher"
+      ],
       "resource": [
         "CN",
         "Global-EN"
-      ],
-      "controller": [
-        "Win32-Background",
-        "Win32-Front"
-      ],
-      "option": [
-        "CloseGameCloseLauncher"
       ]
     },
     {
-      "name": "ClaimEvents",
-      "label": "$task.ClaimEvents.label",
+      "controller": [
+        "Win32-Background",
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": false,
       "description": "$task.ClaimEvents.description",
+      "entry": "SP_ClaimEvents",
       "group": [
         "events"
       ],
-      "entry": "SP_ClaimEvents",
-      "default_check": false,
-      "resource": [
-        "CN",
-        "Global-EN"
-      ],
-      "controller": [
-        "Win32-Background",
-        "Win32-Front"
+      "label": "$task.ClaimEvents.label",
+      "name": "ClaimEvents",
+      "option": [
+        "Event_Tabs"
       ],
       "pipeline_override": {
         "SP_Events_14Day_Entry": {
@@ -435,126 +574,313 @@
           "enabled": false
         }
       },
-      "option": [
-        "Event_Tabs"
-      ]
-    },
-    {
-      "name": "ReturnMainWorld",
-      "label": "$task.ReturnMainWorld.label",
-      "description": "$task.ReturnMainWorld.description",
-      "group": [
-        "tools"
-      ],
-      "entry": "SP_EnsureMainWorld",
-      "default_check": false,
       "resource": [
         "CN",
         "Global-EN"
-      ],
+      ]
+    },
+    {
       "controller": [
         "Win32-Background",
-        "Win32-Front"
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": false,
+      "description": "$task.ReturnMainWorld.description",
+      "entry": "SP_EnsureMainWorld",
+      "group": [
+        "tools"
+      ],
+      "label": "$task.ReturnMainWorld.label",
+      "name": "ReturnMainWorld",
+      "resource": [
+        "CN",
+        "Global-EN"
       ]
     }
   ],
   "option": {
-    "StartGame_LaunchMode": {
-      "type": "select",
-      "label": "$option.StartGame_LaunchMode.label",
-      "description": "$option.StartGame_LaunchMode.description",
-      "default_case": "attach_existing",
+    "Bounty_Scope": {
       "cases": [
         {
-          "name": "attach_existing",
-          "label": "$case.StartGame_LaunchMode.attach_existing.label",
+          "label": "$case.Bounty_Scope.all.label",
+          "name": "all",
           "pipeline_override": {
-            "SP_Launch_TryDirectClient": {
-              "enabled": false
+            "SP_Bounty_Run": {
+              "attach": {
+                "scope": "all"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Bounty_Scope.small_only.label",
+          "name": "small_only",
+          "pipeline_override": {
+            "SP_Bounty_Run": {
+              "attach": {
+                "scope": "small_only"
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "all",
+      "description": "$option.Bounty_Scope.description",
+      "label": "$option.Bounty_Scope.label",
+      "type": "select"
+    },
+    "CloseGameCloseLauncher": {
+      "cases": [
+        {
+          "label": "$case.CloseGameCloseLauncher.game_only.label",
+          "name": "game_only",
+          "pipeline_override": {
+            "SP_CloseGame_Cfg": {
+              "attach": {
+                "close_launcher": false
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.CloseGameCloseLauncher.with_launcher.label",
+          "name": "with_launcher",
+          "pipeline_override": {
+            "SP_CloseGame_Cfg": {
+              "attach": {
+                "close_launcher": true
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "game_only",
+      "description": "$option.CloseGameCloseLauncher.description",
+      "label": "$option.CloseGameCloseLauncher.label",
+      "type": "select"
+    },
+    "Coffee_AutoNavigate": {
+      "cases": [
+        {
+          "label": "$case.Coffee_AutoNavigate.auto_enter_exit.label",
+          "name": "auto_enter_exit",
+          "pipeline_override": {
+            "SP_RunCoffee_AutoEnter": {
+              "enabled": true
             },
-            "SP_Launch_TryLauncher": {
+            "SP_RunCoffee_PostExit": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_AutoNavigate.auto_enter_stay.label",
+          "name": "auto_enter_stay",
+          "pipeline_override": {
+            "SP_RunCoffee_AutoEnter": {
+              "enabled": true
+            },
+            "SP_RunCoffee_PostExit": {
               "enabled": false
             }
           }
         },
         {
-          "name": "launch_client",
-          "label": "$case.StartGame_LaunchMode.launch_client.label",
+          "label": "$case.Coffee_AutoNavigate.lobby_only.label",
+          "name": "lobby_only",
           "pipeline_override": {
-            "SP_Launch_TryDirectClient": {
-              "enabled": true
-            },
-            "SP_Launch_TryLauncher": {
+            "SP_RunCoffee_AutoEnter": {
               "enabled": false
+            },
+            "SP_RunCoffee_PostExit": {
+              "enabled": false
+            }
+          }
+        }
+      ],
+      "default_case": "auto_enter_exit",
+      "description": "$option.Coffee_AutoNavigate.description",
+      "label": "$option.Coffee_AutoNavigate.label",
+      "type": "select"
+    },
+    "Coffee_ClaimRewards": {
+      "cases": [
+        {
+          "label": "$case.Coffee_ClaimRewards.skip.label",
+          "name": "skip",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "claim_rewards": false
+              }
             }
           }
         },
         {
-          "name": "launch_launcher",
-          "label": "$case.StartGame_LaunchMode.launch_launcher.label",
+          "label": "$case.Coffee_ClaimRewards.claim.label",
+          "name": "claim",
           "pipeline_override": {
-            "SP_Launch_TryDirectClient": {
-              "enabled": false
-            },
-            "SP_Launch_TryLauncher": {
-              "enabled": true
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "claim_rewards": true
+              }
             }
           }
         }
-      ]
-    },
-    "StartGame_MonthlyCard": {
-      "type": "checkbox",
-      "label": "$option.StartGame_MonthlyCard.label",
-      "description": "$option.StartGame_MonthlyCard.description",
-      "default_case": [
-        "auto_claim_monthly_card"
       ],
+      "default_case": "claim",
+      "description": "$option.Coffee_ClaimRewards.description",
+      "label": "$option.Coffee_ClaimRewards.label",
+      "type": "select"
+    },
+    "Coffee_Runs": {
       "cases": [
         {
-          "name": "auto_claim_monthly_card",
-          "label": "$case.StartGame_MonthlyCard.auto_claim_monthly_card.label",
+          "label": "$case.Coffee_Runs.1.label",
+          "name": "1",
           "pipeline_override": {
-            "SP_StartGame_ClickMonthlyCard": {
-              "enabled": true
-            },
-            "SP_Boot_MonthlyCardInterrupt": {
-              "enabled": true
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "runs": 1
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_Runs.2.label",
+          "name": "2",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "runs": 2
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_Runs.3.label",
+          "name": "3",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "runs": 3
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_Runs.5.label",
+          "name": "5",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "runs": 5
+              }
             }
           }
         }
-      ]
-    },
-    "Mail_Actions": {
-      "type": "checkbox",
-      "label": "$option.Mail_Actions.label",
-      "description": "$option.Mail_Actions.description",
-      "default_case": [
-        "claim_all"
       ],
+      "default_case": "1",
+      "description": "$option.Coffee_Runs.description",
+      "label": "$option.Coffee_Runs.label",
+      "type": "select"
+    },
+    "Coffee_Stage": {
       "cases": [
         {
-          "name": "claim_all",
-          "label": "$case.Mail_Actions.claim_all.label",
+          "label": "$case.Coffee_Stage.1.label",
+          "name": "1",
           "pipeline_override": {
-            "SP_Mail_ClaimAll_Entry": {
-              "enabled": true
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 0
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_Stage.2.label",
+          "name": "2",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 1
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_Stage.3.label",
+          "name": "3",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 2
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_Stage.4.label",
+          "name": "4",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 3
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_Stage.5.label",
+          "name": "5",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 4
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_Stage.6.label",
+          "name": "6",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 5
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_Stage.7.label",
+          "name": "7",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "stage_index": 6
+              }
             }
           }
         }
-      ]
+      ],
+      "default_case": "1",
+      "description": "$option.Coffee_Stage.description",
+      "label": "$option.Coffee_Stage.label",
+      "type": "select"
     },
     "Estate_Actions": {
-      "type": "checkbox",
-      "label": "$option.Estate_Actions.label",
-      "description": "$option.Estate_Actions.description",
-      "default_case": [
-        "normal_income"
-      ],
       "cases": [
         {
-          "name": "normal_income",
           "label": "$case.Estate_Actions.normal_income.label",
+          "name": "normal_income",
           "pipeline_override": {
             "SP_Estate_NormalIncome_Entry": {
               "enabled": true
@@ -562,8 +888,8 @@
           }
         },
         {
-          "name": "assist_dispatch",
           "label": "$case.Estate_Actions.assist_dispatch.label",
+          "name": "assist_dispatch",
           "pipeline_override": {
             "SP_Estate_AssistDispatch_Entry": {
               "enabled": true
@@ -571,59 +897,220 @@
           }
         },
         {
-          "name": "stage_plan",
           "label": "$case.Estate_Actions.stage_plan.label",
+          "name": "stage_plan",
           "pipeline_override": {
             "SP_Estate_StagePlan_Entry": {
               "enabled": true
             }
           }
         }
-      ]
-    },
-    "Todo_Actions": {
-      "type": "checkbox",
-      "label": "$option.Todo_Actions.label",
-      "description": "$option.Todo_Actions.description",
-      "default_case": [
-        "claim_tasks",
-        "claim_milestones"
       ],
+      "default_case": [
+        "normal_income"
+      ],
+      "description": "$option.Estate_Actions.description",
+      "label": "$option.Estate_Actions.label",
+      "type": "checkbox"
+    },
+    "Event_Tabs": {
       "cases": [
         {
-          "name": "claim_tasks",
-          "label": "$case.Todo_Actions.claim_tasks.label",
+          "label": "$case.Event_Tabs.14day_deduction.label",
+          "name": "14day_deduction",
           "pipeline_override": {
-            "SP_Todo_Tasks_Entry": {
+            "SP_Events_14Day_Entry": {
               "enabled": true
             }
           }
         },
         {
-          "name": "claim_milestones",
-          "label": "$case.Todo_Actions.claim_milestones.label",
+          "label": "$case.Event_Tabs.opening_signin.label",
+          "name": "opening_signin",
           "pipeline_override": {
-            "SP_Todo_Milestones_Entry": {
+            "SP_Events_Opening_Entry": {
               "enabled": true
             }
           }
         }
-      ]
-    },
-    "Pass_Scopes": {
-      "type": "checkbox",
-      "label": "$option.Pass_Scopes.label",
-      "description": "$option.Pass_Scopes.description",
-      "default_case": [
-        "daily_chronicles",
-        "weekly_chronicles",
-        "season_chronicles",
-        "level_rewards"
       ],
+      "default_case": [
+        "14day_deduction",
+        "opening_signin"
+      ],
+      "description": "$option.Event_Tabs.description",
+      "label": "$option.Event_Tabs.label",
+      "type": "checkbox"
+    },
+    "Hilbert_Difficulty": {
       "cases": [
         {
-          "name": "daily_chronicles",
+          "label": "$case.Hilbert_Difficulty.1.label",
+          "name": "1",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "difficulty": 1
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Hilbert_Difficulty.2.label",
+          "name": "2",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "difficulty": 2
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Hilbert_Difficulty.3.label",
+          "name": "3",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "difficulty": 3
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Hilbert_Difficulty.4.label",
+          "name": "4",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "difficulty": 4
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "1",
+      "description": "$option.Hilbert_Difficulty.description",
+      "label": "$option.Hilbert_Difficulty.label",
+      "type": "select"
+    },
+    "Hilbert_MaxRooms": {
+      "cases": [
+        {
+          "label": "$case.Hilbert_MaxRooms.1.label",
+          "name": "1",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "max_rooms": 1
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Hilbert_MaxRooms.3.label",
+          "name": "3",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "max_rooms": 3
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Hilbert_MaxRooms.6.label",
+          "name": "6",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "max_rooms": 6
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Hilbert_MaxRooms.12.label",
+          "name": "12",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "max_rooms": 12
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "1",
+      "description": "$option.Hilbert_MaxRooms.description",
+      "label": "$option.Hilbert_MaxRooms.label",
+      "type": "select"
+    },
+    "Hilbert_Tier": {
+      "cases": [
+        {
+          "label": "$case.Hilbert_Tier.1.label",
+          "name": "1",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "tier": 1
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Hilbert_Tier.2.label",
+          "name": "2",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "tier": 2
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Hilbert_Tier.3.label",
+          "name": "3",
+          "pipeline_override": {
+            "SP_Hilbert_Run": {
+              "attach": {
+                "tier": 3
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "1",
+      "description": "$option.Hilbert_Tier.description",
+      "label": "$option.Hilbert_Tier.label",
+      "type": "select"
+    },
+    "Mail_Actions": {
+      "cases": [
+        {
+          "label": "$case.Mail_Actions.claim_all.label",
+          "name": "claim_all",
+          "pipeline_override": {
+            "SP_Mail_ClaimAll_Entry": {
+              "enabled": true
+            }
+          }
+        }
+      ],
+      "default_case": [
+        "claim_all"
+      ],
+      "description": "$option.Mail_Actions.description",
+      "label": "$option.Mail_Actions.label",
+      "type": "checkbox"
+    },
+    "Pass_Scopes": {
+      "cases": [
+        {
           "label": "$case.Pass_Scopes.daily_chronicles.label",
+          "name": "daily_chronicles",
           "pipeline_override": {
             "SP_Pass_Chronicles_Entry": {
               "enabled": true
@@ -634,8 +1121,8 @@
           }
         },
         {
-          "name": "weekly_chronicles",
           "label": "$case.Pass_Scopes.weekly_chronicles.label",
+          "name": "weekly_chronicles",
           "pipeline_override": {
             "SP_Pass_Chronicles_Entry": {
               "enabled": true
@@ -646,8 +1133,8 @@
           }
         },
         {
-          "name": "season_chronicles",
           "label": "$case.Pass_Scopes.season_chronicles.label",
+          "name": "season_chronicles",
           "pipeline_override": {
             "SP_Pass_Chronicles_Entry": {
               "enabled": true
@@ -658,54 +1145,50 @@
           }
         },
         {
-          "name": "level_rewards",
           "label": "$case.Pass_Scopes.level_rewards.label",
+          "name": "level_rewards",
           "pipeline_override": {
             "SP_Pass_Rewards_Entry": {
               "enabled": true
             }
           }
         }
-      ]
-    },
-    "Event_Tabs": {
-      "type": "checkbox",
-      "label": "$option.Event_Tabs.label",
-      "description": "$option.Event_Tabs.description",
-      "default_case": [
-        "14day_deduction",
-        "opening_signin"
       ],
+      "default_case": [
+        "daily_chronicles",
+        "weekly_chronicles",
+        "season_chronicles",
+        "level_rewards"
+      ],
+      "description": "$option.Pass_Scopes.description",
+      "label": "$option.Pass_Scopes.label",
+      "type": "checkbox"
+    },
+    "Pretask_Mode": {
       "cases": [
         {
-          "name": "14day_deduction",
-          "label": "$case.Event_Tabs.14day_deduction.label",
-          "pipeline_override": {
-            "SP_Events_14Day_Entry": {
-              "enabled": true
-            }
-          }
+          "label": "$case.Pretask_Mode.launch_launcher.label",
+          "name": "launch_launcher"
         },
         {
-          "name": "opening_signin",
-          "label": "$case.Event_Tabs.opening_signin.label",
-          "pipeline_override": {
-            "SP_Events_Opening_Entry": {
-              "enabled": true
-            }
-          }
+          "label": "$case.Pretask_Mode.launch_client.label",
+          "name": "launch_client"
+        },
+        {
+          "label": "$case.Pretask_Mode.check_only.label",
+          "name": "check_only"
         }
-      ]
+      ],
+      "default_case": "launch_launcher",
+      "description": "$option.Pretask_Mode.description",
+      "label": "$option.Pretask_Mode.label",
+      "type": "select"
     },
     "SG_AutoNavigate": {
-      "type": "select",
-      "label": "$option.SG_AutoNavigate.label",
-      "description": "$option.SG_AutoNavigate.description",
-      "default_case": "auto_enter_exit",
       "cases": [
         {
-          "name": "auto_enter_exit",
           "label": "$case.SG_AutoNavigate.auto_enter_exit.label",
+          "name": "auto_enter_exit",
           "pipeline_override": {
             "SP_RunSG_AutoEnter": {
               "enabled": true
@@ -716,8 +1199,8 @@
           }
         },
         {
-          "name": "auto_enter_stay",
           "label": "$case.SG_AutoNavigate.auto_enter_stay.label",
+          "name": "auto_enter_stay",
           "pipeline_override": {
             "SP_RunSG_AutoEnter": {
               "enabled": true
@@ -728,8 +1211,8 @@
           }
         },
         {
-          "name": "lobby_only",
           "label": "$case.SG_AutoNavigate.lobby_only.label",
+          "name": "lobby_only",
           "pipeline_override": {
             "SP_RunSG_AutoEnter": {
               "enabled": false
@@ -739,113 +1222,17 @@
             }
           }
         }
-      ]
-    },
-    "SG_Difficulty": {
-      "type": "select",
-      "label": "$option.SG_Difficulty.label",
-      "description": "$option.SG_Difficulty.description",
-      "default_case": "1",
-      "cases": [
-        {
-          "name": "1",
-          "label": "$case.SG_Difficulty.1.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "difficulty": 1
-              }
-            }
-          }
-        },
-        {
-          "name": "2",
-          "label": "$case.SG_Difficulty.2.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "difficulty": 2
-              }
-            }
-          }
-        },
-        {
-          "name": "3",
-          "label": "$case.SG_Difficulty.3.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "difficulty": 3
-              }
-            }
-          }
-        },
-        {
-          "name": "4",
-          "label": "$case.SG_Difficulty.4.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "difficulty": 4
-              }
-            }
-          }
-        },
-        {
-          "name": "5",
-          "label": "$case.SG_Difficulty.5.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "difficulty": 5
-              }
-            }
-          }
-        },
-        {
-          "name": "6",
-          "label": "$case.SG_Difficulty.6.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "difficulty": 6
-              }
-            }
-          }
-        },
-        {
-          "name": "7",
-          "label": "$case.SG_Difficulty.7.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "difficulty": 7
-              }
-            }
-          }
-        },
-        {
-          "name": "8",
-          "label": "$case.SG_Difficulty.8.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "difficulty": 8
-              }
-            }
-          }
-        }
-      ]
+      ],
+      "default_case": "auto_enter_exit",
+      "description": "$option.SG_AutoNavigate.description",
+      "label": "$option.SG_AutoNavigate.label",
+      "type": "select"
     },
     "SG_Character": {
-      "type": "select",
-      "label": "$option.SG_Character.label",
-      "description": "$option.SG_Character.description",
-      "default_case": "auto",
       "cases": [
         {
-          "name": "auto",
           "label": "$case.SG_Character.auto.label",
+          "name": "auto",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -855,8 +1242,8 @@
           }
         },
         {
-          "name": "01_red_rose",
           "label": "$case.SG_Character.01_red_rose.label",
+          "name": "01_red_rose",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -866,8 +1253,8 @@
           }
         },
         {
-          "name": "02_alf",
           "label": "$case.SG_Character.02_alf.label",
+          "name": "02_alf",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -877,8 +1264,8 @@
           }
         },
         {
-          "name": "03_lorin",
           "label": "$case.SG_Character.03_lorin.label",
+          "name": "03_lorin",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -888,8 +1275,8 @@
           }
         },
         {
-          "name": "04_bentham",
           "label": "$case.SG_Character.04_bentham.label",
+          "name": "04_bentham",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -899,8 +1286,8 @@
           }
         },
         {
-          "name": "05_argos",
           "label": "$case.SG_Character.05_argos.label",
+          "name": "05_argos",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -910,8 +1297,8 @@
           }
         },
         {
-          "name": "06_gratia",
           "label": "$case.SG_Character.06_gratia.label",
+          "name": "06_gratia",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -920,80 +1307,143 @@
             }
           }
         }
-      ]
+      ],
+      "default_case": "auto",
+      "description": "$option.SG_Character.description",
+      "label": "$option.SG_Character.label",
+      "type": "select"
     },
-    "SG_Runs": {
-      "type": "select",
-      "label": "$option.SG_Runs.label",
-      "description": "$option.SG_Runs.description",
-      "default_case": "1",
+    "SG_ClaimRewards": {
       "cases": [
         {
-          "name": "1",
-          "label": "$case.SG_Runs.1.label",
+          "label": "$case.SG_ClaimRewards.skip.label",
+          "name": "skip",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
-                "runs": 1
+                "claim_rewards": false
               }
             }
           }
         },
         {
-          "name": "2",
-          "label": "$case.SG_Runs.2.label",
+          "label": "$case.SG_ClaimRewards.claim.label",
+          "name": "claim",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
-                "runs": 2
-              }
-            }
-          }
-        },
-        {
-          "name": "3",
-          "label": "$case.SG_Runs.3.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "runs": 3
-              }
-            }
-          }
-        },
-        {
-          "name": "5",
-          "label": "$case.SG_Runs.5.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "runs": 5
-              }
-            }
-          }
-        },
-        {
-          "name": "10",
-          "label": "$case.SG_Runs.10.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "runs": 10
+                "claim_rewards": true
               }
             }
           }
         }
-      ]
+      ],
+      "default_case": "claim",
+      "description": "$option.SG_ClaimRewards.description",
+      "label": "$option.SG_ClaimRewards.label",
+      "type": "select"
     },
-    "SG_FinaleMode": {
-      "type": "select",
-      "label": "$option.SG_FinaleMode.label",
-      "description": "$option.SG_FinaleMode.description",
-      "default_case": "auto",
+    "SG_Difficulty": {
       "cases": [
         {
-          "name": "auto",
+          "label": "$case.SG_Difficulty.1.label",
+          "name": "1",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 1
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_Difficulty.2.label",
+          "name": "2",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 2
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_Difficulty.3.label",
+          "name": "3",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 3
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_Difficulty.4.label",
+          "name": "4",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 4
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_Difficulty.5.label",
+          "name": "5",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 5
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_Difficulty.6.label",
+          "name": "6",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 6
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_Difficulty.7.label",
+          "name": "7",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 7
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_Difficulty.8.label",
+          "name": "8",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "difficulty": 8
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "1",
+      "description": "$option.SG_Difficulty.description",
+      "label": "$option.SG_Difficulty.label",
+      "type": "select"
+    },
+    "SG_FinaleMode": {
+      "cases": [
+        {
           "label": "$case.SG_FinaleMode.auto.label",
+          "name": "auto",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -1003,8 +1453,8 @@
           }
         },
         {
-          "name": "tally",
           "label": "$case.SG_FinaleMode.tally.label",
+          "name": "tally",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -1014,8 +1464,8 @@
           }
         },
         {
-          "name": "finale",
           "label": "$case.SG_FinaleMode.finale.label",
+          "name": "finale",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -1024,47 +1474,17 @@
             }
           }
         }
-      ]
-    },
-    "SG_ClaimRewards": {
-      "type": "select",
-      "label": "$option.SG_ClaimRewards.label",
-      "description": "$option.SG_ClaimRewards.description",
-      "default_case": "claim",
-      "cases": [
-        {
-          "name": "skip",
-          "label": "$case.SG_ClaimRewards.skip.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "claim_rewards": false
-              }
-            }
-          }
-        },
-        {
-          "name": "claim",
-          "label": "$case.SG_ClaimRewards.claim.label",
-          "pipeline_override": {
-            "SG_Init": {
-              "attach": {
-                "claim_rewards": true
-              }
-            }
-          }
-        }
-      ]
+      ],
+      "default_case": "auto",
+      "description": "$option.SG_FinaleMode.description",
+      "label": "$option.SG_FinaleMode.label",
+      "type": "select"
     },
     "SG_ReorderInformants": {
-      "type": "select",
-      "label": "$option.SG_ReorderInformants.label",
-      "description": "$option.SG_ReorderInformants.description",
-      "default_case": "off",
       "cases": [
         {
-          "name": "off",
           "label": "$case.SG_ReorderInformants.off.label",
+          "name": "off",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -1074,8 +1494,8 @@
           }
         },
         {
-          "name": "on",
           "label": "$case.SG_ReorderInformants.on.label",
+          "name": "on",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -1084,148 +1504,19 @@
             }
           }
         }
-      ]
+      ],
+      "default_case": "off",
+      "description": "$option.SG_ReorderInformants.description",
+      "label": "$option.SG_ReorderInformants.label",
+      "type": "select"
     },
-    "Coffee_AutoNavigate": {
-      "type": "select",
-      "label": "$option.Coffee_AutoNavigate.label",
-      "description": "$option.Coffee_AutoNavigate.description",
-      "default_case": "auto_enter_exit",
+    "SG_Runs": {
       "cases": [
         {
-          "name": "auto_enter_exit",
-          "label": "$case.Coffee_AutoNavigate.auto_enter_exit.label",
-          "pipeline_override": {
-            "SP_RunCoffee_AutoEnter": {
-              "enabled": true
-            },
-            "SP_RunCoffee_PostExit": {
-              "enabled": true
-            }
-          }
-        },
-        {
-          "name": "auto_enter_stay",
-          "label": "$case.Coffee_AutoNavigate.auto_enter_stay.label",
-          "pipeline_override": {
-            "SP_RunCoffee_AutoEnter": {
-              "enabled": true
-            },
-            "SP_RunCoffee_PostExit": {
-              "enabled": false
-            }
-          }
-        },
-        {
-          "name": "lobby_only",
-          "label": "$case.Coffee_AutoNavigate.lobby_only.label",
-          "pipeline_override": {
-            "SP_RunCoffee_AutoEnter": {
-              "enabled": false
-            },
-            "SP_RunCoffee_PostExit": {
-              "enabled": false
-            }
-          }
-        }
-      ]
-    },
-    "Coffee_Stage": {
-      "type": "select",
-      "label": "$option.Coffee_Stage.label",
-      "description": "$option.Coffee_Stage.description",
-      "default_case": "1",
-      "cases": [
-        {
+          "label": "$case.SG_Runs.1.label",
           "name": "1",
-          "label": "$case.Coffee_Stage.1.label",
           "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
-              "attach": {
-                "stage_index": 0
-              }
-            }
-          }
-        },
-        {
-          "name": "2",
-          "label": "$case.Coffee_Stage.2.label",
-          "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
-              "attach": {
-                "stage_index": 1
-              }
-            }
-          }
-        },
-        {
-          "name": "3",
-          "label": "$case.Coffee_Stage.3.label",
-          "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
-              "attach": {
-                "stage_index": 2
-              }
-            }
-          }
-        },
-        {
-          "name": "4",
-          "label": "$case.Coffee_Stage.4.label",
-          "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
-              "attach": {
-                "stage_index": 3
-              }
-            }
-          }
-        },
-        {
-          "name": "5",
-          "label": "$case.Coffee_Stage.5.label",
-          "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
-              "attach": {
-                "stage_index": 4
-              }
-            }
-          }
-        },
-        {
-          "name": "6",
-          "label": "$case.Coffee_Stage.6.label",
-          "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
-              "attach": {
-                "stage_index": 5
-              }
-            }
-          }
-        },
-        {
-          "name": "7",
-          "label": "$case.Coffee_Stage.7.label",
-          "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
-              "attach": {
-                "stage_index": 6
-              }
-            }
-          }
-        }
-      ]
-    },
-    "Coffee_Runs": {
-      "type": "select",
-      "label": "$option.Coffee_Runs.label",
-      "description": "$option.Coffee_Runs.description",
-      "default_case": "1",
-      "cases": [
-        {
-          "name": "1",
-          "label": "$case.Coffee_Runs.1.label",
-          "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
+            "SG_Init": {
               "attach": {
                 "runs": 1
               }
@@ -1233,10 +1524,10 @@
           }
         },
         {
+          "label": "$case.SG_Runs.2.label",
           "name": "2",
-          "label": "$case.Coffee_Runs.2.label",
           "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
+            "SG_Init": {
               "attach": {
                 "runs": 2
               }
@@ -1244,10 +1535,10 @@
           }
         },
         {
+          "label": "$case.SG_Runs.3.label",
           "name": "3",
-          "label": "$case.Coffee_Runs.3.label",
           "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
+            "SG_Init": {
               "attach": {
                 "runs": 3
               }
@@ -1255,57 +1546,38 @@
           }
         },
         {
+          "label": "$case.SG_Runs.5.label",
           "name": "5",
-          "label": "$case.Coffee_Runs.5.label",
           "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
+            "SG_Init": {
               "attach": {
                 "runs": 5
               }
             }
           }
-        }
-      ]
-    },
-    "Coffee_ClaimRewards": {
-      "type": "select",
-      "label": "$option.Coffee_ClaimRewards.label",
-      "description": "$option.Coffee_ClaimRewards.description",
-      "default_case": "claim",
-      "cases": [
-        {
-          "name": "skip",
-          "label": "$case.Coffee_ClaimRewards.skip.label",
-          "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
-              "attach": {
-                "claim_rewards": false
-              }
-            }
-          }
         },
         {
-          "name": "claim",
-          "label": "$case.Coffee_ClaimRewards.claim.label",
+          "label": "$case.SG_Runs.10.label",
+          "name": "10",
           "pipeline_override": {
-            "SP_Coffee_PlayMatch": {
+            "SG_Init": {
               "attach": {
-                "claim_rewards": true
+                "runs": 10
               }
             }
           }
         }
-      ]
+      ],
+      "default_case": "1",
+      "description": "$option.SG_Runs.description",
+      "label": "$option.SG_Runs.label",
+      "type": "select"
     },
     "Stamina_Category": {
-      "type": "select",
-      "label": "$option.Stamina_Category.label",
-      "description": "$option.Stamina_Category.description",
-      "default_case": "daily_prep",
       "cases": [
         {
-          "name": "daily_prep",
           "label": "$case.Stamina_Category.daily_prep.label",
+          "name": "daily_prep",
           "pipeline_override": {
             "SP_Stamina_Cat_DailyPrep": {
               "enabled": true
@@ -1318,8 +1590,8 @@
           }
         },
         {
-          "name": "potential_explore",
           "label": "$case.Stamina_Category.potential_explore.label",
+          "name": "potential_explore",
           "pipeline_override": {
             "SP_Stamina_Cat_PotentialExplore": {
               "enabled": true
@@ -1332,8 +1604,8 @@
           }
         },
         {
-          "name": "equipment_prep",
           "label": "$case.Stamina_Category.equipment_prep.label",
+          "name": "equipment_prep",
           "pipeline_override": {
             "SP_Stamina_Cat_EquipmentPrep": {
               "enabled": true
@@ -1346,8 +1618,8 @@
           }
         },
         {
-          "name": "skill_accum",
           "label": "$case.Stamina_Category.skill_accum.label",
+          "name": "skill_accum",
           "pipeline_override": {
             "SP_Stamina_Cat_SkillAccum": {
               "enabled": true
@@ -1360,8 +1632,8 @@
           }
         },
         {
-          "name": "major_case_review",
           "label": "$case.Stamina_Category.major_case_review.label",
+          "name": "major_case_review",
           "pipeline_override": {
             "SP_Stamina_Cat_MajorCaseReview": {
               "enabled": true
@@ -1373,757 +1645,17 @@
             }
           }
         }
-      ]
-    },
-    "Stamina_Stage": {
-      "type": "select",
-      "label": "$option.Stamina_Stage.label",
-      "description": "$option.Stamina_Stage.description",
-      "default_case": "auto",
-      "cases": [
-        {
-          "name": "auto",
-          "label": "$case.Stamina_Stage.auto.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "auto"
-              }
-            }
-          }
-        },
-        {
-          "name": "combat_training",
-          "label": "$case.Stamina_Stage.combat_training.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    563,
-                    294,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "combat_training"
-              }
-            }
-          }
-        },
-        {
-          "name": "motive_analysis",
-          "label": "$case.Stamina_Stage.motive_analysis.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    817,
-                    295,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "motive_analysis"
-              }
-            }
-          }
-        },
-        {
-          "name": "fund_raising",
-          "label": "$case.Stamina_Stage.fund_raising.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    1070,
-                    295,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "fund_raising"
-              }
-            }
-          }
-        },
-        {
-          "name": "burn_experiment",
-          "label": "$case.Stamina_Stage.burn_experiment.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    564,
-                    295,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "burn_experiment"
-              }
-            }
-          }
-        },
-        {
-          "name": "condense_experiment",
-          "label": "$case.Stamina_Stage.condense_experiment.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    818,
-                    295,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "condense_experiment"
-              }
-            }
-          }
-        },
-        {
-          "name": "shock_experiment",
-          "label": "$case.Stamina_Stage.shock_experiment.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    1070,
-                    295,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "shock_experiment"
-              }
-            }
-          }
-        },
-        {
-          "name": "gravity_experiment",
-          "label": "$case.Stamina_Stage.gravity_experiment.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    564,
-                    433,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "gravity_experiment"
-              }
-            }
-          }
-        },
-        {
-          "name": "radiation_experiment",
-          "label": "$case.Stamina_Stage.radiation_experiment.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    818,
-                    433,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "radiation_experiment"
-              }
-            }
-          }
-        },
-        {
-          "name": "purify_experiment",
-          "label": "$case.Stamina_Stage.purify_experiment.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    1069,
-                    433,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "purify_experiment"
-              }
-            }
-          }
-        },
-        {
-          "name": "corrupt_experiment",
-          "label": "$case.Stamina_Stage.corrupt_experiment.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    563,
-                    505,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "corrupt_experiment"
-              }
-            }
-          }
-        },
-        {
-          "name": "wolf_king_hunt",
-          "label": "$case.Stamina_Stage.wolf_king_hunt.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    431,
-                    547,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "wolf_king_hunt"
-              }
-            }
-          }
-        },
-        {
-          "name": "inspector_control",
-          "label": "$case.Stamina_Stage.inspector_control.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    619,
-                    547,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "inspector_control"
-              }
-            }
-          }
-        },
-        {
-          "name": "rebel_unrest",
-          "label": "$case.Stamina_Stage.rebel_unrest.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    808,
-                    547,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "rebel_unrest"
-              }
-            }
-          }
-        },
-        {
-          "name": "rolling_stone_barrage",
-          "label": "$case.Stamina_Stage.rolling_stone_barrage.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    997,
-                    547,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "rolling_stone_barrage"
-              }
-            }
-          }
-        },
-        {
-          "name": "foreign_challenge",
-          "label": "$case.Stamina_Stage.foreign_challenge.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    843,
-                    547,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "foreign_challenge"
-              }
-            }
-          }
-        },
-        {
-          "name": "knights_duel",
-          "label": "$case.Stamina_Stage.knights_duel.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    1033,
-                    548,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "knights_duel"
-              }
-            }
-          }
-        },
-        {
-          "name": "hero_path",
-          "label": "$case.Stamina_Stage.hero_path.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    564,
-                    295,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "hero_path"
-              }
-            }
-          }
-        },
-        {
-          "name": "guardian_resilience",
-          "label": "$case.Stamina_Stage.guardian_resilience.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    817,
-                    296,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "guardian_resilience"
-              }
-            }
-          }
-        },
-        {
-          "name": "killer_obsession",
-          "label": "$case.Stamina_Stage.killer_obsession.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    1069,
-                    295,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "killer_obsession"
-              }
-            }
-          }
-        },
-        {
-          "name": "oracle_of_the_dead",
-          "label": "$case.Stamina_Stage.oracle_of_the_dead.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    563,
-                    433,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "oracle_of_the_dead"
-              }
-            }
-          }
-        },
-        {
-          "name": "savior_aid",
-          "label": "$case.Stamina_Stage.savior_aid.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    817,
-                    433,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "savior_aid"
-              }
-            }
-          }
-        },
-        {
-          "name": "witness_verdict",
-          "label": "$case.Stamina_Stage.witness_verdict.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    1069,
-                    433,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "witness_verdict"
-              }
-            }
-          }
-        },
-        {
-          "name": "eternity_and_instant",
-          "label": "$case.Stamina_Stage.eternity_and_instant.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    431,
-                    547,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "eternity_and_instant"
-              }
-            }
-          }
-        },
-        {
-          "name": "farewell_and_immolation",
-          "label": "$case.Stamina_Stage.farewell_and_immolation.label",
-          "pipeline_override": {
-            "SP_Stamina_EnterTargetStage": {
-              "action": {
-                "type": "Click",
-                "param": {
-                  "target": [
-                    619,
-                    547,
-                    32,
-                    20
-                  ]
-                }
-              }
-            },
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "stage_id": "farewell_and_immolation"
-              }
-            }
-          }
-        }
-      ]
-    },
-    "Stamina_MaxRuns": {
-      "type": "select",
-      "label": "$option.Stamina_MaxRuns.label",
-      "description": "$option.Stamina_MaxRuns.description",
-      "default_case": "1",
-      "cases": [
-        {
-          "name": "1",
-          "label": "$case.Stamina_MaxRuns.1.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "max_runs": 1
-              }
-            }
-          }
-        },
-        {
-          "name": "2",
-          "label": "$case.Stamina_MaxRuns.2.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "max_runs": 2
-              }
-            }
-          }
-        },
-        {
-          "name": "3",
-          "label": "$case.Stamina_MaxRuns.3.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "max_runs": 3
-              }
-            }
-          }
-        },
-        {
-          "name": "5",
-          "label": "$case.Stamina_MaxRuns.5.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "max_runs": 5
-              }
-            }
-          }
-        },
-        {
-          "name": "all",
-          "label": "$case.Stamina_MaxRuns.all.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "max_runs": 8
-              }
-            }
-          }
-        }
-      ]
-    },
-    "Stamina_MinReserve": {
-      "type": "select",
-      "label": "$option.Stamina_MinReserve.label",
-      "description": "$option.Stamina_MinReserve.description",
-      "default_case": "0",
-      "cases": [
-        {
-          "name": "0",
-          "label": "$case.Stamina_MinReserve.0.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "min_stamina_reserve": 0
-              }
-            }
-          }
-        },
-        {
-          "name": "30",
-          "label": "$case.Stamina_MinReserve.30.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "min_stamina_reserve": 30
-              }
-            }
-          }
-        },
-        {
-          "name": "60",
-          "label": "$case.Stamina_MinReserve.60.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "min_stamina_reserve": 60
-              }
-            }
-          }
-        },
-        {
-          "name": "120",
-          "label": "$case.Stamina_MinReserve.120.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "min_stamina_reserve": 120
-              }
-            }
-          }
-        }
-      ]
-    },
-    "Stamina_RewardMultiplier": {
-      "type": "select",
-      "label": "$option.Stamina_RewardMultiplier.label",
-      "description": "$option.Stamina_RewardMultiplier.description",
-      "default_case": "x1_30",
-      "cases": [
-        {
-          "name": "x1_30",
-          "label": "$case.Stamina_RewardMultiplier.x1_30.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "reward_multiplier": 1
-              }
-            }
-          }
-        },
-        {
-          "name": "x2_60",
-          "label": "$case.Stamina_RewardMultiplier.x2_60.label",
-          "pipeline_override": {
-            "SP_Stamina_CombatRun": {
-              "attach": {
-                "reward_multiplier": 2
-              }
-            }
-          }
-        }
-      ]
+      ],
+      "default_case": "daily_prep",
+      "description": "$option.Stamina_Category.description",
+      "label": "$option.Stamina_Category.label",
+      "type": "select"
     },
     "Stamina_MainDpsSlot": {
-      "type": "select",
-      "label": "$option.Stamina_MainDpsSlot.label",
-      "description": "$option.Stamina_MainDpsSlot.description",
-      "default_case": "auto",
       "cases": [
         {
-          "name": "auto",
           "label": "$case.Stamina_MainDpsSlot.auto.label",
+          "name": "auto",
           "pipeline_override": {
             "SP_Stamina_CombatRun": {
               "attach": {
@@ -2133,8 +1665,8 @@
           }
         },
         {
-          "name": "slot_1",
           "label": "$case.Stamina_MainDpsSlot.slot_1.label",
+          "name": "slot_1",
           "pipeline_override": {
             "SP_Stamina_CombatRun": {
               "attach": {
@@ -2144,8 +1676,8 @@
           }
         },
         {
-          "name": "slot_2",
           "label": "$case.Stamina_MainDpsSlot.slot_2.label",
+          "name": "slot_2",
           "pipeline_override": {
             "SP_Stamina_CombatRun": {
               "attach": {
@@ -2155,8 +1687,8 @@
           }
         },
         {
-          "name": "slot_3",
           "label": "$case.Stamina_MainDpsSlot.slot_3.label",
+          "name": "slot_3",
           "pipeline_override": {
             "SP_Stamina_CombatRun": {
               "attach": {
@@ -2166,8 +1698,8 @@
           }
         },
         {
-          "name": "slot_4",
           "label": "$case.Stamina_MainDpsSlot.slot_4.label",
+          "name": "slot_4",
           "pipeline_override": {
             "SP_Stamina_CombatRun": {
               "attach": {
@@ -2176,515 +1708,1200 @@
             }
           }
         }
-      ]
+      ],
+      "default_case": "auto",
+      "description": "$option.Stamina_MainDpsSlot.description",
+      "label": "$option.Stamina_MainDpsSlot.label",
+      "type": "select"
     },
-    "Bounty_Scope": {
-      "type": "select",
-      "label": "$option.Bounty_Scope.label",
-      "description": "$option.Bounty_Scope.description",
-      "default_case": "all",
+    "Stamina_MaxRuns": {
       "cases": [
         {
+          "label": "$case.Stamina_MaxRuns.1.label",
+          "name": "1",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "max_runs": 1
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_MaxRuns.2.label",
+          "name": "2",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "max_runs": 2
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_MaxRuns.3.label",
+          "name": "3",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "max_runs": 3
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_MaxRuns.5.label",
+          "name": "5",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "max_runs": 5
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_MaxRuns.all.label",
           "name": "all",
-          "label": "$case.Bounty_Scope.all.label",
           "pipeline_override": {
-            "SP_Bounty_Run": {
+            "SP_Stamina_CombatRun": {
               "attach": {
-                "scope": "all"
-              }
-            }
-          }
-        },
-        {
-          "name": "small_only",
-          "label": "$case.Bounty_Scope.small_only.label",
-          "pipeline_override": {
-            "SP_Bounty_Run": {
-              "attach": {
-                "scope": "small_only"
+                "max_runs": 8
               }
             }
           }
         }
-      ]
-    },
-    "Hilbert_Tier": {
-      "type": "select",
-      "label": "$option.Hilbert_Tier.label",
-      "description": "$option.Hilbert_Tier.description",
+      ],
       "default_case": "1",
+      "description": "$option.Stamina_MaxRuns.description",
+      "label": "$option.Stamina_MaxRuns.label",
+      "type": "select"
+    },
+    "Stamina_MinReserve": {
       "cases": [
         {
-          "name": "1",
-          "label": "$case.Hilbert_Tier.1.label",
+          "label": "$case.Stamina_MinReserve.0.label",
+          "name": "0",
           "pipeline_override": {
-            "SP_Hilbert_Run": {
+            "SP_Stamina_CombatRun": {
               "attach": {
-                "tier": 1
+                "min_stamina_reserve": 0
               }
             }
           }
         },
         {
-          "name": "2",
-          "label": "$case.Hilbert_Tier.2.label",
+          "label": "$case.Stamina_MinReserve.30.label",
+          "name": "30",
           "pipeline_override": {
-            "SP_Hilbert_Run": {
+            "SP_Stamina_CombatRun": {
               "attach": {
-                "tier": 2
+                "min_stamina_reserve": 30
               }
             }
           }
         },
         {
-          "name": "3",
-          "label": "$case.Hilbert_Tier.3.label",
+          "label": "$case.Stamina_MinReserve.60.label",
+          "name": "60",
           "pipeline_override": {
-            "SP_Hilbert_Run": {
+            "SP_Stamina_CombatRun": {
               "attach": {
-                "tier": 3
+                "min_stamina_reserve": 60
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_MinReserve.120.label",
+          "name": "120",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "min_stamina_reserve": 120
               }
             }
           }
         }
-      ]
+      ],
+      "default_case": "0",
+      "description": "$option.Stamina_MinReserve.description",
+      "label": "$option.Stamina_MinReserve.label",
+      "type": "select"
     },
-    "Hilbert_Difficulty": {
-      "type": "select",
-      "label": "$option.Hilbert_Difficulty.label",
-      "description": "$option.Hilbert_Difficulty.description",
-      "default_case": "1",
+    "Stamina_RewardMultiplier": {
       "cases": [
         {
-          "name": "1",
-          "label": "$case.Hilbert_Difficulty.1.label",
+          "label": "$case.Stamina_RewardMultiplier.x1_30.label",
+          "name": "x1_30",
           "pipeline_override": {
-            "SP_Hilbert_Run": {
+            "SP_Stamina_CombatRun": {
               "attach": {
-                "difficulty": 1
+                "reward_multiplier": 1
               }
             }
           }
         },
         {
-          "name": "2",
-          "label": "$case.Hilbert_Difficulty.2.label",
+          "label": "$case.Stamina_RewardMultiplier.x2_60.label",
+          "name": "x2_60",
           "pipeline_override": {
-            "SP_Hilbert_Run": {
+            "SP_Stamina_CombatRun": {
               "attach": {
-                "difficulty": 2
-              }
-            }
-          }
-        },
-        {
-          "name": "3",
-          "label": "$case.Hilbert_Difficulty.3.label",
-          "pipeline_override": {
-            "SP_Hilbert_Run": {
-              "attach": {
-                "difficulty": 3
-              }
-            }
-          }
-        },
-        {
-          "name": "4",
-          "label": "$case.Hilbert_Difficulty.4.label",
-          "pipeline_override": {
-            "SP_Hilbert_Run": {
-              "attach": {
-                "difficulty": 4
+                "reward_multiplier": 2
               }
             }
           }
         }
-      ]
-    },
-    "Hilbert_MaxRooms": {
-      "type": "select",
-      "label": "$option.Hilbert_MaxRooms.label",
-      "description": "$option.Hilbert_MaxRooms.description",
-      "default_case": "1",
-      "cases": [
-        {
-          "name": "1",
-          "label": "$case.Hilbert_MaxRooms.1.label",
-          "pipeline_override": {
-            "SP_Hilbert_Run": {
-              "attach": {
-                "max_rooms": 1
-              }
-            }
-          }
-        },
-        {
-          "name": "3",
-          "label": "$case.Hilbert_MaxRooms.3.label",
-          "pipeline_override": {
-            "SP_Hilbert_Run": {
-              "attach": {
-                "max_rooms": 3
-              }
-            }
-          }
-        },
-        {
-          "name": "6",
-          "label": "$case.Hilbert_MaxRooms.6.label",
-          "pipeline_override": {
-            "SP_Hilbert_Run": {
-              "attach": {
-                "max_rooms": 6
-              }
-            }
-          }
-        },
-        {
-          "name": "12",
-          "label": "$case.Hilbert_MaxRooms.12.label",
-          "pipeline_override": {
-            "SP_Hilbert_Run": {
-              "attach": {
-                "max_rooms": 12
-              }
-            }
-          }
-        }
-      ]
+      ],
+      "default_case": "x1_30",
+      "description": "$option.Stamina_RewardMultiplier.description",
+      "label": "$option.Stamina_RewardMultiplier.label",
+      "type": "select"
     },
     "Stamina_SettingsGuard": {
-      "type": "select",
-      "label": "$option.Stamina_SettingsGuard.label",
-      "description": "$option.Stamina_SettingsGuard.description",
-      "default_case": "auto_restore",
       "cases": [
         {
-          "name": "auto_restore",
           "label": "$case.Stamina_SettingsGuard.auto_restore.label",
+          "name": "auto_restore",
           "pipeline_override": {
             "SP_Stamina_CombatRun": {
               "attach": {
-                "use_settings_guard": true,
-                "restore_settings_on_exit": true
+                "restore_settings_on_exit": true,
+                "use_settings_guard": true
               }
             }
           }
         },
         {
-          "name": "apply_only",
           "label": "$case.Stamina_SettingsGuard.apply_only.label",
+          "name": "apply_only",
           "pipeline_override": {
             "SP_Stamina_CombatRun": {
               "attach": {
-                "use_settings_guard": true,
-                "restore_settings_on_exit": false
+                "restore_settings_on_exit": false,
+                "use_settings_guard": true
               }
             }
           }
         },
         {
-          "name": "off",
           "label": "$case.Stamina_SettingsGuard.off.label",
+          "name": "off",
           "pipeline_override": {
             "SP_Stamina_CombatRun": {
               "attach": {
-                "use_settings_guard": false,
-                "restore_settings_on_exit": false
+                "restore_settings_on_exit": false,
+                "use_settings_guard": false
               }
             }
           }
         }
-      ]
+      ],
+      "default_case": "auto_restore",
+      "description": "$option.Stamina_SettingsGuard.description",
+      "label": "$option.Stamina_SettingsGuard.label",
+      "type": "select"
     },
-    "CloseGameCloseLauncher": {
-      "type": "select",
-      "label": "$option.CloseGameCloseLauncher.label",
-      "description": "$option.CloseGameCloseLauncher.description",
-      "default_case": "game_only",
+    "Stamina_Stage": {
       "cases": [
         {
-          "name": "game_only",
-          "label": "$case.CloseGameCloseLauncher.game_only.label",
+          "label": "$case.Stamina_Stage.auto.label",
+          "name": "auto",
           "pipeline_override": {
-            "SP_CloseGame_Cfg": {
+            "SP_Stamina_CombatRun": {
               "attach": {
-                "close_launcher": false
+                "stage_id": "auto"
               }
             }
           }
         },
         {
-          "name": "with_launcher",
-          "label": "$case.CloseGameCloseLauncher.with_launcher.label",
+          "label": "$case.Stamina_Stage.combat_training.label",
+          "name": "combat_training",
           "pipeline_override": {
-            "SP_CloseGame_Cfg": {
+            "SP_Stamina_CombatRun": {
               "attach": {
-                "close_launcher": true
+                "stage_id": "combat_training"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    563,
+                    294,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.motive_analysis.label",
+          "name": "motive_analysis",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "motive_analysis"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    817,
+                    295,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.fund_raising.label",
+          "name": "fund_raising",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "fund_raising"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    1070,
+                    295,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.burn_experiment.label",
+          "name": "burn_experiment",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "burn_experiment"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    564,
+                    295,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.condense_experiment.label",
+          "name": "condense_experiment",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "condense_experiment"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    818,
+                    295,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.shock_experiment.label",
+          "name": "shock_experiment",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "shock_experiment"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    1070,
+                    295,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.gravity_experiment.label",
+          "name": "gravity_experiment",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "gravity_experiment"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    564,
+                    433,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.radiation_experiment.label",
+          "name": "radiation_experiment",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "radiation_experiment"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    818,
+                    433,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.purify_experiment.label",
+          "name": "purify_experiment",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "purify_experiment"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    1069,
+                    433,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.corrupt_experiment.label",
+          "name": "corrupt_experiment",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "corrupt_experiment"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    563,
+                    505,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.wolf_king_hunt.label",
+          "name": "wolf_king_hunt",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "wolf_king_hunt"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    431,
+                    547,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.inspector_control.label",
+          "name": "inspector_control",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "inspector_control"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    619,
+                    547,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.rebel_unrest.label",
+          "name": "rebel_unrest",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "rebel_unrest"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    808,
+                    547,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.rolling_stone_barrage.label",
+          "name": "rolling_stone_barrage",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "rolling_stone_barrage"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    997,
+                    547,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.foreign_challenge.label",
+          "name": "foreign_challenge",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "foreign_challenge"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    843,
+                    547,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.knights_duel.label",
+          "name": "knights_duel",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "knights_duel"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    1033,
+                    548,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.hero_path.label",
+          "name": "hero_path",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "hero_path"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    564,
+                    295,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.guardian_resilience.label",
+          "name": "guardian_resilience",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "guardian_resilience"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    817,
+                    296,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.killer_obsession.label",
+          "name": "killer_obsession",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "killer_obsession"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    1069,
+                    295,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.oracle_of_the_dead.label",
+          "name": "oracle_of_the_dead",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "oracle_of_the_dead"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    563,
+                    433,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.savior_aid.label",
+          "name": "savior_aid",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "savior_aid"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    817,
+                    433,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.witness_verdict.label",
+          "name": "witness_verdict",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "witness_verdict"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    1069,
+                    433,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.eternity_and_instant.label",
+          "name": "eternity_and_instant",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "eternity_and_instant"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    431,
+                    547,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_Stage.farewell_and_immolation.label",
+          "name": "farewell_and_immolation",
+          "pipeline_override": {
+            "SP_Stamina_CombatRun": {
+              "attach": {
+                "stage_id": "farewell_and_immolation"
+              }
+            },
+            "SP_Stamina_EnterTargetStage": {
+              "action": {
+                "param": {
+                  "target": [
+                    619,
+                    547,
+                    32,
+                    20
+                  ]
+                },
+                "type": "Click"
               }
             }
           }
         }
-      ]
+      ],
+      "default_case": "auto",
+      "description": "$option.Stamina_Stage.description",
+      "label": "$option.Stamina_Stage.label",
+      "type": "select"
+    },
+    "StartGame_Channel": {
+      "cases": [
+        {
+          "label": "$case.StartGame_Channel.official_cn.label",
+          "name": "official_cn",
+          "pipeline_override": {
+            "SP_Launch_StartLauncher": {
+              "action": {
+                "param": {
+                  "package": "Launcher.exe"
+                }
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.StartGame_Channel.bilibili_cn.label",
+          "name": "bilibili_cn",
+          "pipeline_override": {
+            "SP_Launch_StartLauncher": {
+              "action": {
+                "param": {
+                  "package": "Launcher.exe"
+                }
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.StartGame_Channel.global.label",
+          "name": "global",
+          "pipeline_override": {
+            "SP_Launch_StartLauncher": {
+              "action": {
+                "param": {
+                  "package": "Launcher.exe"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "official_cn",
+      "description": "$option.StartGame_Channel.description",
+      "label": "$option.StartGame_Channel.label",
+      "type": "select"
+    },
+    "StartGame_LaunchMode": {
+      "cases": [
+        {
+          "label": "$case.StartGame_LaunchMode.attach_existing.label",
+          "name": "attach_existing",
+          "pipeline_override": {
+            "SP_Launch_TryDirectClient": {
+              "enabled": false
+            },
+            "SP_Launch_TryLauncher": {
+              "enabled": false
+            }
+          }
+        },
+        {
+          "label": "$case.StartGame_LaunchMode.launch_client.label",
+          "name": "launch_client",
+          "pipeline_override": {
+            "SP_Launch_TryDirectClient": {
+              "enabled": true
+            },
+            "SP_Launch_TryLauncher": {
+              "enabled": false
+            }
+          }
+        },
+        {
+          "label": "$case.StartGame_LaunchMode.launch_launcher.label",
+          "name": "launch_launcher",
+          "pipeline_override": {
+            "SP_Launch_TryDirectClient": {
+              "enabled": false
+            },
+            "SP_Launch_TryLauncher": {
+              "enabled": true
+            }
+          }
+        }
+      ],
+      "default_case": "attach_existing",
+      "description": "$option.StartGame_LaunchMode.description",
+      "label": "$option.StartGame_LaunchMode.label",
+      "type": "select"
+    },
+    "StartGame_MonthlyCard": {
+      "cases": [
+        {
+          "label": "$case.StartGame_MonthlyCard.auto_claim_monthly_card.label",
+          "name": "auto_claim_monthly_card",
+          "pipeline_override": {
+            "SP_Boot_MonthlyCardInterrupt": {
+              "enabled": true
+            },
+            "SP_StartGame_ClickMonthlyCard": {
+              "enabled": true
+            }
+          }
+        }
+      ],
+      "default_case": [
+        "auto_claim_monthly_card"
+      ],
+      "description": "$option.StartGame_MonthlyCard.description",
+      "label": "$option.StartGame_MonthlyCard.label",
+      "type": "checkbox"
+    },
+    "Todo_Actions": {
+      "cases": [
+        {
+          "label": "$case.Todo_Actions.claim_tasks.label",
+          "name": "claim_tasks",
+          "pipeline_override": {
+            "SP_Todo_Tasks_Entry": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "label": "$case.Todo_Actions.claim_milestones.label",
+          "name": "claim_milestones",
+          "pipeline_override": {
+            "SP_Todo_Milestones_Entry": {
+              "enabled": true
+            }
+          }
+        }
+      ],
+      "default_case": [
+        "claim_tasks",
+        "claim_milestones"
+      ],
+      "description": "$option.Todo_Actions.description",
+      "label": "$option.Todo_Actions.label",
+      "type": "checkbox"
     }
   },
   "preset": [
     {
-      "name": "DailyRoutine",
-      "label": "$preset.DailyRoutine.label",
       "description": "$preset.DailyRoutine.description",
+      "label": "$preset.DailyRoutine.label",
+      "name": "DailyRoutine",
       "task": [
         {
-          "name": "StartGame",
-          "enabled": true
-        },
-        {
-          "name": "ClaimMail",
-          "enabled": true
-        },
-        {
-          "name": "ClaimEstate",
-          "enabled": true
-        },
-        {
-          "name": "ScarletGambit",
           "enabled": true,
+          "name": "StartGame"
+        },
+        {
+          "enabled": true,
+          "name": "ClaimMail"
+        },
+        {
+          "enabled": true,
+          "name": "ClaimEstate"
+        },
+        {
+          "enabled": true,
+          "name": "ScarletGambit",
           "option": {
             "SG_AutoNavigate": "auto_enter_exit",
-            "SG_Difficulty": "1",
             "SG_Character": "auto",
-            "SG_Runs": "1",
-            "SG_FinaleMode": "auto",
             "SG_ClaimRewards": "claim",
-            "SG_ReorderInformants": "off"
+            "SG_Difficulty": "1",
+            "SG_FinaleMode": "auto",
+            "SG_ReorderInformants": "off",
+            "SG_Runs": "1"
           }
         },
         {
-          "name": "Coffeehouse",
           "enabled": true,
+          "name": "Coffeehouse",
           "option": {
             "Coffee_AutoNavigate": "auto_enter_exit",
-            "Coffee_Stage": "1",
+            "Coffee_ClaimRewards": "claim",
             "Coffee_Runs": "1",
-            "Coffee_ClaimRewards": "claim"
+            "Coffee_Stage": "1"
           }
         },
         {
-          "name": "CombatStamina",
-          "enabled": true
-        },
-        {
-          "name": "RunBounties",
-          "enabled": true
-        },
-        {
-          "name": "RunHilbert",
-          "enabled": false
-        },
-        {
-          "name": "ClaimTodo",
-          "enabled": true
-        },
-        {
-          "name": "ClaimPass",
-          "enabled": true
-        },
-        {
-          "name": "CloseGame",
-          "enabled": false
-        },
-        {
-          "name": "ClaimEvents",
-          "enabled": false
-        }
-      ]
-    },
-    {
-      "name": "QuickCollect",
-      "label": "$preset.QuickCollect.label",
-      "description": "$preset.QuickCollect.description",
-      "task": [
-        {
-          "name": "StartGame",
-          "enabled": true
-        },
-        {
-          "name": "ClaimMail",
-          "enabled": true
-        },
-        {
-          "name": "ClaimEstate",
-          "enabled": true
-        },
-        {
-          "name": "ScarletGambit",
-          "enabled": false
-        },
-        {
-          "name": "Coffeehouse",
-          "enabled": false
-        },
-        {
-          "name": "CombatStamina",
-          "enabled": false
-        },
-        {
-          "name": "RunBounties",
-          "enabled": false
-        },
-        {
-          "name": "RunHilbert",
-          "enabled": false
-        },
-        {
-          "name": "ClaimTodo",
-          "enabled": true
-        },
-        {
-          "name": "ClaimPass",
-          "enabled": true
-        },
-        {
-          "name": "CloseGame",
-          "enabled": false
-        },
-        {
-          "name": "ClaimEvents",
-          "enabled": false
-        }
-      ]
-    },
-    {
-      "name": "CombatAndRoguelike",
-      "label": "$preset.CombatAndRoguelike.label",
-      "description": "$preset.CombatAndRoguelike.description",
-      "task": [
-        {
-          "name": "StartGame",
-          "enabled": true
-        },
-        {
-          "name": "ClaimMail",
-          "enabled": false
-        },
-        {
-          "name": "ClaimEstate",
-          "enabled": false
-        },
-        {
-          "name": "ScarletGambit",
-          "enabled": false
-        },
-        {
-          "name": "Coffeehouse",
-          "enabled": false
-        },
-        {
-          "name": "CombatStamina",
-          "enabled": true
-        },
-        {
-          "name": "RunBounties",
-          "enabled": true
-        },
-        {
-          "name": "RunHilbert",
-          "enabled": true
-        },
-        {
-          "name": "ClaimTodo",
-          "enabled": false
-        },
-        {
-          "name": "ClaimPass",
-          "enabled": false
-        },
-        {
-          "name": "CloseGame",
-          "enabled": false
-        },
-        {
-          "name": "ClaimEvents",
-          "enabled": false
-        }
-      ]
-    },
-    {
-      "name": "ScarletGambitOnly",
-      "label": "$preset.ScarletGambitOnly.label",
-      "description": "$preset.ScarletGambitOnly.description",
-      "task": [
-        {
-          "name": "StartGame",
-          "enabled": true
-        },
-        {
-          "name": "ClaimMail",
-          "enabled": false
-        },
-        {
-          "name": "ClaimEstate",
-          "enabled": false
-        },
-        {
-          "name": "ScarletGambit",
           "enabled": true,
+          "name": "CombatStamina"
+        },
+        {
+          "enabled": true,
+          "name": "RunBounties"
+        },
+        {
+          "enabled": false,
+          "name": "RunHilbert"
+        },
+        {
+          "enabled": true,
+          "name": "ClaimTodo"
+        },
+        {
+          "enabled": true,
+          "name": "ClaimPass"
+        },
+        {
+          "enabled": false,
+          "name": "CloseGame"
+        },
+        {
+          "enabled": false,
+          "name": "ClaimEvents"
+        }
+      ]
+    },
+    {
+      "description": "$preset.QuickCollect.description",
+      "label": "$preset.QuickCollect.label",
+      "name": "QuickCollect",
+      "task": [
+        {
+          "enabled": true,
+          "name": "StartGame"
+        },
+        {
+          "enabled": true,
+          "name": "ClaimMail"
+        },
+        {
+          "enabled": true,
+          "name": "ClaimEstate"
+        },
+        {
+          "enabled": false,
+          "name": "ScarletGambit"
+        },
+        {
+          "enabled": false,
+          "name": "Coffeehouse"
+        },
+        {
+          "enabled": false,
+          "name": "CombatStamina"
+        },
+        {
+          "enabled": false,
+          "name": "RunBounties"
+        },
+        {
+          "enabled": false,
+          "name": "RunHilbert"
+        },
+        {
+          "enabled": true,
+          "name": "ClaimTodo"
+        },
+        {
+          "enabled": true,
+          "name": "ClaimPass"
+        },
+        {
+          "enabled": false,
+          "name": "CloseGame"
+        },
+        {
+          "enabled": false,
+          "name": "ClaimEvents"
+        }
+      ]
+    },
+    {
+      "description": "$preset.CombatAndRoguelike.description",
+      "label": "$preset.CombatAndRoguelike.label",
+      "name": "CombatAndRoguelike",
+      "task": [
+        {
+          "enabled": true,
+          "name": "StartGame"
+        },
+        {
+          "enabled": false,
+          "name": "ClaimMail"
+        },
+        {
+          "enabled": false,
+          "name": "ClaimEstate"
+        },
+        {
+          "enabled": false,
+          "name": "ScarletGambit"
+        },
+        {
+          "enabled": false,
+          "name": "Coffeehouse"
+        },
+        {
+          "enabled": true,
+          "name": "CombatStamina"
+        },
+        {
+          "enabled": true,
+          "name": "RunBounties"
+        },
+        {
+          "enabled": true,
+          "name": "RunHilbert"
+        },
+        {
+          "enabled": false,
+          "name": "ClaimTodo"
+        },
+        {
+          "enabled": false,
+          "name": "ClaimPass"
+        },
+        {
+          "enabled": false,
+          "name": "CloseGame"
+        },
+        {
+          "enabled": false,
+          "name": "ClaimEvents"
+        }
+      ]
+    },
+    {
+      "description": "$preset.ScarletGambitOnly.description",
+      "label": "$preset.ScarletGambitOnly.label",
+      "name": "ScarletGambitOnly",
+      "task": [
+        {
+          "enabled": true,
+          "name": "StartGame"
+        },
+        {
+          "enabled": false,
+          "name": "ClaimMail"
+        },
+        {
+          "enabled": false,
+          "name": "ClaimEstate"
+        },
+        {
+          "enabled": true,
+          "name": "ScarletGambit",
           "option": {
             "SG_AutoNavigate": "auto_enter_exit",
-            "SG_Difficulty": "1",
             "SG_Character": "auto",
-            "SG_Runs": "1",
-            "SG_FinaleMode": "auto",
             "SG_ClaimRewards": "claim",
-            "SG_ReorderInformants": "off"
+            "SG_Difficulty": "1",
+            "SG_FinaleMode": "auto",
+            "SG_ReorderInformants": "off",
+            "SG_Runs": "1"
           }
         },
         {
-          "name": "Coffeehouse",
-          "enabled": false
+          "enabled": false,
+          "name": "Coffeehouse"
         },
         {
-          "name": "CombatStamina",
-          "enabled": false
+          "enabled": false,
+          "name": "CombatStamina"
         },
         {
-          "name": "RunBounties",
-          "enabled": false
+          "enabled": false,
+          "name": "RunBounties"
         },
         {
-          "name": "RunHilbert",
-          "enabled": false
+          "enabled": false,
+          "name": "RunHilbert"
         },
         {
-          "name": "ClaimTodo",
-          "enabled": false
+          "enabled": false,
+          "name": "ClaimTodo"
         },
         {
-          "name": "ClaimPass",
-          "enabled": false
+          "enabled": false,
+          "name": "ClaimPass"
         },
         {
-          "name": "CloseGame",
-          "enabled": false
+          "enabled": false,
+          "name": "CloseGame"
         },
         {
-          "name": "ClaimEvents",
-          "enabled": false
+          "enabled": false,
+          "name": "ClaimEvents"
         }
       ]
     }
   ],
   "pretask": [
     {
-      "name": "LaunchGamePC",
-      "label": "$pretask.LaunchGamePC.label",
-      "description": "$pretask.LaunchGamePC.description",
-      "exec": "python",
       "args": [
-        "-m",
-        "agent.pretask_launch"
+        "--pretask",
+        "LaunchGamePC"
       ],
-      "default_check": false
+      "default_check": false,
+      "description": "$pretask.LaunchGamePC.description",
+      "exec": "{PROJECT_DIR}/../agent/maasp",
+      "label": "$pretask.LaunchGamePC.label",
+      "name": "LaunchGamePC",
+      "option": [
+        "StartGame_Channel",
+        "Pretask_Mode"
+      ]
     }
   ]
 }

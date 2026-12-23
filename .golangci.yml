@@ -1,0 +1,79 @@
+version: "2"
+
+run:
+  timeout: 3m
+  tests: true
+
+formatters:
+  enable:
+    - gofmt
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - errchkjson
+    - errorlint
+    - exhaustive
+    - forbidigo
+    - gocritic
+    - gocyclo
+    - govet
+    - nilerr
+    - revive
+    - staticcheck
+    - unparam
+    - unused
+
+  settings:
+    errcheck:
+      check-type-assertions: false
+      check-blank: false
+    errorlint:
+      errorf: true
+      asserts: true
+      comparison: true
+    exhaustive:
+      default-signifies-exhaustive: true
+    forbidigo:
+      forbid:
+        - pattern: ^fmt\.Print(|f|ln)$
+          msg: use structured diagnostics via internal/platform DiagStream instead of fmt.Print*
+        - pattern: ^log\.(Print|Fatal|Panic)(|f|ln)$
+          msg: use structured diagnostics via internal/platform DiagStream instead of stdlib log
+    gocyclo:
+      min-complexity: 38
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: empty-block
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        - name: indent-error-flow
+        - name: range
+        - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: superfluous-else
+        - name: unreachable-code
+
+  exclusions:
+    generated: lax
+    rules:
+      - path: ^(tools|cmd|internal/cli)/
+        linters:
+          - forbidigo
+      - path: _test\.go$
+        linters:
+          - forbidigo
+          - errchkjson
+          - gocyclo
+      - path: ^tests/
+        linters:
+          - forbidigo
+          - errchkjson
+          - gocyclo

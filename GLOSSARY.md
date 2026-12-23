@@ -1,17 +1,18 @@
 # MaaSilverPalace 术语表
 
-| 术语 | 英文 / 代码符号 | 定义 |
+| 术语 | Go 包 / 代码符号 | 定义 |
 | --- | --- | --- |
-| Ariadne 路由 | `AriadneRouter` (`src/maasp/ariadne/`) | L2 状态与空间统一导航器，负责跨场景 `sp://...` URI 解析、2D 优先路径规划与确定性回退锚点；领域内原子流程归 MAA 管线。 |
-| `StateURI` 与 `@spot` 空间租约 | `sp://<area>/<node>[@spot]` | 表示逻辑界面或大世界锚点的统一地址格式；`@spot` 声明目标点位的空间租约，保证进入与退出时状态可恢复。 |
-| 2D 优先 Dijkstra 路由 | 2D-First Dijkstra Routing | 优先通过确定性菜单与传送边完成跳转，仅在无直达 UI 边时退回 3D 行走与镜头伺服，降低失控风险。 |
-| 视觉引擎与帧上下文 | `VisionEngine` / `FrameContext` | L1 唯一视觉与 OCR 门面，集中管理单帧缓存、ROI 裁切与模型推理生命周期；L2/L3 禁止绕过其直接调用 `maa.tasker`。 |
-| 开放 `N` 语系链 | `LocaleChain` | 支持按优先级叠加 `N` 个语系资源层（`assets/resource/{zh_cn,en_us,...}`）的 OCR 与锚点匹配链，业务逻辑仅依赖语言无关 `id`。 |
-| 薄语系覆盖层 | Thin Locale Overlay (`RG-03`) | 置于 `assets/resource/<locale>/pipeline/` 下的最小覆盖文件，仅允许 `recognition`、`focus`、`$comment` 键且须保留 `base` 的 `roi`。 |
-| 分片领域数据集 | Sharded Domain Dataset (`data/`) | 位于 `data/{combat,scarlet_gambit}/` 的求解器与 UI 布局 JSON 分片（单文件 `<= 600` LOC），校验时由 `verify_repo.py schemas` 重组验证。 |
-| 资源治理门禁 | `scripts/resgate.py` (`RG-01`..`RG-04`) | 强制执行唯一资源根、管线/数据体积上限、分组子目录与节点前缀归属、薄覆盖层纯度、Profile 完整性与模板存在性的机检脚本。 |
-| 输入总线与前台租约 | `InputBus` / `ForegroundLease` | L0 唯一输入协调机制；后台默认使用 `SendMessageWithCursorPos`，仅在拖拽/滚动/3D 伺服期间借用前台 `Seize` 并在退出时归还。 |
-| 3C 执行器与镜头伺服 | `Actuators3C` / `CameraServo` | L1 三维移动、交互与闭环视角控制原语，配合 `WorldHudSensor`、`MinimapCompassSensor`、`MarkerSensor`、`ApproachSkill`、`UnstuckSkill` 与 `CombatMotorSkill` 工作。 |
-| 领域插件 | `DomainPlugin` | L3 隔离业务模块（`DAILIES_PLUGIN`、`COMBAT_PLUGIN`、`COFFEEHOUSE_PLUGIN`、`SCARLET_GAMBIT_PLUGIN`）向 L4 组合根暴露的唯一注册契约。 |
-| 能力目录与 PI v2 接口 | `maasp.catalog` / `assets/interface.json` | 全部任务、选项、预设、风险等级与 CLI 动词的单一真相源；由 `compile_interface_json()` 执行确定性编译与字节级漂移检查。 |
-| 精力与空闲行程红线 | Stamina (`精力`) / Free Time (`空闲行程`) Redlines | 默认零消耗安全约束：`SG_ClaimRewards`、`Coffee_ClaimRewards` 默认 `skip`，`Stamina_SpendGuard` 默认 `dry_run_only`，付费解锁与右上角 `+` 按钮物理隔离；CLI 未显式授权时返回退出码 `4`。 |
+| 统一契约与错误码 | `internal/contract` (`Fault`, `ErrorCode`, `Rect`) | L0 零依赖基础契约，定义 `1280×720` 基准几何、`Anchor` 多宽比投影枚举、安全整数上限 `MaxSafeJSONInt`（`2^53 - 1`）与退出码映射（`0`/`1`/`2`/`4`）。 |
+| 配置单一真相源 | `config/registry.toml` → `internal/config` | 全部视口红线、3C 伺服、Ariadne 代价、预检网格与多渠道（`official_cn`/`bilibili_cn`/`global`）参数的唯一真源，经 `tools/configgen` 生成强类型快照。 |
+| 借用句柄会话 | `platform.Session` (`internal/platform/session.go`) | L0 对 MaaFramework 回调 `*maa.Context` 的唯一安全封装：单次获取 `GetController()`（杜绝 UAF）、`ipcMu` 严格串行化 IPC 调用、`CacheImageInto` 零拷贝帧复用及右上角 `+` 红线硬拦截。 |
+| 读写目录物理分离 | `platform.Paths` (`InstallDir` / `PI_USER_DATA_DIR`) | 只读资产从安装目录读取，一切日志、JSONL 诊断流、镜头标定缓存与用户档案写入 `PI_USER_DATA_DIR`（`UserDataDir`）。 |
+| 输入总线与前台租约 | `platform.InputBus` / `WithForegroundLease` | L0 唯一输入协调器；常规 2D 交互走后台 `SendMessageWithCursorPos`，仅在 3D 视角伺服/扫描码闪避/拖拽期间借用前台焦点并在退出时清除置顶、调用 `PostInactive()`。 |
+| 纯 Go 视觉原语引擎 | `vision.Engine` (`internal/vision`) | L1 视觉门面：内置积分图 `TM_CCOEFF_NORMED` 掩码模板匹配、`18×8` HSV 直方图相关性、8-连通域 BFS、`32×18` 帧指纹与 NFKD 双语 OCR 归一化（`LocaleChain`）。 |
+| 3C 运动与战斗内核 | `internal/c3` (`CameraServo`, `CombatKernel`) | L1 三维移动、小地图北向视锥伺服、世界菱形信标追踪（`WorldMarkerHomingSkill`）与 25 Hz 有界竞技场简化战斗循环（含橙/红光圈闪避与抓钩 QTE）。 |
+| Ariadne 跨场景路由 | `ariadne.Router` (`internal/ariadne`) | L2 状态与空间统一导航器，基于 `sp://<area>/<node>[@spot]` URI 与加权 Dijkstra 规划 2D 优先路径（含 `sp://boot/bilibili_login` 登录分支），向管线暴露 `SP_AriadneGoto`。 |
+| 9 页签设置守卫 | `ariadne.SettingsGuard` | 进战前自动快照并将战斗模式切为「简化模式」、小地图切为「锁定北向」，任务结束或中断时无条件还原玩家原始设置。 |
+| L3 隔离业务域 | `internal/domain/{dailies,combat,bounties,hilbert,coffeehouse,scarletgambit}` | 6 个彼此零交叉导入（`AG-02`）的业务包，分别承载日常编排、24 副本清体、悬赏缉录、希尔伯特旅馆肉鸽、零 OCR 咖啡工坊与红藤秘弈策略求解器。 |
+| PI v2.13 确定性编译器 | `internal/catalog` + `tools/ifgen` | 将单一能力目录编译为仓库开发态 `assets/interface.json`（`{PROJECT_DIR}/../agent/maasp`）与发布包扁平态 `interface.json`（`agent/maasp`）。 |
+| 预检监听器 | `host.PreflightTaskerSink` (`internal/host/sinks.go`) | L4 `TaskerSink` 钩子：在任务启动时执行防休眠锁、Windows Auto-HDR 位掩码检测与 64×36 `WindowFromPoint` 非穿透窗口遮挡率告警。 |
+| 编译器级架构门禁 | `tools/archgate` (`AG-01`..`AG-08`) | 基于 `go/packages` + `go/types` + `go/ast` 的静态检查器，在编译期阻断跨层逆向导入、兄弟域耦合、裸 `GetController()`、回调内 `go func()`、`CGO` 与超长文件。 |
+| 资源治理门禁 | `scripts/resgate.py` (`RG-01`..`RG-04`) | 校验单一资源根、管线（`<=350` LOC / `<=20` 节点）与数据（`<=600` LOC）上限、分组前缀、薄语系覆盖层纯度及模板引用完整性。 |

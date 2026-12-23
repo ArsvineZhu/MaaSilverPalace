@@ -109,7 +109,7 @@ uv run maasp game exit scarlet-gambit
 
 ## 4. 通过 `assets/interface.json` 接入通用 GUI 客户端
 
-仓库提供符合 MaaFramework Project Interface v2 标准的 [assets/interface.json](../../../../assets/interface.json) 与薄 IPC 入口 [agent/main.py](../../../../agent/main.py)，可直接被 **MXU**、**MFAAvalonia** 或 **MaaPiCli** 加载。
+仓库提供符合 MaaFramework Project Interface v2 标准的 [assets/interface.json](../../../../assets/interface.json) 与薄 IPC 入口 [agent/main.py](../../../../cmd/maasp/main.go)，可直接被 **MXU**、**MFAAvalonia** 或 **MaaPiCli** 加载。
 
 ### 控制器配置
 

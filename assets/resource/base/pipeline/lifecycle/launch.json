@@ -77,7 +77,7 @@
     "action": {
       "type": "StartApp",
       "param": {
-        "package": "SilverPalaceLauncherCN.exe"
+        "package": "Launcher.exe"
       }
     },
     "next": ["SP_Launch_WaitLauncherWindow" ],
@@ -108,7 +108,7 @@
       "type": "OCR",
       "param": {
         "expected": "开始游戏",
-        "roi": [920, 520, 320, 120 ]
+        "roi": [950, 520, 310, 130 ]
       }
     },
     "action": {

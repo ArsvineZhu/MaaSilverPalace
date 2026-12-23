@@ -1,6 +1,6 @@
 {
   "SP_StartGame": {
-    "doc": "从标题页进入大世界（已在主世界或主菜单时直接跳过；冷启加载超时余量 45s，含 /boot/monthly_card [JumpBack] 中断）",
+    "doc": "从标题页进入大世界（已在主世界或主菜单时直接跳过；冷启加载超时余量 45s，含 /boot/monthly_card [JumpBack] 中断；进程拉起由 pretask 或 SP_LaunchGame 负责）",
     "recognition": {
       "type": "DirectHit"
     },
@@ -17,9 +17,7 @@
       "[JumpBack]SP_StartGame_DismissOverlay",
       "[JumpBack]SP_StartGame_ClickToStart",
       "[JumpBack]SP_StartGame_TitleIdleWake",
-      "[JumpBack]SP_StartGame_WaitLoading",
-      "SP_Launch_TryDirectClient",
-      "SP_Launch_TryLauncher"
+      "[JumpBack]SP_StartGame_WaitLoading"
     ]
   },
   "SP_InMainWorld_Check": {

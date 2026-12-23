@@ -12,6 +12,7 @@
       "[JumpBack]SP_Ariadne_EnsureWorld",
       "[JumpBack]SP_StartGame_WaitLoading",
       "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_Coffee_ConfirmExit",
       "[JumpBack]SP_EscMenu_ExitToWorld",
       "[JumpBack]SP_ReturnWorld_HomeIcon",
       "[JumpBack]SP_PressEsc_Step"

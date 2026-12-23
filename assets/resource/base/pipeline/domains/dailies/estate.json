@@ -175,8 +175,8 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "城市地产",
-        "roi": [45, 18, 160, 55 ]
+        "expected": "当前可领取",
+        "roi": [160, 55, 160, 45 ]
       }
     },
     "action": {

@@ -1,0 +1,20 @@
+# Explicit allowlist for pure mathematical / game-rule formula files under AG-08.
+# Operational timeouts, ROIs, and safety thresholds must live in config/registry.toml or data/*.json.
+
+magic_constant_files = [
+  "internal/domain/scarletgambit/hands.go",
+  "internal/domain/scarletgambit/compiler.go",
+  "internal/domain/scarletgambit/scoring.go",
+  "internal/domain/scarletgambit/search.go",
+  "internal/domain/scarletgambit/consumables.go",
+  "internal/domain/scarletgambit/shop.go",
+  "internal/domain/scarletgambit/recognizers.go",
+  "internal/domain/scarletgambit/actions.go",
+  "internal/domain/coffeehouse/vision.go",
+  "internal/domain/coffeehouse/qte.go",
+  "internal/domain/coffeehouse/planner.go",
+  "internal/domain/coffeehouse/action.go",
+  "internal/domain/bounties/runner.go",
+  "internal/domain/hilbert/runner.go",
+  "internal/domain/combat/arena.go",
+]

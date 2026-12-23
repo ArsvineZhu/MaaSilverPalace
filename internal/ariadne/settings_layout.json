@@ -1,0 +1,145 @@
+{
+  "reference_resolution": [1280, 720],
+  "vk": {
+    "esc": 27,
+    "prev": 81,
+    "next": 69
+  },
+  "esc_settings_gear_xy": [1038, 216],
+  "esc_settings_gear_anchor": "center",
+  "home_exit_xy": [1179, 42],
+  "home_exit_anchor": "right",
+  "neutral_dismiss_xy": [500, 144],
+  "neutral_dismiss_anchor": "center",
+  "tab_header_roi": [50, 15, 160, 60],
+  "tab_header_anchor": "left",
+  "esc_menu_roi": [200, 280, 920, 200],
+  "timings": {
+    "exit_settle_ms": 900,
+    "dropdown_settle_ms": 450,
+    "esc_fade_ms": 1100,
+    "esc_poll_ms": 700,
+    "esc_ready_settle_ms": 750,
+    "gear_open_ms": 1400,
+    "gear_poll_ms": 500,
+    "tab_step_ms": 450,
+    "open_poll_attempts": 4,
+    "gear_click_attempts": 2
+  },
+  "esc_menu_terms": {
+    "zh_cn": ["城中大事", "待办事项", "商城", "破幕", "侦探联盟", "脱离卡死"],
+    "en_us": ["City Events", "Unstuck"]
+  },
+  "tabs": [
+    {
+      "index": 0,
+      "id": "graphics",
+      "keywords": {
+        "zh_cn": ["图像", "画面"],
+        "en_us": ["graphics", "video"]
+      }
+    },
+    {
+      "index": 1,
+      "id": "audio",
+      "keywords": {
+        "zh_cn": ["声音", "音频"],
+        "en_us": ["audio", "sound"]
+      }
+    },
+    {
+      "index": 2,
+      "id": "controls",
+      "keywords": {
+        "zh_cn": ["控制"],
+        "en_us": ["control", "controls"]
+      }
+    },
+    {
+      "index": 3,
+      "id": "keymouse",
+      "keywords": {
+        "zh_cn": ["键鼠"],
+        "en_us": ["keyboard", "keybind"]
+      }
+    },
+    {
+      "index": 4,
+      "id": "gamepad",
+      "keywords": {
+        "zh_cn": ["控制器", "手柄"],
+        "en_us": ["controller", "gamepad"]
+      }
+    },
+    {
+      "index": 5,
+      "id": "language",
+      "keywords": {
+        "zh_cn": ["语言"],
+        "en_us": ["language"]
+      }
+    },
+    {
+      "index": 6,
+      "id": "account",
+      "keywords": {
+        "zh_cn": ["账户", "账号"],
+        "en_us": ["account"]
+      }
+    },
+    {
+      "index": 7,
+      "id": "combat",
+      "keywords": {
+        "zh_cn": ["战斗"],
+        "en_us": ["combat", "battle"]
+      }
+    },
+    {
+      "index": 8,
+      "id": "other",
+      "keywords": {
+        "zh_cn": ["其他"],
+        "en_us": ["other", "misc"]
+      }
+    }
+  ],
+  "minimap_lock": {
+    "tab_index": 8,
+    "value_roi": [980, 118, 210, 48],
+    "anchor": "right",
+    "dropdown_xy": [1115, 144],
+    "dropdown_roi": [960, 175, 270, 115],
+    "option_view_xy": [1100, 202],
+    "option_north_xy": [1100, 251],
+    "keywords": {
+      "lock_direction": {
+        "zh_cn": ["锁定方向", "固定方向"],
+        "en_us": ["lockdirection", "northup", "fixed"]
+      },
+      "lock_player_view": {
+        "zh_cn": ["锁定玩家视角", "锁定角色朝向", "玩家视角", "角色朝向"],
+        "en_us": ["lockview", "rotate", "playerview"]
+      }
+    }
+  },
+  "combat_mode": {
+    "tab_index": 7,
+    "value_roi": [980, 338, 210, 48],
+    "anchor": "right",
+    "dropdown_xy": [1115, 362],
+    "dropdown_roi": [960, 395, 270, 115],
+    "option_classic_xy": [1100, 420],
+    "option_simplified_xy": [1100, 470],
+    "keywords": {
+      "simplified": {
+        "zh_cn": ["简化模式", "简化"],
+        "en_us": ["simplified", "simple"]
+      },
+      "classic": {
+        "zh_cn": ["经典模式", "经典"],
+        "en_us": ["classic", "standard"]
+      }
+    }
+  }
+}

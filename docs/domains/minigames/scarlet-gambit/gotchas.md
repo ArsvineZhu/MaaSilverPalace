@@ -2,7 +2,7 @@
 
 本文记录红藤秘弈（`SG_*`）模块在《白银之城》中实机复现并解决的专属 UI、动画、布局与玩法识别陷阱。
 
-Windows UAC/UIPI、`UnrealWindow` 标题空格、150% DPI、Win32 输入模式、`maafw==6.0.0` 与 `ppocr_v6/small` 等平台通用坑点，请查阅 [docs/platform/GOTCHAS.md](../../../platform/GOTCHAS.md)。
+Windows UAC/UIPI、`UnrealWindow` 标题空格、150% DPI、Win32 输入模式、`maafw==6.0.0` 与 `ppocr_v6/small` 等平台通用坑点，请查阅 [docs/playbook/PLAYBOOK.md](../../../playbook/PLAYBOOK.md)。
 
 ---
 
@@ -73,4 +73,4 @@ Windows UAC/UIPI、`UnrealWindow` 标题空格、150% DPI、Win32 输入模式�
   - 开启 `--reorder-informants` 垂直拖拽排序左侧知情者槽位时，默认后台 `SendMessageWithCursorPos` 无法触发 Unreal 拖拽状态机。
 - **解法**：
   - 结算页动作按当前按钮集合区分未领奖与已领奖退出坐标（`post_claim_exit: (471, 659)`），默认全程保持零体力消耗不点击 `Claim Rewards`。
-  - 知情者垂直拖拽排序仅在显式开启 `--reorder-informants` 时临时切换 `Seize` 执行 `post_swipe`，完成后立即调用 `post_inactive()` 释放前台焦点（底层机制见 [docs/platform/GOTCHAS.md](../../../platform/GOTCHAS.md)）。
+  - 知情者垂直拖拽排序仅在显式开启 `--reorder-informants` 时临时切换 `Seize` 执行 `post_swipe`，完成后立即调用 `post_inactive()` 释放前台焦点（底层机制见 [docs/playbook/PLAYBOOK.md](../../../playbook/PLAYBOOK.md)）。

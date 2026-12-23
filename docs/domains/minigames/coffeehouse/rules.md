@@ -12,7 +12,7 @@
 咖啡工坊挂载为独立子树 `/minigames/coffeehouse/*`，与 `scarlet_gambit/` 及 `dailies/` 彻底隔离，统一通过 Layer 1 锚点 `/world/idle` 与 `/menu/root/page1` 进出。
 
 - **子树根锚点**：`/minigames/coffeehouse/lobby`（左上标题 `咖啡工坊` `[45, 15, 140, 50]` + 顶栏页签 `日常营业|峰值营业` `[50, 55, 290, 50]`）
-- **Pipeline 文件**：[coffeehouse.json](../../../../assets/resource/zh_cn/pipeline/coffeehouse.json)（节点前缀 `SP_Goto_Coffeehouse` / `SP_Exit_Coffeehouse` / `SP_Coffee_*`）
+- **Pipeline 文件**：[coffeehouse.json](../../../../assets/resource/base/pipeline/domains/minigames/coffeehouse/runner.json)（节点前缀 `SP_Goto_Coffeehouse` / `SP_Exit_Coffeehouse` / `SP_Coffee_*`）
 
 ### 1.1 标准进入链路（`SP_Goto_Coffeehouse`）
 
@@ -164,7 +164,7 @@ stateDiagram-v2
 
 ## 5. 1280×720 坐标与实机标定状态表
 
-所有像素坐标均外置于 [ui_layout.json](../../../../src/maasp/domains/minigames/coffeehouse/ui_layout.json)，Python 代码零硬编码。
+所有像素坐标均外置于 [ui_layout.json](../../../../data/coffeehouse/ui_layout.json)，Python 代码零硬编码。
 
 ### 5.1 已实机 720p 验证坐标（`docs/captures/coffeehouse/09c..13c` & `live_match_01..07`）
 

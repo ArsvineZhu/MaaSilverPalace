@@ -6,9 +6,9 @@ on:
     paths-ignore:
       - "README.md"
       - "README.en.md"
+      - "CHANGELOG.md"
       - "CONTRIBUTING.md"
       - "AGENTS.md"
-      - "INDEX.md"
       - "GLOSSARY.md"
       - "ARCHITECTURE_MAP.md"
       - "docs/**"
@@ -30,20 +30,25 @@ concurrency:
 
 jobs:
   package:
-    name: Build & Publish Rolling Windows Portable GUI
+    name: Build & Publish Pure-Go Rolling Portable Bundles
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v6
 
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
-      - name: Install dependencies
-        run: uv sync --frozen
+      - name: Install dev bundler dependencies
+        run: uv sync
 
-      - name: Sanity-check contracts, schemas, and pipelines
-        run: uv run python scripts/verify_repo.py contracts schemas pipelines
+      - name: Sanity-check contracts, archgate, schemas, and pipelines
+        run: uv run python scripts/verify_repo.py contracts archgate schemas pipelines
 
       - name: Compute build metadata
         id: meta
@@ -66,94 +71,82 @@ jobs:
             "short_sha=$shortSha"
             "build_ts=$buildTs"
             "build_version=$buildVersion"
-            "dated_archive=MaaSilverPalace-win-x86_64-$buildVersion.zip"
-            "dated_online_archive=MaaSilverPalace-win-x86_64-$buildVersion-online.zip"
-            "rolling_archive=MaaSilverPalace-win-x86_64-dev-latest.zip"
-            "rolling_online_archive=MaaSilverPalace-win-x86_64-dev-latest-online.zip"
+            "win_full=MaaSilverPalace-win-x86_64-$buildVersion.zip"
+            "win_online=MaaSilverPalace-win-x86_64-$buildVersion-online.zip"
+            "linux_full=MaaSilverPalace-linux-x86_64-$buildVersion.zip"
+            "macos_full=MaaSilverPalace-macos-arm64-$buildVersion.zip"
+            "rolling_win_full=MaaSilverPalace-win-x86_64-dev-latest.zip"
+            "rolling_win_online=MaaSilverPalace-win-x86_64-dev-latest-online.zip"
+            "rolling_linux_full=MaaSilverPalace-linux-x86_64-dev-latest.zip"
+            "rolling_macos_full=MaaSilverPalace-macos-arm64-dev-latest.zip"
           ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-      - name: Build portable and online bootstrapper Windows GUI bundles
+      - name: Build Windows, Linux, and macOS pure-Go release bundles
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MIRRORCHYAN_RID: ${{ vars.MIRRORCHYAN_RID }}
         run: |
-          uv run python scripts/launch_gui.py --release --bundle both --version "${{ steps.meta.outputs.build_version }}" --channel dev
+          uv run python scripts/bundle_release.py --platform win-x86_64 --bundle both --version "${{ steps.meta.outputs.build_version }}" --channel dev
+          uv run python scripts/bundle_release.py --platform linux-x86_64 --bundle full --version "${{ steps.meta.outputs.build_version }}" --channel dev
+          uv run python scripts/bundle_release.py --platform macos-arm64 --bundle full --version "${{ steps.meta.outputs.build_version }}" --channel dev
 
-      - name: Smoke-test extracted full portable bundle under clean PATH
+      - name: Smoke-test Windows full portable bundle under clean PATH (zero Python)
         shell: pwsh
         run: |
-          $archive = Join-Path "dist/release" "${{ steps.meta.outputs.dated_archive }}"
-          $smokeRoot = Join-Path "${{ runner.temp }}" "maasp-smoke"
+          $archive = Join-Path "dist/release" "${{ steps.meta.outputs.win_full }}"
+          $smokeRoot = Join-Path "${{ runner.temp }}" "maasp-smoke-full"
           if (Test-Path $smokeRoot) { Remove-Item -Recurse -Force $smokeRoot }
           Expand-Archive -Path $archive -DestinationPath $smokeRoot -Force
           $pkg = Join-Path $smokeRoot "MaaSilverPalace-win-x86_64-${{ steps.meta.outputs.build_version }}"
 
-          foreach ($rel in @("BUILD_INFO.json", "LICENSE", "MaaSilverPalace.exe", "maafw\MaaFramework.dll", "locales\logo.png", "resource")) {
-            $p = Join-Path $pkg $rel
-            if (-not (Test-Path $p)) {
+          foreach ($rel in @("BUILD_INFO.json", "LICENSE", "interface.json", "MaaSilverPalace.exe", "agent\maasp.exe", "maafw\MaaFramework.dll", "locales\logo.png", "resource")) {
+            if (-not (Test-Path (Join-Path $pkg $rel))) {
               throw "Missing required bundle entry: $rel"
             }
           }
+          if (Test-Path (Join-Path $pkg "python")) {
+            throw "Unexpected legacy Python runtime found in pure-Go bundle"
+          }
 
           $oldPath = $env:PATH
-          $oldMaafw = $env:MAAFW_BINARY_PATH
           $env:PATH = "C:\Windows\System32;C:\Windows"
-          $env:MAAFW_BINARY_PATH = Join-Path $pkg "maafw"
           try {
-            $py = Join-Path $pkg "python\python.exe"
-            $pretask = Join-Path $pkg "agent\pretask_launch.py"
-            & $py $pretask
+            & (Join-Path $pkg "MaaSilverPalace.exe") --check
             if ($LASTEXITCODE -ne 0) {
-              throw "pretask_launch.py exited with $LASTEXITCODE"
+              throw "MaaSilverPalace.exe --check failed with $LASTEXITCODE"
             }
-            & $py -c "import sys; sys.path.insert(0, r'$pkg\src'); import maasp.platform.config, maasp.domains.dailies.profile, maa, cv2, numpy, jsonschema; print('full smoke imports ok')"
+            & (Join-Path $pkg "agent\maasp.exe") daily plan --json | Out-Null
             if ($LASTEXITCODE -ne 0) {
-              throw "full smoke imports failed with $LASTEXITCODE"
+              throw "agent/maasp.exe daily plan --json failed with $LASTEXITCODE"
             }
           } finally {
             $env:PATH = $oldPath
-            $env:MAAFW_BINARY_PATH = $oldMaafw
             Remove-Item -Recurse -Force $smokeRoot -ErrorAction SilentlyContinue
           }
 
-      - name: Smoke-test online bootstrapper bundle under clean PATH
+      - name: Smoke-test Windows online bootstrapper bundle under clean PATH
         shell: pwsh
         run: |
-          $archive = Join-Path "dist/release" "${{ steps.meta.outputs.dated_online_archive }}"
+          $archive = Join-Path "dist/release" "${{ steps.meta.outputs.win_online }}"
           $smokeRoot = Join-Path "${{ runner.temp }}" "maasp-smoke-online"
           if (Test-Path $smokeRoot) { Remove-Item -Recurse -Force $smokeRoot }
           Expand-Archive -Path $archive -DestinationPath $smokeRoot -Force
           $pkg = Join-Path $smokeRoot "MaaSilverPalace-win-x86_64-${{ steps.meta.outputs.build_version }}-online"
 
-          foreach ($rel in @("BUILD_INFO.json", "LICENSE", "MaaSilverPalace.exe", "Setup-And-Launch.cmd", "app\MaaSilverPalace.exe", "app\bin\uv.exe", "app\setup\install_runtime.ps1", "app\setup\ocr_manifest.json", "app\setup\requirements.lock.txt", "app\pyproject.toml", "app\uv.lock", "app\locales\logo.png", "app\resource")) {
-            $p = Join-Path $pkg $rel
-            if (-not (Test-Path $p)) {
-              throw "Missing required online bundle entry: $rel"
-            }
-          }
-
           $launcher = Join-Path $pkg "MaaSilverPalace.exe"
           & $launcher --check
           if ($LASTEXITCODE -ne 3) {
-            throw "Expected launcher --check exit code 3 before setup, got $LASTEXITCODE"
+            throw "Expected launcher --check exit code 3 before bootstrap, got $LASTEXITCODE"
           }
 
           $oldPath = $env:PATH
-          $env:PATH = "C:\Windows\System32;C:\Windows\System32\WindowsPowerShell\v1.0;C:\Windows"
+          $env:PATH = "C:\Windows\System32;C:\Windows"
           try {
-            & "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File (Join-Path $pkg "app\setup\install_runtime.ps1") -NoLaunch -NoMirror
+            & $launcher --no-launch --no-mirror
             if ($LASTEXITCODE -ne 0) {
-              throw "install_runtime.ps1 exited with $LASTEXITCODE"
-            }
-            foreach ($rel in @("app\.venv\Scripts\python.exe", "app\maafw\MaaFramework.dll", "app\resource\base\model\ocr\det.onnx", "app\resource\base\model\ocr\rec.onnx", "app\resource\base\model\ocr\keys.txt", "app\setup\.runtime_ready")) {
-              if (-not (Test-Path (Join-Path $pkg $rel))) {
-                throw "Missing bootstrapped artifact: $rel"
-              }
+              throw "Launcher online bootstrap failed with $LASTEXITCODE"
             }
             & $launcher --check
             if ($LASTEXITCODE -ne 0) {
-              throw "Expected launcher --check exit code 0 after setup, got $LASTEXITCODE"
+              throw "Expected launcher --check exit code 0 after bootstrap, got $LASTEXITCODE"
             }
           } finally {
             $env:PATH = $oldPath
@@ -166,8 +159,10 @@ jobs:
           $rollingDir = "dist/rolling"
           New-Item -ItemType Directory -Force -Path $rollingDir | Out-Null
           $pairs = @(
-            @{ src = "${{ steps.meta.outputs.dated_archive }}"; dst = "${{ steps.meta.outputs.rolling_archive }}" },
-            @{ src = "${{ steps.meta.outputs.dated_online_archive }}"; dst = "${{ steps.meta.outputs.rolling_online_archive }}" }
+            @{ src = "${{ steps.meta.outputs.win_full }}"; dst = "${{ steps.meta.outputs.rolling_win_full }}" },
+            @{ src = "${{ steps.meta.outputs.win_online }}"; dst = "${{ steps.meta.outputs.rolling_win_online }}" },
+            @{ src = "${{ steps.meta.outputs.linux_full }}"; dst = "${{ steps.meta.outputs.rolling_linux_full }}" },
+            @{ src = "${{ steps.meta.outputs.macos_full }}"; dst = "${{ steps.meta.outputs.rolling_macos_full }}" }
           )
           $lines = @()
           foreach ($pair in $pairs) {
@@ -181,17 +176,19 @@ jobs:
           [System.IO.File]::WriteAllText((Join-Path $rollingDir "SHA256SUMS.txt"), $text, [System.Text.UTF8Encoding]::new($false))
 
       - name: Upload dated workflow artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ steps.meta.outputs.build_version }}
           path: |
-            dist/release/${{ steps.meta.outputs.dated_archive }}
-            dist/release/${{ steps.meta.outputs.dated_online_archive }}
+            dist/release/${{ steps.meta.outputs.win_full }}
+            dist/release/${{ steps.meta.outputs.win_online }}
+            dist/release/${{ steps.meta.outputs.linux_full }}
+            dist/release/${{ steps.meta.outputs.macos_full }}
             dist/release/SHA256SUMS.txt
           retention-days: 14
 
       - name: Update rolling dev-latest pre-release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: dev-latest
           target_commitish: ${{ github.sha }}
@@ -200,14 +197,18 @@ jobs:
           make_latest: false
           overwrite_files: true
           body: |
-            高速开发期 Windows x64 滚动预发布构建（每次合入 `main` 自动刷新，不占用正式构建戳）。
+            高速开发期纯 Go (`CGO_ENABLED=0`，零 Python 运行时) 跨平台滚动预发布构建，支持官服 / B 服 (`bilibili`) / 国际服 (`global`)。
 
-            - **轻量引导包（推荐）**：`${{ steps.meta.outputs.rolling_online_archive }}`
-            - **离线完整包**：`${{ steps.meta.outputs.rolling_archive }}`
+            - **Windows 轻量引导包（推荐）**：`${{ steps.meta.outputs.rolling_win_online }}`
+            - **Windows 离线完整包**：`${{ steps.meta.outputs.rolling_win_full }}`
+            - **Linux x86_64 离线包**：`${{ steps.meta.outputs.rolling_linux_full }}`
+            - **macOS Apple Silicon 离线包**：`${{ steps.meta.outputs.rolling_macos_full }}`
             - **构建标识**：`${{ steps.meta.outputs.build_version }}`
             - **对应提交**：`${{ steps.meta.outputs.short_sha }}`
             - **构建时间**：`${{ steps.meta.outputs.build_ts }}`
           files: |
-            dist/rolling/${{ steps.meta.outputs.rolling_archive }}
-            dist/rolling/${{ steps.meta.outputs.rolling_online_archive }}
+            dist/rolling/${{ steps.meta.outputs.rolling_win_full }}
+            dist/rolling/${{ steps.meta.outputs.rolling_win_online }}
+            dist/rolling/${{ steps.meta.outputs.rolling_linux_full }}
+            dist/rolling/${{ steps.meta.outputs.rolling_macos_full }}
             dist/rolling/SHA256SUMS.txt

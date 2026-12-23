@@ -1,0 +1,75 @@
+package catalog
+
+type GroupDescriptor struct {
+	Name          string `json:"name"`
+	DefaultExpand bool   `json:"default_expand"`
+}
+
+type PretaskDescriptor struct {
+	Name           string   `json:"name"`
+	Label          string   `json:"label"`
+	Description    string   `json:"description"`
+	Args           []string `json:"args"`
+	DefaultEnabled bool     `json:"default_enabled"`
+	Options        []string `json:"options,omitempty"`
+}
+
+type TaskDescriptor struct {
+	Name           string   `json:"name"`
+	Group          string   `json:"group"`
+	Entry          string   `json:"entry"`
+	DefaultCheck   bool     `json:"default_check"`
+	Risk           string   `json:"risk"`
+	Options        []string `json:"options"`
+	SpendsStamina  bool     `json:"spends_stamina"`
+	SpendsFreeTime bool     `json:"spends_free_time"`
+}
+
+var RedlineOptionDefaults = map[string]string{
+	"SG_ClaimRewards":     "claim",
+	"Coffee_ClaimRewards": "claim",
+}
+
+var AllControllerNames = []string{
+	"Win32-Background",
+	"Win32-Front",
+	"Linux-Gamescope",
+	"Linux-ScreenCast",
+	"MacOS-Background",
+	"MacOS-Front",
+	"ADB",
+	"PlayCover",
+}
+
+var BuiltinGroups = []GroupDescriptor{
+	{Name: "daily", DefaultExpand: true},
+	{Name: "events", DefaultExpand: false},
+	{Name: "tools", DefaultExpand: false},
+}
+
+var BuiltinPretasks = []PretaskDescriptor{
+	{
+		Name:           "LaunchGamePC",
+		Label:          "$pretask.LaunchGamePC.label",
+		Description:    "$pretask.LaunchGamePC.description",
+		Args:           []string{"--pretask", "LaunchGamePC"},
+		DefaultEnabled: false,
+		Options:        []string{"StartGame_Channel", "Pretask_Mode"},
+	},
+}
+
+var BuiltinTasks = []TaskDescriptor{
+	{Name: "StartGame", Group: "daily", Entry: "SP_StartGame", DefaultCheck: true, Risk: "lifecycle", Options: []string{"StartGame_Channel", "StartGame_LaunchMode", "StartGame_MonthlyCard"}},
+	{Name: "ClaimMail", Group: "daily", Entry: "SP_ClaimMail", DefaultCheck: true, Risk: "safe_daily", Options: []string{"Mail_Actions"}},
+	{Name: "ClaimEstate", Group: "daily", Entry: "SP_ClaimEstate", DefaultCheck: true, Risk: "safe_daily", Options: []string{"Estate_Actions"}},
+	{Name: "ScarletGambit", Group: "daily", Entry: "SP_Run_ScarletGambit", DefaultCheck: false, Risk: "free_time_opt_in", SpendsFreeTime: true, Options: []string{"SG_AutoNavigate", "SG_Difficulty", "SG_Character", "SG_Runs", "SG_FinaleMode", "SG_ClaimRewards", "SG_ReorderInformants"}},
+	{Name: "Coffeehouse", Group: "daily", Entry: "SP_Run_Coffeehouse", DefaultCheck: false, Risk: "free_time_opt_in", SpendsFreeTime: true, Options: []string{"Coffee_AutoNavigate", "Coffee_Stage", "Coffee_Runs", "Coffee_ClaimRewards"}},
+	{Name: "CombatStamina", Group: "daily", Entry: "SP_ClaimStamina", DefaultCheck: false, Risk: "stamina_opt_in", SpendsStamina: true, Options: []string{"Stamina_Category", "Stamina_Stage", "Stamina_MaxRuns", "Stamina_MinReserve", "Stamina_RewardMultiplier", "Stamina_MainDpsSlot", "Stamina_SettingsGuard"}},
+	{Name: "RunBounties", Group: "daily", Entry: "SP_RunBounties", DefaultCheck: false, Risk: "safe_daily", Options: []string{"Bounty_Scope"}},
+	{Name: "RunHilbert", Group: "daily", Entry: "SP_RunHilbert", DefaultCheck: false, Risk: "safe_daily", Options: []string{"Hilbert_Tier", "Hilbert_Difficulty", "Hilbert_MaxRooms"}},
+	{Name: "ClaimTodo", Group: "daily", Entry: "SP_ClaimTodo", DefaultCheck: true, Risk: "safe_daily", Options: []string{"Todo_Actions"}},
+	{Name: "ClaimPass", Group: "daily", Entry: "SP_ClaimPass", DefaultCheck: true, Risk: "safe_daily", Options: []string{"Pass_Scopes"}},
+	{Name: "CloseGame", Group: "daily", Entry: "SP_CloseGame", DefaultCheck: false, Risk: "lifecycle", Options: []string{"CloseGameCloseLauncher"}},
+	{Name: "ClaimEvents", Group: "events", Entry: "SP_ClaimEvents", DefaultCheck: false, Risk: "safe_daily", Options: []string{"Event_Tabs"}},
+	{Name: "ReturnMainWorld", Group: "tools", Entry: "SP_EnsureMainWorld", DefaultCheck: false, Risk: "read_only", Options: nil},
+}

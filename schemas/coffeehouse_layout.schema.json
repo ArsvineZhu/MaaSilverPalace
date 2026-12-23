@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasp.arsvine.com/schemas/coffeehouse_layout.schema.json",
+  "title": "Coffeehouse UI Layout Schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "domain",
+    "coordinate_space",
+    "calibration_status",
+    "lobby",
+    "match"
+  ],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "domain": { "type": "string", "const": "coffeehouse" },
+    "coordinate_space": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 640 },
+        "height": { "type": "integer", "minimum": 360 }
+      }
+    },
+    "calibration_status": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "lobby": {
+      "type": "object",
+      "required": ["stage_count", "points", "stages"],
+      "properties": {
+        "stage_count": { "type": "integer", "minimum": 1 },
+        "points": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "stages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "id", "names", "verified_en"],
+            "properties": {
+              "index": { "type": "integer", "minimum": 0 },
+              "id": { "type": "string", "minLength": 1 },
+              "names": {
+                "type": "object",
+                "required": ["zh_cn", "en_us"],
+                "additionalProperties": { "type": "string" }
+              },
+              "verified_en": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "match": {
+      "type": "object",
+      "required": [
+        "order_strip_roi",
+        "order_slot_count",
+        "step_detector",
+        "settlement_detector",
+        "tile_grid",
+        "selected_badge",
+        "thresholds",
+        "next_button",
+        "buttons",
+        "guards",
+        "qte"
+      ],
+      "properties": {
+        "order_strip_roi": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "order_slot_count": { "type": "integer", "minimum": 1 },
+        "step_detector": { "type": "object" },
+        "settlement_detector": { "type": "object" },
+        "tile_grid": { "type": "object" },
+        "selected_badge": { "type": "object" },
+        "thresholds": { "type": "object" },
+        "next_button": { "type": "object" },
+        "buttons": { "type": "object" },
+        "guards": { "type": "object" },
+        "qte": {
+          "type": "object",
+          "required": ["heat", "foam"],
+          "properties": {
+            "heat": { "type": "object" },
+            "foam": { "type": "object" }
+          }
+        }
+      }
+    }
+  }
+}

@@ -12,53 +12,85 @@ concurrency:
 
 jobs:
   static:
-    name: Static & Resource Checks
+    name: Static, Cross-Build & Resource Checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v6
 
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          only-new-issues: false
+
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
-      - name: Install dependencies
-        run: uv sync --frozen
+      - name: Install dev verification dependencies
+        run: uv sync
 
-      - name: Run core static, schema, and pipeline checks
-        run: uv run python scripts/verify_repo.py contracts schemas pipelines lint typecheck
+      - name: Run contracts, schemas, pipelines, lint, and 3-OS CGO_ENABLED=0 builds
+        run: uv run python scripts/verify_repo.py contracts schemas pipelines lint build
 
   tests:
-    name: Regression Tests
+    name: Go Unit & MaaFramework 6.0 C++ Pipeline Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v6
 
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-go@v6
         with:
-          enable-cache: true
+          go-version-file: go.mod
+          cache: true
 
-      - name: Install dependencies
-        run: uv sync --frozen
+      - name: Cache & stage MaaFramework v6.0.0 Linux x86_64 C++ shared libraries
+        id: maafw-cache
+        uses: actions/cache@v5
+        with:
+          path: .toolchains/maafw-linux-x86_64
+          key: maafw-linux-x86_64-v6.0.0
 
-      - name: Run pytest suite
-        run: uv run python scripts/verify_repo.py tests
+      - name: Download MaaFramework v6.0.0 if cache missed
+        if: steps.maafw-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .toolchains/maafw-linux-x86_64 /tmp/maafw-dl
+          curl -fsSL -o /tmp/maafw-dl/maa.zip \
+            "https://github.com/MaaXYZ/MaaFramework/releases/download/v6.0.0/MAA-linux-x86_64-v6.0.0.zip"
+          unzip -q /tmp/maafw-dl/maa.zip -d /tmp/maafw-dl/extracted
+          cp -a /tmp/maafw-dl/extracted/bin/* .toolchains/maafw-linux-x86_64/
+          rm -rf /tmp/maafw-dl
+
+      - name: Run pure-Go (CGO_ENABLED=0) unit & live C++ pipeline regression suite
+        env:
+          CGO_ENABLED: "0"
+          MAAFW_BINARY_PATH: ${{ github.workspace }}/.toolchains/maafw-linux-x86_64
+        run: go test -v -count=1 ./...
 
   governance-advisory:
-    name: Guardrails Advisory (LOC & Arch)
+    name: Guardrails Advisory (Archgate, Resgate & LOC)
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v6
 
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
-      - name: Install dependencies
-        run: uv sync --frozen
+      - name: Install dev verification dependencies
+        run: uv sync
 
-      - name: Check architecture, resource, and LOC guardrails (advisory)
-        id: guardrails
+      - name: Check compiler-grade architecture, resource, and LOC guardrails (advisory)
         run: |
           set +e
           uv run python scripts/verify_repo.py archgate resgate loc
@@ -67,7 +99,7 @@ jobs:
             echo "### Guardrails Advisory (Non-blocking)"
             echo ""
             if [ "$status" -eq 0 ]; then
-              echo "All architecture, resource, and LOC guardrails passed."
+              echo "All architecture (\`AG-01..AG-08\`), resource (\`RG-01..RG-04\`), and LOC guardrails passed."
             else
               echo "One or more internal guardrails (\`archgate\` / \`resgate\` / \`loc\`) reported a warning."
               echo ""

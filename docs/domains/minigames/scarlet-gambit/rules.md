@@ -4,7 +4,7 @@ Complete verified technical and gameplay specification for the **Scarlet Gambit 
 
 All coordinates and ROIs below are in the **1280×720** (`[x1, y1, x2, y2]` bounds or MaaFramework `[x, y, w, h]` ROI) coordinate space produced by `Win32Controller` with `set_screenshot_target_short_side(720)`. Machine-readable catalogs and ROIs live in `resource/data/*.json` (validated by `schemas/*.schema.json`).
 
-- Platform Win32 / `UnrealWindow` / MaaFramework 6.0 invariants: [docs/platform/GOTCHAS.md](../../../platform/GOTCHAS.md)
+- Platform Win32 / `UnrealWindow` / MaaFramework 6.0 invariants: [docs/playbook/PLAYBOOK.md](../../../playbook/PLAYBOOK.md)
 - Global navigation & entry path from `/world/idle` into `/minigames/scarlet-gambit/lobby`: [docs/game/navigation-topology.md](../../../game/navigation-topology.md)
 - Scarlet Gambit-specific pitfalls, recipes, and performance profile: [gotchas.md](gotchas.md), [cookbook.md](cookbook.md), [performance.md](performance.md)
 
@@ -12,7 +12,7 @@ All coordinates and ROIs below are in the **1280×720** (`[x1, y1, x2, y2]` boun
 
 ## 1. Action & Animation Timing Guidelines
 
-Platform capture/input defaults (`FramePool` + `SendMessageWithCursorPos`, temporary `Seize` only for Informant drag-reorder) are defined in [docs/platform/GOTCHAS.md](../../../platform/GOTCHAS.md). Prefer polling expected post-state UI anchors over fixed sleeps; minimum settlement delays observed inside Scarlet Gambit at `2.0x` game speed:
+Platform capture/input defaults (`FramePool` + `SendMessageWithCursorPos`, temporary `Seize` only for Informant drag-reorder) are defined in [docs/playbook/PLAYBOOK.md](../../../playbook/PLAYBOOK.md). Prefer polling expected post-state UI anchors over fixed sleeps; minimum settlement delays observed inside Scarlet Gambit at `2.0x` game speed:
 
 - **Modal open / close** (Rules, Hand Types, Deck View, Informant/Wax Seal tooltip, Tutorial): `0.4–0.8s`.
 - **Level Selection entry**: `>= 450ms` `pre_delay` before clicking difficulty; always verify right-panel `Difficulty <Roman>` via OCR before clicking `Begin`.
@@ -58,7 +58,7 @@ LOBBY (01_lobby, 40..45)  [Subtree Root Anchor]
 
 ### Detailed Screen States & ROIs (`[x1, y1, x2, y2]` and click center `(cx, cy)`)
 
-All canonical `[x, y, w, h]` ROIs, button coordinates, and bilingual `en_us` / `zh_cn` OCR anchors are stored in [ui_layout.json](../../../../resource/data/ui_layout.json).
+All canonical `[x, y, w, h]` ROIs, button coordinates, and bilingual `en_us` / `zh_cn` OCR anchors are stored in [ui_layout.json](../../../../data/scarlet_gambit/ui_layout).
 
 #### 1. `LOBBY` (`01_lobby.png`, `40_lobby_after_diff5_unlocked.png` – `45_char06_lobby.png`)
 - **Anchors**: OCR `"Scarlet Gambit"` / `"红藤秘弈"` `[65, 25, 220, 58]`; `"Challenge"` / `"挑战"` `[1025, 610, 1225, 650]`; `"Cleared:"` / `"已通关"` `[1050, 650, 1190, 675]`.
@@ -150,7 +150,7 @@ All canonical `[x, y, w, h]` ROIs, button coordinates, and bilingual `en_us` / `
 
 ### Live-Verified Bilingual (`en_us` ↔ `zh_cn`) UI Anchors
 
-Verified directly across all 26 live `zh_cn` captures (`docs/captures/zh_cn/`) and synced in [ui_layout.json](../../../../resource/data/ui_layout.json):
+Verified directly across all 26 live `zh_cn` captures (`docs/captures/zh_cn/`) and synced in [ui_layout.json](../../../../data/scarlet_gambit/ui_layout):
 
 | UI Element / State | `en_us` (Verified) | `zh_cn` (Live-Verified) |
 |---|---|---|
@@ -179,7 +179,7 @@ Verified directly across all 26 live `zh_cn` captures (`docs/captures/zh_cn/`) a
 - **Base Starting Resources**: Hand size `8`, Plays `4`, Discards `4`, Insider Info `5`, Informant slots `5`, Wax Seal slots `2`.
 
 ### Hand Types & Drinks (All 9 Complete)
-Canonical data in [hand_types.json](../../../../resource/data/hand_types.json) and [drinks.json](../../../../resource/data/drinks.json):
+Canonical data in [hand_types.json](../../../../data/scarlet_gambit/hand_types.json) and [drinks.json](../../../../data/scarlet_gambit/drinks.json):
 
 | Hand Type (EN / ZH) | Lv.1 Chips | Lv.1 Integrity | Lv.1 Score | Drink (EN / ZH, Cost 3) | Per-Level Upgrade |
 |---|---:|---:|---:|---|---|
@@ -206,12 +206,12 @@ Verified mathematically across Round 1 (`128`), Round 2 (`330`), Round 4 (`2,250
 ### Economy, Insignias, Editions, & Catalogs
 - **End-of-Round Income** (standard characters): `Victory Rewards` (base `4`, modified by Chamber Effects) + `Remaining Plays` (`+1` each) + `Bonus Info` (`+1` per `5` Insider Info held, capped at `+5` at `25+` Insider Info).
 - **Shop Reroll & Selling**: Reroll starts at `4` per shop visit (`+1` per reroll, resets next round). Informants and Wax Seals sell for `floor(price / 2)` unless marked **Fated** (`宿命`, cannot be sold or destroyed).
-- **All 8 Insignias** ([insignias.json](../../../../resource/data/insignias.json)): `Seize` (`+30 Chips`), `Bellow` (`+4 Integrity`), `Chaos` (`+50 Chips`, no rank/suit, always scores), `Opportune Chance` (`20%` `+20 Integrity`, `7%` `+20` Insider Info), `Morph` (wild suit), `Sacrifice` (`×2 Integrity`, `25%` destroy on play), `Lurk` (`×1.5 Integrity` while held in hand), `Bind` (`+3` Insider Info if held at round end).
+- **All 8 Insignias** ([insignias.json](../../../../data/scarlet_gambit/insignias.json)): `Seize` (`+30 Chips`), `Bellow` (`+4 Integrity`), `Chaos` (`+50 Chips`, no rank/suit, always scores), `Opportune Chance` (`20%` `+20 Integrity`, `7%` `+20` Insider Info), `Morph` (wild suit), `Sacrifice` (`×2 Integrity`, `25%` destroy on play), `Lurk` (`×1.5 Integrity` while held in hand), `Bind` (`+3` Insider Info if held at round end).
 - **All 3 Editions**: `Fear / 恐惧` (`+50 Chips`), `Cunning / 狡猾` (`+10 Integrity`), `Delight / 愉悦` (`×1.5 Integrity`).
-- **Full Catalogs**: 68 Informants ([informants.json](../../../../resource/data/informants.json)) and 17 Wax Seals ([wax_seals.json](../../../../resource/data/wax_seals.json)) are maintained declaratively in JSON.
+- **Full Catalogs**: 68 Informants ([informants.json](../../../../data/scarlet_gambit/informants)) and 17 Wax Seals ([wax_seals.json](../../../../data/scarlet_gambit/wax_seals.json)) are maintained declaratively in JSON.
 
 ### Difficulty Progression & Chamber Effects
-Canonical data in [chamber_effects.json](../../../../resource/data/chamber_effects.json).
+Canonical data in [chamber_effects.json](../../../../data/scarlet_gambit/chamber_effects.json).
 
 #### `01 Red Rose` / 红蔷薇 (8 Difficulties: `I`–`VIII`)
 | Difficulty | Stage Name (EN / ZH) | Regular Rounds | Intrigue (Perfect Clear) | Chamber Effects | Scarlet Finale |
@@ -248,7 +248,7 @@ Verified end-to-end on Difficulty V (`34_scarlet_finale_prompt.png` through `39_
   - Therefore, default `--finale-mode auto` clicks **`Tally`** for fast 0-Free-Time Intrigue / progression runs and enters **`Scarlet Finale`** when `--claim-rewards` is enabled (or explicitly forced via `--finale-mode finale`).
 
 ### Playable Characters / Decks (`01`–`06`)
-Verified from `40_lobby_after_diff5_unlocked.png` – `52_char05_argos_r1_board_10cards.png` and [characters.json](../../../../resource/data/characters.json):
+Verified from `40_lobby_after_diff5_unlocked.png` – `52_char05_argos_r1_board_10cards.png` and [characters.json](../../../../data/scarlet_gambit/characters.json):
 
 | # | Canonical ID | Name (EN / ZH) | Unlock Condition | Passive & Mechanical Modifiers | Solver Implications |
 |---|---|---|---|---|---|

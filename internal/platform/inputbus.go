@@ -1,0 +1,203 @@
+package platform
+
+import (
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
+)
+
+// Virtual key constants (Win32 VK codes used across Win32 and Linux use_win32_vk_code=true controllers).
+const (
+	VKEscape = 0x1B
+	VKSpace  = 0x20
+	VKShift  = 0x10
+	VKLShift = 0xA0
+	VKCtrl   = 0x11
+	VKAlt    = 0x12
+	VKTab    = 0x09
+	VKReturn = 0x0D
+	VK1      = 0x31
+	VK2      = 0x32
+	VK3      = 0x33
+	VK4      = 0x34
+	VKA      = 0x41
+	VKD      = 0x44
+	VKE      = 0x45
+	VKF      = 0x46
+	VKG      = 0x47
+	VKM      = 0x4D
+	VKQ      = 0x51
+	VKS      = 0x53
+	VKV      = 0x56
+	VKW      = 0x57
+	VKF1     = 0x70
+	VKF2     = 0x71
+	VKF3     = 0x72
+	VKF4     = 0x73
+)
+
+var namedVKMap = map[string]int{
+	"ESC":    VKEscape,
+	"ESCAPE": VKEscape,
+	"SPACE":  VKSpace,
+	"SHIFT":  VKShift,
+	"LSHIFT": VKLShift,
+	"CTRL":   VKCtrl,
+	"ALT":    VKAlt,
+	"TAB":    VKTab,
+	"ENTER":  VKReturn,
+	"RETURN": VKReturn,
+	"1":      VK1,
+	"2":      VK2,
+	"3":      VK3,
+	"4":      VK4,
+	"A":      VKA,
+	"D":      VKD,
+	"E":      VKE,
+	"F":      VKF,
+	"G":      VKG,
+	"M":      VKM,
+	"Q":      VKQ,
+	"S":      VKS,
+	"V":      VKV,
+	"W":      VKW,
+	"F1":     VKF1,
+	"F2":     VKF2,
+	"F3":     VKF3,
+	"F4":     VKF4,
+}
+
+func ResolveVK(name string) (int, bool) {
+	vk, ok := namedVKMap[strings.ToUpper(strings.TrimSpace(name))]
+	return vk, ok
+}
+
+type MouseButton string
+
+const (
+	MouseLeft   MouseButton = "left"
+	MouseRight  MouseButton = "right"
+	MouseMiddle MouseButton = "middle"
+)
+
+// InputBus arbitrates background 2D controller inputs and re-entrant 3D foreground leases.
+type InputBus struct {
+	mu           sync.Mutex
+	leaseDepth   int
+	restoreFocus func()
+	gameClassRe  string
+	gameTitleRe  string
+	cfg          config.InputConfig
+}
+
+func NewInputBus(cfg config.InputConfig, gameClassRe, gameTitleRe string) *InputBus {
+	return &InputBus{
+		cfg:         cfg,
+		gameClassRe: gameClassRe,
+		gameTitleRe: gameTitleRe,
+	}
+}
+
+// WithForegroundLease acquires a re-entrant foreground OS window lease for 3D camera/scancode actions,
+// clears topmost collisions, calls PostInactive() on release, and restores the user's prior foreground window.
+func (b *InputBus) WithForegroundLease(sess *Session, fn func() error) error {
+	b.mu.Lock()
+	firstAcquire := b.leaseDepth == 0
+	b.leaseDepth++
+	if firstAcquire {
+		b.restoreFocus = acquireOSForeground(b.gameClassRe, b.gameTitleRe, time.Duration(b.cfg.ForegroundSettleMs)*time.Millisecond)
+	}
+	b.mu.Unlock()
+
+	defer func() {
+		b.mu.Lock()
+		b.leaseDepth--
+		releaseNow := b.leaseDepth == 0
+		restore := b.restoreFocus
+		if releaseNow {
+			b.restoreFocus = nil
+		}
+		b.mu.Unlock()
+		if releaseNow {
+			if sess != nil {
+				sess.Inactive()
+			}
+			if restore != nil {
+				restore()
+			}
+		}
+	}()
+
+	return fn()
+}
+
+func (b *InputBus) TapKey(sess *Session, vk int, holdMs int) error {
+	if holdMs <= 0 {
+		holdMs = b.cfg.KeyTapHoldMs
+	}
+	b.mu.Lock()
+	inForeground := b.leaseDepth > 0
+	b.mu.Unlock()
+
+	if inForeground && sendOSScancodeTap(vk, time.Duration(holdMs)*time.Millisecond) {
+		return nil
+	}
+	return sess.ClickKey(vk)
+}
+
+func (b *InputBus) HoldKey(sess *Session, vk int, hold time.Duration) error {
+	b.mu.Lock()
+	inForeground := b.leaseDepth > 0
+	b.mu.Unlock()
+
+	if inForeground && sendOSScancodeHold(vk, hold) {
+		return nil
+	}
+	if err := sess.KeyDown(vk); err != nil {
+		return err
+	}
+	defer func() { _ = sess.KeyUp(vk) }()
+	return sess.SleepInterruptible(hold)
+}
+
+func (b *InputBus) ClickMouseButton(sess *Session, btn MouseButton, holdMs int) error {
+	if holdMs <= 0 {
+		holdMs = b.cfg.MouseHoldMs
+	}
+	b.mu.Lock()
+	inForeground := b.leaseDepth > 0
+	b.mu.Unlock()
+
+	if inForeground && sendOSMouseButton(btn, time.Duration(holdMs)*time.Millisecond) {
+		return nil
+	}
+	// Fallback to safe center-of-screen background click for LMB when running headless/non-Win32.
+	w, h := sess.FrameSize()
+	return sess.ClickActual(w/2, h/2, false)
+}
+
+func (b *InputBus) RotateCameraDelta(sess *Session, dx, dy int) error {
+	if dx == 0 && dy == 0 {
+		return nil
+	}
+	b.mu.Lock()
+	inForeground := b.leaseDepth > 0
+	b.mu.Unlock()
+
+	if inForeground && sendOSRelativeMouseMove(dx, dy) {
+		return nil
+	}
+	// Headless / CustomController fallback: swipe from viewport center.
+	w, h := sess.FrameSize()
+	cx, cy := w/2, h/2
+	tx := clampInt(cx+dx/4, 64, max(w-64, 65))
+	ty := clampInt(cy+dy/4, 96, max(h-64, 97))
+	return sess.SwipeActual(cx, cy, tx, ty, 60*time.Millisecond, false)
+}
+
+func (b *InputBus) ClickRef(sess *Session, refX, refY int, anchor contract.AnchorMode, allowRedline bool) error {
+	return sess.ClickRef(refX, refY, anchor, allowRedline)
+}

@@ -1,11 +1,11 @@
 """Resource & data governance gate for MaaSilverPalace (RG-01..RG-04).
 
 Rules:
-  RG-01  Ban legacy `resource/`; cap pipeline JSONs at <= 350 LOC & <= 20 nodes;
+  RG-01  Ban legacy `resource/` & `src/`; cap pipeline JSONs at <= 350 LOC & <= 20 nodes;
          cap `data/**/*.json` at <= 600 LOC.
   RG-02  Grouped pipeline subdirectories & node ID prefix ownership.
   RG-03  Thin locale overlay purity (keys in {recognition, focus, $comment},
-         preserve base roi) & `assets/interface.json` profile completeness.
+         preserve base roi) & `assets/interface.json` pure-Go PI v2.13 profile completeness.
   RG-04  No duplicate node IDs per layer, zero dangling next/on_error/anchor
          refs, and every recognition template exists in base or locale image/.
 """
@@ -23,6 +23,7 @@ MAX_PIPELINE_LOC = 350
 MAX_PIPELINE_NODES = 20
 MAX_DATA_LOC = 600
 OVERLAY_ALLOWED_KEYS: frozenset[str] = frozenset({"recognition", "focus", "$comment"})
+ALLOWED_CONTROLLER_TYPES: frozenset[str] = frozenset({"Win32", "Linux", "MacOS", "Adb", "PlayCover"})
 
 ALLOWED_PIPE_PREFIXES: tuple[str, ...] = (
     "lifecycle/",
@@ -154,6 +155,8 @@ def _iter_templates(rec: object) -> list[str]:
 def _check_rg01(root: Path, asset_res: Path, out: list[Violation]) -> None:
     if (root / "resource").exists():
         out.append(Violation("RG-01", "resource", 1, "Legacy top-level resource/ directory must be removed."))
+    if (root / "src").exists():
+        out.append(Violation("RG-01", "src", 1, "Legacy Python runtime src/ directory must be removed."))
     if asset_res.is_dir():
         for pf in sorted(asset_res.rglob("pipeline/**/*.json")):
             rel, loc = _rel(root, pf), _line_count(pf)
@@ -239,6 +242,22 @@ def _check_rg03_interface(root: Path, asset_res: Path, base_nodes: set[str], out
     if not iface_path.is_file() or (doc := _load_json_dict(iface_path, root, out)) is None:
         return
     rel = _rel(root, iface_path)
+    raw_text = iface_path.read_text(encoding="utf-8")
+    for banned in ("python", ".py", "pretask_launch"):
+        if banned in raw_text.lower():
+            out.append(Violation("RG-03", rel, 1, f"interface.json contains legacy Python token '{banned}'."))
+
+    agent = doc.get("agent")
+    if not isinstance(agent, dict) or agent.get("child_exec") != "{PROJECT_DIR}/../agent/maasp":
+        out.append(
+            Violation("RG-03", rel, 1, "agent.child_exec must be '{PROJECT_DIR}/../agent/maasp' in repo.")
+        )
+
+    if isinstance(controllers := doc.get("controller"), list):
+        for ctrl in controllers:
+            if isinstance(ctrl, dict) and str(ctrl.get("type", "")) not in ALLOWED_CONTROLLER_TYPES:
+                out.append(Violation("RG-03", rel, 1, f"Unsupported controller type: {ctrl.get('type')!r}."))
+
     prefix = "{PROJECT_DIR}/resource/"
     if isinstance(resources := doc.get("resource"), list):
         for res in resources:

@@ -1,0 +1,139 @@
+package c3
+
+import (
+	"crypto/sha256"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"sync"
+
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
+)
+
+//go:embed c3_layout.json
+var embeddedLayoutJSON []byte
+
+type Layout struct {
+	ReferenceResolution [2]int             `json:"reference_resolution"`
+	Keymap              KeymapSpec         `json:"keymap"`
+	Minimap             MinimapSpec        `json:"minimap"`
+	QTEIcons            QTESpec            `json:"qte_icons"`
+	HUDROIs             map[string]ROISpec `json:"hud_rois"`
+	Timing              TimingSpec         `json:"timing"`
+	Digest              string             `json:"-"`
+}
+
+type KeymapSpec struct {
+	Forward      int    `json:"forward"`
+	Backward     int    `json:"backward"`
+	Left         int    `json:"left"`
+	Right        int    `json:"right"`
+	WalkToggle   int    `json:"walk_toggle"`
+	Sprint       int    `json:"sprint"`
+	Jump         int    `json:"jump"`
+	Skill        int    `json:"skill"`
+	Ult          int    `json:"ult"`
+	Interact     int    `json:"interact"`
+	QuestTrack   int    `json:"quest_track"`
+	Mount        int    `json:"mount"`
+	UnlockCursor int    `json:"unlock_cursor"`
+	Party        [4]int `json:"party"`
+	AttackButton string `json:"attack_button"`
+	ParryButton  string `json:"parry_button"`
+	LockOnButton string `json:"lock_on_button"`
+}
+
+type MinimapSpec struct {
+	Center     [2]int              `json:"center"`
+	CropRadius int                 `json:"crop_radius"`
+	MaskRect   [4]int              `json:"mask_rect"`
+	Anchor     contract.AnchorMode `json:"anchor"`
+	Frustum    FrustumSpec         `json:"frustum"`
+	Radar      RadarSpec           `json:"radar"`
+}
+
+type FrustumSpec struct {
+	HalfAngleDeg      float64 `json:"half_angle_deg"`
+	InnerRadiusPx     float64 `json:"inner_radius_px"`
+	OuterDepthPx      float64 `json:"outer_depth_px"`
+	ArrowMaskRadiusPx float64 `json:"arrow_mask_radius_px"`
+	WhiteLumaMin      int     `json:"white_luma_min"`
+	WhiteChromaMax    int     `json:"white_chroma_max"`
+}
+
+type HSVRange struct {
+	HMin      int `json:"h_min"`
+	HMax      int `json:"h_max"`
+	HLowMax   int `json:"h_low_max"`
+	HHighMin  int `json:"h_high_min"`
+	SMin      int `json:"s_min"`
+	VMin      int `json:"v_min"`
+	MinPixels int `json:"min_pixels"`
+}
+
+type RadarSpec struct {
+	InnerExcludeRadiusPx float64  `json:"inner_exclude_radius_px"`
+	RimInnerRadiusPx     float64  `json:"rim_inner_radius_px"`
+	RimOuterRadiusPx     float64  `json:"rim_outer_radius_px"`
+	MeleeRadiusPx        float64  `json:"melee_radius_px"`
+	ParryOrange          HSVRange `json:"parry_orange"`
+	DodgeRed             HSVRange `json:"dodge_red"`
+	CalmYellow           HSVRange `json:"calm_yellow"`
+	RimArcGold           HSVRange `json:"rim_arc_gold"`
+}
+
+type QTESpec struct {
+	ROIBox                 [4]int              `json:"roi_box"`
+	Anchor                 contract.AnchorMode `json:"anchor"`
+	ParryTemplate          string              `json:"parry_template"`
+	DodgeTemplate          string              `json:"dodge_template"`
+	ParryThreshold         float64             `json:"parry_threshold"`
+	DodgeThreshold         float64             `json:"dodge_threshold"`
+	ParryPreAlertThreshold float64             `json:"parry_pre_alert_threshold"`
+	DodgePreAlertThreshold float64             `json:"dodge_pre_alert_threshold"`
+	CooldownMs             int                 `json:"cooldown_ms"`
+}
+
+type ROISpec struct {
+	Box           [4]int              `json:"box"`
+	Anchor        contract.AnchorMode `json:"anchor"`
+	Terms         map[string][]string `json:"terms"`
+	IgnoreXGteRef int                 `json:"ignore_x_gte_ref,omitempty"`
+	ParryTerms    map[string][]string `json:"parry_terms,omitempty"`
+	DodgeTerms    map[string][]string `json:"dodge_terms,omitempty"`
+}
+
+func (r ROISpec) Rect() contract.Rect {
+	return contract.RectFromArray(r.Box)
+}
+
+type TimingSpec struct {
+	InteractHoldMs     int     `json:"interact_hold_ms"`
+	PartySwitchHoldMs  int     `json:"party_switch_hold_ms"`
+	SkillHoldMs        int     `json:"skill_hold_ms"`
+	UltHoldMs          int     `json:"ult_hold_ms"`
+	ParryHoldMs        int     `json:"parry_hold_ms"`
+	DodgeHoldMs        int     `json:"dodge_hold_ms"`
+	LockOnHoldMs       int     `json:"lock_on_hold_ms"`
+	VaultJumpDelayMs   int     `json:"vault_jump_delay_ms"`
+	VaultJumpHoldMs    int     `json:"vault_jump_hold_ms"`
+	UnstuckBackMs      int     `json:"unstuck_back_ms"`
+	CalibrationSettleS float64 `json:"calibration_settle_s"`
+	TurnSettleS        float64 `json:"turn_settle_s"`
+	ApproachPollS      float64 `json:"approach_poll_s"`
+	CombatPollS        float64 `json:"combat_poll_s"`
+}
+
+var (
+	layoutOnce sync.Once
+	cachedLay  Layout
+)
+
+func DefaultLayout() Layout {
+	layoutOnce.Do(func() {
+		_ = json.Unmarshal(embeddedLayoutJSON, &cachedLay)
+		sum := sha256.Sum256(embeddedLayoutJSON)
+		cachedLay.Digest = hex.EncodeToString(sum[:8])
+	})
+	return cachedLay
+}

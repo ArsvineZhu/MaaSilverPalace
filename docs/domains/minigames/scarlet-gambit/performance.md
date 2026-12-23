@@ -2,7 +2,7 @@
 
 本文汇总红藤秘弈（`SG_*`）模块的求解器微基准、全 58 张离线截图回放基准、专属热点诊断及红藤秘弈专属容错护栏矩阵。
 
-通用 OCR 模型（CPU vs DirectML）基准、通用瓶颈分类以及 `StuckStateTracker` / `RunTelemetry` 平台底座设计见 [docs/platform/performance.md](../../../platform/performance.md)。
+通用 OCR 模型（CPU vs DirectML）基准、通用瓶颈分类以及 `StuckStateTracker` / `RunTelemetry` 平台底座设计见 [docs/playbook/performance.md](../../../playbook/performance.md)。
 
 ---
 

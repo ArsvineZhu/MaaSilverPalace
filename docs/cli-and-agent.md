@@ -1,82 +1,96 @@
-# `maasp` 命令行与 Agent 集成指南
+# `maasp` 命令行、AgentServer 与发布打包指南
 
-桌面玩家请直接使用 [README.md](../README.md) 中的 Windows 图形界面。`maasp` 命令行与 `AgentServer` IPC 入口面向 Agent 编排、源码开发、离线排查与无头验证。
+桌面玩家请直接使用 [README.md](../README.md) 中的 `MaaSilverPalace(.exe)` 图形界面启动器。统一二进制 `maasp`（源码位于 `cmd/maasp` + `internal/cli`）面向 Agent 编排、PI v2.13 `AgentServer` IPC 守护、Pretask 多服客户端拉起与无头调试。
 
-## 开发环境准备
+## 1. 编译与运行（纯 Go `CGO_ENABLED=0`）
 
-```powershell
-# Python 3.14+ 与 uv
-uv sync
-uv run maasp --help
+```bash
+# 编译本地二进制（Linux / macOS / Windows 均强制 CGO_ENABLED=0）
+CGO_ENABLED=0 go build -o dist/bin/maasp ./cmd/maasp
+CGO_ENABLED=0 go build -o dist/bin/MaaSilverPalace ./cmd/launcher
+
+# 查看帮助与版本
+./dist/bin/maasp --help
+./dist/bin/maasp --version
 ```
 
-统一输出信封支持 `--json`，退出码约定：`0` 成功、`1` 运行失败、`2` 用法错误、`4` 安全红线拦截。
+所有 CLI 命令均支持 `--json` 统一结构化信封（`contract.Envelope`），退出码约定：`0` 成功、`1` 运行失败、`2` 参数/配置错误、`4` 精力/空闲行程红线或 UIPI 提权拦截。
 
-## 常用命令速查
+## 2. 三种运行形态（单一二进制 `maasp`）
+
+1. **MXU / PI v2.13 `AgentServer` IPC 守护模式**（由 MXU 自动拉起，单非横杠参数）：
+   ```bash
+   maasp <socket_id>
+   ```
+   启动即挂载 `parentwatch` 父进程孤儿自毁监控、Windows `STD_ERROR_HANDLE` 崩溃捕获，并向 `AgentServer` 注册全部 4 项 `CustomRecognition` 与 12 项 `CustomAction`。
+
+2. **PI v2.7+ 多渠道启动 Pretask 模式**（由 `assets/interface.json` 中 `SP_LaunchGame` 调用）：
+   ```bash
+   maasp --pretask LaunchGamePC '{"channel":"auto"}'
+   ```
+   支持 `auto` / `official_cn` / `bilibili_cn` / `global`：自动通过 `PCGameSDK.dll` 区分 B 服与官服目录、检索双架构卸载注册表，并在 Windows 提权态下以 `explorer.exe` 中等完整性令牌安全拉起外部 URL 协议。
+
+3. **`gh` 风格人类 / Agent 命令行模式**：
 
 ### 日常例程（`daily`）
 
-```powershell
-uv run maasp daily inspect
-uv run maasp daily plan --tasks mail,estate,todo,pass --return-world --json
-uv run maasp daily init-profile config/daily_profile.json
-uv run maasp daily run --profile config/daily_profile.json --dry-run --json
+```bash
+maasp daily inspect --json
+maasp daily plan --tasks mail,estate,todo,pass --return-world --json
+maasp daily init-profile config/daily_profile.json --json
+maasp daily run --profile config/daily_profile.json --dry-run --json
 ```
 
-### 游戏与路由（`game`）
+### 游戏与全局导航（`game`）
 
-```powershell
-uv run maasp game observe --json
-uv run maasp game goto sp://world/idle --dry-run --json
-uv run maasp game launch --mode check --json
-uv run maasp game close --dry-run --json
+```bash
+maasp game observe --channel auto --json
+maasp game goto sp://world/idle --dry-run --json
+maasp game launch --channel bilibili_cn --mode check --json
+maasp game close --dry-run --json
 ```
 
-### 小游戏（`minigame`，默认零空闲行程）
+### 小游戏（`minigame`，CLI 默认零空闲行程保护）
 
-```powershell
-uv run maasp minigame scarlet-gambit --difficulty 1 --runs 1 --dry-run --json
-uv run maasp minigame coffeehouse --stage 1 --runs 1 --dry-run --json
+```bash
+maasp minigame scarlet-gambit --difficulty 1 --runs 1 --dry-run --json
+maasp minigame coffeehouse --stage 1 --runs 1 --dry-run --json
 
 # 显式消耗空闲行程领奖需附加 --allow-free-time
-uv run maasp minigame scarlet-gambit --difficulty 1 --runs 1 --claim-rewards --allow-free-time --ep cpu --json
-uv run maasp minigame coffeehouse --stage 1 --runs 1 --claim-rewards --allow-free-time --ep cpu --json
+maasp minigame scarlet-gambit --difficulty 4 --runs 1 --claim-rewards --allow-free-time --json
+maasp minigame coffeehouse --stage 7 --runs 1 --claim-rewards --allow-free-time --json
 ```
 
 ### 战斗、悬赏与希尔伯特旅馆（`combat`）
 
-```powershell
-uv run maasp combat list --json
-uv run maasp combat run --category daily_prep --stage fund_raising --dry-run --json
-uv run maasp combat bounties --dry-run --json
-uv run maasp combat hilbert --dry-run --json
+```bash
+maasp combat list --json
+maasp combat run --category daily_prep --stage fund_raising --dry-run --json
+maasp combat bounties --scope full --max-bounties 1 --dry-run --json
+maasp combat hilbert --max-rooms 12 --dry-run --json
 
-# 实机运行历练并消耗自然精力需显式附加 --allow-stamina
-uv run maasp combat run --category equipment_prep --stage wolf_king_hunt --max-runs 1 --allow-stamina --ep cpu --json
+# 实机清体需显式附加 --allow-stamina
+maasp combat run --category equipment_prep --stage wolf_king_hunt --max-runs 3 --allow-stamina --json
 ```
 
-### 开发、GUI 装配与打包（`dev` / `scripts`）
+### 开发者与诊断工具（`dev`）
 
-```powershell
-# 启动开发态 MXU GUI（dist/gui/）
-uv run python scripts/launch_gui.py
+```bash
+maasp dev compile-interface --check
+maasp dev diag --limit 20 --json
+maasp dev agent-server <socket_id>
+```
 
-# 构建 Windows 便携发布包与 SHA256SUMS.txt（dist/release/）
-uv run python scripts/launch_gui.py --release --version 20261221
+## 3. 跨平台便携发布包构建（零 Python 运行时）
 
-# 编译与校验 assets/interface.json
-uv run maasp dev compile-interface --check
+```bash
+# 构建 Windows x64 完整便携包 + 在线引导包（dist/release/）
+uv run python scripts/bundle_release.py --platform win-x86_64 --bundle both --version dev-20261222
 
-# 启动 MaaFramework AgentServer IPC 守护进程
-uv run maasp dev agent-server <socket_id>
+# 构建 Linux x64 / macOS Apple Silicon 离线包
+uv run python scripts/bundle_release.py --platform linux-x86_64 --bundle full --version dev-20261222
+uv run python scripts/bundle_release.py --platform macos-arm64 --bundle full --version dev-20261222
 
-# 全仓 11 项治理与测试终态验收
+# 运行全仓终态治理与 C++ 引擎回归门禁
 uv run python scripts/verify_repo.py --final
 ```
-
-## AgentServer 与目录布局
-
-- IPC 入口：[agent/main.py](../agent/main.py)（调用 `maasp.host.run_agent_server`）
-- 启动环境预检入口：[agent/pretask_launch.py](../agent/pretask_launch.py)
-- 便携版自动识别根目录 `maafw/`、`resource/` 与 `locales/`，无需安装 `.venv` 或 `uv`。
-- 完整 5 层架构规范与代码门禁（`AG-01`..`AG-05`、`RG-01`..`RG-04`）见 [AGENTS.md](../AGENTS.md) 与 [INDEX.md](../INDEX.md)。

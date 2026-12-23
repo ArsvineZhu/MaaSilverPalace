@@ -1,4 +1,4 @@
-"""LOC budget and per-layer breakdown gate for MaaSilverPalace (modeled on Comfy-Workbench)."""
+"""LOC budget and per-layer breakdown gate for MaaSilverPalace Go runtime (modeled on Comfy-Workbench)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BUDGET_PATH = ROOT / "tools" / "loc-budget.toml"
 BASELINE_PROD_LOC = 20453
 SKIP_DIRS: frozenset[str] = frozenset(
-    {".git", ".venv", "venv", "__pycache__", ".ruff_cache", ".pytest_cache", "debug"}
+    {".git", ".venv", "venv", "__pycache__", ".ruff_cache", "debug", "dist", ".toolchains"}
 )
 
 FileKind = Literal["prod", "test"]
@@ -51,19 +51,30 @@ def load_budget(path: Path = DEFAULT_BUDGET_PATH) -> BudgetConfig:
         )
     return BudgetConfig(
         prod_max=int(raw["prod_max"]),
-        test_ratio_min=float(raw.get("test_ratio_min", 0.0)),
-        test_ratio_max=float(raw.get("test_ratio_max", 2.0)),
+        test_ratio_min=float(raw.get("test_ratio_min", 0.15)),
+        test_ratio_max=float(raw.get("test_ratio_max", 0.20)),
         areas=tuple(areas),
     )
 
 
-def _count_py(root: Path) -> dict[str, int]:
+def _is_test_path(rel: str) -> bool:
+    return rel.startswith("tests/") or rel.endswith("_test.go")
+
+
+def _count_sources(root: Path) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for top in ("src", "agent", "scripts", "tests"):
+    for top in ("cmd", "internal", "tools", "tests"):
         base = root / top
         if not base.is_dir():
             continue
-        for f in sorted(base.rglob("*.py")):
+        for f in sorted(base.rglob("*.go")):
+            if any(part in SKIP_DIRS for part in f.parts):
+                continue
+            rel = f.relative_to(root).as_posix()
+            counts[rel] = len(f.read_text(encoding="utf-8", errors="replace").splitlines())
+    scripts_dir = root / "scripts"
+    if scripts_dir.is_dir():
+        for f in sorted(scripts_dir.rglob("*.py")):
             if any(part in SKIP_DIRS for part in f.parts):
                 continue
             rel = f.relative_to(root).as_posix()
@@ -81,15 +92,18 @@ def _matches_any(rel: str, globs: tuple[str, ...]) -> bool:
 
 
 def evaluate(root: Path, cfg: BudgetConfig) -> dict[str, object]:
-    counts = _count_py(root)
-    prod_lines = sum(v for k, v in counts.items() if not k.startswith("tests/"))
-    test_lines = sum(v for k, v in counts.items() if k.startswith("tests/"))
+    counts = _count_sources(root)
+    prod_files = {k: v for k, v in counts.items() if not _is_test_path(k)}
+    test_files = {k: v for k, v in counts.items() if _is_test_path(k)}
+    prod_lines = sum(prod_files.values())
+    test_lines = sum(test_files.values())
     ratio = (test_lines / prod_lines) if prod_lines else 0.0
 
     area_rows: list[dict[str, object]] = []
     violations: list[str] = []
     for area in cfg.areas:
-        matched = {k: v for k, v in counts.items() if _matches_any(k, area.globs)}
+        pool = test_files if area.kind == "test" else prod_files
+        matched = {k: v for k, v in pool.items() if _matches_any(k, area.globs)}
         lines = sum(matched.values())
         ok = lines <= area.limit
         area_rows.append(
@@ -109,6 +123,16 @@ def evaluate(root: Path, cfg: BudgetConfig) -> dict[str, object]:
         violations.append(
             f"Production LOC {prod_lines} > budget {cfg.prod_max} (baseline={BASELINE_PROD_LOC})"
         )
+    if ratio < cfg.test_ratio_min:
+        violations.append(
+            f"Test LOC ratio {ratio * 100:.2f}% < minimum {cfg.test_ratio_min * 100:.1f}% "
+            f"({test_lines} / {prod_lines})"
+        )
+    if ratio > cfg.test_ratio_max:
+        violations.append(
+            f"Test LOC ratio {ratio * 100:.2f}% > maximum {cfg.test_ratio_max * 100:.1f}% "
+            f"({test_lines} / {prod_lines})"
+        )
 
     return {
         "ok": not violations,
@@ -118,16 +142,18 @@ def evaluate(root: Path, cfg: BudgetConfig) -> dict[str, object]:
         "delta_vs_baseline": prod_lines - BASELINE_PROD_LOC,
         "test_lines": test_lines,
         "test_ratio": round(ratio, 4),
+        "test_ratio_min": cfg.test_ratio_min,
+        "test_ratio_max": cfg.test_ratio_max,
         "areas": area_rows,
         "violations": violations,
     }
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Report and enforce MaaSilverPalace LOC budget.")
+    parser = argparse.ArgumentParser(description="Report and enforce MaaSilverPalace Go LOC budget.")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--config", type=Path, default=None)
-    parser.add_argument("--budget", action="store_true", help="Fail if budget limits are exceeded.")
+    parser.add_argument("--budget", action="store_true", help="Fail if budget or test-ratio limits fail.")
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args(argv)
 
@@ -141,12 +167,14 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=2))
     else:
         delta = cast("int", report["delta_vs_baseline"])
+        ratio_pct = cast("float", report["test_ratio"]) * 100
         print(
             f"Production LOC : {report['prod_lines']:,} / {report['prod_max']:,} "
-            f"(baseline={BASELINE_PROD_LOC:,}, delta={delta:+,})"
+            f"(Python baseline={BASELINE_PROD_LOC:,}, delta={delta:+,})"
         )
         print(
-            f"Test LOC       : {report['test_lines']:,} (ratio={cast('float', report['test_ratio']) * 100:.1f}%)"
+            f"Test LOC       : {report['test_lines']:,} "
+            f"(ratio={ratio_pct:.2f}%, target={cfg.test_ratio_min * 100:.1f}%..{cfg.test_ratio_max * 100:.1f}%)"
         )
         print(f"\n{'Area':<22} {'Kind':<6} {'LOC':>8} {'Limit':>8} {'Files':>6} {'Status'}")
         for row in cast("list[dict[str, object]]", report["areas"]):
