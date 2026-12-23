@@ -42,12 +42,12 @@ No Python installation or external runtime required:
   <img alt="MaaSilverPalace Automation Guide" src="./docs/images/feature-card-en.png" width="720" />
 </p>
 
-- **Daily Routine (Official CN / Bilibili / Global)**: Auto-launches the client (with Bilibili `PCGameSDK.dll` detection and daily monthly card handling), claims Mail, Estate income, Roam Todo tasks and 20–100 milestones, and free Detective Pass rewards across 4 presets (`Daily Routine`, `Quick Collect`, `Combat & Roguelike`, `Scarlet Gambit`).
-- **Bounties**: Accepts board commissions, clears prerequisite combat and suspect clue-observation sub-nodes, defeats the Big Bounty, claims rewards, and returns to the Main World.
-- **Hilbert Hotel**: Checks in, clears rooms via the 25 Hz simplified combat kernel, evaluates catalysts and courtesy cards, advances through doors, and saves progress cleanly.
-- **Scarlet Gambit**: Full strategy solver covering Difficulties I–VIII, 6 character decks, 68 declarative informants, and Scarlet Finale; claims rewards by default (with an optional Skip & Exit mode).
-- **Coffeehouse**: `<5ms` pure-Go integral-image NCC + 2D HSV histogram matching with Heat and Milk-Foam QTE automation.
-- **Trials Combat**: Covers 24 stamina stages across 5 categories; automatically enables Simplified Mode and North-up Minimap via `SettingsGuard` and restores user settings on exit, guarded by the top-right `+` redline blocker.
+- **Daily Routine & New Dailies (Official CN / Bilibili / Global)**: Auto-launches the client (with Bilibili `PCGameSDK.dll` detection and daily monthly card handling), claims Mail, Estate income, Roam Todo tasks and 20–100 milestones, and free Detective Pass rewards. Also includes **Daily Newspaper** (L-shaped 4-slot drag & publish), **Accomplice Gifting** (named-character roster & multi-skin avatar recognition with heart/gold/purple gift-bar detection, never buys gifts), **Milestones & Exploration** (district chests, stage plans, and 5-pillar achievements), and opt-in **Trade Port Exchange** (default off, silver reserve floor and paid-shop redline guard) across 4 presets (`Daily Routine`, `Quick Collect`, `Combat & Roguelike`, `Scarlet Gambit`).
+- **Bounties**: Accepts board commissions, clears prerequisite combat and suspect clue-observation sub-nodes, defeats the unlocked Big Bounty, claims rewards, and returns to the Main World.
+- **Hilbert Hotel**: Full roguelike loop with 3C in-place `100°` room scanning and `[F]` grapple assist, carry-element & upgrade-chain catalyst scoring with `[R]` refresh, reforge, souvenirs, supply shop heal/buy, random events, and Room 8 boss checkout settlement.
+- **Scarlet Gambit**: Full strategy solver with `E_s` rollout simulation and value-driven shop solver across Difficulties I–VIII, 6 character decks, 68 declarative informants, and Scarlet Finale; claims rewards by default (with an optional Skip & Exit mode).
+- **Coffeehouse**: Supports daily and peak-shift modes with `<5ms` pure-Go integral-image NCC + 2D HSV histogram matching and Heat/Milk-Foam QTE automation.
+- **Trials Combat**: Covers 24 stamina stages across 5 categories plus Build Target entry; auto-detects the main carry via squad-wheel avatar matching and runs the `~15–20 Hz` Simplified-First / Classic combat kernel (strictly separating red attack warnings from yellow position bearings). Automatically applies and restores `SettingsGuard` combat assists, guarded by stamina reserves, refill-modal cancel, and the top-right `+` redline blocker.
 - **Preflight Guardrails**: Automatically warns on Windows Auto-HDR tone shifts and window occlusion (ignoring click-through desktop overlays) while preventing OS sleep during active runs.
 
 ## Interface Preview
