@@ -7,8 +7,10 @@
   },
   "rois": {
     "accomplices_header": [40, 15, 160, 60],
+    "char_name_large": [180, 192, 185, 44],
+    "char_name_header": [65, 38, 120, 28],
     "gift_entry_btn": [510, 155, 72, 65],
-    "teleport_modal": [440, 255, 400, 120],
+    "teleport_modal": [440, 255, 400, 130],
     "agency_interact": [660, 330, 220, 110],
     "talk_menu": [925, 355, 195, 140],
     "gift_drawer_title": [40, 15, 160, 52],
@@ -28,42 +30,82 @@
     "close_x": [1230, 42],
     "overlay_dismiss": [640, 660]
   },
-  "character_slots": [
-    [330, 42],
-    [410, 42],
-    [490, 42],
-    [570, 42]
-  ],
-  "gift_slots": [
-    [72, 594],
-    [135, 594],
-    [198, 594],
-    [262, 594],
-    [325, 594],
-    [388, 594]
-  ],
-  "card_sample_half_px": 20,
-  "disliked_badge": {
-    "r_min": 175,
-    "g_max": 45,
-    "b_max": 45,
-    "min_pixels": 18
+  "top_strip": {
+    "cy": 42,
+    "radius": 24,
+    "halo_radius": 30,
+    "cx_list": [326, 406, 487, 568, 649, 730, 810, 880],
+    "gold_halo_hsv": {
+      "h_min": 15,
+      "h_max": 35,
+      "s_min": 90,
+      "v_min": 160,
+      "min_pixels": 12
+    }
   },
-  "empty_slot_luma_max": 28.0,
+  "gift_bar": {
+    "x0": 72,
+    "dx": 63,
+    "cy": 594,
+    "max_visible_slots": 16,
+    "empty_stop_streak": 2,
+    "empty_half_w": 20,
+    "empty_y0": 572,
+    "empty_h": 44,
+    "empty_luma_max": 32.0,
+    "heart_dx": -24,
+    "heart_y0": 568,
+    "heart_w": 16,
+    "heart_h": 16,
+    "heart_hsv": {
+      "h_low_max": 12,
+      "h_high_min": 165,
+      "s_min": 120,
+      "v_min": 140,
+      "min_pixels": 18
+    },
+    "rarity_dx": -24,
+    "rarity_y0": 613,
+    "rarity_w": 48,
+    "rarity_h": 6,
+    "gold_hsv": {
+      "h_min": 15,
+      "h_max": 34,
+      "s_min": 100,
+      "v_min": 140,
+      "min_pixels": 40
+    },
+    "purple_hsv": {
+      "h_min": 115,
+      "h_max": 150,
+      "s_min": 60,
+      "v_min": 120,
+      "min_pixels": 40
+    },
+    "active_bar_max_v_min": 120,
+    "dimmed_bar_max_v_max": 100,
+    "drag_start_x": 980,
+    "drag_end_x": 180,
+    "drag_y": 594,
+    "drag_duration_ms": 400,
+    "drag_settle_ms": 350
+  },
   "wheel_down_delta": -120,
-  "max_steps": 48,
+  "max_roster_steps": 24,
+  "max_steps": 96,
   "idle_switch_polls": 6,
   "timings_ms": {
     "splash_wait": 6000,
     "teleport_load": 6500,
     "click_settle": 900,
+    "roster_step_settle": 450,
     "wheel_settle": 350,
     "gift_send_settle": 1200,
     "poll": 500
   },
   "ocr_keywords": {
     "accomplices": ["侧写", "同谋", "accomplices", "profile"],
-    "teleport_modal": ["是否返回事务所", "返回事务所", "赠送礼物", "return to agency"],
+    "teleport_modal": ["返回事务所", "事务所门口", "暂未被邀请", "赠送礼物", "return to agency", "agency door"],
     "interact_talk": ["对话", "talk"],
     "interact_action": ["互动", "interact"],
     "talk_gift": ["赠送礼物", "give gift", "gift"],

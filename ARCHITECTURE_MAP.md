@@ -9,27 +9,27 @@
 | `L0` | `internal/config` | 2 | 257 |
 | `L0` | `internal/platform` | 16 | 2,876 |
 | `L1` | `internal/vision` | 8 | 1,389 |
-| `L1` | `internal/c3` | 11 | 2,353 |
+| `L1` | `internal/c3` | 11 | 2,355 |
 | `L2` | `internal/ariadne` | 7 | 1,598 |
 | `L3` | `internal/domain/dailies` | 2 | 245 |
 | `L3` | `internal/domain/combat` | 3 | 944 |
 | `L3` | `internal/domain/bounties` | 1 | 464 |
 | `L3` | `internal/domain/hilbert` | 1 | 411 |
 | `L3` | `internal/domain/newspaper` | 3 | 305 |
-| `L3` | `internal/domain/gifting` | 3 | 467 |
+| `L3` | `internal/domain/gifting` | 3 | 864 |
 | `L3` | `internal/domain/milestones` | 3 | 404 |
 | `L3` | `internal/domain/tradeport` | 3 | 411 |
 | `L3` | `internal/domain/coffeehouse` | 3 | 1,005 |
 | `L3` | `internal/domain/scarletgambit` | 9 | 4,246 |
 | `L4` | `internal/catalog` | 2 | 454 |
 | `L4` | `internal/host` | 4 | 789 |
-| `L4` | `internal/cli` | 3 | 884 |
+| `L4` | `internal/cli` | 3 | 885 |
 | `L5` | `cmd/maasp` | 1 | 11 |
 | `L5` | `cmd/launcher` | 4 | 960 |
 | `L5` | `tools/configgen` | 1 | 410 |
 | `L5` | `tools/archgate` | 3 | 625 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **24 Go packages** | **97** | **21,740** |
+| **Total** | **24 Go packages** | **97** | **22,140** |
 
 ## MaaFramework Pipelines (68 files, 475 nodes, 0 dangling)
 | Pipeline | Nodes |

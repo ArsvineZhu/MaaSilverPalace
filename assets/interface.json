@@ -1149,62 +1149,205 @@
     "Gifting_Target": {
       "cases": [
         {
-          "label": "$case.Gifting_Target.auto.label",
-          "name": "auto",
+          "label": "$case.Gifting_Target.any_liked.label",
+          "name": "any_liked",
           "pipeline_override": {
             "SP_Gifting_Run": {
               "attach": {
-                "target": "auto"
+                "target": "any_liked"
               }
             }
           }
         },
         {
-          "label": "$case.Gifting_Target.slot_1.label",
-          "name": "slot_1",
+          "label": "$case.Gifting_Target.ashley.label",
+          "name": "ashley",
           "pipeline_override": {
             "SP_Gifting_Run": {
               "attach": {
-                "target": "slot_1"
+                "target": "ashley"
               }
             }
           }
         },
         {
-          "label": "$case.Gifting_Target.slot_2.label",
-          "name": "slot_2",
+          "label": "$case.Gifting_Target.cynthia_ii.label",
+          "name": "cynthia_ii",
           "pipeline_override": {
             "SP_Gifting_Run": {
               "attach": {
-                "target": "slot_2"
+                "target": "cynthia_ii"
               }
             }
           }
         },
         {
-          "label": "$case.Gifting_Target.slot_3.label",
-          "name": "slot_3",
+          "label": "$case.Gifting_Target.tinsley.label",
+          "name": "tinsley",
           "pipeline_override": {
             "SP_Gifting_Run": {
               "attach": {
-                "target": "slot_3"
+                "target": "tinsley"
               }
             }
           }
         },
         {
-          "label": "$case.Gifting_Target.slot_4.label",
-          "name": "slot_4",
+          "label": "$case.Gifting_Target.gratia.label",
+          "name": "gratia",
           "pipeline_override": {
             "SP_Gifting_Run": {
               "attach": {
-                "target": "slot_4"
+                "target": "gratia"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.feys.label",
+          "name": "feys",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "feys"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.rex.label",
+          "name": "rex",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "rex"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.alf.label",
+          "name": "alf",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "alf"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.susan.label",
+          "name": "susan",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "susan"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.bentham.label",
+          "name": "bentham",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "bentham"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.cordelia.label",
+          "name": "cordelia",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "cordelia"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.lorin.label",
+          "name": "lorin",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "lorin"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.firtho.label",
+          "name": "firtho",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "firtho"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.grimm.label",
+          "name": "grimm",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "grimm"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.argos.label",
+          "name": "argos",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "argos"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.captain_kaboom.label",
+          "name": "captain_kaboom",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "captain_kaboom"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.skink.label",
+          "name": "skink",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "skink"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Target.gucia.label",
+          "name": "gucia",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "target": "gucia"
               }
             }
           }
         }
       ],
-      "default_case": "auto",
+      "default_case": "any_liked",
       "description": "$option.Gifting_Target.description",
       "label": "$option.Gifting_Target.label",
       "type": "select"
@@ -1212,29 +1355,51 @@
     "Gifting_Tier": {
       "cases": [
         {
-          "label": "$case.Gifting_Tier.common_only.label",
-          "name": "common_only",
+          "label": "$case.Gifting_Tier.prefer_liked.label",
+          "name": "prefer_liked",
           "pipeline_override": {
             "SP_Gifting_Run": {
               "attach": {
-                "tier": "common_only"
+                "tier": "prefer_liked"
               }
             }
           }
         },
         {
-          "label": "$case.Gifting_Tier.liked_any.label",
-          "name": "liked_any",
+          "label": "$case.Gifting_Tier.low_only.label",
+          "name": "low_only",
           "pipeline_override": {
             "SP_Gifting_Run": {
               "attach": {
-                "tier": "liked_any"
+                "tier": "low_only"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Tier.high_only.label",
+          "name": "high_only",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "tier": "high_only"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Gifting_Tier.any.label",
+          "name": "any",
+          "pipeline_override": {
+            "SP_Gifting_Run": {
+              "attach": {
+                "tier": "any"
               }
             }
           }
         }
       ],
-      "default_case": "common_only",
+      "default_case": "prefer_liked",
       "description": "$option.Gifting_Tier.description",
       "label": "$option.Gifting_Tier.label",
       "type": "select"
@@ -3191,8 +3356,8 @@
           "name": "GiftAccomplices",
           "option": {
             "Gifting_Count": "1",
-            "Gifting_Target": "auto",
-            "Gifting_Tier": "common_only"
+            "Gifting_Target": "any_liked",
+            "Gifting_Tier": "prefer_liked"
           }
         },
         {

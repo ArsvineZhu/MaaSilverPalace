@@ -9,12 +9,10 @@
     "coordinate_space",
     "rois",
     "click_points",
-    "character_slots",
-    "gift_slots",
-    "card_sample_half_px",
-    "disliked_badge",
-    "empty_slot_luma_max",
+    "top_strip",
+    "gift_bar",
     "wheel_down_delta",
+    "max_roster_steps",
     "max_steps",
     "idle_switch_polls",
     "timings_ms",
@@ -50,41 +48,62 @@
         "maxItems": 2
       }
     },
-    "character_slots": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "type": "array",
-        "items": { "type": "integer" },
-        "minItems": 2,
-        "maxItems": 2
-      }
-    },
-    "gift_slots": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "type": "array",
-        "items": { "type": "integer" },
-        "minItems": 2,
-        "maxItems": 2
-      }
-    },
-    "card_sample_half_px": { "type": "integer", "minimum": 4, "maximum": 40 },
-    "disliked_badge": {
+    "top_strip": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["r_min", "g_max", "b_max", "min_pixels"],
+      "required": ["cy", "radius", "halo_radius", "cx_list", "gold_halo_hsv"],
       "properties": {
-        "r_min": { "type": "integer", "minimum": 0, "maximum": 255 },
-        "g_max": { "type": "integer", "minimum": 0, "maximum": 255 },
-        "b_max": { "type": "integer", "minimum": 0, "maximum": 255 },
-        "min_pixels": { "type": "integer", "minimum": 1 }
+        "cy": { "type": "integer", "minimum": 0 },
+        "radius": { "type": "integer", "minimum": 8 },
+        "halo_radius": { "type": "integer", "minimum": 10 },
+        "cx_list": { "type": "array", "minItems": 1, "items": { "type": "integer" } },
+        "gold_halo_hsv": { "$ref": "#/$defs/hsvRange" }
       }
     },
-    "empty_slot_luma_max": { "type": "number", "minimum": 0, "maximum": 255 },
+    "gift_bar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x0", "dx", "cy", "max_visible_slots", "empty_stop_streak",
+        "empty_half_w", "empty_y0", "empty_h", "empty_luma_max",
+        "heart_dx", "heart_y0", "heart_w", "heart_h", "heart_hsv",
+        "rarity_dx", "rarity_y0", "rarity_w", "rarity_h", "gold_hsv", "purple_hsv",
+        "active_bar_max_v_min", "dimmed_bar_max_v_max",
+        "drag_start_x", "drag_end_x", "drag_y", "drag_duration_ms", "drag_settle_ms"
+      ],
+      "properties": {
+        "x0": { "type": "integer" },
+        "dx": { "type": "integer", "minimum": 10 },
+        "cy": { "type": "integer" },
+        "max_visible_slots": { "type": "integer", "minimum": 1, "maximum": 24 },
+        "empty_stop_streak": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "empty_half_w": { "type": "integer", "minimum": 4 },
+        "empty_y0": { "type": "integer" },
+        "empty_h": { "type": "integer", "minimum": 4 },
+        "empty_luma_max": { "type": "number", "minimum": 0, "maximum": 255 },
+        "heart_dx": { "type": "integer" },
+        "heart_y0": { "type": "integer" },
+        "heart_w": { "type": "integer", "minimum": 4 },
+        "heart_h": { "type": "integer", "minimum": 4 },
+        "heart_hsv": { "$ref": "#/$defs/hsvWrapRange" },
+        "rarity_dx": { "type": "integer" },
+        "rarity_y0": { "type": "integer" },
+        "rarity_w": { "type": "integer", "minimum": 4 },
+        "rarity_h": { "type": "integer", "minimum": 1 },
+        "gold_hsv": { "$ref": "#/$defs/hsvRange" },
+        "purple_hsv": { "$ref": "#/$defs/hsvRange" },
+        "active_bar_max_v_min": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "dimmed_bar_max_v_max": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "drag_start_x": { "type": "integer" },
+        "drag_end_x": { "type": "integer" },
+        "drag_y": { "type": "integer" },
+        "drag_duration_ms": { "type": "integer", "minimum": 0 },
+        "drag_settle_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
     "wheel_down_delta": { "type": "integer" },
-    "max_steps": { "type": "integer", "minimum": 1, "maximum": 100 },
+    "max_roster_steps": { "type": "integer", "minimum": 1, "maximum": 60 },
+    "max_steps": { "type": "integer", "minimum": 1, "maximum": 200 },
     "idle_switch_polls": { "type": "integer", "minimum": 1, "maximum": 30 },
     "timings_ms": {
       "type": "object",
@@ -96,6 +115,32 @@
         "type": "array",
         "items": { "type": "string" },
         "minItems": 1
+      }
+    }
+  },
+  "$defs": {
+    "hsvRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["h_min", "h_max", "s_min", "v_min", "min_pixels"],
+      "properties": {
+        "h_min": { "type": "integer", "minimum": 0, "maximum": 180 },
+        "h_max": { "type": "integer", "minimum": 0, "maximum": 180 },
+        "s_min": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "v_min": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "min_pixels": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "hsvWrapRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["h_low_max", "h_high_min", "s_min", "v_min", "min_pixels"],
+      "properties": {
+        "h_low_max": { "type": "integer", "minimum": 0, "maximum": 180 },
+        "h_high_min": { "type": "integer", "minimum": 0, "maximum": 180 },
+        "s_min": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "v_min": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "min_pixels": { "type": "integer", "minimum": 1 }
       }
     }
   }

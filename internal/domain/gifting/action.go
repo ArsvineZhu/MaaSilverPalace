@@ -2,6 +2,7 @@ package gifting
 
 import (
 	"image"
+	"path/filepath"
 	"time"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -33,6 +34,10 @@ func (d *sessionDriver) Goto(target ariadne.StateURI) error {
 
 func (d *sessionDriver) ClickRef(x, y int, anchor contract.AnchorMode, allowRedline bool) error {
 	return d.bus.ClickRef(d.sess, x, y, anchor, allowRedline)
+}
+
+func (d *sessionDriver) DragRef(x1, y1, x2, y2 int, anchor contract.AnchorMode, dur time.Duration, settleMs int, allowRedline bool) error {
+	return d.bus.DragRef(d.sess, x1, y1, x2, y2, anchor, dur, settleMs, allowRedline)
 }
 
 func (d *sessionDriver) MouseWheel(delta int) error {
@@ -71,20 +76,25 @@ func (a *GiftingAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		a.diag.Emit("gifting", "layout_error", map[string]any{"err": err.Error()})
 		return false
 	}
+	roster, _ := LoadCharacterRoster(a.paths.DataPath())
+	avatarsDir := filepath.Join(a.paths.ResourceRoot(), "base", "image", "avatars")
+	matcher, _ := vision.LoadAvatarMatcher(avatarsDir)
+
 	drv := &sessionDriver{
 		sess: sess,
 		bus:  a.bus,
 		eng:  vision.NewEngine(sess, sess.Paths().ActiveLocale()),
 	}
-	res, runErr := Execute(drv, lay, p)
+	res, runErr := Execute(drv, lay, roster, matcher, p)
 	if runErr != nil {
 		a.diag.Emit("gifting", "run_error", map[string]any{"err": runErr.Error()})
 		return false
 	}
 	a.diag.Emit("gifting", "run_finished", map[string]any{
-		"sent":    res.GiftsSent,
-		"skipped": res.SkippedBad,
-		"reason":  res.StopReason,
+		"character": res.TargetCharacter,
+		"sent":      res.GiftsSent,
+		"skipped":   res.SkippedBad,
+		"reason":    res.StopReason,
 	})
 	return res.Succeeded
 }

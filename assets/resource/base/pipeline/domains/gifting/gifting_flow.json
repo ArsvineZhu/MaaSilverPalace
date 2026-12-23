@@ -27,8 +27,8 @@
     },
     "attach": {
       "count": 1,
-      "tier": "common_only",
-      "target": "auto",
+      "tier": "prefer_liked",
+      "target": "any_liked",
       "dry_run": false
     },
     "next": [

@@ -40,8 +40,8 @@ func runNewspaperNoun(args []string, stdout, stderr io.Writer) int {
 func runGiftingNoun(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("gifting", flag.ContinueOnError)
 	count := fs.Int("count", 1, "gifts to send")
-	tier := fs.String("tier", "common_only", "common_only | liked_any")
-	target := fs.String("target", "auto", "auto | slot_1..slot_4")
+	tier := fs.String("tier", "prefer_liked", "prefer_liked | low_only | high_only | any")
+	target := fs.String("target", "any_liked", "any_liked | character id (e.g. ashley, cynthia_ii)")
 	allowGifts := fs.Bool("allow-gifts", false, "authorize consuming bag gifts")
 	dryRun := fs.Bool("dry-run", false, "dry run")
 	asJSON := fs.Bool("json", false, "output JSON envelope")
@@ -61,12 +61,13 @@ func runGiftingNoun(args []string, stdout, stderr io.Writer) int {
 	if lErr != nil {
 		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "gifting", nil, lErr)
 	}
+	roster, _ := gifting.LoadCharacterRoster(rt.Paths.DataPath())
 	p := gifting.DefaultParams()
 	p.Count = *count
 	p.Tier = *tier
 	p.Target = *target
 	p.DryRun = *dryRun
-	res, rErr := gifting.Execute(nil, lay, p)
+	res, rErr := gifting.Execute(nil, lay, roster, nil, p)
 	return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "gifting", res, rErr)
 }
 
