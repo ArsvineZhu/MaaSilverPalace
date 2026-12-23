@@ -23,7 +23,7 @@
       "keywords": { "zh_cn": ["前往"], "en_us": ["Go To", "Navigate"] }
     },
     "track": {
-      "roi": [1090, 638, 160, 42], "xy": [1170, 658],
+      "roi": [975, 638, 260, 42], "xy": [1084, 658],
       "keywords": { "zh_cn": ["追踪"], "en_us": ["Track"] }
     }
   },

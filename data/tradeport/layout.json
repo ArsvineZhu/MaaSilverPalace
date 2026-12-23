@@ -21,9 +21,10 @@
     "scarlet_gambit": [424, 98],
     "furniture": [580, 98]
   },
-  "grid_cols_x": [95, 230, 365, 500, 635, 770, 905, 1040, 1175],
-  "grid_rows_y": [218, 418, 618],
-  "card_half_wh": [62, 78],
+  "grid_cols_x": [97, 230, 362, 495, 628, 760, 892, 1025, 1158],
+  "grid_rows_y": [232, 434, 628],
+  "card_half_wh": [62, 96],
+  "card_click_dy": -18,
   "click_points": {
     "qty_minus": [580, 428],
     "qty_plus": [860, 428],

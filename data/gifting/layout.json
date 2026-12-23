@@ -44,14 +44,14 @@
   ],
   "card_sample_half_px": 20,
   "disliked_badge": {
-    "r_min": 150,
-    "g_max": 70,
-    "b_max": 70,
+    "r_min": 70,
+    "g_max": 55,
+    "b_max": 55,
     "min_pixels": 8
   },
   "empty_slot_luma_max": 28.0,
   "wheel_down_delta": -120,
-  "max_steps": 24,
+  "max_steps": 48,
   "timings_ms": {
     "splash_wait": 6000,
     "teleport_load": 6500,

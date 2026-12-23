@@ -35,7 +35,7 @@ func (d *fakeTradeDriver) TapKey(int) error { return nil }
 func (d *fakeTradeDriver) ClickRef(x, y int, _ contract.AnchorMode, _ bool) error {
 	d.clicks = append(d.clicks, [2]int{x, y})
 	switch {
-	case x == 95 && y == 218:
+	case x == 97 && y == 214:
 		d.modalOpen = true
 	case x == 754 && y == 508:
 		d.bought++
@@ -62,7 +62,7 @@ func (d *fakeTradeDriver) OCR(_ *image.RGBA, roi contract.Rect, _ contract.Ancho
 		return []vision.OCRLine{{Text: d.modalPrice, Box: roi}}, nil
 	case roi.X == 535 && roi.Y == 455 && d.modalOpen:
 		return []vision.OCRLine{{Text: d.modalStock, Box: roi}}, nil
-	case roi.X == 33 && roi.Y == 140:
+	case roi.X == 35 && roi.Y == 136:
 		if d.bought == 0 {
 			return []vision.OCRLine{{Text: d.cardName, Box: roi}}, nil
 		}

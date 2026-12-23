@@ -69,7 +69,9 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 		return RunResult{Succeeded: true, StopReason: "dry_run"}, nil
 	}
 	targetCount := max(p.Count, 1)
+	autoCycle := isAutoTarget(p.Target)
 	var res RunResult
+	charTryIdx := 0
 	charSelected := false
 	enteredAccomplices := false
 
@@ -90,9 +92,21 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 
 		switch {
 		case hasKeywords(drv, img, lay.ROIs["gift_drawer_title"], contract.AnchorLeft, lay.OCRKeywords["gift_drawer"]):
-			done, dErr := handleGiftDrawer(drv, img, lay, targetCount, &res)
+			done, tryNextChar, dErr := handleGiftDrawer(drv, img, lay, targetCount, autoCycle, charTryIdx, &res)
 			if dErr != nil {
 				return res, dErr
+			}
+			if tryNextChar {
+				charTryIdx++
+				charSelected = false
+				homeXY := lay.ClickPoints["home_exit"]
+				_ = drv.ClickRef(homeXY[0], homeXY[1], contract.AnchorRight, true)
+				_ = drv.Sleep(time.Duration(lay.TimingsMs.ClickSettle) * time.Millisecond)
+				if gErr := drv.Goto(ariadne.URIMenuAccomplices); gErr != nil {
+					return res, gErr
+				}
+				_ = drv.Sleep(time.Duration(lay.TimingsMs.SplashWait) * time.Millisecond)
+				continue
 			}
 			if done {
 				homeXY := lay.ClickPoints["home_exit"]
@@ -121,7 +135,11 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 
 		case hasKeywords(drv, img, lay.ROIs["accomplices_header"], contract.AnchorLeft, lay.OCRKeywords["accomplices"]):
 			if !charSelected {
-				if idx, ok := parseTargetSlot(p.Target, len(lay.CharacterSlots)); ok {
+				if autoCycle && charTryIdx > 0 && charTryIdx < len(lay.CharacterSlots) {
+					slotXY := lay.CharacterSlots[charTryIdx]
+					_ = drv.ClickRef(slotXY[0], slotXY[1], contract.AnchorCenter, false)
+					_ = drv.Sleep(time.Duration(lay.TimingsMs.ClickSettle) * time.Millisecond)
+				} else if idx, ok := parseTargetSlot(p.Target, len(lay.CharacterSlots)); ok {
 					slotXY := lay.CharacterSlots[idx]
 					_ = drv.ClickRef(slotXY[0], slotXY[1], contract.AnchorCenter, false)
 					_ = drv.Sleep(time.Duration(lay.TimingsMs.ClickSettle) * time.Millisecond)
@@ -152,72 +170,83 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 	return res, nil
 }
 
-func handleGiftDrawer(drv Driver, img *image.RGBA, lay Layout, targetCount int, res *RunResult) (bool, error) {
+func handleGiftDrawer(drv Driver, img *image.RGBA, lay Layout, targetCount int, autoCycle bool, charTryIdx int, res *RunResult) (bool, bool, error) {
 	if res.GiftsSent >= targetCount {
 		res.Succeeded = true
 		res.StopReason = "completed"
-		return true, nil
+		return true, false, nil
 	}
 	if hasKeywords(drv, img, lay.ROIs["daily_quota"], contract.AnchorRight, lay.OCRKeywords["quota_exhausted"]) {
 		res.Succeeded = true
 		res.StopReason = "quota_exhausted"
-		return true, nil
+		return true, false, nil
 	}
-	chosen := -1
-	for i, slot := range lay.GiftSlots {
-		if IsDislikedGiftCard(img, slot, lay) {
+
+	// Scan ALL owned gift slots; skip red-badged/empty cards AND continue past darkened
+	// disliked cards that leave "请选择" visible when clicked.
+	for _, slotXY := range lay.GiftSlots {
+		if drv.Stopping() {
+			res.Succeeded = true
+			res.StopReason = "stopped"
+			return true, false, nil
+		}
+		if IsDislikedGiftCard(img, slotXY, lay) {
 			res.SkippedBad++
 			continue
 		}
-		if IsEmptyGiftSlot(img, slot, lay) {
+		if IsEmptyGiftSlot(img, slotXY, lay) {
 			continue
 		}
-		chosen = i
-		break
-	}
-	if chosen < 0 {
-		res.Succeeded = true
-		res.StopReason = "no_eligible_gifts"
-		return true, nil
-	}
-	slotXY := lay.GiftSlots[chosen]
-	if err := drv.ClickRef(slotXY[0], slotXY[1], contract.AnchorLeft, false); err != nil {
-		return false, err
-	}
-	_ = drv.Sleep(time.Duration(lay.TimingsMs.ClickSettle) * time.Millisecond)
-
-	postImg, err := drv.Capture()
-	if err != nil {
-		return false, err
-	}
-	if hasKeywords(drv, postImg, lay.ROIs["paid_guard"], contract.AnchorCenter, lay.OCRKeywords["paid_or_buy_guard"]) {
-		_ = drv.TapKey(platform.VKEscape)
-		return false, contract.NewFault(contract.ErrSafetyRedlineBlocked, "buy-more gift prompt triggered")
-	}
-	if hasKeywords(drv, postImg, lay.ROIs["gift_cta"], contract.AnchorRight, lay.OCRKeywords["select_prompt"]) {
-		res.Succeeded = true
-		res.StopReason = "no_selectable_gift"
-		return true, nil
-	}
-	sendXY := lay.ClickPoints["send_gift_btn"]
-	if err := drv.ClickRef(sendXY[0], sendXY[1], contract.AnchorRight, false); err != nil {
-		return false, err
-	}
-	res.GiftsSent++
-	_ = drv.Sleep(time.Duration(lay.TimingsMs.GiftSendSettle) * time.Millisecond)
-
-	if ovImg, oErr := drv.Capture(); oErr == nil &&
-		hasKeywords(drv, ovImg, lay.ROIs["overlay_dismiss"], contract.AnchorCenter, lay.OCRKeywords["reward_overlay"]) {
-		ovXY := lay.ClickPoints["overlay_dismiss"]
-		_ = drv.ClickRef(ovXY[0], ovXY[1], contract.AnchorCenter, false)
+		if err := drv.ClickRef(slotXY[0], slotXY[1], contract.AnchorLeft, false); err != nil {
+			return false, false, err
+		}
 		_ = drv.Sleep(time.Duration(lay.TimingsMs.ClickSettle) * time.Millisecond)
+
+		postImg, err := drv.Capture()
+		if err != nil {
+			return false, false, err
+		}
+		if hasKeywords(drv, postImg, lay.ROIs["paid_guard"], contract.AnchorCenter, lay.OCRKeywords["paid_or_buy_guard"]) {
+			_ = drv.TapKey(platform.VKEscape)
+			return false, false, contract.NewFault(contract.ErrSafetyRedlineBlocked, "buy-more gift prompt triggered")
+		}
+		if hasKeywords(drv, postImg, lay.ROIs["gift_cta"], contract.AnchorRight, lay.OCRKeywords["select_prompt"]) {
+			res.SkippedBad++
+			continue
+		}
+
+		sendXY := lay.ClickPoints["send_gift_btn"]
+		if err := drv.ClickRef(sendXY[0], sendXY[1], contract.AnchorRight, false); err != nil {
+			return false, false, err
+		}
+		res.GiftsSent++
+		_ = drv.Sleep(time.Duration(lay.TimingsMs.GiftSendSettle) * time.Millisecond)
+
+		if ovImg, oErr := drv.Capture(); oErr == nil &&
+			hasKeywords(drv, ovImg, lay.ROIs["overlay_dismiss"], contract.AnchorCenter, lay.OCRKeywords["reward_overlay"]) {
+			ovXY := lay.ClickPoints["overlay_dismiss"]
+			_ = drv.ClickRef(ovXY[0], ovXY[1], contract.AnchorCenter, false)
+			_ = drv.Sleep(time.Duration(lay.TimingsMs.ClickSettle) * time.Millisecond)
+		}
+		if res.GiftsSent >= targetCount {
+			res.Succeeded = true
+			res.StopReason = "completed"
+			return true, false, nil
+		}
+		return false, false, nil
 	}
-	if res.GiftsSent >= targetCount {
-		res.Succeeded = true
-		res.StopReason = "completed"
-		return true, nil
+
+	if autoCycle && charTryIdx+1 < len(lay.CharacterSlots) {
+		return false, true, nil
 	}
-	return false, nil
+	res.Succeeded = true
+	res.StopReason = "no_selectable_gift"
+	return true, false, nil
+}
+
+func isAutoTarget(raw string) bool {
+	norm := strings.ToLower(strings.TrimSpace(raw))
+	return norm == "" || norm == "auto" || norm == "auto_first"
 }
 
 func parseTargetSlot(raw string, slotCount int) (int, bool) {

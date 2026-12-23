@@ -227,7 +227,9 @@ func (b *InputBus) MouseWheel(sess *Session, delta int) error {
 }
 
 // DragRef maps reference endpoints under anchor, enforces the top-right redline guard on both
-// endpoints, performs a smooth swipe, and waits settleMs to let UI inertia subside.
+// endpoints, performs a smooth OS SendInput drag under ForegroundLease (required by UE5 Slate
+// drag-and-drop and World Map panning; falls back to SwipeActual on headless/non-Windows),
+// and waits settleMs to let UI inertia subside.
 func (b *InputBus) DragRef(sess *Session, x1, y1, x2, y2 int, anchor contract.AnchorMode, dur time.Duration, settleMs int, allowRedline bool) error {
 	if sess == nil {
 		return nil
@@ -243,10 +245,21 @@ func (b *InputBus) DragRef(sess *Session, x1, y1, x2, y2 int, anchor contract.An
 		return err
 	}
 	if dur <= 0 {
-		dur = 300 * time.Millisecond
+		dur = 320 * time.Millisecond
 	}
-	if err := sess.SwipeActual(p1.X, p1.Y, p2.X, p2.Y, dur, allowRedline); err != nil {
-		return err
+	draggedOS := false
+	if (b.gameClassRe != "" || b.gameTitleRe != "") && w > 0 && h > 0 {
+		rx1, ry1 := float64(p1.X)/float64(w), float64(p1.Y)/float64(h)
+		rx2, ry2 := float64(p2.X)/float64(w), float64(p2.Y)/float64(h)
+		_ = b.WithForegroundLease(sess, func() error {
+			draggedOS = sendOSDrag(b.gameClassRe, b.gameTitleRe, rx1, ry1, rx2, ry2, dur)
+			return nil
+		})
+	}
+	if !draggedOS {
+		if err := sess.SwipeActual(p1.X, p1.Y, p2.X, p2.Y, dur, allowRedline); err != nil {
+			return err
+		}
 	}
 	if settleMs > 0 {
 		return sess.SleepInterruptible(time.Duration(settleMs) * time.Millisecond)

@@ -131,7 +131,7 @@ func scanAndBuyTab(drv Driver, lay Layout, kws []string, minReserve, maxBuys int
 			if _, matched := vision.ContainsAnyNormalized(txt, kws); !matched {
 				continue
 			}
-			if bErr := attemptCardPurchase(drv, lay, cx, cy, kws, minReserve, balance, res); bErr != nil {
+			if bErr := attemptCardPurchase(drv, lay, cx, cy+lay.CardClickDY, kws, minReserve, balance, res); bErr != nil {
 				return bErr
 			}
 			if refreshed, cErr := drv.Capture(); cErr == nil {

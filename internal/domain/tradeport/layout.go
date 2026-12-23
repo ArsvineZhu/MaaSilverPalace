@@ -27,6 +27,7 @@ type Layout struct {
 	GridColsX               []int                        `json:"grid_cols_x"`
 	GridRowsY               []int                        `json:"grid_rows_y"`
 	CardHalfWH              [2]int                       `json:"card_half_wh"`
+	CardClickDY             int                          `json:"card_click_dy"`
 	ClickPoints             map[string][2]int            `json:"click_points"`
 	WhitelistCategories     map[string]WhitelistCategory `json:"whitelist_categories"`
 	DefaultMinSilverReserve int                          `json:"default_min_silver_reserve"`

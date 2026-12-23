@@ -18,6 +18,7 @@ type fakeGiftingDriver struct {
 	quotaText  string
 	paidText   string
 	selected   bool
+	rejectChar bool
 	clicks     [][2]int
 	wheels     []int
 	keys       []int
@@ -46,6 +47,8 @@ func (d *fakeGiftingDriver) TapKey(vk int) error {
 func (d *fakeGiftingDriver) ClickRef(x, y int, _ contract.AnchorMode, _ bool) error {
 	d.clicks = append(d.clicks, [2]int{x, y})
 	switch {
+	case x == 410 && y == 42:
+		d.rejectChar = false
 	case x == 544 && y == 195:
 		d.stage = "teleport_modal"
 	case x == 754 && y == 428:
@@ -53,10 +56,14 @@ func (d *fakeGiftingDriver) ClickRef(x, y int, _ contract.AnchorMode, _ bool) er
 	case x == 1015 && y == 375:
 		d.stage = "gift_drawer"
 	case y == 594:
-		d.selected = true
+		if !d.rejectChar {
+			d.selected = true
+		}
 	case x == 1170 && y == 665:
 		d.sentClicks++
 		d.selected = false
+	case x == 1179 && y == 42:
+		d.stage = "accomplices"
 	}
 	return nil
 }
@@ -155,5 +162,13 @@ func TestGifting_QuotaExhaustedAndPaidGuardAbort(t *testing.T) {
 	_, err = Execute(drvPaid, lay, DefaultParams())
 	if !contract.IsRedline(err) {
 		t.Fatalf("expected SAFETY_REDLINE_BLOCKED on paid/buy prompt, got %v", err)
+	}
+
+	// All slots rejected on accomplice 1 -> cycles to slot_2 (410,42) and succeeds.
+	paintCard(img, 72, 594, 14, color.RGBA{R: 120, G: 120, B: 120, A: 255})
+	drvCycle := &fakeGiftingDriver{img: img, stage: "gift_drawer", quotaText: "今日可接受 3/3", rejectChar: true}
+	resC, err := Execute(drvCycle, lay, DefaultParams())
+	if err != nil || !resC.Succeeded || resC.GiftsSent != 1 || resC.SkippedBad == 0 {
+		t.Fatalf("expected accomplice cycle to slot_2 and succeed, got %+v err=%v", resC, err)
 	}
 }
