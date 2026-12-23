@@ -104,9 +104,21 @@ func (c *Catalog) FindCategory(idOrAlias string) (CategorySpec, bool) {
 }
 
 func (c *Catalog) FindStage(categoryID, stageID string) (StageSpec, bool) {
+	catQ := strings.ToLower(strings.TrimSpace(categoryID))
 	q := strings.ToLower(strings.TrimSpace(stageID))
+	if catQ == "build_target" || q == "build_target" {
+		gotoXY := c.UILayout.ClickPoints["build_target_row1"]
+		return StageSpec{
+			ID:          "build_target_row1",
+			CategoryID:  "build_target",
+			Names:       map[string]string{"zh_cn": "培养目标", "en_us": "Build Target"},
+			StaminaCost: 0,
+			EntryRoute:  "world_map_fast_travel",
+			GotoClickXY: gotoXY,
+		}, true
+	}
 	for _, st := range c.Stages {
-		if (q == "" || q == "auto") && (categoryID == "" || st.CategoryID == categoryID) {
+		if (q == "" || q == "auto") && (catQ == "" || st.CategoryID == catQ) {
 			return st, true
 		}
 		if strings.ToLower(st.ID) == q {

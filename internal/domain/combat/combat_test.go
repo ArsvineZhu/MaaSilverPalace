@@ -50,3 +50,42 @@ func TestDefaultRunParamsSafetyReservesAndDryRun(t *testing.T) {
 		t.Fatalf("RunBoundedArena dry-run failed: res=%+v err=%v", res, err)
 	}
 }
+
+func TestLoadProfiles_ValidatesArchetypesAndCharacters(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	reg, err := LoadProfiles(dataDir)
+	if err != nil {
+		t.Fatalf("LoadProfiles(%s) failed: %v", dataDir, err)
+	}
+	if len(reg.Archetypes) < 4 {
+		t.Fatalf("expected >=4 combat archetypes, got %d", len(reg.Archetypes))
+	}
+	ash, ok := reg.FindCharacter("ashley")
+	if !ok || ash.Archetype != "carry" {
+		t.Fatalf("expected ashley (厄什栗) carry profile, got (%+v, %v)", ash, ok)
+	}
+	roles := reg.BuildSquadRoles([]string{"ashley", "gratia", "cynthia_ii", "tinsley"})
+	if len(roles) != 4 || roles[0].Slot != 1 || roles[1].Archetype != "sustain" {
+		t.Fatalf("BuildSquadRoles unexpected: %+v", roles)
+	}
+}
+
+func TestBuildTargetPlanSelection(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	cat, err := LoadCatalog(dataDir)
+	if err != nil {
+		t.Fatalf("LoadCatalog failed: %v", err)
+	}
+	stg, ok := cat.FindStage("build_target", "auto")
+	if !ok || stg.CategoryID != "build_target" {
+		t.Fatalf("FindStage(build_target, auto) = (%+v, %v)", stg, ok)
+	}
+	params := DefaultRunParams(config.Default().Safety)
+	params.Category = "build_target"
+	params.StageID = "auto"
+	params.DryRun = true
+	res, err := RunBoundedArena(nil, nil, cat, params)
+	if err != nil || !res.Succeeded {
+		t.Fatalf("RunBoundedArena(build_target dry-run) failed: res=%+v err=%v", res, err)
+	}
+}

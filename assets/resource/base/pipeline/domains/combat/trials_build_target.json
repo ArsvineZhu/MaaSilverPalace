@@ -1,0 +1,69 @@
+{
+  "SP_Stamina_BuildTarget_Entry": {
+    "doc": "左侧分类：培养目标（置顶于日常筹备上方 [170,196,180,56]，自动刷取游戏内绑定角色的当前养成材料副本）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "培养目标",
+        "roi": [170, 196, 180, 56]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [235, 214, 20, 20]
+      }
+    },
+    "enabled": false,
+    "post_delay": 900,
+    "next": [
+      "SP_Stamina_BuildTarget_GotoRow1",
+      "SP_Stamina_BuildTarget_GotoRow2",
+      "SP_Stamina_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已切换至「历练 -> 培养目标」"
+    }
+  },
+  "SP_Stamina_BuildTarget_GotoRow1": {
+    "doc": "点击培养目标第 1 行「前往」按钮（实测 1015,296）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "前往",
+        "roi": [960, 275, 115, 42]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1005, 286, 20, 20]
+      }
+    },
+    "post_delay": 1500,
+    "next": [
+      "SP_Stamina_RouteToArena"
+    ]
+  },
+  "SP_Stamina_BuildTarget_GotoRow2": {
+    "doc": "备选点击培养目标第 2 行「前往」按钮（实测 1015,406，如周本/次级材料）",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "前往",
+        "roi": [960, 385, 115, 42]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1005, 396, 20, 20]
+      }
+    },
+    "enabled": false,
+    "post_delay": 1500,
+    "next": [
+      "SP_Stamina_RouteToArena"
+    ]
+  }
+}

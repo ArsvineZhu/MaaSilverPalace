@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maasilverpalace.local/schemas/combat_profiles.schema.json",
+  "title": "MaaSilverPalace Combat Archetypes & Character Profiles",
+  "type": "object",
+  "required": ["schema_version"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema_version": { "type": "integer", "minimum": 1 },
+    "archetypes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "min_field_s", "max_field_s", "buff_interval_s", "skill_priority", "ult_priority"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "label": { "type": "string" },
+          "min_field_s": { "type": "number", "minimum": 0 },
+          "max_field_s": { "type": "number", "minimum": 0 },
+          "buff_interval_s": { "type": "number", "minimum": 0 },
+          "skill_priority": { "type": "string" },
+          "ult_priority": { "type": "string" },
+          "emergency_hp_threshold": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "characters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name_zh", "name_en", "element", "archetype"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name_zh": { "type": "string", "minLength": 1 },
+          "name_en": { "type": "string", "minLength": 1 },
+          "element": { "type": "string", "minLength": 1 },
+          "archetype": { "type": "string", "minLength": 1 },
+          "aliases": { "type": "array", "items": { "type": "string" } },
+          "preferred_mode": { "type": "string", "enum": ["simplified_assist", "classic_rotation"] },
+          "min_field_s": { "type": "number", "minimum": 0 },
+          "buff_interval_s": { "type": "number", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

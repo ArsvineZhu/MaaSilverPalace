@@ -23,7 +23,7 @@ const (
 	UnstuckEscalateTeleport
 )
 
-// UnstuckSkill executes a 3-phase vault & strafe escape when marker/frame displacement stalls.
+// UnstuckSkill executes a 3-phase vault & strafe escape when marker/flow displacement stalls.
 type UnstuckSkill struct {
 	act     *Actuators
 	cfg     config.C3LocomotionConfig
@@ -37,11 +37,7 @@ func NewUnstuckSkill(act *Actuators, cfg config.C3LocomotionConfig) *UnstuckSkil
 	return &UnstuckSkill{act: act, cfg: cfg}
 }
 
-func (u *UnstuckSkill) Reset() {
-	u.hasLast = false
-	u.streak = 0
-	u.phase = 0
-}
+func (u *UnstuckSkill) Reset() { u.hasLast, u.streak, u.phase = false, 0, 0 }
 
 func (u *UnstuckSkill) ObserveAndRecover(sess *platform.Session, markerPt contract.Point) (UnstuckAction, error) {
 	return u.ObserveAndRecoverMode(sess, markerPt, false)
@@ -49,41 +45,37 @@ func (u *UnstuckSkill) ObserveAndRecover(sess *platform.Session, markerPt contra
 
 func (u *UnstuckSkill) ObserveAndRecoverMode(sess *platform.Session, markerPt contract.Point, noVault bool) (UnstuckAction, error) {
 	if u.hasLast {
-		dist := math.Hypot(float64(markerPt.X-u.lastPt.X), float64(markerPt.Y-u.lastPt.Y))
-		if dist < float64(u.cfg.StuckPixelEps) {
+		if math.Hypot(float64(markerPt.X-u.lastPt.X), float64(markerPt.Y-u.lastPt.Y)) < float64(u.cfg.StuckPixelEps) {
 			u.streak++
 		} else {
-			u.streak = 0
-			u.phase = 0
+			u.streak, u.phase = 0, 0
 		}
 	}
-	u.lastPt = markerPt
-	u.hasLast = true
-
+	u.lastPt, u.hasLast = markerPt, true
 	if u.streak < max(u.cfg.StuckStreakLimit, 1) {
 		return UnstuckNone, nil
 	}
 	u.streak = 0
-	u.phase++
-	backMs := u.act.Layout().Timing.UnstuckBackMs
-	strafeMs := u.cfg.StrafeHoldMs
+	return u.TriggerRecovery(sess, noVault)
+}
 
+func (u *UnstuckSkill) TriggerRecovery(sess *platform.Session, noVault bool) (UnstuckAction, error) {
+	u.phase++
+	backMs, strafeMs := u.act.Layout().Timing.UnstuckBackMs, u.cfg.StrafeHoldMs
 	if noVault {
-		// Flat-arena recovery (e.g. post-combat reward beacon): sidestep gently without jumping or wide retreat.
-		gentleStrafe := min(max(strafeMs/2, 240), 340)
+		gentle := min(max(strafeMs/2, 240), 340)
 		switch u.phase {
 		case 1:
-			return UnstuckRecovered, u.act.StepMove(sess, MoveRight, gentleStrafe)
+			return UnstuckRecovered, u.act.StepMove(sess, MoveRight, gentle)
 		case 2:
-			return UnstuckRecovered, u.act.StepMove(sess, MoveLeft, gentleStrafe)
+			return UnstuckRecovered, u.act.StepMove(sess, MoveLeft, gentle)
 		case 3:
 			_ = u.act.StepMove(sess, MoveBackward, min(backMs, 240))
-			return UnstuckRecovered, u.act.StepMove(sess, MoveRight, gentleStrafe)
+			return UnstuckRecovered, u.act.StepMove(sess, MoveRight, gentle)
 		default:
 			return UnstuckEscalateTeleport, nil
 		}
 	}
-
 	switch u.phase {
 	case 1:
 		return UnstuckRecovered, u.act.Vault(sess)
@@ -113,29 +105,41 @@ type HomingOptions struct {
 	SearchYawOnMiss      bool
 	EngageAttackClose    bool
 	DisableVault         bool
+	AllowMount           bool
 }
 
-// WorldMarkerHomingSkill steers toward an on-screen floating marker until the interact prompt appears.
+// WorldMarkerHomingSkill steers toward an on-screen floating marker using calibrated speeds & optical-flow stuck detection.
 type WorldMarkerHomingSkill struct {
-	eng     *vision.Engine
-	act     *Actuators
-	servo   *CameraServo
-	unstuck *UnstuckSkill
-	cfg     config.C3Config
+	eng        *vision.Engine
+	act        *Actuators
+	servo      *CameraServo
+	unstuck    *UnstuckSkill
+	calibrator *MotionCalibrator
+	estimator  *MovementEstimator
+	cfg        config.C3Config
 }
 
 func NewWorldMarkerHomingSkill(eng *vision.Engine, act *Actuators, servo *CameraServo, cfg config.C3Config) *WorldMarkerHomingSkill {
+	userDir := ""
+	if eng != nil && eng.Session() != nil {
+		userDir = eng.Session().Paths().UserDataDir
+	}
+	cal := NewMotionCalibrator(userDir, cfg.Calibration)
+	if servo != nil {
+		servo.SetDegPerPx(cal.Profile().YawDegPerPx)
+	}
 	return &WorldMarkerHomingSkill{
-		eng:     eng,
-		act:     act,
-		servo:   servo,
-		unstuck: NewUnstuckSkill(act, cfg.Locomotion),
-		cfg:     cfg,
+		eng: eng, act: act, servo: servo,
+		unstuck:    NewUnstuckSkill(act, cfg.Locomotion),
+		calibrator: cal,
+		estimator:  NewMovementEstimator(cal, cfg.Locomotion.StuckStreakLimit),
+		cfg:        cfg,
 	}
 }
 
 func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions) (bool, error) {
 	h.unstuck.Reset()
+	h.estimator.Reset()
 	maxSteps := opts.MaxSteps
 	if maxSteps <= 0 {
 		maxSteps = h.cfg.Locomotion.MaxApproachSteps
@@ -149,24 +153,25 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 		markerTpl, _ = h.eng.LoadTemplate(opts.MarkerTemplateRel, 0)
 	}
 	frameW, frameH := sess.FrameSize()
-	if frameW <= 0 {
-		frameW = 1280
-	}
-	if frameH <= 0 {
-		frameH = 720
+	if frameW <= 0 || frameH <= 0 {
+		frameW, frameH = 1280, 720
 	}
 	hudExcludes := homingHUDExcludes(h.act.Layout(), frameW, frameH)
-	maxMisses := opts.MaxConsecutiveMisses
-	if maxMisses <= 0 {
-		maxMisses = 6
-	}
-	consecutiveMisses := 0
-	pitchLevelCount := 0
-	justSteppedForward := false
-	interacted := false
+	maxMisses := max(opts.MaxConsecutiveMisses, 6)
+	var consecutiveMisses int
+	var justSteppedForward, interacted, mounted bool
+	var prevFrame *image.RGBA
+	var lastStepMode MoveMode
+	var lastStepDur time.Duration
 
 	loopErr := h.act.WithLease(sess, func() error {
-		for range maxSteps {
+		defer func() {
+			if mounted {
+				_ = h.act.ToggleMount(sess)
+			}
+			_ = h.calibrator.Save()
+		}()
+		for step := range maxSteps {
 			if sess.Stopping() {
 				return contract.NewFault(contract.ErrCancelled, "homing cancelled")
 			}
@@ -175,29 +180,28 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 				return err
 			}
 			if _, _, hit := h.eng.MatchKeywords(img, opts.InteractROI, opts.InteractAnchor, opts.InteractTerms); hit {
-				if err := h.act.TapInteract(sess); err != nil {
-					return err
-				}
 				interacted = true
-				return nil
+				return h.act.TapInteract(sess)
+			}
+			if step == 0 {
+				walking, isMounted := DetectWalkAndMount(h.eng, img, h.act.Layout())
+				mounted = isMounted
+				if walking {
+					_ = h.act.ToggleWalk(sess)
+				}
 			}
 
 			targetPt, distM, found, behindTurn := h.locateHomingTarget(sess, img, markerTpl, opts, hudExcludes)
 			if behindTurn {
-				consecutiveMisses = 0
-				justSteppedForward = false
-				turnDx := 360
-				if targetPt.X < frameW/2 {
-					turnDx = -360
-				}
-				if err := h.act.RotateCamera(sess, turnDx, 0); err != nil {
+				consecutiveMisses, justSteppedForward, prevFrame = 0, false, nil
+				if err := h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, 360), 0); err != nil {
 					return err
 				}
 				continue
 			}
 			if !found {
 				consecutiveMisses++
-				justSteppedForward = false
+				justSteppedForward, prevFrame = false, nil
 				if opts.SearchYawOnMiss && h.servo != nil && consecutiveMisses < maxMisses {
 					_ = h.act.RotateCamera(sess, 640, 0)
 					_ = sess.SleepInterruptible(200 * time.Millisecond)
@@ -211,23 +215,26 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 			}
 			consecutiveMisses = 0
 
-			// Off-screen horizontally clamped HUD indicator (< book / book >): turn decisively without walking or triggering unstuck.
-			leftEdge := frameW * 250 / 1280
-			rightEdge := frameW * 1030 / 1280
-			if targetPt.X < leftEdge || targetPt.X > rightEdge {
-				justSteppedForward = false
-				turnDx := 680
-				if targetPt.X < leftEdge {
-					turnDx = -680
+			if justSteppedForward && prevFrame != nil {
+				yaw, _, _ := h.servo.compass.ReadYawMode(img, sess.Viewport(), false)
+				if h.estimator.Observe(prevFrame, img, float64(distM), distM >= 0, yaw, lastStepMode, lastStepDur).Stuck {
+					act, recErr := h.unstuck.TriggerRecovery(sess, opts.DisableVault)
+					if recErr != nil || act == UnstuckEscalateTeleport {
+						return recErr
+					}
+					h.estimator.Reset()
 				}
-				if err := h.act.RotateCamera(sess, turnDx, 0); err != nil {
+			}
+
+			if targetPt.X < frameW*250/1280 || targetPt.X > frameW*1030/1280 {
+				justSteppedForward, prevFrame = false, nil
+				if err := h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, 680), 0); err != nil {
 					return err
 				}
 				continue
 			}
-
-			// Marker flipped below/behind the player: step back gently once after an overshoot, else spin around.
 			if targetPt.Y > frameH*500/720 {
+				prevFrame = nil
 				if justSteppedForward {
 					justSteppedForward = false
 					if err := h.act.StepMove(sess, MoveBackward, 240); err != nil {
@@ -236,47 +243,70 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 					_ = sess.SleepInterruptible(160 * time.Millisecond)
 					continue
 				}
-				turnDx := 920
-				if targetPt.X < frameW/2 {
-					turnDx = -920
-				}
-				if err := h.act.RotateCamera(sess, turnDx, 0); err != nil {
+				if err := h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, 920), 0); err != nil {
 					return err
 				}
 				continue
 			}
 
-			// Steep pitch-down hides XXm and clamps marker to top HUD ellipse (y < 150): gently level pitch up once/twice.
-			if distM < 0 && targetPt.Y < frameH*150/720 && pitchLevelCount < 2 {
-				pitchLevelCount++
-				_ = h.act.RotateCamera(sess, 0, -180)
-			}
-
-			// Third-person character stands slightly left of screen center (~610px at 1280w); align horizontally first.
-			aimCenterX := frameW * 610 / 1280
-			aligned, err := h.servo.StepScreenTrackingTarget(sess, targetPt.X, aimCenterX)
+			aligned, err := h.servo.StepScreenTracking2D(sess, targetPt, contract.Point{X: frameW * 610 / 1280, Y: frameH * 310 / 720}, h.cfg.Calibration)
 			if err != nil {
 				return err
 			}
 			if !aligned {
-				justSteppedForward = false
+				justSteppedForward, prevFrame = false, nil
 				continue
 			}
 
-			moveMs := adaptiveApproachHoldMs(stepMs, distM, targetPt.Y, frameH)
-			if err := h.act.StepMove(sess, MoveForward, moveMs); err != nil {
-				return err
+			if opts.AllowMount && distM >= 0 {
+				if !mounted && float64(distM) >= nonZeroOr(h.cfg.Calibration.MountThresholdM, 40.0) {
+					if h.act.ToggleMount(sess) == nil {
+						mounted = true
+						_ = sess.SleepInterruptible(1500 * time.Millisecond)
+						continue
+					}
+				} else if mounted && float64(distM) <= nonZeroOr(h.cfg.Calibration.DismountThresholdM, 12.0) {
+					_ = h.act.ToggleMount(sess)
+					mounted = false
+					_ = sess.SleepInterruptible(400 * time.Millisecond)
+				}
 			}
-			justSteppedForward = true
 
-			act, err := h.unstuck.ObserveAndRecoverMode(sess, targetPt, opts.DisableVault)
-			if err != nil || act == UnstuckEscalateTeleport {
+			prevFrame = vision.CloneRGBA(img)
+			mode, moveMs := h.pickStep(stepMs, distM, targetPt.Y, frameH, mounted)
+			if mode == MoveSprint || mode == MoveMountGallop {
+				err = h.act.SprintForward(sess, moveMs)
+			} else {
+				err = h.act.StepMove(sess, MoveForward, moveMs)
+			}
+			if err != nil {
 				return err
 			}
+			lastStepMode, lastStepDur, justSteppedForward = mode, time.Duration(moveMs)*time.Millisecond, true
 		}
 		return nil
 	})
 	return interacted, loopErr
+}
+
+func (h *WorldMarkerHomingSkill) pickStep(baseMs, distM, targetY, frameH int, mounted bool) (MoveMode, int) {
+	if distM < 0 {
+		return MoveRun, adaptiveApproachHoldMs(baseMs, distM, targetY, frameH)
+	}
+	if mounted {
+		return MoveMountGallop, h.calibrator.HoldMsForDistance(MoveMountGallop, float64(distM)-10.0, 500, 1400)
+	}
+	if distM >= 14 {
+		return MoveSprint, h.calibrator.HoldMsForDistance(MoveSprint, float64(distM)-3.0, 450, 1000)
+	}
+	return MoveRun, h.calibrator.HoldMsForDistance(MoveRun, float64(distM)-2.0, 180, 650)
+}
+
+func signedTurn(x, mid, mag int) int {
+	if x < mid {
+		return -mag
+	}
+	return mag
 }
 
 func adaptiveApproachHoldMs(baseMs, distM, targetY, frameH int) int {
@@ -288,7 +318,6 @@ func adaptiveApproachHoldMs(baseMs, distM, targetY, frameH int) int {
 	case distM >= 0:
 		return 210
 	case targetY < frameH*155/720:
-		// No distance text + marker clamped to top ring => close range (~2-5m) or steep angle: use short precise nudges.
 		return 220
 	default:
 		return min(baseMs, 320)
@@ -316,13 +345,11 @@ func (h *WorldMarkerHomingSkill) locateHomingTarget(sess *platform.Session, img 
 		searchROI = contract.Rect{X: 0, Y: 0, W: b.Dx(), H: b.Dy()}
 	}
 	if markerTpl != nil && markerTpl.Valid {
-		// stride=1 eliminates 1px odd/even parity misses on crisp 26x18 HUD icons (verified 22/22 live frames >= 0.709).
 		res := vision.MatchTemplateNCC(img, searchROI, markerTpl, h.cfg.Camera.MarkerMinConfidence, exclude, 1)
 		if res.Hit {
 			if !opts.RequireGoldRing || countGoldPixels(img, res.Center, 28) >= 6 {
 				distM := -1
-				distROI := contract.Rect{X: res.Center.X - 45, Y: res.Center.Y + 6, W: 90, H: 34}
-				if d, _, ok := h.ocrDistanceMarker(img, distROI, 60); ok {
+				if d, _, ok := h.ocrDistanceMarker(img, contract.Rect{X: res.Center.X - 45, Y: res.Center.Y + 6, W: 90, H: 34}, 60); ok {
 					distM = d
 					if distM <= 4 && opts.EngageAttackClose {
 						_ = h.act.TapAttack(sess, h.cfg.Combat.BurstClickHoldMs)
@@ -332,8 +359,6 @@ func (h *WorldMarkerHomingSkill) locateHomingTarget(sess *platform.Session, img 
 			}
 			return res.Center, -1, false, true
 		}
-		// When a dedicated marker template is configured, never fall back to whole-screen XXm OCR
-		// (which would falsely lock onto tracked side-quest markers like 819m).
 		return contract.Point{}, -1, false, false
 	}
 	if distM, pt, ok := h.ocrDistanceMarker(img, searchROI, 60); ok {
@@ -356,12 +381,8 @@ func (h *WorldMarkerHomingSkill) ocrDistanceMarker(img *image.RGBA, roi contract
 		return 0, contract.Point{}, false
 	}
 	for _, ln := range lines {
-		m := reDistanceMeters.FindStringSubmatch(ln.Text)
-		if len(m) == 2 {
-			if val, convErr := strconv.Atoi(m[1]); convErr == nil {
-				if maxMeters > 0 && val > maxMeters {
-					continue
-				}
+		if m := reDistanceMeters.FindStringSubmatch(ln.Text); len(m) == 2 {
+			if val, convErr := strconv.Atoi(m[1]); convErr == nil && (maxMeters <= 0 || val <= maxMeters) {
 				return val, ln.Box.Center(), true
 			}
 		}
@@ -371,148 +392,17 @@ func (h *WorldMarkerHomingSkill) ocrDistanceMarker(img *image.RGBA, roi contract
 
 func countGoldPixels(img *image.RGBA, center contract.Point, half int) int {
 	b := img.Bounds()
-	x0 := max(center.X-half, 0)
-	y0 := max(center.Y-half, 0)
-	x1 := min(center.X+half, b.Dx())
-	y1 := min(center.Y+half, b.Dy())
+	x0, y0 := max(center.X-half, 0), max(center.Y-half, 0)
+	x1, y1 := min(center.X+half, b.Dx()), min(center.Y+half, b.Dy())
 	var count int
 	for y := y0; y < y1; y++ {
 		off := y * img.Stride
 		for x := x0; x < x1; x++ {
 			p := off + x*4
-			h, s, v := vision.RGBToHSV(img.Pix[p], img.Pix[p+1], img.Pix[p+2])
-			if h >= 14 && h <= 38 && s >= 110 && v >= 165 {
+			if h, s, v := vision.RGBToHSV(img.Pix[p], img.Pix[p+1], img.Pix[p+2]); h >= 14 && h <= 38 && s >= 110 && v >= 165 {
 				count++
 			}
 		}
 	}
 	return count
-}
-
-type CombatOutcome string
-
-const (
-	CombatVictory CombatOutcome = "victory"
-	CombatDefeat  CombatOutcome = "defeat"
-	CombatTimeout CombatOutcome = "timeout"
-	CombatStopped CombatOutcome = "stopped"
-)
-
-type CombatKernelConfig struct {
-	Timeout         time.Duration
-	MainDPSSlot     int
-	AttackHoldMs    int
-	AttackBursts    int
-	IncludeSkill    bool
-	IncludeUltimate bool
-	CheckTerminal   func(img *image.RGBA, tick int) (CombatOutcome, bool)
-}
-
-// CombatKernel runs the zero-OCR 20-30Hz hot combat loop using QTESensor + RadarSensor + Actuators.
-type CombatKernel struct {
-	act   *Actuators
-	qte   *QTESensor
-	radar *RadarSensor
-	servo *CameraServo
-	cfg   config.C3CombatConfig
-}
-
-func NewCombatKernel(act *Actuators, qte *QTESensor, radar *RadarSensor, servo *CameraServo, cfg config.C3CombatConfig) *CombatKernel {
-	return &CombatKernel{act: act, qte: qte, radar: radar, servo: servo, cfg: cfg}
-}
-
-func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (CombatOutcome, error) {
-	timeout := kcfg.Timeout
-	if timeout <= 0 {
-		timeout = time.Duration(ck.cfg.MaxArenaDurationS * float64(time.Second))
-	}
-	deadline := time.Now().Add(timeout)
-	poll := time.Duration(ck.act.Layout().Timing.CombatPollS * float64(time.Second))
-	if poll <= 0 {
-		poll = 45 * time.Millisecond
-	}
-
-	outcome := CombatTimeout
-	loopErr := ck.act.WithLease(sess, func() error {
-		if kcfg.MainDPSSlot >= 1 && kcfg.MainDPSSlot <= 4 {
-			_ = ck.act.SwitchPartySlot(sess, kcfg.MainDPSSlot)
-		}
-
-		lastGapClose := time.Time{}
-		lastRadarDefense := time.Time{}
-		for tick := 0; time.Now().Before(deadline); tick++ {
-			if sess.Stopping() {
-				outcome = CombatStopped
-				return nil
-			}
-			img, err := sess.Capture()
-			if err != nil {
-				outcome = CombatStopped
-				return err
-			}
-			if kcfg.CheckTerminal != nil && tick%8 == 0 {
-				if out, done := kcfg.CheckTerminal(img, tick); done {
-					outcome = out
-					return nil
-				}
-			}
-
-			cue := ck.qte.Detect(img)
-			switch cue {
-			case QTEParry:
-				_ = ck.act.TapParry(sess)
-				continue
-			case QTEDodge:
-				_ = ck.act.TapDodge(sess)
-				continue
-			case QTEParryPreAlert, QTEDodgePreAlert:
-				// Aggressive short LMB poke while keeping reaction window open for the imminent QTE flash.
-				_ = ck.act.TapAttack(sess, min(max(kcfg.AttackHoldMs, 35), 45))
-				_ = sess.SleepInterruptible(poll)
-				continue
-			case QTENone:
-			}
-
-			rd := ck.radar.Read(img, sess.Viewport())
-			if time.Since(lastRadarDefense) > 650*time.Millisecond {
-				switch rd.Cue {
-				case RadarCueParry:
-					lastRadarDefense = time.Now()
-					_ = ck.act.TapParry(sess)
-					continue
-				case RadarCueDodge:
-					lastRadarDefense = time.Now()
-					_ = ck.act.TapDodge(sess)
-					continue
-				case RadarCueTarget, RadarCueNone:
-				}
-			}
-
-			if rd.HasEnemy && !rd.InMelee && time.Since(lastGapClose) > 900*time.Millisecond {
-				if ck.servo != nil {
-					_ = ck.servo.RotateToYaw(sess, rd.BearingDeg)
-				}
-				_ = ck.act.TapDodge(sess)
-				_ = ck.act.StepMove(sess, MoveForward, 240)
-				lastGapClose = time.Now()
-			}
-
-			bursts := kcfg.AttackBursts
-			if bursts <= 0 {
-				bursts = 3
-			}
-			_ = ck.act.CombatBurst(sess, BurstPlan{
-				LockOn:       tick%6 == 0,
-				AttackClicks: bursts,
-				AttackHoldMs: kcfg.AttackHoldMs,
-				CastSkill:    kcfg.IncludeSkill && tick%3 == 0,
-				CastUlt:      kcfg.IncludeUltimate && tick%7 == 0,
-			})
-			if kcfg.MainDPSSlot >= 1 && kcfg.MainDPSSlot <= 4 && tick%10 == 9 {
-				_ = ck.act.SwitchPartySlot(sess, kcfg.MainDPSSlot)
-			}
-		}
-		return nil
-	})
-	return outcome, loopErr
 }

@@ -18,6 +18,7 @@ type Layout struct {
 	Keymap              KeymapSpec         `json:"keymap"`
 	Minimap             MinimapSpec        `json:"minimap"`
 	QTEIcons            QTESpec            `json:"qte_icons"`
+	CombatHUD           CombatHUDSpec      `json:"combat_hud"`
 	HUDROIs             map[string]ROISpec `json:"hud_rois"`
 	Timing              TimingSpec         `json:"timing"`
 	Digest              string             `json:"-"`
@@ -44,12 +45,24 @@ type KeymapSpec struct {
 }
 
 type MinimapSpec struct {
-	Center     [2]int              `json:"center"`
-	CropRadius int                 `json:"crop_radius"`
-	MaskRect   [4]int              `json:"mask_rect"`
-	Anchor     contract.AnchorMode `json:"anchor"`
-	Frustum    FrustumSpec         `json:"frustum"`
-	Radar      RadarSpec           `json:"radar"`
+	Center          [2]int              `json:"center"`
+	OverworldCenter [2]int              `json:"overworld_center"`
+	ArenaCenter     [2]int              `json:"arena_center"`
+	CropRadius      int                 `json:"crop_radius"`
+	MaskRect        [4]int              `json:"mask_rect"`
+	Anchor          contract.AnchorMode `json:"anchor"`
+	Frustum         FrustumSpec         `json:"frustum"`
+	Radar           RadarSpec           `json:"radar"`
+}
+
+func (m MinimapSpec) CenterFor(arena bool) [2]int {
+	if arena && (m.ArenaCenter[0] > 0 || m.ArenaCenter[1] > 0) {
+		return m.ArenaCenter
+	}
+	if !arena && (m.OverworldCenter[0] > 0 || m.OverworldCenter[1] > 0) {
+		return m.OverworldCenter
+	}
+	return m.Center
 }
 
 type FrustumSpec struct {
@@ -87,11 +100,28 @@ type QTESpec struct {
 	Anchor                 contract.AnchorMode `json:"anchor"`
 	ParryTemplate          string              `json:"parry_template"`
 	DodgeTemplate          string              `json:"dodge_template"`
+	ExecuteTemplate        string              `json:"execute_template"`
 	ParryThreshold         float64             `json:"parry_threshold"`
 	DodgeThreshold         float64             `json:"dodge_threshold"`
+	ExecuteThreshold       float64             `json:"execute_threshold"`
 	ParryPreAlertThreshold float64             `json:"parry_pre_alert_threshold"`
 	DodgePreAlertThreshold float64             `json:"dodge_pre_alert_threshold"`
 	CooldownMs             int                 `json:"cooldown_ms"`
+}
+
+type CombatHUDSpec struct {
+	HPBarROI        [4]int    `json:"hp_bar_roi"`
+	HPCenterIgnoreX [2]int    `json:"hp_center_ignore_x"`
+	HPFilledSMax    int       `json:"hp_filled_s_max"`
+	HPFilledVMin    int       `json:"hp_filled_v_min"`
+	HPEmptyVMax     int       `json:"hp_empty_v_max"`
+	LowHPThreshold  float64   `json:"low_hp_threshold"`
+	UltROI          [4]int    `json:"ult_roi"`
+	UltGlow         HSVRange  `json:"ult_glow"`
+	SkillROI        [4]int    `json:"skill_roi"`
+	SkillReadyVMin  int       `json:"skill_ready_v_min"`
+	RadialSlots     [4][2]int `json:"radial_slots"`
+	AssistStripROI  [4]int    `json:"assist_strip_roi"`
 }
 
 type ROISpec struct {

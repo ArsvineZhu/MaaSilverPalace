@@ -20,28 +20,31 @@ import (
 var reStaminaSlash = regexp.MustCompile(`(\d{1,3})\s*/\s*\d{2,3}`)
 
 type RunParams struct {
-	Enabled                   bool    `json:"enabled"`
-	Category                  string  `json:"category"`
-	StageID                   string  `json:"stage_id"`
-	MaxRuns                   int     `json:"max_runs"`
-	MinStaminaReserve         int     `json:"min_stamina_reserve"`
-	UseSettingsGuard          bool    `json:"use_settings_guard"`
-	RestoreSettingsOnExit     bool    `json:"restore_settings_on_exit"`
-	SimplifiedCombat          bool    `json:"simplified_combat"`
-	MinimapLockNorth          bool    `json:"minimap_lock_north"`
-	AllowWeeklyWithoutRewards bool    `json:"allow_weekly_without_rewards"`
-	CombatTimeoutS            float64 `json:"combat_timeout_s"`
-	MaxDefeats                int     `json:"max_defeats"`
-	AttackHoldMs              int     `json:"attack_hold_ms"`
-	AttackBursts              int     `json:"attack_bursts"`
-	IncludeSkill              bool    `json:"include_skill"`
-	IncludeUltimate           bool    `json:"include_ultimate"`
-	RewardMultiplier          int     `json:"reward_multiplier"`
-	ClaimRewards              bool    `json:"claim_rewards"`
-	MainDPSSlot               int     `json:"main_dps_slot"`
-	DryRun                    bool    `json:"dry_run"`
-	InitialStamina            *int    `json:"initial_stamina,omitempty"`
-	WeeklyAttemptsRemaining   *int    `json:"weekly_attempts_remaining,omitempty"`
+	Enabled                   bool     `json:"enabled"`
+	Category                  string   `json:"category"`
+	StageID                   string   `json:"stage_id"`
+	CombatMode                string   `json:"combat_mode"`
+	SquadCharacters           []string `json:"squad_characters,omitempty"`
+	LowHPSwapSlot             int      `json:"low_hp_swap_slot"`
+	MaxRuns                   int      `json:"max_runs"`
+	MinStaminaReserve         int      `json:"min_stamina_reserve"`
+	UseSettingsGuard          bool     `json:"use_settings_guard"`
+	RestoreSettingsOnExit     bool     `json:"restore_settings_on_exit"`
+	SimplifiedCombat          bool     `json:"simplified_combat"`
+	MinimapLockNorth          bool     `json:"minimap_lock_north"`
+	AllowWeeklyWithoutRewards bool     `json:"allow_weekly_without_rewards"`
+	CombatTimeoutS            float64  `json:"combat_timeout_s"`
+	MaxDefeats                int      `json:"max_defeats"`
+	AttackHoldMs              int      `json:"attack_hold_ms"`
+	AttackBursts              int      `json:"attack_bursts"`
+	IncludeSkill              bool     `json:"include_skill"`
+	IncludeUltimate           bool     `json:"include_ultimate"`
+	RewardMultiplier          int      `json:"reward_multiplier"`
+	ClaimRewards              bool     `json:"claim_rewards"`
+	MainDPSSlot               int      `json:"main_dps_slot"`
+	DryRun                    bool     `json:"dry_run"`
+	InitialStamina            *int     `json:"initial_stamina,omitempty"`
+	WeeklyAttemptsRemaining   *int     `json:"weekly_attempts_remaining,omitempty"`
 }
 
 func DefaultRunParams(safety config.SafetyConfig) RunParams {
@@ -49,6 +52,7 @@ func DefaultRunParams(safety config.SafetyConfig) RunParams {
 		Enabled:               true,
 		Category:              "daily_prep",
 		StageID:               "fund_raising",
+		CombatMode:            string(c3.CombatModeSimplifiedAssist),
 		MaxRuns:               1,
 		MinStaminaReserve:     safety.DefaultMinStaminaReserve,
 		UseSettingsGuard:      true,
@@ -90,7 +94,7 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 	}
 	mult := max(min(p.RewardMultiplier, 2), 1)
 	costPerRun := stage.StaminaCost * mult
-	if costPerRun <= 0 {
+	if costPerRun <= 0 && sess != nil {
 		costPerRun = sess.Config().Safety.SingleTrialMinStamina * mult
 	}
 	if stage.WeeklyRewardLimit != nil && p.WeeklyAttemptsRemaining != nil && *p.WeeklyAttemptsRemaining <= 0 && !p.AllowWeeklyWithoutRewards {
@@ -113,7 +117,7 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 		if !p.UseSettingsGuard || sgApplied {
 			return
 		}
-		if !hasAnyTerm(eng, frame, arenaUI.ROIs["world_hud"], arenaUI.OCRKeywords["world_idle"]) {
+		if !hasAnyTermAt(eng, frame, arenaUI.ROIs["world_hud"], contract.AnchorRight, arenaUI.OCRKeywords["world_idle"]) {
 			return
 		}
 		sg, _ = ariadne.NewSettingsGuard()
@@ -131,9 +135,18 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 	lay := c3.DefaultLayout()
 	act := c3.NewActuators(bus, sess.Config().C3, lay)
 	compass := c3.NewCompassSensor(lay)
+	radar := c3.NewRadarSensor(lay)
 	servo := c3.NewCameraServo(act, compass, sess.Config().C3.Camera, sess.Paths().UserDataDir)
 	homing := c3.NewWorldMarkerHomingSkill(eng, act, servo, sess.Config().C3)
-	kernel := c3.NewCombatKernel(act, c3.NewQTESensor(eng, lay), c3.NewRadarSensor(lay), servo, sess.Config().C3.Combat)
+	engage := c3.NewEngageCombatSkill(eng, act, servo, radar, sess.Config().C3)
+	kernel := c3.NewCombatKernel(act, c3.NewQTESensor(eng, lay), radar, servo, sess.Config().C3.Combat)
+	var squadRoles []c3.SquadSlotRole
+	if reg, pErr := LoadProfiles(sess.Paths().DataPath()); pErr == nil && len(p.SquadCharacters) > 0 {
+		squadRoles = reg.BuildSquadRoles(p.SquadCharacters)
+		if p.LowHPSwapSlot <= 0 {
+			p.LowHPSwapSlot = FirstSustainSlot(squadRoles)
+		}
+	}
 
 	maxRuns := p.MaxRuns
 	if maxRuns <= 0 {
@@ -170,7 +183,7 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 			}
 		}
 
-		done, kErr := arenaStep(sess, bus, eng, act, homing, kernel, cat, stage, arenaUI, img, p, mult, maxRuns, applyGuardOnWorld, &res, &combated, &rewardClaimed, &approachSteps, &homingAttempts, &unknownStreak, &exiting)
+		done, kErr := arenaStep(sess, bus, eng, act, homing, engage, kernel, squadRoles, cat, stage, arenaUI, img, p, mult, maxRuns, applyGuardOnWorld, &res, &combated, &rewardClaimed, &approachSteps, &homingAttempts, &unknownStreak, &exiting)
 		if kErr != nil {
 			return res, kErr
 		}
@@ -191,7 +204,9 @@ func arenaStep(
 	eng *vision.Engine,
 	act *c3.Actuators,
 	homing *c3.WorldMarkerHomingSkill,
+	engage *c3.EngageCombatSkill,
 	kernel *c3.CombatKernel,
+	squadRoles []c3.SquadSlotRole,
 	cat *Catalog,
 	stage StageSpec,
 	arenaUI arenaUISpec,
@@ -205,7 +220,7 @@ func arenaStep(
 	exiting *bool,
 ) (bool, error) {
 	switch {
-	case hasAnyTerm(eng, img, arenaUI.ROIs["loading"], arenaUI.OCRKeywords["loading"]):
+	case hasAnyTermAt(eng, img, arenaUI.ROIs["loading"], contract.AnchorProportional, arenaUI.OCRKeywords["loading"]):
 		*unknownStreak = 0
 		_ = sess.SleepInterruptible(800 * time.Millisecond)
 	case isClaimRewardsModal(eng, img, arenaUI):
@@ -218,15 +233,15 @@ func arenaStep(
 		hasAnyTerm(eng, img, arenaUI.ROIs["settlement_actions"], arenaUI.OCRKeywords["retry"]):
 		*unknownStreak = 0
 		return handleArenaVictory(sess, bus, eng, arenaUI, maxRuns, *exiting, res, combated, rewardClaimed, approachSteps), nil
-	case hasAnyTerm(eng, img, cat.UILayout.ROIs["weekly_enter_trial"], arenaUI.OCRKeywords["tier_enter"]):
+	case hasAnyTermAt(eng, img, cat.UILayout.ROIs["weekly_enter_trial"], contract.AnchorRight, arenaUI.OCRKeywords["tier_enter"]):
 		*unknownStreak = 0
 		xy := cat.UILayout.ClickPoints["weekly_enter_trial"]
 		_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorRight, false)
 		_ = sess.SleepInterruptible(1800 * time.Millisecond)
-	case hasAnyTerm(eng, img, arenaUI.ROIs["combat_objective"], arenaUI.OCRKeywords["combat_active"]) ||
-		hasAnyTerm(eng, img, arenaUI.ROIs["combat_hud"], arenaUI.OCRKeywords["combat_active"]):
+	case hasAnyTermAt(eng, img, arenaUI.ROIs["combat_objective"], contract.AnchorLeft, arenaUI.OCRKeywords["combat_active"]) ||
+		hasAnyTermAt(eng, img, arenaUI.ROIs["combat_hud"], contract.AnchorRight, arenaUI.OCRKeywords["combat_active"]):
 		*unknownStreak = 0
-		outcome, kErr := runArenaCombatKernel(sess, eng, kernel, arenaUI, p)
+		outcome, kErr := runArenaCombatKernel(sess, eng, kernel, squadRoles, arenaUI, p)
 		if kErr != nil {
 			return false, kErr
 		}
@@ -242,10 +257,10 @@ func arenaStep(
 		*unknownStreak = 0
 		_ = act.TapInteract(sess)
 		_ = sess.SleepInterruptible(1200 * time.Millisecond)
-	case hasAnyTerm(eng, img, arenaUI.ROIs["world_hud"], arenaUI.OCRKeywords["world_idle"]):
+	case hasAnyTermAt(eng, img, arenaUI.ROIs["world_hud"], contract.AnchorRight, arenaUI.OCRKeywords["world_idle"]):
 		*unknownStreak = 0
 		applyGuardOnWorld(img)
-		done, outRes := handleArenaWorldIdle(sess, bus, eng, act, homing, cat, stage, arenaUI, p, maxRuns, *exiting, res, combated, approachSteps, homingAttempts, *rewardClaimed)
+		done, outRes := handleArenaWorldIdle(sess, bus, eng, act, homing, engage, cat, stage, arenaUI, p, maxRuns, *exiting, res, combated, approachSteps, homingAttempts, *rewardClaimed)
 		*res = outRes
 		return done, nil
 	case hasAnyTerm(eng, img, [4]int{200, 280, 920, 200}, []string{"城中大事", "脱离卡死", "侦探联盟", "City Events", "Unstuck"}):
@@ -351,10 +366,22 @@ func exitVictoryScreen(sess *platform.Session, bus *platform.InputBus, eng *visi
 	}
 }
 
-func runArenaCombatKernel(sess *platform.Session, eng *vision.Engine, kernel *c3.CombatKernel, arenaUI arenaUISpec, p RunParams) (c3.CombatOutcome, error) {
+func runArenaCombatKernel(sess *platform.Session, eng *vision.Engine, kernel *c3.CombatKernel, squadRoles []c3.SquadSlotRole, arenaUI arenaUISpec, p RunParams) (c3.CombatOutcome, error) {
+	mode := c3.CombatMode(p.CombatMode)
+	if mode == "" {
+		if p.SimplifiedCombat {
+			mode = c3.CombatModeSimplifiedAssist
+		} else {
+			mode = c3.CombatModeClassicRotation
+		}
+	}
 	return kernel.Run(sess, c3.CombatKernelConfig{
 		Timeout:         time.Duration(max(p.CombatTimeoutS, 20.0) * float64(time.Second)),
+		Mode:            mode,
+		ArenaMinimap:    true,
 		MainDPSSlot:     p.MainDPSSlot,
+		LowHPSwapSlot:   p.LowHPSwapSlot,
+		SquadRoles:      squadRoles,
 		AttackHoldMs:    p.AttackHoldMs,
 		AttackBursts:    p.AttackBursts,
 		IncludeSkill:    p.IncludeSkill,
@@ -368,8 +395,8 @@ func runArenaCombatKernel(sess *platform.Session, eng *vision.Engine, kernel *c3
 			if hasAnyTerm(eng, frame, arenaUI.ROIs["banner"], arenaUI.OCRKeywords["defeat"]) {
 				return c3.CombatDefeat, true
 			}
-			if hasAnyTerm(eng, frame, arenaUI.ROIs["world_hud"], arenaUI.OCRKeywords["world_idle"]) &&
-				!hasAnyTerm(eng, frame, arenaUI.ROIs["combat_objective"], arenaUI.OCRKeywords["combat_active"]) {
+			if hasAnyTermAt(eng, frame, arenaUI.ROIs["world_hud"], contract.AnchorRight, arenaUI.OCRKeywords["world_idle"]) &&
+				!hasAnyTermAt(eng, frame, arenaUI.ROIs["combat_objective"], contract.AnchorLeft, arenaUI.OCRKeywords["combat_active"]) {
 				return c3.CombatVictory, true
 			}
 			return "", false
@@ -383,6 +410,7 @@ func handleArenaWorldIdle(
 	eng *vision.Engine,
 	act *c3.Actuators,
 	homing *c3.WorldMarkerHomingSkill,
+	engage *c3.EngageCombatSkill,
 	cat *Catalog,
 	stage StageSpec,
 	arenaUI arenaUISpec,
@@ -437,9 +465,18 @@ func handleArenaWorldIdle(
 			return true, *res
 		}
 	}
-	if *approachSteps < 10 {
+	if *approachSteps < 6 {
 		*approachSteps++
 		_ = act.StepMove(sess, c3.MoveForward, 450)
+		if *approachSteps >= 2 && engage != nil {
+			_ = engage.Engage(sess, c3.EngageOptions{
+				ArenaMinimap:      true,
+				OpeningStrikes:    2,
+				CombatCheckROI:    contract.RectFromArray(arenaUI.ROIs["combat_objective"]),
+				CombatCheckAnchor: contract.AnchorLeft,
+				CombatTerms:       map[string][]string{"zh_cn": arenaUI.OCRKeywords["combat_active"], "en_us": arenaUI.OCRKeywords["combat_active"]},
+			})
+		}
 		_ = sess.SleepInterruptible(250 * time.Millisecond)
 		return false, *res
 	}
@@ -491,10 +528,14 @@ func readStaminaCounter(eng *vision.Engine, img *image.RGBA, roi [4]int) (int, b
 }
 
 func hasAnyTerm(eng *vision.Engine, img *image.RGBA, roi [4]int, terms []string) bool {
+	return hasAnyTermAt(eng, img, roi, contract.AnchorCenter, terms)
+}
+
+func hasAnyTermAt(eng *vision.Engine, img *image.RGBA, roi [4]int, anchor contract.AnchorMode, terms []string) bool {
 	if len(terms) == 0 {
 		return false
 	}
-	txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorCenter, false)
+	txt, err := eng.OCRText(img, contract.RectFromArray(roi), anchor, false)
 	if err != nil {
 		return false
 	}

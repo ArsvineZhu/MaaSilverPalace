@@ -95,6 +95,7 @@
       "type": "DoNothing"
     },
     "next": [
+      "SP_Stamina_BuildTarget_Entry",
       "SP_Stamina_Cat_DailyPrep",
       "SP_Stamina_Cat_PotentialExplore",
       "SP_Stamina_Cat_EquipmentPrep",

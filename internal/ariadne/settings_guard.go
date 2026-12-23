@@ -47,8 +47,26 @@ type SettingsLayout struct {
 		ID       string              `json:"id"`
 		Keywords map[string][]string `json:"keywords"`
 	} `json:"tabs"`
-	MinimapLock DropdownSettingSpec `json:"minimap_lock"`
-	CombatMode  DropdownSettingSpec `json:"combat_mode"`
+	MinimapLock   DropdownSettingSpec `json:"minimap_lock"`
+	CombatMode    DropdownSettingSpec `json:"combat_mode"`
+	CombatAssists CombatAssistsSpec   `json:"combat_assists"`
+}
+
+type CombatAssistsSpec struct {
+	TabIndex    int                 `json:"tab_index"`
+	ScanROI     [4]int              `json:"scan_roi"`
+	ScanAnchor  contract.AnchorMode `json:"scan_anchor"`
+	StateX      int                 `json:"state_x"`
+	StateW      int                 `json:"state_w"`
+	StateH      int                 `json:"state_h"`
+	ToggleX     int                 `json:"toggle_x"`
+	StateAnchor contract.AnchorMode `json:"state_anchor"`
+	OnTerms     map[string][]string `json:"on_terms"`
+	OffTerms    map[string][]string `json:"off_terms"`
+	Items       []struct {
+		ID       string              `json:"id"`
+		Keywords map[string][]string `json:"keywords"`
+	} `json:"items"`
 }
 
 type DropdownSettingSpec struct {
@@ -64,11 +82,12 @@ type DropdownSettingSpec struct {
 }
 
 type SettingsSnapshot struct {
-	HasMinimap     bool
-	WasNorthLocked bool
-	HasCombat      bool
-	WasSimplified  bool
-	Captured       bool
+	HasMinimap      bool
+	WasNorthLocked  bool
+	HasCombat       bool
+	WasSimplified   bool
+	AssistsWereOff  map[string]bool
+	Captured        bool
 }
 
 // SettingsGuard traverses the 9-tab circular Settings ring to enforce and optionally restore
@@ -134,6 +153,7 @@ func (sg *SettingsGuard) Apply(eng *vision.Engine, bus *platform.InputBus, lockN
 				_ = bus.ClickRef(sess, sg.layout.CombatMode.OptionSimplifiedXY[0], sg.layout.CombatMode.OptionSimplifiedXY[1], sg.layout.CombatMode.Anchor, false)
 				_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
 			}
+			snap.AssistsWereOff = sg.enforceCombatAssists(eng, bus, tm.DropdownSettleMs)
 		}
 	}
 	snap.Captured = true
@@ -142,7 +162,7 @@ func (sg *SettingsGuard) Apply(eng *vision.Engine, bus *platform.InputBus, lockN
 
 func (sg *SettingsGuard) Restore(eng *vision.Engine, bus *platform.InputBus, snap SettingsSnapshot, lockNorth, simplified bool) {
 	needMinimap := lockNorth && snap.HasMinimap && !snap.WasNorthLocked
-	needCombat := simplified && snap.HasCombat && !snap.WasSimplified
+	needCombat := simplified && ((snap.HasCombat && !snap.WasSimplified) || len(snap.AssistsWereOff) > 0)
 	if !snap.Captured || (!needMinimap && !needCombat) {
 		return
 	}
@@ -167,10 +187,80 @@ func (sg *SettingsGuard) Restore(eng *vision.Engine, bus *platform.InputBus, sna
 	}
 	if needCombat {
 		if sg.navigateToTab(eng, bus, sg.layout.CombatMode.TabIndex, poll) == nil {
-			_ = bus.ClickRef(sess, sg.layout.CombatMode.DropdownXY[0], sg.layout.CombatMode.DropdownXY[1], sg.layout.CombatMode.Anchor, false)
-			_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
-			_ = bus.ClickRef(sess, sg.layout.CombatMode.OptionClassicXY[0], sg.layout.CombatMode.OptionClassicXY[1], sg.layout.CombatMode.Anchor, false)
-			_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
+			if len(snap.AssistsWereOff) > 0 {
+				sg.restoreCombatAssists(eng, bus, snap.AssistsWereOff, tm.DropdownSettleMs)
+			}
+			if snap.HasCombat && !snap.WasSimplified {
+				_ = bus.ClickRef(sess, sg.layout.CombatMode.DropdownXY[0], sg.layout.CombatMode.DropdownXY[1], sg.layout.CombatMode.Anchor, false)
+				_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
+				_ = bus.ClickRef(sess, sg.layout.CombatMode.OptionClassicXY[0], sg.layout.CombatMode.OptionClassicXY[1], sg.layout.CombatMode.Anchor, false)
+				_ = sess.SleepInterruptible(time.Duration(tm.DropdownSettleMs) * time.Millisecond)
+			}
+		}
+	}
+}
+
+func (sg *SettingsGuard) enforceCombatAssists(eng *vision.Engine, bus *platform.InputBus, settleMs int) map[string]bool {
+	spec := sg.layout.CombatAssists
+	if len(spec.Items) == 0 {
+		return nil
+	}
+	sess := eng.Session()
+	img, err := sess.Capture()
+	if err != nil || img == nil {
+		return nil
+	}
+	lines, err := eng.OCR(img, contract.RectFromArray(spec.ScanROI), spec.ScanAnchor, false)
+	if err != nil || len(lines) == 0 {
+		return nil
+	}
+	turnedOn := map[string]bool{}
+	scaleY := sess.Viewport().ScaleY(img.Bounds().Dy())
+	for _, item := range spec.Items {
+		terms := eng.Locales().Terms(item.Keywords)
+		for _, ln := range lines {
+			if _, ok := vision.ContainsAnyNormalized(ln.Text, terms); !ok {
+				continue
+			}
+			refY := int(float64(ln.Box.Center().Y) / scaleY)
+			halfH := spec.StateH / 2
+			stROI := contract.Rect{X: spec.StateX, Y: refY - halfH, W: spec.StateW, H: spec.StateH}
+			if _, _, isOff := eng.MatchKeywords(img, stROI, spec.StateAnchor, spec.OffTerms); isOff {
+				turnedOn[item.ID] = true
+				_ = bus.ClickRef(sess, spec.ToggleX, refY, spec.StateAnchor, false)
+				_ = sess.SleepInterruptible(time.Duration(settleMs) * time.Millisecond)
+			}
+			break
+		}
+	}
+	return turnedOn
+}
+
+func (sg *SettingsGuard) restoreCombatAssists(eng *vision.Engine, bus *platform.InputBus, wereOff map[string]bool, settleMs int) {
+	spec := sg.layout.CombatAssists
+	sess := eng.Session()
+	img, err := sess.Capture()
+	if err != nil || img == nil {
+		return
+	}
+	lines, err := eng.OCR(img, contract.RectFromArray(spec.ScanROI), spec.ScanAnchor, false)
+	if err != nil || len(lines) == 0 {
+		return
+	}
+	scaleY := sess.Viewport().ScaleY(img.Bounds().Dy())
+	for _, item := range spec.Items {
+		if !wereOff[item.ID] {
+			continue
+		}
+		terms := eng.Locales().Terms(item.Keywords)
+		for _, ln := range lines {
+			if _, ok := vision.ContainsAnyNormalized(ln.Text, terms); !ok {
+				continue
+			}
+			refY := int(float64(ln.Box.Center().Y) / scaleY)
+			_ = bus.ClickRef(sess, spec.ToggleX, refY, spec.StateAnchor, false)
+			_ = sess.SleepInterruptible(time.Duration(settleMs) * time.Millisecond)
+			break
 		}
 	}
 }

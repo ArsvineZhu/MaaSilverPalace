@@ -68,11 +68,24 @@ func NewCompassSensor(layout Layout) *CompassSensor {
 func (cs *CompassSensor) ReadYaw(img *image.RGBA, vp interface {
 	MapPoint(contract.Point, int, int, contract.AnchorMode) contract.Point
 }) (float64, float64, bool) {
+	yawOW, scOW, okOW := cs.ReadYawMode(img, vp, false)
+	yawAR, scAR, okAR := cs.ReadYawMode(img, vp, true)
+	if okAR && (!okOW || scAR > scOW) {
+		return yawAR, scAR, true
+	}
+	return yawOW, scOW, okOW
+}
+
+// ReadYawMode reads camera yaw using the live-calibrated Overworld (134,103) or Arena (127,95) minimap center.
+func (cs *CompassSensor) ReadYawMode(img *image.RGBA, vp interface {
+	MapPoint(contract.Point, int, int, contract.AnchorMode) contract.Point
+}, arena bool) (float64, float64, bool) {
 	if img == nil {
 		return 0, 0, false
 	}
 	b := img.Bounds()
-	centerRef := contract.Point{X: cs.layout.Minimap.Center[0], Y: cs.layout.Minimap.Center[1]}
+	cArr := cs.layout.Minimap.CenterFor(arena)
+	centerRef := contract.Point{X: cArr[0], Y: cArr[1]}
 	center := centerRef
 	if vp != nil {
 		center = vp.MapPoint(centerRef, b.Dx(), b.Dy(), cs.layout.Minimap.Anchor)
@@ -172,11 +185,18 @@ func NewRadarSensor(layout Layout) *RadarSensor {
 func (rs *RadarSensor) Read(img *image.RGBA, vp interface {
 	MapPoint(contract.Point, int, int, contract.AnchorMode) contract.Point
 }) RadarReading {
+	return rs.ReadMode(img, vp, true)
+}
+
+func (rs *RadarSensor) ReadMode(img *image.RGBA, vp interface {
+	MapPoint(contract.Point, int, int, contract.AnchorMode) contract.Point
+}, arena bool) RadarReading {
 	if img == nil {
 		return RadarReading{Cue: RadarCueNone}
 	}
 	b := img.Bounds()
-	center := contract.Point{X: rs.layout.Minimap.Center[0], Y: rs.layout.Minimap.Center[1]}
+	cArr := rs.layout.Minimap.CenterFor(arena)
+	center := contract.Point{X: cArr[0], Y: cArr[1]}
 	if vp != nil {
 		center = vp.MapPoint(center, b.Dx(), b.Dy(), rs.layout.Minimap.Anchor)
 	}
@@ -265,17 +285,19 @@ const (
 	QTENone          QTEKind = "none"
 	QTEParry         QTEKind = "parry"
 	QTEDodge         QTEKind = "dodge"
+	QTEExecute       QTEKind = "execute"
 	QTEParryPreAlert QTEKind = "parry_pre"
 	QTEDodgePreAlert QTEKind = "dodge_pre"
 )
 
-// QTESensor matches center-screen parry/dodge QTE icons at 25Hz with cooldown protection.
+// QTESensor matches center-screen parry/dodge/execute QTE icons at 25Hz with cooldown protection.
 type QTESensor struct {
-	layout   Layout
-	eng      *vision.Engine
-	parryTpl *vision.GrayTemplate
-	dodgeTpl *vision.GrayTemplate
-	lastFire time.Time
+	layout     Layout
+	eng        *vision.Engine
+	parryTpl   *vision.GrayTemplate
+	dodgeTpl   *vision.GrayTemplate
+	executeTpl *vision.GrayTemplate
+	lastFire   time.Time
 }
 
 func NewQTESensor(eng *vision.Engine, layout Layout) *QTESensor {
@@ -283,6 +305,9 @@ func NewQTESensor(eng *vision.Engine, layout Layout) *QTESensor {
 	if eng != nil {
 		qs.parryTpl, _ = eng.LoadTemplate(layout.QTEIcons.ParryTemplate, 0)
 		qs.dodgeTpl, _ = eng.LoadTemplate(layout.QTEIcons.DodgeTemplate, 0)
+		if layout.QTEIcons.ExecuteTemplate != "" {
+			qs.executeTpl, _ = eng.LoadTemplate(layout.QTEIcons.ExecuteTemplate, 0)
+		}
 	}
 	return qs
 }
@@ -300,39 +325,39 @@ func (qs *QTESensor) Detect(img *image.RGBA) QTEKind {
 		roi = qs.eng.Session().Viewport().MapRect(roi, b.Dx(), b.Dy(), qs.layout.QTEIcons.Anchor)
 	}
 
-	var parryScore, dodgeScore float64
-	if qs.parryTpl != nil && qs.parryTpl.Valid {
-		parryScore = vision.MatchTemplateNCC(img, roi, qs.parryTpl, qs.layout.QTEIcons.ParryPreAlertThreshold, nil, 1).Score
+	var parryScore, dodgeScore, execScore float64
+	match := func(tpl *vision.GrayTemplate, th float64) float64 {
+		if tpl == nil || !tpl.Valid {
+			return 0
+		}
+		return vision.MatchTemplateNCC(img, roi, tpl, th, nil, 1).Score
 	}
-	if qs.dodgeTpl != nil && qs.dodgeTpl.Valid {
-		dodgeScore = vision.MatchTemplateNCC(img, roi, qs.dodgeTpl, qs.layout.QTEIcons.DodgePreAlertThreshold, nil, 1).Score
-	}
+	q := qs.layout.QTEIcons
+	parryScore = match(qs.parryTpl, q.ParryPreAlertThreshold)
+	dodgeScore = match(qs.dodgeTpl, q.DodgePreAlertThreshold)
+	execScore = match(qs.executeTpl, q.ExecuteThreshold)
 
 	if !inCooldown {
-		if parryScore >= qs.layout.QTEIcons.ParryThreshold && parryScore >= dodgeScore {
+		if parryScore >= q.ParryThreshold && parryScore >= dodgeScore {
 			qs.lastFire = time.Now()
 			return QTEParry
 		}
-		if dodgeScore >= qs.layout.QTEIcons.DodgeThreshold {
+		if dodgeScore >= q.DodgeThreshold {
 			qs.lastFire = time.Now()
 			return QTEDodge
 		}
+		if execScore >= q.ExecuteThreshold && q.ExecuteThreshold > 0 {
+			qs.lastFire = time.Now()
+			return QTEExecute
+		}
 	}
-	if parryScore >= qs.layout.QTEIcons.ParryPreAlertThreshold {
+	if parryScore >= q.ParryPreAlertThreshold {
 		return QTEParryPreAlert
 	}
-	if dodgeScore >= qs.layout.QTEIcons.DodgePreAlertThreshold {
+	if dodgeScore >= q.DodgePreAlertThreshold {
 		return QTEDodgePreAlert
 	}
 	return QTENone
 }
 
-func clampFloat(v, lo, hi float64) float64 {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
+func clampFloat(v, lo, hi float64) float64 { return min(max(v, lo), hi) }

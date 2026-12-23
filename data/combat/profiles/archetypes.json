@@ -1,0 +1,46 @@
+{
+  "$schema": "../../../schemas/combat_profiles.schema.json",
+  "schema_version": 1,
+  "archetypes": [
+    {
+      "id": "carry",
+      "label": "Striker / Resonance Main DPS",
+      "min_field_s": 8.0,
+      "max_field_s": 16.0,
+      "buff_interval_s": 0.0,
+      "skill_priority": "on_cd",
+      "ult_priority": "on_break_or_cd",
+      "emergency_hp_threshold": 0.30
+    },
+    {
+      "id": "breaker",
+      "label": "Break Suppressor / Stunner",
+      "min_field_s": 3.0,
+      "max_field_s": 6.0,
+      "buff_interval_s": 24.0,
+      "skill_priority": "opener_and_cd",
+      "ult_priority": "on_cd",
+      "emergency_hp_threshold": 0.30
+    },
+    {
+      "id": "support",
+      "label": "Combat Support / Buffer",
+      "min_field_s": 2.0,
+      "max_field_s": 4.0,
+      "buff_interval_s": 35.0,
+      "skill_priority": "opener",
+      "ult_priority": "opener",
+      "emergency_hp_threshold": 0.30
+    },
+    {
+      "id": "sustain",
+      "label": "Survival / Shield & Healer",
+      "min_field_s": 1.5,
+      "max_field_s": 3.5,
+      "buff_interval_s": 30.0,
+      "skill_priority": "emergency_or_cd",
+      "ult_priority": "emergency",
+      "emergency_hp_threshold": 0.35
+    }
+  ]
+}

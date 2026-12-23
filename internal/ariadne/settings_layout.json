@@ -141,5 +141,41 @@
         "en_us": ["classic", "standard"]
       }
     }
+  },
+  "combat_assists": {
+    "tab_index": 7,
+    "scan_roi": [180, 140, 760, 520],
+    "scan_anchor": "left",
+    "state_x": 980,
+    "state_w": 210,
+    "state_h": 44,
+    "toggle_x": 1115,
+    "state_anchor": "right",
+    "on_terms": {
+      "zh_cn": ["开", "开启"],
+      "en_us": ["on", "enabled"]
+    },
+    "off_terms": {
+      "zh_cn": ["关", "关闭"],
+      "en_us": ["off", "disabled"]
+    },
+    "items": [
+      {
+        "id": "assist_parry",
+        "keywords": { "zh_cn": ["辅助化解"], "en_us": ["Assist Parry", "Auto Parry"] }
+      },
+      {
+        "id": "assist_attack",
+        "keywords": { "zh_cn": ["进攻辅助"], "en_us": ["Attack Assist", "Offense Assist"] }
+      },
+      {
+        "id": "auto_execute",
+        "keywords": { "zh_cn": ["自动释放处决"], "en_us": ["Auto Execute", "Auto Execution"] }
+      },
+      {
+        "id": "auto_ult",
+        "keywords": { "zh_cn": ["自动释放大招"], "en_us": ["Auto Ultimate", "Auto Ult"] }
+      }
+    ]
   }
 }

@@ -21,6 +21,8 @@
   },
   "minimap": {
     "center": [128, 95],
+    "overworld_center": [134, 103],
+    "arena_center": [127, 95],
     "crop_radius": 28,
     "mask_rect": [0, 0, 220, 220],
     "anchor": "left",
@@ -29,8 +31,8 @@
       "inner_radius_px": 6.0,
       "outer_depth_px": 20.0,
       "arrow_mask_radius_px": 13.5,
-      "white_luma_min": 180,
-      "white_chroma_max": 45
+      "white_luma_min": 155,
+      "white_chroma_max": 55
     },
     "radar": {
       "inner_exclude_radius_px": 11.0,
@@ -72,11 +74,33 @@
     "anchor": "center",
     "parry_template": "c3/qte_parry_rmb.png",
     "dodge_template": "c3/qte_dodge_shift.png",
+    "execute_template": "c3/qte_execute_f.png",
     "parry_threshold": 0.68,
     "dodge_threshold": 0.62,
+    "execute_threshold": 0.62,
     "parry_pre_alert_threshold": 0.58,
     "dodge_pre_alert_threshold": 0.55,
     "cooldown_ms": 140
+  },
+  "combat_hud": {
+    "hp_bar_roi": [524, 668, 232, 6],
+    "hp_center_ignore_x": [615, 665],
+    "hp_filled_s_max": 24,
+    "hp_filled_v_min": 185,
+    "hp_empty_v_max": 95,
+    "low_hp_threshold": 0.30,
+    "ult_roi": [1100, 610, 56, 56],
+    "ult_glow": {
+      "h_min": 8,
+      "h_max": 25,
+      "s_min": 130,
+      "v_min": 150,
+      "min_pixels": 24
+    },
+    "skill_roi": [1182, 564, 36, 36],
+    "skill_ready_v_min": 240,
+    "radial_slots": [[135, 522], [80, 590], [150, 645], [198, 588]],
+    "assist_strip_roi": [1120, 310, 155, 145]
   },
   "hud_rois": {
     "world_wheel": {
@@ -122,6 +146,22 @@
       "dodge_terms": {
         "zh_cn": ["闪避"],
         "en_us": ["Dodge", "Evade"]
+      }
+    },
+    "loco_walk_state": {
+      "box": [1050, 600, 220, 60],
+      "anchor": "right",
+      "terms": {
+        "zh_cn": ["奔跑"],
+        "en_us": ["Run"]
+      }
+    },
+    "loco_mount_state": {
+      "box": [1050, 540, 220, 65],
+      "anchor": "right",
+      "terms": {
+        "zh_cn": ["下马"],
+        "en_us": ["Dismount"]
       }
     }
   },
