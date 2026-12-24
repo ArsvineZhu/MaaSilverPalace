@@ -12,28 +12,72 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 )
 
+// OrderedLanguages keeps Simplified Chinese first so PI hosts (e.g. MaaSupport) default to zh_cn.
+type OrderedLanguages map[string]string
+
+func (m OrderedLanguages) MarshalJSON() ([]byte, error) {
+	priority := []string{"zh_cn", "zh_tw", "en_us", "ja_jp", "ko_kr"}
+	seen := make(map[string]bool, len(m))
+	ordered := make([]string, 0, len(m))
+	for _, k := range priority {
+		if _, ok := m[k]; ok {
+			ordered = append(ordered, k)
+			seen[k] = true
+		}
+	}
+	var extra []string
+	for k := range m {
+		if !seen[k] {
+			extra = append(extra, k)
+		}
+	}
+	slices.Sort(extra)
+	ordered = append(ordered, extra...)
+
+	var buf bytes.Buffer
+	buf.WriteByte('{')
+	for i, k := range ordered {
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+		kb, err := json.Marshal(k)
+		if err != nil {
+			return nil, err
+		}
+		vb, err := json.Marshal(m[k])
+		if err != nil {
+			return nil, err
+		}
+		buf.Write(kb)
+		buf.WriteByte(':')
+		buf.Write(vb)
+	}
+	buf.WriteByte('}')
+	return buf.Bytes(), nil
+}
+
 // OrderedDoc preserves deterministic top-level key ordering of PI v2 interface.json.
 type OrderedDoc struct {
-	InterfaceVersion int               `json:"interface_version"`
-	Languages        map[string]string `json:"languages"`
-	Name             string            `json:"name"`
-	Icon             string            `json:"icon,omitempty"`
-	GitHub           string            `json:"github,omitempty"`
-	Version          string            `json:"version"`
-	License          string            `json:"license"`
-	Description      string            `json:"description"`
-	Contact          string            `json:"contact,omitempty"`
-	Welcome          []string          `json:"welcome,omitempty"`
-	MirrorChyanRID   string            `json:"mirrorchyan_rid,omitempty"`
-	Multiplatform    bool              `json:"mirrorchyan_multiplatform,omitempty"`
-	Controller       []map[string]any  `json:"controller"`
-	Resource         []map[string]any  `json:"resource"`
-	Agent            map[string]any    `json:"agent"`
-	Group            []map[string]any  `json:"group"`
-	Task             []map[string]any  `json:"task"`
-	Option           map[string]any    `json:"option"`
-	Preset           []map[string]any  `json:"preset,omitempty"`
-	Pretask          []map[string]any  `json:"pretask,omitempty"`
+	InterfaceVersion int              `json:"interface_version"`
+	Languages        OrderedLanguages `json:"languages"`
+	Name             string           `json:"name"`
+	Icon             string           `json:"icon,omitempty"`
+	GitHub           string           `json:"github,omitempty"`
+	Version          string           `json:"version"`
+	License          string           `json:"license"`
+	Description      string           `json:"description"`
+	Contact          string           `json:"contact,omitempty"`
+	Welcome          []string         `json:"welcome,omitempty"`
+	MirrorChyanRID   string           `json:"mirrorchyan_rid,omitempty"`
+	Multiplatform    bool             `json:"mirrorchyan_multiplatform,omitempty"`
+	Controller       []map[string]any `json:"controller"`
+	Resource         []map[string]any `json:"resource"`
+	Agent            map[string]any   `json:"agent"`
+	Group            []map[string]any `json:"group"`
+	Task             []map[string]any `json:"task"`
+	Option           map[string]any   `json:"option"`
+	Preset           []map[string]any `json:"preset,omitempty"`
+	Pretask          []map[string]any `json:"pretask,omitempty"`
 }
 
 func BuildControllers() []map[string]any {

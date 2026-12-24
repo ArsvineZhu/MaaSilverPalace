@@ -1,8 +1,8 @@
 {
   "interface_version": 2,
   "languages": {
-    "en_us": "locales/interface/en_us.json",
-    "zh_cn": "locales/interface/zh_cn.json"
+    "zh_cn": "locales/interface/zh_cn.json",
+    "en_us": "locales/interface/en_us.json"
   },
   "name": "MaaSilverPalace",
   "icon": "locales/logo.png",

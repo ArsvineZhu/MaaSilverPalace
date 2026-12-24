@@ -21,7 +21,7 @@
 | `L3` | `internal/domain/tradeport` | 3 | 411 |
 | `L3` | `internal/domain/coffeehouse` | 3 | 1,229 |
 | `L3` | `internal/domain/scarletgambit` | 11 | 5,579 |
-| `L4` | `internal/catalog` | 2 | 454 |
+| `L4` | `internal/catalog` | 2 | 498 |
 | `L4` | `internal/host` | 4 | 792 |
 | `L4` | `internal/cli` | 3 | 885 |
 | `L5` | `cmd/maasp` | 1 | 11 |
@@ -29,7 +29,7 @@
 | `L5` | `tools/configgen` | 1 | 419 |
 | `L5` | `tools/archgate` | 3 | 625 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **24 Go packages** | **103** | **25,701** |
+| **Total** | **24 Go packages** | **103** | **25,745** |
 
 ## MaaFramework Pipelines (68 files, 475 nodes, 0 dangling)
 | Pipeline | Nodes |
