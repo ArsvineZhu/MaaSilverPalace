@@ -81,7 +81,22 @@ maasp dev diag --limit 20 --json
 maasp dev agent-server <socket_id>
 ```
 
-## 3. 跨平台便携发布包构建（零 Python 运行时）
+## 3. 本地热开发 GUI 工作区与跨平台便携发布包
+
+### 本地热开发 GUI（`dist/gui/`）
+
+```bash
+# 一键装配本地 GUI 工作区（缓存 MXU / MaaFramework，Junction 挂接源码资源并编译 Go 运行时）
+uv run setup-workspace
+
+# 常用参数：强制更新组件 / 直连源站 / 装配后启动 / 自定义目录
+uv run setup-workspace --update --no-mirror --launch
+uv run setup-workspace --dir dist/gui --clean-cache
+```
+
+装配后 `dist/gui/resource`、`data`、`locales` 均链接至源码目录，`config/` 保持为独立真实目录（仅硬链接 `registry.toml`）；修改资源后无需重打压缩包，修改 Go 代码后重跑 `uv run setup-workspace` 即可增量更新二进制。Windows 下请以管理员身份运行 `dist/gui/MaaSilverPalace.exe`。
+
+### 跨平台便携发布包构建（零 Python 运行时）
 
 ```bash
 # 构建 Windows x64 完整便携包 + 在线引导包（dist/release/）

@@ -53,10 +53,15 @@ Assisted by: GPT-5 (medium)
 # 1. 准备 Go 1.24+ 工具链与本地校验脚本依赖（仅开发期校验/打包脚本使用 uv）
 uv sync
 
-# 2. 日常提交前快检（契约 + Schema + Pipeline + Lint + 三平台 CGO_ENABLED=0 编译 + 测试）
+# 2. 一键装配本地热开发 GUI 工作区（默认输出到 dist/gui/，自动挂接 resource/data/locales 链接）
+uv run setup-workspace            # 首次自动拉取 MXU 与 MaaFramework 到 dist/cache/，后续增量跳过下载
+uv run setup-workspace --launch   # 装配完成后直接拉起 MaaSilverPalace
+uv run setup-workspace --update   # 强制刷新 MXU 与 MaaFramework 运行组件（--no-mirror 可直连 GitHub）
+
+# 3. 日常提交前快检（契约 + Schema + Pipeline + Lint + 三平台 CGO_ENABLED=0 编译 + 测试）
 uv run python scripts/verify_repo.py contracts schemas pipelines lint build tests
 
-# 3. 完整自检（含 archgate、resgate 与 LOC / 测试比例预算）
+# 4. 完整自检（含 archgate、resgate 与 LOC / 测试比例预算）
 uv run python scripts/verify_repo.py --final
 ```
 

@@ -136,7 +136,13 @@ def _download_first(urls: list[str], dest: Path) -> Path:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=90) as resp, part.open("wb") as out:
+                raw_len = resp.headers.get("Content-Length", "").strip()
+                expected = int(raw_len) if raw_len.isdigit() else None
                 shutil.copyfileobj(resp, out)
+            if expected is not None:
+                actual = part.stat().st_size
+                if actual != expected:
+                    raise OSError(f"truncated download: got {actual} of {expected} bytes")
             part.replace(dest)
             return dest
         except Exception as exc:
