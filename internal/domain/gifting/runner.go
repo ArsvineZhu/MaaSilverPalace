@@ -408,7 +408,7 @@ func handleGiftDrawerStep(
 		}
 		return false, nil
 	}
-	if st.autoAny && st.rosterSteps < max(lay.MaxRosterSteps, 1) {
+	if st.autoAny && st.rosterSteps < min(max(lay.MaxRosterSteps, 1), 1) {
 		st.needAdvanceNext = true
 		exitToWorld(drv, lay)
 		if gErr := drv.Goto(ariadne.URIMenuAccomplices); gErr != nil {

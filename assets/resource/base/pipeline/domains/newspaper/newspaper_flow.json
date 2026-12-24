@@ -1,8 +1,49 @@
 {
   "SP_PublishNewspaper": {
-    "doc": "每日发报自动化入口（零体力，每日免费 20,000 银币）：交由 SP_NewspaperPublish 执行拖拽排版、发布领奖与 Class C 关闭复位",
+    "doc": "每日发报自动化入口（零体力，每日免费 20,000 银币）：先经纯 Pipeline 进入「发报」界面，再交由 SP_NewspaperPublish 拖拽排版与发行",
     "recognition": {
       "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Newspaper_EnsureBoard"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始执行「每日发报」"
+    }
+  },
+  "SP_Newspaper_EnsureBoard": {
+    "doc": "纯 Pipeline 进场链：从大世界/ESC 菜单打开「发报」版面（保障 MSE 时间线透明可见）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "max_hit": 1,
+    "timeout": 18000,
+    "next": [
+      "SP_Newspaper_BoardReady",
+      "[JumpBack]SP_Newspaper_ClickEscTile",
+      "[JumpBack]SP_EscMenu_Page2_Back",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_StartGame_WaitLoading"
+    ],
+    "on_error": [
+      "SP_Newspaper_Run"
+    ]
+  },
+  "SP_Newspaper_BoardReady": {
+    "doc": "确认已处于「发报」排版页面",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "发报",
+        "roi": [40, 15, 140, 50]
+      }
     },
     "action": {
       "type": "DoNothing"
@@ -11,8 +52,22 @@
       "SP_Newspaper_Run"
     ],
     "focus": {
-      "Node.Action.Starting": "开始执行「每日发报」"
+      "Node.PipelineNode.Succeeded": "已抵达「发报」界面"
     }
+  },
+  "SP_Newspaper_ClickEscTile": {
+    "doc": "在 ESC 菜单点击「发报」入口",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "发报",
+        "roi": [140, 260, 1020, 300]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 1800
   },
   "SP_Newspaper_Run": {
     "doc": "调用 SP_NewspaperPublish 执行发报拖拽填栏与发布流程",

@@ -1,8 +1,49 @@
 {
   "SP_RunBounties": {
-    "doc": "悬赏缉录自动化入口（零体力）：交由 SP_BountyRun 执行万事公契栏 -> 小悬赏/对话/战斗 -> 大悬赏 -> 复位至 /world/idle",
+    "doc": "悬赏缉录自动化入口（零体力）：先经纯 Pipeline 导航至「悬赏缉录」页面，再移交 SP_BountyRun 执行 3D 告示板/寻路/战斗核",
     "recognition": {
       "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Bounty_EnsureRecords"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始执行「悬赏缉录」"
+    }
+  },
+  "SP_Bounty_EnsureRecords": {
+    "doc": "纯 Pipeline 进场链：从大世界/ESC 菜单直达「悬赏缉录」页（保障 MSE 识别框与节点时间线可见）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "max_hit": 1,
+    "timeout": 18000,
+    "next": [
+      "SP_Bounty_RecordsReady",
+      "[JumpBack]SP_Bounty_ClickEscTile",
+      "[JumpBack]SP_Bounty_EscNextPage",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_StartGame_WaitLoading"
+    ],
+    "on_error": [
+      "SP_Bounty_Run"
+    ]
+  },
+  "SP_Bounty_RecordsReady": {
+    "doc": "确认已进入「悬赏缉录」或「万事公契栏」界面",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "悬赏缉录|追踪进度|暂无追踪目标|万事公契栏",
+        "roi": [20, 15, 680, 380]
+      }
     },
     "action": {
       "type": "DoNothing"
@@ -11,8 +52,39 @@
       "SP_Bounty_Run"
     ],
     "focus": {
-      "Node.Action.Starting": "开始执行「悬赏缉录」"
+      "Node.PipelineNode.Succeeded": "已抵达「悬赏缉录」界面"
     }
+  },
+  "SP_Bounty_ClickEscTile": {
+    "doc": "在 ESC 菜单第 2 页点击「悬赏缉录」瓷砖",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "悬赏缉录",
+        "roi": [140, 290, 1020, 240]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 1500
+  },
+  "SP_Bounty_EscNextPage": {
+    "doc": "位于 ESC 菜单第 1 页时点击右侧翻页箭头 (1126,355) 前往第 2 页",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城中大事",
+        "roi": [240, 295, 110, 45]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1116, 345, 20, 20]
+      }
+    },
+    "post_delay": 1000
   },
   "SP_Bounty_Run": {
     "doc": "调用 SP_BountyRun 执行悬赏流程（默认 zero-stamina，支持 scope=all|small_only）",

@@ -4,6 +4,36 @@
       "Node.Action.Starting": "Starting Bounties routine"
     }
   },
+  "SP_Bounty_RecordsReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Bounty Records|Tracking Progress|No Tracking Target|Bounty Board",
+        "roi": [20, 15, 680, 380]
+      }
+    },
+    "focus": {
+      "Node.PipelineNode.Succeeded": "Reached Bounty Records screen"
+    }
+  },
+  "SP_Bounty_ClickEscTile": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Bounty Records|Bounties",
+        "roi": [140, 290, 1020, 240]
+      }
+    }
+  },
+  "SP_Bounty_EscNextPage": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "City Events|Events",
+        "roi": [240, 295, 110, 45]
+      }
+    }
+  },
   "SP_Bounty_Run": {
     "focus": {
       "Node.Action.Starting": "Delegating Bounties execution to SP_BountyRun"

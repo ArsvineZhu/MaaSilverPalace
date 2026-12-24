@@ -43,7 +43,25 @@ func Execute(drv Driver, lay Layout, p RunParams) (RunResult, error) {
 		}
 	}
 
-	if !hasKeywords(drv, img, lay.ROIs["candidate_header"], contract.AnchorRight, lay.OCRKeywords["candidate_header"]) {
+	// Wait up to MaxSlotRetries+1 polls for the right-hand candidate sidebar or publish CTA to finish animating in,
+	// avoiding false "already_published" skips right after opening the Newspaper screen.
+	boardEditable := false
+	readyPolls := max(lay.MaxSlotRetries, 1) + 1
+	for pollIdx := range readyPolls {
+		if hasKeywords(drv, img, lay.ROIs["candidate_header"], contract.AnchorRight, lay.OCRKeywords["candidate_header"]) ||
+			hasKeywords(drv, img, lay.ROIs["publish_cta"], contract.AnchorRight, lay.OCRKeywords["incomplete_cta"]) ||
+			hasKeywords(drv, img, lay.ROIs["publish_cta"], contract.AnchorRight, lay.OCRKeywords["publish_ready"]) {
+			boardEditable = true
+			break
+		}
+		if pollIdx < readyPolls-1 {
+			_ = drv.Sleep(time.Duration(max(lay.TimingsMs.StepPoll, 1)) * time.Millisecond)
+			if nextImg, cErr := drv.Capture(); cErr == nil {
+				img = nextImg
+			}
+		}
+	}
+	if !boardEditable {
 		closeBoard(drv, lay)
 		return RunResult{Succeeded: true, StopReason: "already_published"}, nil
 	}

@@ -73,6 +73,7 @@ var homeStates = []string{
 	"mail", "estate", "events", "pass_page", "todo_roam",
 	"trials_ready", "trials_daily_prep", "trial_pin", "trial_arena_outside",
 	"city_trends", "affairs", "sg_pin", "cf_pin",
+	"bounty_records", "newspaper_board", "accomplices",
 }
 
 var sceneTexts = map[string][]string{
@@ -87,6 +88,10 @@ var sceneTexts = map[string][]string{
 	"trial_pin":           {"快速移动"},
 	"trial_arena_outside": {"离开挑战"},
 	"esc_p1":              {"脱离卡死", "城中大事"},
+	"esc_p2":              {"悬赏缉录"},
+	"bounty_records":      {"悬赏缉录"},
+	"newspaper_board":     {"发报"},
+	"accomplices":         {"同谋"},
 	"city_trends":         {"城中动向"},
 	"affairs":             {"万能事务"},
 	"sg_pin":              {"快速移动"},
@@ -112,6 +117,10 @@ var sceneClickRules = []clickTransition{
 	{[]string{"esc_p1"}, 925, 1035, 265, 345, "pass_page"},
 	{[]string{"esc_p1"}, 245, 320, 375, 415, "city_trends"},
 	{[]string{"esc_p1"}, 350, 395, 285, 325, "todo_roam"},
+	{[]string{"esc_p1"}, 1105, 1145, 335, 375, "esc_p2"},
+	{[]string{"esc_p2"}, 280, 340, 300, 345, "bounty_records"},
+	{[]string{"esc_p1"}, 620, 680, 360, 410, "newspaper_board"},
+	{[]string{"esc_p1"}, 450, 510, 360, 410, "accomplices"},
 	{[]string{"todo_roam"}, 350, 500, 130, 185, "trials_ready"},
 	{[]string{"trials_ready"}, 170, 330, 135, 180, "todo_roam"},
 	{[]string{"trials_ready"}, 180, 330, 260, 315, "trials_daily_prep"},
@@ -330,6 +339,13 @@ var nodeStates = map[string][]string{
 	"SP_Pass_PageReady":                  {"pass_page"},
 	"SP_Events_EnterFromMenu":            {"esc_p1"},
 	"SP_Events_PageReady":                {"events"},
+	"SP_Bounty_EscNextPage":              {"esc_p1"},
+	"SP_Bounty_ClickEscTile":             {"esc_p2"},
+	"SP_Bounty_RecordsReady":             {"bounty_records"},
+	"SP_Newspaper_ClickEscTile":          {"esc_p1"},
+	"SP_Newspaper_BoardReady":            {"newspaper_board"},
+	"SP_Gifting_ClickEscTile":            {"esc_p1"},
+	"SP_Gifting_AccomplicesReady":        {"accomplices"},
 }
 
 var customBoxes = map[string][4]int{
@@ -339,6 +355,9 @@ var customBoxes = map[string][4]int{
 	"SP_Todo_SwitchToRoamTab":      {245, 152, 30, 20},
 	"SP_Pass_EnterFromMenu":        {970, 300, 30, 20},
 	"SP_Events_EnterFromMenu":      {275, 300, 30, 20},
+	"SP_Bounty_ClickEscTile":       {298, 320, 30, 20},
+	"SP_Newspaper_ClickEscTile":    {640, 380, 30, 20},
+	"SP_Gifting_ClickEscTile":      {475, 380, 30, 20},
 }
 
 func buildFastOverrides(allNodes []string, entry, stopReady string) map[string]map[string]any {

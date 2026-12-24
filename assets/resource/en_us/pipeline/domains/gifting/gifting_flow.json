@@ -4,6 +4,27 @@
       "Node.Action.Starting": "Starting Accomplices daily gifting"
     }
   },
+  "SP_Gifting_AccomplicesReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Accomplices|Companions",
+        "roi": [20, 15, 180, 60]
+      }
+    },
+    "focus": {
+      "Node.PipelineNode.Succeeded": "Reached Accomplices screen"
+    }
+  },
+  "SP_Gifting_ClickEscTile": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Accomplices|Companions",
+        "roi": [140, 260, 1020, 300]
+      }
+    }
+  },
   "SP_Gifting_Run": {
     "focus": {
       "Node.Action.Starting": "Delegating Accomplices gifting to SP_GiftingRun"

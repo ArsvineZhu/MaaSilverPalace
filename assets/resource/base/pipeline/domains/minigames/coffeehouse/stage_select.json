@@ -1,6 +1,6 @@
 {
   "SP_Coffee_StageSelect_Entry": {
-    "doc": "大厅选关入口骨架：确保位于「日常营业」页签并就绪（待实机验收后通过 interface.json 选择关卡与模式）",
+    "doc": "纯 Pipeline 大厅选模式与选关入口：先消除规则弹窗，再按 Coffee_Mode/Coffee_Stage 选关并点击「开始制作」",
     "recognition": {
       "type": "DirectHit"
     },
@@ -9,12 +9,13 @@
     },
     "next": [
       "[JumpBack]SP_Coffee_DismissRulesModal",
+      "SP_Coffee_Tab_Peak",
       "SP_Coffee_Lobby_DailyReady",
       "SP_Coffee_Tab_Daily"
     ]
   },
   "SP_Coffee_Lobby_DailyReady": {
-    "doc": "确认处于「咖啡工坊 -> 日常营业」且右下角可见「开始制作」",
+    "doc": "确认处于「咖啡工坊 -> 日常营业」且右下角可见「开始制作」，随后按选中关卡点选并开局",
     "recognition": {
       "type": "And",
       "param": {
@@ -45,7 +46,16 @@
     "action": {
       "type": "DoNothing"
     },
-    "next": []
+    "next": [
+      "SP_Coffee_Stage_1",
+      "SP_Coffee_Stage_2",
+      "SP_Coffee_Stage_3",
+      "SP_Coffee_Stage_4",
+      "SP_Coffee_Stage_5",
+      "SP_Coffee_Stage_6",
+      "SP_Coffee_Stage_7",
+      "SP_Coffee_ClickStart"
+    ]
   },
   "SP_Coffee_Lobby_PeakLocked": {
     "doc": "识别「峰值营业」未解锁态（右下角显示「需要通关经典模式」）",
@@ -97,7 +107,8 @@
     "next": ["SP_Coffee_Lobby_DailyReady" ]
   },
   "SP_Coffee_Tab_Peak": {
-    "doc": "切换至顶栏「峰值营业」页签",
+    "doc": "切换至顶栏「峰值营业」页签（默认关闭，由 Coffee_Mode=peak 开启）",
+    "enabled": false,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -109,10 +120,11 @@
       "type": "Click"
     },
     "post_delay": 800,
-    "next": ["SP_Coffee_Lobby_PeakLocked", "SP_Coffee_LobbyReached" ]
+    "next": ["SP_Coffee_Lobby_PeakLocked", "SP_Coffee_ClickStart" ]
   },
   "SP_Coffee_Stage_1": {
     "doc": "日常营业第 1 关「入门指南」选卡节点",
+    "enabled": true,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -131,6 +143,7 @@
   },
   "SP_Coffee_Stage_2": {
     "doc": "日常营业第 2 关「小杯、中杯、大杯？」选卡节点",
+    "enabled": false,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -149,6 +162,7 @@
   },
   "SP_Coffee_Stage_3": {
     "doc": "日常营业第 3 关「奶与咖的交织」选卡节点",
+    "enabled": false,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -167,6 +181,7 @@
   },
   "SP_Coffee_Stage_4": {
     "doc": "日常营业第 4 关「苦中亦有甜」选卡节点",
+    "enabled": false,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -185,6 +200,7 @@
   },
   "SP_Coffee_Stage_5": {
     "doc": "日常营业第 5 关「大胆的新尝试」选卡节点",
+    "enabled": false,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -203,6 +219,7 @@
   },
   "SP_Coffee_Stage_6": {
     "doc": "日常营业第 6 关「一点小小的挑战」选卡节点",
+    "enabled": false,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -221,6 +238,7 @@
   },
   "SP_Coffee_Stage_7": {
     "doc": "日常营业第 7 关「理论与实践」选卡节点",
+    "enabled": false,
     "recognition": {
       "type": "OCR",
       "param": {

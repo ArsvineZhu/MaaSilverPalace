@@ -1,8 +1,49 @@
 {
   "SP_GiftAccomplices": {
-    "doc": "同谋赠礼自动化入口（零体力，完成每日漫游 +20 活跃与默契提升）：交由 SP_GiftingRun 执行同谋 -> 事务所对话 -> 避红叉赠礼 -> 复位",
+    "doc": "同谋赠礼自动化入口（零体力）：先经纯 Pipeline 进入「同谋」页，再移交 SP_GiftingRun 执行角色匹配与避厌恶安全赠礼",
     "recognition": {
       "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Gifting_EnsureAccomplices"
+    ],
+    "focus": {
+      "Node.Action.Starting": "开始执行「同谋赠礼」"
+    }
+  },
+  "SP_Gifting_EnsureAccomplices": {
+    "doc": "纯 Pipeline 进场链：从大世界/ESC 菜单点击「同谋」并等待 3D 过场就绪",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "max_hit": 1,
+    "timeout": 20000,
+    "next": [
+      "SP_Gifting_AccomplicesReady",
+      "[JumpBack]SP_Gifting_ClickEscTile",
+      "[JumpBack]SP_EscMenu_Page2_Back",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_StartGame_WaitLoading"
+    ],
+    "on_error": [
+      "SP_Gifting_Run"
+    ]
+  },
+  "SP_Gifting_AccomplicesReady": {
+    "doc": "确认已处于「同谋」界面",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "同谋",
+        "roi": [20, 15, 180, 60]
+      }
     },
     "action": {
       "type": "DoNothing"
@@ -11,8 +52,22 @@
       "SP_Gifting_Run"
     ],
     "focus": {
-      "Node.Action.Starting": "开始执行「同谋赠礼」"
+      "Node.PipelineNode.Succeeded": "已抵达「同谋」界面"
     }
+  },
+  "SP_Gifting_ClickEscTile": {
+    "doc": "在 ESC 菜单点击「同谋」瓷砖并等待 3D 转场",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "同谋",
+        "roi": [140, 260, 1020, 300]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 4500
   },
   "SP_Gifting_Run": {
     "doc": "调用 SP_GiftingRun 执行零购买安全赠礼流程（默认 count=1, tier=common_only）",

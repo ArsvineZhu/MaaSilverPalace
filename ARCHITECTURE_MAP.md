@@ -15,11 +15,11 @@
 | `L3` | `internal/domain/combat` | 3 | 1,016 |
 | `L3` | `internal/domain/bounties` | 1 | 670 |
 | `L3` | `internal/domain/hilbert` | 3 | 1,186 |
-| `L3` | `internal/domain/newspaper` | 3 | 305 |
+| `L3` | `internal/domain/newspaper` | 3 | 323 |
 | `L3` | `internal/domain/gifting` | 3 | 864 |
 | `L3` | `internal/domain/milestones` | 3 | 404 |
 | `L3` | `internal/domain/tradeport` | 3 | 411 |
-| `L3` | `internal/domain/coffeehouse` | 3 | 1,229 |
+| `L3` | `internal/domain/coffeehouse` | 3 | 1,282 |
 | `L3` | `internal/domain/scarletgambit` | 11 | 5,579 |
 | `L4` | `internal/catalog` | 2 | 498 |
 | `L4` | `internal/host` | 4 | 792 |
@@ -29,12 +29,12 @@
 | `L5` | `tools/configgen` | 1 | 423 |
 | `L5` | `tools/archgate` | 3 | 625 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **24 Go packages** | **106** | **27,441** |
+| **Total** | **24 Go packages** | **106** | **27,512** |
 
-## MaaFramework Pipelines (68 files, 475 nodes, 0 dangling)
+## MaaFramework Pipelines (68 files, 493 nodes, 0 dangling)
 | Pipeline | Nodes |
 | --- | ---: |
-| `assets/resource/base/pipeline/domains/bounties/bounty_flow.json` | 4 |
+| `assets/resource/base/pipeline/domains/bounties/bounty_flow.json` | 8 |
 | `assets/resource/base/pipeline/domains/combat/arena_entry.json` | 7 |
 | `assets/resource/base/pipeline/domains/combat/trials_build_target.json` | 3 |
 | `assets/resource/base/pipeline/domains/combat/trials_select.json` | 19 |
@@ -44,15 +44,15 @@
 | `assets/resource/base/pipeline/domains/dailies/pass_entry.json` | 11 |
 | `assets/resource/base/pipeline/domains/dailies/pass_scopes.json` | 12 |
 | `assets/resource/base/pipeline/domains/dailies/todo.json` | 18 |
-| `assets/resource/base/pipeline/domains/gifting/gifting_flow.json` | 4 |
+| `assets/resource/base/pipeline/domains/gifting/gifting_flow.json` | 7 |
 | `assets/resource/base/pipeline/domains/hilbert/hilbert_flow.json` | 4 |
 | `assets/resource/base/pipeline/domains/milestones/milestones_flow.json` | 4 |
-| `assets/resource/base/pipeline/domains/minigames/coffeehouse/runner.json` | 6 |
+| `assets/resource/base/pipeline/domains/minigames/coffeehouse/runner.json` | 7 |
 | `assets/resource/base/pipeline/domains/minigames/coffeehouse/stage_select.json` | 13 |
 | `assets/resource/base/pipeline/domains/minigames/scarlet_gambit/runner.json` | 9 |
 | `assets/resource/base/pipeline/domains/minigames/scarlet_gambit/states_aux.json` | 7 |
 | `assets/resource/base/pipeline/domains/minigames/scarlet_gambit/states_core.json` | 10 |
-| `assets/resource/base/pipeline/domains/newspaper/newspaper_flow.json` | 4 |
+| `assets/resource/base/pipeline/domains/newspaper/newspaper_flow.json` | 7 |
 | `assets/resource/base/pipeline/domains/tradeport/tradeport_flow.json` | 4 |
 | `assets/resource/base/pipeline/lifecycle/boot.json` | 12 |
 | `assets/resource/base/pipeline/lifecycle/close.json` | 3 |
@@ -61,7 +61,7 @@
 | `assets/resource/base/pipeline/navigation/venues_coffee_exit.json` | 4 |
 | `assets/resource/base/pipeline/navigation/venues_sg.json` | 12 |
 | `assets/resource/base/pipeline/navigation/world.json` | 14 |
-| `assets/resource/en_us/pipeline/domains/bounties/bounty_flow.json` | 3 |
+| `assets/resource/en_us/pipeline/domains/bounties/bounty_flow.json` | 6 |
 | `assets/resource/en_us/pipeline/domains/combat/arena_entry.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/combat/trials_build_target.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/combat/trials_select.json` | 13 |
@@ -71,11 +71,11 @@
 | `assets/resource/en_us/pipeline/domains/dailies/pass_entry.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/dailies/pass_scopes.json` | 7 |
 | `assets/resource/en_us/pipeline/domains/dailies/todo.json` | 4 |
-| `assets/resource/en_us/pipeline/domains/gifting/gifting_flow.json` | 3 |
+| `assets/resource/en_us/pipeline/domains/gifting/gifting_flow.json` | 5 |
 | `assets/resource/en_us/pipeline/domains/hilbert/hilbert_flow.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/milestones/milestones_flow.json` | 3 |
 | `assets/resource/en_us/pipeline/domains/minigames/coffeehouse/stage_select.json` | 12 |
-| `assets/resource/en_us/pipeline/domains/newspaper/newspaper_flow.json` | 3 |
+| `assets/resource/en_us/pipeline/domains/newspaper/newspaper_flow.json` | 5 |
 | `assets/resource/en_us/pipeline/domains/tradeport/tradeport_flow.json` | 3 |
 | `assets/resource/en_us/pipeline/lifecycle/boot.json` | 8 |
 | `assets/resource/en_us/pipeline/lifecycle/launch.json` | 1 |

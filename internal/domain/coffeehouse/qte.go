@@ -181,8 +181,15 @@ func (a *MatchAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	}
 
 	runsTarget := max(params.Runs, 1)
+	a.diag.Emit("coffeehouse", "match_started", map[string]any{
+		"mode":          params.Mode,
+		"stage_index":   params.StageIndex,
+		"runs_target":   runsTarget,
+		"claim_rewards": params.ClaimRewards,
+	})
 	completed := 0
 	enteredMatch := false
+	lastLoggedState := State("")
 	prevStep := StateUnknown
 	unknownStreak := 0
 	lobbyRetries := 0
@@ -211,6 +218,15 @@ func (a *MatchAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 			return false
 		}
 		st := ClassifyState(img, lay)
+		if st != lastLoggedState {
+			a.diag.Emit("coffeehouse", "state_changed", map[string]any{
+				"from":          lastLoggedState,
+				"to":            st,
+				"completed":     completed,
+				"entered_match": enteredMatch,
+			})
+			lastLoggedState = st
+		}
 		switch st {
 		case StateLobbyDaily:
 			if holdingHeat {
@@ -247,6 +263,10 @@ func (a *MatchAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 				heatStart = time.Now()
 			case ratio >= lay.Match.QTE.Heat.ReleaseRatioMin || time.Since(heatStart).Seconds() >= lay.Match.QTE.Heat.HoldTimeoutS:
 				_ = sess.KeyUp(lay.Match.QTE.Heat.KeyVK)
+				a.diag.Emit("coffeehouse", "qte_heat_release", map[string]any{
+					"red_ratio": ratio,
+					"hold_ms":   time.Since(heatStart).Milliseconds(),
+				})
 				holdingHeat = false
 				_ = sess.SleepInterruptible(140 * time.Millisecond)
 			default:
@@ -261,6 +281,10 @@ func (a *MatchAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 			arrowY, okA := DetectFoamArrowY(img, lay)
 			if okG && okA && ShouldTriggerFoamSpace(goldY, arrowY, prevFoamY, hasPrevFoam, lay) {
 				_ = a.bus.TapKey(sess, lay.Match.QTE.Foam.KeyVK, 40)
+				a.diag.Emit("coffeehouse", "qte_foam_tap", map[string]any{
+					"gold_y":  goldY,
+					"arrow_y": arrowY,
+				})
 				hasPrevFoam = false
 				_ = sess.SleepInterruptible(160 * time.Millisecond)
 			} else {
@@ -278,7 +302,13 @@ func (a *MatchAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 			}
 			prevStep = StateUnknown
 			unknownStreak = 0
-			if params.ClaimRewards && !hasRedSettlementCost(img, lay) {
+			redCost := hasRedSettlementCost(img, lay)
+			a.diag.Emit("coffeehouse", "settlement", map[string]any{
+				"claim_rewards": params.ClaimRewards,
+				"red_cost":      redCost,
+				"completed":     completed + 1,
+			})
+			if params.ClaimRewards && !redCost {
 				if pt, ok := buttonPoint(lay.Match.Buttons, "settlement_claim"); ok {
 					_ = a.bus.ClickRef(sess, pt.X, pt.Y, contract.AnchorCenter, false)
 					_ = sess.SleepInterruptible(1500 * time.Millisecond)
@@ -320,6 +350,15 @@ func (a *MatchAction) handleMatchStep(
 	*prevStep = st
 	tiles := AnalyzeTiles(img, lay, st == StateMatchStepMix)
 	dec := PlanTileClicks(tiles, lay, st == StateMatchStepMix)
+	selectedCnt, matchedCnt := 0, 0
+	for _, t := range tiles {
+		if t.Selected {
+			selectedCnt++
+		}
+		if t.BestSlot >= 0 {
+			matchedCnt++
+		}
+	}
 	if dec.Kind == DecisionClickTile {
 		if dec.TileIndex == *lastClickedTile {
 			*sameTileStreak++
@@ -331,7 +370,19 @@ func (a *MatchAction) handleMatchStep(
 			dec = TileDecision{Kind: DecisionServeNext, TileIndex: -1, ClickXY: contract.Point{X: nxt[0], Y: nxt[1]}}
 		}
 	}
-	if dec.Kind == DecisionServeNext && !IsNextButtonActive(img, lay) {
+	nextActive := IsNextButtonActive(img, lay)
+	a.diag.Emit("coffeehouse", "step_decision", map[string]any{
+		"step":             st,
+		"decision":         dec.Kind,
+		"tile_index":       dec.TileIndex,
+		"score":            dec.Score,
+		"selected_tiles":   selectedCnt,
+		"matched_tiles":    matchedCnt,
+		"step_clicks":      *stepTileClicks,
+		"same_tile_streak": *sameTileStreak,
+		"next_active":      nextActive,
+	})
+	if dec.Kind == DecisionServeNext && !nextActive {
 		*nextWaitStreak++
 		if st != StateMatchStepMix || *nextWaitStreak < 3 {
 			_ = sess.SleepInterruptible(160 * time.Millisecond)
@@ -403,6 +454,7 @@ func (a *MatchAction) handleUnknownState(sess *platform.Session, img *image.RGBA
 			eng := vision.NewEngine(sess, a.paths.ActiveLocale())
 			hdr, _ := eng.OCRText(img, contract.Rect{X: 460, Y: 110, W: 360, H: 330}, contract.AnchorCenter, false)
 			if _, failed := vision.ContainsAnyNormalized(hdr, []string{"营业失败", "确认后退出", "failed"}); failed {
+				a.diag.Emit("coffeehouse", "unknown_recovery", map[string]any{"action": "exit_failed_modal", "ocr": hdr})
 				_ = a.bus.ClickRef(sess, 470, 658, contract.AnchorCenter, false)
 				_ = sess.SleepInterruptible(2500 * time.Millisecond)
 				*unknownStreak = 0
@@ -410,6 +462,7 @@ func (a *MatchAction) handleUnknownState(sess *platform.Session, img *image.RGBA
 			}
 			if enteredMatch {
 				if pt, ok := buttonPoint(lay.Match.Buttons, "rating_continue"); ok {
+					a.diag.Emit("coffeehouse", "unknown_recovery", map[string]any{"action": "click_rating_continue"})
 					_ = a.bus.ClickRef(sess, pt.X, pt.Y, contract.AnchorCenter, false)
 				}
 			}

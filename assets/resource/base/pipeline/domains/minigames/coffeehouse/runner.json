@@ -9,6 +9,7 @@
     },
     "next": [
       "[JumpBack]SP_RunCoffee_AutoEnter",
+      "[JumpBack]SP_RunCoffee_SelectStage",
       "[JumpBack]SP_RunCoffee_PlayOnce",
       "SP_RunCoffee_PostExit",
       "SP_RunCoffee_Done"
@@ -28,6 +29,19 @@
     "enabled": true,
     "max_hit": 1,
     "next": ["SP_Coffee_LobbyReached", "SP_Goto_Coffeehouse" ]
+  },
+  "SP_RunCoffee_SelectStage": {
+    "doc": "纯 Pipeline 大厅选模式、选关与点击「开始制作」，保障 MSE 节点时间线与识别框透明可见（超时自动回退局内循环）",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "max_hit": 1,
+    "timeout": 6000,
+    "next": ["SP_Coffee_StageSelect_Entry"],
+    "on_error": ["SP_Coffee_PlayMatch"]
   },
   "SP_RunCoffee_PlayOnce": {
     "doc": "执行一次完整的咖啡工坊零 OCR 局内循环 SP_Coffee_PlayMatch",

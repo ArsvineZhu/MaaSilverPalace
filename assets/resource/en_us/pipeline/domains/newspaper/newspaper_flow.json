@@ -4,6 +4,27 @@
       "Node.Action.Starting": "Starting Daily Newspaper publishing"
     }
   },
+  "SP_Newspaper_BoardReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Newspaper|Telegraph",
+        "roi": [40, 15, 140, 50]
+      }
+    },
+    "focus": {
+      "Node.PipelineNode.Succeeded": "Reached Newspaper layout screen"
+    }
+  },
+  "SP_Newspaper_ClickEscTile": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "Newspaper|Telegraph",
+        "roi": [140, 260, 1020, 300]
+      }
+    }
+  },
   "SP_Newspaper_Run": {
     "focus": {
       "Node.Action.Starting": "Delegating newspaper layout and publishing to SP_NewspaperPublish"
