@@ -32,6 +32,27 @@ Assisted by: GPT-5 (medium)
 
 > **协议说明**：本项目采用 [AGPL-3.0](LICENSE) 协议，且不接受来自 Anthropic 或由 Claude 系列模型参与生成的提交。
 
+## 提交规范（Commit Convention）
+
+为方便中文社区与多协作者快速检索变更历史，**所有新提交的摘要统一使用中文**，遵循 `<type>(<scope>): <中文摘要>` 格式：
+
+- `feat`：新功能或新玩法支持（例：`feat(c3): 新增四模态小地图解码器与 90° 正交视锥滤波`）
+- `fix`：缺陷修复或实机识别纠偏（例：`fix(bounties): 修复悬赏列表为空时未点击前往万事公契栏的问题`）
+- `refactor`：不改变外部行为的结构重构（例：`refactor(coffeehouse): 将大厅选关与结算拆回纯 Pipeline`）
+- `perf`：性能优化；`docs`：文档更新；`test`：测试补充；`chore`：构建、发版与工程杂项
+
+## Pipeline 与 CustomAction 职责边界
+
+为保证 MaaSupport Extension (MSE) 的节点时间线、识别框与报错信息对协作者透明：
+
+- **2D 界面流程一律优先使用纯 Pipeline**：登录、菜单进入/退出、选关、领奖、结算关闭、确认弹窗等标准 2D 交互直接通过 Pipeline 节点与 `[JumpBack]` 表达，禁止把整段 2D 流程打包进单个 `DirectHit + CustomAction` 黑盒。
+- **CustomAction 严格收敛到四类高频/算法核**：
+  1. 3C 空间导航与镜头控制（`Open3C`）
+  2. 高频实时战斗内核（QTE 化解/闪避/处决、阵容分析与技能循环）
+  3. 咖啡工坊局内高频多单配料识别与 QTE
+  4. 猩红博弈打牌博弈器
+- **可观测性要求**：所有 `CustomAction` 必须通过诊断通道记录状态切换、关键识别分值、决策依据与退出原因，便于复现与社区排查。
+
 ## 结构与行数门禁说明
 
 仓库内包含 `tools/archgate`、`scripts/verify_repo.py` 与 `tools/loc-budget.toml`，它们的定位如下：

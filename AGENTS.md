@@ -38,6 +38,12 @@ MaaSilverPalace 面向《白银之城》（Silver Palace）交付基于 **Go (`C
 - **`RG-03`**：`<locale>` 薄覆盖层仅允许 `recognition`、`focus`、`$comment` 且须保留 `base` 的 `roi`；`assets/interface.json` 必须指向纯 Go `{PROJECT_DIR}/../agent/maasp`（发布包经 `ifgen --release` 扁平化为 `agent/maasp`），零 Python 残留令牌，并覆盖多平台控制器（`Win32` / `Linux` / `MacOS` / `Adb` / `PlayCover`）。
 - **`RG-04`**：禁止重复节点 ID、悬空 `next`/`on_error`/`[Anchor]` 与缺失识别模板。
 
+## 提交规范与 Pipeline 边界约束
+
+- **中文提交规范**：所有提交信息统一使用 `<type>(<scope>): <中文摘要>`（`feat` / `fix` / `refactor` / `perf` / `docs` / `test` / `chore`），直述具体改动，禁用英文模糊摘要。
+- **Pipeline 优先与 CustomAction 收敛**：所有 2D 菜单导航、选关、领奖、弹窗、结算优先使用纯 Pipeline 节点，保障 MaaSupport Extension (MSE) 节点时间线与识别框可见；`CustomAction` 严格收敛到四大核（3C 寻路、战斗内核、咖啡局内配料 QTE、猩红打牌），且主循环必须输出关键状态/分值/决策的 `diag.Emit` 诊断日志。
+- **输入后端与扩展包原则**：PC 端专注前台稳定执行；虚拟手柄（ViGEmBus）为可选 3C 加速后端（默认关闭，默认键鼠走视线协同 8 弦对齐）；重型 ONNX 视觉模型（深度/姿态）作为按需扩展包，不塞入 Online 主包。
+
 ## 安全红线与资产保护
 
 - **玩家优先预设与多渠道支持**：MXU 界面提供 `DailyRoutine`、`QuickCollect`、`CombatAndRoguelike`、`ScarletGambitOnly` 四套完整 12 任务预设；原生支持**官服（`official_cn`）**、**B 服（`bilibili_cn`，自动识别 `PCGameSDK.dll` 与 B 站登录弹窗）**与**国际服（`global`）**。
