@@ -293,18 +293,22 @@ const (
 
 // QTESensor matches center-screen parry/dodge/execute QTE icons at 25Hz with cooldown protection.
 type QTESensor struct {
-	layout     Layout
-	eng        *vision.Engine
-	parryTpl   *vision.GrayTemplate
-	dodgeTpl   *vision.GrayTemplate
-	executeTpl *vision.GrayTemplate
-	lastFire   time.Time
+	layout          Layout
+	eng             *vision.Engine
+	parryTpl        *vision.GrayTemplate
+	parryGamepadTpl *vision.GrayTemplate
+	dodgeTpl        *vision.GrayTemplate
+	executeTpl      *vision.GrayTemplate
+	lastFire        time.Time
 }
 
 func NewQTESensor(eng *vision.Engine, layout Layout) *QTESensor {
 	qs := &QTESensor{layout: layout, eng: eng}
 	if eng != nil {
 		qs.parryTpl, _ = eng.LoadTemplate(layout.QTEIcons.ParryTemplate, 0)
+		if layout.QTEIcons.ParryGamepadTemplate != "" {
+			qs.parryGamepadTpl, _ = eng.LoadTemplate(layout.QTEIcons.ParryGamepadTemplate, 0)
+		}
 		qs.dodgeTpl, _ = eng.LoadTemplate(layout.QTEIcons.DodgeTemplate, 0)
 		if layout.QTEIcons.ExecuteTemplate != "" {
 			qs.executeTpl, _ = eng.LoadTemplate(layout.QTEIcons.ExecuteTemplate, 0)
@@ -333,7 +337,8 @@ func (qs *QTESensor) Detect(img *image.RGBA) QTEKind {
 		return vision.MatchTemplateNCC(img, roi, tpl, th, nil, 1).Score
 	}
 	q := qs.layout.QTEIcons
-	parryScore, dodgeScore, execScore := match(qs.parryTpl, q.ParryPreAlertThreshold), match(qs.dodgeTpl, q.DodgePreAlertThreshold), match(qs.executeTpl, q.ExecuteThreshold)
+	parryScore := max(match(qs.parryTpl, q.ParryPreAlertThreshold), match(qs.parryGamepadTpl, q.ParryPreAlertThreshold))
+	dodgeScore, execScore := match(qs.dodgeTpl, q.DodgePreAlertThreshold), match(qs.executeTpl, q.ExecuteThreshold)
 
 	if !inCooldown {
 		if parryScore >= q.ParryThreshold && parryScore >= dodgeScore {
@@ -348,12 +353,56 @@ func (qs *QTESensor) Detect(img *image.RGBA) QTEKind {
 			qs.lastFire = time.Now()
 			return QTEExecute
 		}
+		if cue := qs.detectGamepadCueOCR(img, roi); cue != QTENone {
+			qs.lastFire = time.Now()
+			return cue
+		}
 	}
 	if parryScore >= q.ParryPreAlertThreshold {
 		return QTEParryPreAlert
 	}
 	if dodgeScore >= q.DodgePreAlertThreshold {
 		return QTEDodgePreAlert
+	}
+	return QTENone
+}
+
+// detectGamepadCueOCR runs a cheap (<0.1ms) bright-glyph gate in the center QTE badge area before
+// invoking targeted OCR for 闪避/化解/处决, catching Xbox (A)/(B)/[LB] and custom keybind QTE prompts.
+func (qs *QTESensor) detectGamepadCueOCR(img *image.RGBA, roi contract.Rect) QTEKind {
+	if qs.eng == nil || img == nil {
+		return QTENone
+	}
+	b := img.Bounds()
+	cx0 := max(roi.X+roi.W/3, 0)
+	cy0 := max(roi.Y+roi.H/3, 0)
+	cx1 := min(roi.X+roi.W*2/3, b.Dx())
+	cy1 := min(roi.Y+roi.H*5/6, b.Dy())
+	bright := 0
+	for y := cy0; y < cy1; y += 2 {
+		off := y * img.Stride
+		for x := cx0; x < cx1; x += 2 {
+			p := off + x*4
+			if img.Pix[p] >= 215 && img.Pix[p+1] >= 210 && img.Pix[p+2] >= 195 {
+				bright++
+			}
+		}
+	}
+	if bright < 18 || bright > 260 {
+		return QTENone
+	}
+	txt, err := qs.eng.OCRText(img, roi, qs.layout.QTEIcons.Anchor, false)
+	if err != nil || txt == "" {
+		return QTENone
+	}
+	if _, ok := vision.ContainsAnyNormalized(txt, []string{"处决", "execute", "finisher"}); ok {
+		return QTEExecute
+	}
+	if _, ok := vision.ContainsAnyNormalized(txt, []string{"闪避", "dodge", "evade"}); ok {
+		return QTEDodge
+	}
+	if _, ok := vision.ContainsAnyNormalized(txt, []string{"化解", "parry", "counter"}); ok {
+		return QTEParry
 	}
 	return QTENone
 }

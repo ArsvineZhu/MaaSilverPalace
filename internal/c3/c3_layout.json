@@ -19,6 +19,35 @@
     "parry_button": "right",
     "lock_on_button": "middle"
   },
+  "gamepad_keymap": {
+    "party": ["DPAD_UP", "DPAD_LEFT", "DPAD_DOWN", "DPAD_RIGHT"],
+    "overworld": {
+      "interact": "X",
+      "jump": "A",
+      "sprint": "RB",
+      "mount": "Y",
+      "observe": "LT",
+      "grapple": "RT"
+    },
+    "simplified_combat": {
+      "attack": "X",
+      "parry": "LB",
+      "dodge": "A",
+      "skill": "Y",
+      "ult": "RB",
+      "execute": "B",
+      "lock_on": "RS"
+    },
+    "classic_combat": {
+      "attack": "X",
+      "parry": "RT",
+      "dodge": "RB",
+      "skill": "LT",
+      "ult": "RB",
+      "execute": "B",
+      "lock_on": "RS"
+    }
+  },
   "minimap": {
     "center": [128, 95],
     "overworld_center": [134, 103],
@@ -73,6 +102,7 @@
     "roi_box": [540, 425, 200, 95],
     "anchor": "center",
     "parry_template": "c3/qte_parry_rmb.png",
+    "parry_gamepad_template": "c3/qte_parry_lb.png",
     "dodge_template": "c3/qte_dodge_shift.png",
     "execute_template": "c3/qte_execute_f.png",
     "parry_threshold": 0.66,
@@ -93,9 +123,9 @@
     "ult_glow": {
       "h_min": 0,
       "h_max": 180,
-      "s_min": 110,
+      "s_min": 60,
       "v_min": 175,
-      "min_pixels": 45
+      "min_pixels": 60
     },
     "skill_roi": [1182, 564, 36, 36],
     "skill_ready_v_min": 240,

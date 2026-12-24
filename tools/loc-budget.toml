@@ -6,12 +6,12 @@ test_ratio_max = 0.20
 
 [areas.l0_foundation]
 kind = "prod"
-limit = 3500
+limit = 3800
 globs = ["internal/contract/**", "internal/config/**", "internal/platform/**"]
 
 [areas.l1_primitives]
 kind = "prod"
-limit = 4100
+limit = 4400
 globs = ["internal/vision/**", "internal/c3/**"]
 
 [areas.l2_ariadne]

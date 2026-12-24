@@ -50,6 +50,7 @@
     "map_fast_travel": [1083, 658],
     "clue_finish": [1152, 661],
     "victory_goto": [640, 658],
+    "defeat_revive": [640, 652],
     "complete_return": [470, 658],
     "complete_other": [808, 658],
     "home_exit": [1179, 42],
@@ -85,6 +86,7 @@
     "challenge_success": ["悬赏目标已发现", "前往", "targetdiscovered"],
     "bounty_complete": ["悬赏目标已达成", "查看其他悬赏", "bountycomplete"],
     "victory_banner": ["挑战成功", "challengecomplete"],
+    "defeat_banner": ["战斗失败", "挑战失败", "全员倒下", "复苏", "defeat"],
     "clue_observe": ["点击收集线索", "收集线索", "线索已集齐", "结束观察", "collectclues", "endobservation"],
     "clue_complete": ["线索已集齐", "结束观察", "endobservation"],
     "loading": ["重归白银城", "加载中", "连接中", "loading"]

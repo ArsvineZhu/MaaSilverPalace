@@ -260,6 +260,9 @@ func (rt *Runtime) RunPretask(name, optionJSON string) (platform.ClientInspectio
 }
 
 func (rt *Runtime) Close() {
+	if rt.Bus != nil {
+		rt.Bus.Close()
+	}
 	if rt.Diag != nil {
 		_ = rt.Diag.Close()
 	}

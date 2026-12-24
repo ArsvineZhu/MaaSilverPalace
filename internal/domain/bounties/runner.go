@@ -181,8 +181,13 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 			_ = bus.ClickRef(sess, otherXY[0], otherXY[1], contract.AnchorCenter, false)
 			_ = sess.SleepInterruptible(1500 * time.Millisecond)
 
-		case matchKW(eng, img, lay.ROIs["settlement_actions"], lay.OCRKeywords["challenge_success"]) ||
-			matchKW(eng, img, lay.ROIs["banner"], lay.OCRKeywords["victory_banner"]):
+		case matchKW(eng, img, lay.ROIs["banner"], lay.OCRKeywords["defeat_banner"]):
+			unknownStreak = 0
+			revXY := lay.ClickPoints["defeat_revive"]
+			_ = bus.ClickRef(sess, revXY[0], revXY[1], contract.AnchorCenter, false)
+			_ = sess.SleepInterruptible(3000 * time.Millisecond)
+
+		case isSmallVictory(eng, img, lay):
 			unknownStreak = 0
 			res.SmallCompleted++
 			gotoXY := lay.ClickPoints["victory_goto"]
@@ -196,14 +201,7 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 
 		case matchKW(eng, img, lay.ROIs["dialogue_controls"], lay.OCRKeywords["dialogue_controls"]):
 			unknownStreak = 0
-			lines, _ := eng.OCR(img, contract.RectFromArray(lay.ROIs["dialogue_choice_roi"]), contract.AnchorRight, false)
-			if len(lines) > 0 {
-				c := lines[0].Box.Center()
-				_ = sess.ClickActual(c.X, c.Y, false)
-			} else {
-				_ = bus.TapKey(sess, platform.VKSpace, 0)
-			}
-			_ = sess.SleepInterruptible(500 * time.Millisecond)
+			handleBountyDialogue(sess, bus, eng, img, lay)
 
 		case matchKWAt(eng, img, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]):
 			unknownStreak = 0
@@ -432,18 +430,25 @@ func runBountyCombat(
 	squadRoles *[]c3.SquadSlotRole,
 	mainDPSCharID *string,
 ) {
+	mainSlot := p.MainDPSSlot
 	if len(*squadRoles) == 0 && avatarMatcher != nil {
 		matches := c3.ScanSquadWheel(img, avatarMatcher, c3Lay)
 		*squadRoles = c3.RolesFromWheelMatches(matches, ultRolesByID)
-		if p.MainDPSSlot >= 1 && p.MainDPSSlot <= 4 && matches[p.MainDPSSlot-1].Hit {
-			*mainDPSCharID = matches[p.MainDPSSlot-1].CharID
+		if mainSlot < 1 || mainSlot > 4 {
+			mainSlot = 1
 		}
+		if matches[mainSlot-1].Hit {
+			*mainDPSCharID = matches[mainSlot-1].CharID
+		}
+	}
+	if mainSlot < 1 || mainSlot > 4 {
+		mainSlot = 1
 	}
 	_, _ = kernel.Run(sess, c3.CombatKernelConfig{
 		Timeout:         time.Duration(max(p.CombatTimeoutS, 20.0) * float64(time.Second)),
 		Mode:            c3.CombatModeSimplifiedAssist,
 		ArenaMinimap:    false,
-		MainDPSSlot:     p.MainDPSSlot,
+		MainDPSSlot:     mainSlot,
 		MainDPSCharID:   *mainDPSCharID,
 		SquadRoles:      *squadRoles,
 		AvatarMatcher:   avatarMatcher,
@@ -458,6 +463,26 @@ func runBountyCombat(
 		},
 	})
 	_ = sess.SleepInterruptible(900 * time.Millisecond)
+}
+
+func isSmallVictory(eng *vision.Engine, img *image.RGBA, lay Layout) bool {
+	if matchKW(eng, img, lay.ROIs["settlement_actions"], lay.OCRKeywords["challenge_success"]) {
+		return true
+	}
+	return matchKW(eng, img, lay.ROIs["banner"], lay.OCRKeywords["victory_banner"]) &&
+		!matchKW(eng, img, lay.ROIs["board_action"], lay.OCRKeywords["board_accept"]) &&
+		!matchKW(eng, img, lay.ROIs["board_action"], lay.OCRKeywords["board_view"])
+}
+
+func handleBountyDialogue(sess *platform.Session, bus *platform.InputBus, eng *vision.Engine, img *image.RGBA, lay Layout) {
+	lines, _ := eng.OCR(img, contract.RectFromArray(lay.ROIs["dialogue_choice_roi"]), contract.AnchorRight, false)
+	if len(lines) > 0 {
+		c := lines[0].Box.Center()
+		_ = sess.ClickActual(c.X, c.Y, false)
+	} else {
+		_ = bus.TapKey(sess, platform.VKSpace, 0)
+	}
+	_ = sess.SleepInterruptible(500 * time.Millisecond)
 }
 
 func handleBountyClue(

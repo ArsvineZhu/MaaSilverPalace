@@ -96,8 +96,14 @@ func (cs *CameraServo) PxForDeg(deg float64) int {
 
 // TurnByDeg performs a single calibrated horizontal turn by deg degrees.
 func (cs *CameraServo) TurnByDeg(sess *platform.Session, deg float64) error {
+	if sess == nil || math.Abs(deg) < 0.5 {
+		return nil
+	}
+	if cs.act.UsingGamepad() {
+		return cs.act.RotateCameraDeg(sess, deg, 0)
+	}
 	dx := cs.PxForDeg(deg)
-	if dx == 0 || sess == nil {
+	if dx == 0 {
 		return nil
 	}
 	return cs.act.RotateCamera(sess, dx, 0)
@@ -127,6 +133,12 @@ func (cs *CameraServo) RotateToYaw(sess *platform.Session, targetYawDeg float64)
 		errDeg := ShortestAngleDiff(cur, targetYawDeg)
 		if math.Abs(errDeg) <= cs.cfg.YawToleranceDeg {
 			return true
+		}
+		if cs.act.UsingGamepad() {
+			if cs.act.RotateCameraDeg(sess, errDeg*cs.cfg.ServoGain, 0) != nil {
+				return false
+			}
+			continue
 		}
 		dx := clampStep(int(math.Round((errDeg/max(cs.degPerPx, 0.008))*cs.cfg.ServoGain)), maxStep)
 		if cs.act.RotateCamera(sess, dx, 0) != nil {
@@ -160,6 +172,10 @@ func (cs *CameraServo) StepScreenTracking2D(sess *platform.Session, targetPt, ai
 	}
 	if sess == nil {
 		return aligned, nil
+	}
+	if cs.act.UsingGamepad() {
+		errDeg := clampFloat(float64(errX)*(90.0/float64(max(w, 1)))*0.92, -115, 115)
+		return aligned, cs.act.RotateCameraDeg(sess, errDeg, 0)
 	}
 	return aligned, cs.act.RotateCamera(sess, dx, 0)
 }

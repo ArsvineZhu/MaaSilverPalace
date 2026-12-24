@@ -6,14 +6,14 @@
 | Layer | Package | Go Prod Files | Prod LOC |
 | --- | --- | ---: | ---: |
 | `L0` | `internal/contract` | 3 | 207 |
-| `L0` | `internal/config` | 2 | 257 |
-| `L0` | `internal/platform` | 16 | 2,883 |
+| `L0` | `internal/config` | 2 | 261 |
+| `L0` | `internal/platform` | 18 | 3,208 |
 | `L1` | `internal/vision` | 8 | 1,389 |
-| `L1` | `internal/c3` | 11 | 2,685 |
+| `L1` | `internal/c3` | 11 | 2,954 |
 | `L2` | `internal/ariadne` | 7 | 1,598 |
 | `L3` | `internal/domain/dailies` | 2 | 245 |
 | `L3` | `internal/domain/combat` | 3 | 1,016 |
-| `L3` | `internal/domain/bounties` | 1 | 645 |
+| `L3` | `internal/domain/bounties` | 1 | 670 |
 | `L3` | `internal/domain/hilbert` | 3 | 1,190 |
 | `L3` | `internal/domain/newspaper` | 3 | 305 |
 | `L3` | `internal/domain/gifting` | 3 | 864 |
@@ -22,14 +22,14 @@
 | `L3` | `internal/domain/coffeehouse` | 3 | 1,229 |
 | `L3` | `internal/domain/scarletgambit` | 11 | 5,579 |
 | `L4` | `internal/catalog` | 2 | 454 |
-| `L4` | `internal/host` | 4 | 789 |
+| `L4` | `internal/host` | 4 | 792 |
 | `L4` | `internal/cli` | 3 | 885 |
 | `L5` | `cmd/maasp` | 1 | 11 |
 | `L5` | `cmd/launcher` | 4 | 960 |
-| `L5` | `tools/configgen` | 1 | 410 |
+| `L5` | `tools/configgen` | 1 | 419 |
 | `L5` | `tools/archgate` | 3 | 625 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **24 Go packages** | **101** | **25,066** |
+| **Total** | **24 Go packages** | **103** | **25,701** |
 
 ## MaaFramework Pipelines (68 files, 475 nodes, 0 dangling)
 | Pipeline | Nodes |

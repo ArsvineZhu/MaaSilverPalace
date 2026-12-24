@@ -301,4 +301,20 @@ func TestCombatKernel_TwoStageStanceUltAndMainDPSReturn(t *testing.T) {
 	if len(execSeq) < 2 || execSeq[0] != "swap1" || execSeq[1] != "exec" {
 		t.Fatalf("QTEExecute off-main sequence = %v, want [swap1 exec]", execSeq)
 	}
+
+	// Verify official live-calibrated Xbox 360 gamepad keymap (simplified vs classic) & control resolution.
+	gp := lay.GamepadKeymap
+	if gp.SimplifiedCombat.Parry != "LB" || gp.SimplifiedCombat.Dodge != "A" ||
+		gp.SimplifiedCombat.Skill != "Y" || gp.SimplifiedCombat.Ult != "RB" ||
+		gp.SimplifiedCombat.Execute != "B" || gp.SimplifiedCombat.Attack != "X" {
+		t.Fatalf("unexpected simplified_combat gamepad keymap: %+v", gp.SimplifiedCombat)
+	}
+	if gp.ClassicCombat.Skill != "LT" || gp.ClassicCombat.Parry != "RT" || gp.ClassicCombat.Execute != "B" {
+		t.Fatalf("unexpected classic_combat gamepad keymap: %+v", gp.ClassicCombat)
+	}
+	for _, btn := range []string{gp.SimplifiedCombat.Parry, gp.SimplifiedCombat.Dodge, gp.SimplifiedCombat.Skill, gp.SimplifiedCombat.Ult, gp.SimplifiedCombat.Execute, gp.ClassicCombat.Skill, gp.ClassicCombat.Parry, gp.Party[0], gp.Party[1], gp.Party[2], gp.Party[3]} {
+		if _, _, ok := platform.ResolveGamepadControl(btn); !ok {
+			t.Fatalf("ResolveGamepadControl(%q) failed", btn)
+		}
+	}
 }

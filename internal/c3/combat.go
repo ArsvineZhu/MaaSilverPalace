@@ -100,21 +100,25 @@ func NewCombatKernel(act *Actuators, qte *QTESensor, radar *RadarSensor, servo *
 }
 
 type combatTickState struct {
-	lastGapClose     time.Time
-	lastRadarDef     time.Time
-	lastSurvivalSwap time.Time
-	lastBuffSwap     time.Time
-	offMainSince     time.Time
-	lastMainReturn   time.Time
-	ultStage         int
-	ultCastAt        time.Time
-	ultSuppressUntil time.Time
-	activeSlot       int
-	activeCharID     string
-	lockedOnce       bool
-	pendingCounter   bool
-	hudMissStreak    int
-	roleIdx          int
+	lastGapClose        time.Time
+	lastRadarDef        time.Time
+	lastSurvivalSwap    time.Time
+	lastBuffSwap        time.Time
+	offMainSince        time.Time
+	lastMainReturn      time.Time
+	ultStage            int
+	ultCastAt           time.Time
+	ultSuppressUntil    time.Time
+	activeSlot          int
+	pendingSlot         int
+	pendingSlotHits     int
+	mainReturnFails     int
+	mainSlotUnavailable bool
+	activeCharID        string
+	lockedOnce          bool
+	pendingCounter      bool
+	hudMissStreak       int
+	roleIdx             int
 }
 
 func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (CombatOutcome, error) {
@@ -138,6 +142,7 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 
 	outcome := CombatTimeout
 	body := func() error {
+		ck.act.SetCombatMode(mode)
 		if kcfg.MainDPSSlot >= 1 && kcfg.MainDPSSlot <= 4 && ck.swapFn == nil {
 			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
 		}
@@ -210,7 +215,7 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
 			_ = ck.execSleep(sess, 80*time.Millisecond)
 		}
-		_ = ck.callOr(ck.executeFn, func() error { return ck.act.TapInteract(sess) })
+		_ = ck.callOr(ck.executeFn, func() error { return ck.act.TapExecute(sess) })
 		return true
 	case QTEParryPreAlert, QTEDodgePreAlert:
 		_ = ck.execAttack(sess, min(max(holdMs, 35), 45))
@@ -248,16 +253,28 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 		}
 		if sess != nil {
 			bigTurn := false
+			relDeg := 0.0
+			hasRel := false
 			if ck.servo != nil && ck.servo.compass != nil {
 				if yaw, _, ok := ck.servo.compass.ReadYawMode(img, vp, kcfg.ArenaMinimap); ok {
-					errDeg := ShortestAngleDiff(yaw, rd.BearingDeg)
-					if errDeg > 18 || errDeg < -18 {
-						_ = ck.servo.TurnByDeg(sess, errDeg*0.85)
-						bigTurn = errDeg > 60 || errDeg < -60
+					relDeg = ShortestAngleDiff(yaw, rd.BearingDeg)
+					hasRel = true
+					turnThresh := 18.0
+					if ck.act.UsingGamepad() {
+						turnThresh = 45.0
+					}
+					if relDeg > turnThresh || relDeg < -turnThresh {
+						_ = ck.servo.TurnByDeg(sess, relDeg*0.85)
+						bigTurn = relDeg > 60 || relDeg < -60
+						relDeg *= 0.15
 					}
 				}
 			}
-			_ = ck.act.StepMove(sess, MoveForward, 160)
+			if ck.act.UsingGamepad() && hasRel {
+				_ = ck.act.MoveAngle(sess, relDeg, 1.0, 220)
+			} else {
+				_ = ck.act.StepMove(sess, MoveForward, 160)
+			}
 			// Only tap lock-on once at combat entry or after a large re-facing turn (avoid toggling lock-on off!).
 			if !st.lockedOnce || bigTurn {
 				_ = ck.act.TapLockOn(sess)
@@ -323,9 +340,19 @@ func (ck *CombatKernel) refreshActiveChar(img *image.RGBA, vp viewportMapper, ti
 		slot = ck.hud.ActiveSlot(img, vp)
 	}
 	if slot >= 1 && slot <= 4 {
+		// Require 2 consecutive readings before changing activeSlot so bright ult VFX glare never resets ultStage.
 		if st.activeSlot != 0 && st.activeSlot != slot {
+			if st.pendingSlot == slot {
+				st.pendingSlotHits++
+			} else {
+				st.pendingSlot, st.pendingSlotHits = slot, 1
+			}
+			if st.pendingSlotHits < 2 {
+				return
+			}
 			st.ultStage = 0
 		}
+		st.pendingSlot, st.pendingSlotHits = 0, 0
 		st.activeSlot = slot
 		for _, r := range kcfg.SquadRoles {
 			if r.Slot == slot && r.CharacterID != "" {
@@ -406,6 +433,7 @@ func (ck *CombatKernel) tryCastUltimate(sess *platform.Session, img *image.RGBA,
 		if ck.hud.UltReady(img, vp) {
 			st.ultStage = 1
 			st.ultCastAt = now
+			st.ultSuppressUntil = now.Add(finisherDelay)
 			_ = ck.callOr(ck.ultFn, func() error { return ck.act.TapUlt(sess) })
 			return true
 		}
@@ -423,7 +451,7 @@ func (ck *CombatKernel) tryCastUltimate(sess *platform.Session, img *image.RGBA,
 // maybeReturnToMainDPS swaps back to MainDPSSlot after game auto-swap or low-HP survival swap leaves
 // a support/sustain stranded on-field beyond ReturnToMainAfterS (default 3.5s).
 func (ck *CombatKernel) maybeReturnToMainDPS(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, st *combatTickState) bool {
-	if kcfg.MainDPSSlot < 1 || kcfg.MainDPSSlot > 4 || kcfg.AllowBuffSwap {
+	if kcfg.MainDPSSlot < 1 || kcfg.MainDPSSlot > 4 || kcfg.AllowBuffSwap || st.mainSlotUnavailable {
 		return false
 	}
 	now := ck.now()
@@ -435,6 +463,7 @@ func (ck *CombatKernel) maybeReturnToMainDPS(sess *platform.Session, img *image.
 	if st.activeSlot >= 1 && st.activeSlot <= 4 {
 		if st.activeSlot == kcfg.MainDPSSlot {
 			st.offMainSince = time.Time{}
+			st.mainReturnFails = 0
 			return false
 		}
 		if st.offMainSince.IsZero() {
@@ -443,6 +472,11 @@ func (ck *CombatKernel) maybeReturnToMainDPS(sess *platform.Session, img *image.
 		}
 		if now.Sub(st.offMainSince) >= returnAfter && now.Sub(st.lastMainReturn) >= 2500*time.Millisecond {
 			st.lastMainReturn = now
+			st.mainReturnFails++
+			if st.mainReturnFails >= 3 {
+				st.mainSlotUnavailable = true
+				return false
+			}
 			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
 			return true
 		}
@@ -481,6 +515,11 @@ func (ck *CombatKernel) maybeReturnToMainDPS(sess *platform.Session, img *image.
 func (ck *CombatKernel) execAttackCombo(sess *platform.Session, holdMs int) {
 	if ck.attackFn != nil {
 		_ = ck.attackFn(holdMs)
+		return
+	}
+	if ck.act.UsingGamepad() {
+		// UE5 XInput requires >=65ms button hold to register reliably across 60Hz frames.
+		_ = ck.act.TapAttack(sess, 75)
 		return
 	}
 	// Single atomic click per tick keeps QTE sampling at ~15-20Hz so 400-600ms parry/dodge windows are never missed.

@@ -31,11 +31,12 @@ type rawViewport struct {
 }
 
 type rawInput struct {
-	ForegroundSettleMs  int `toml:"foreground_settle_ms"`
-	KeyTapHoldMs        int `toml:"key_tap_hold_ms"`
-	MouseHoldMs         int `toml:"mouse_hold_ms"`
-	PollIntervalMs      int `toml:"poll_interval_ms"`
-	ClickJitterRadiusPx int `toml:"click_jitter_radius_px"`
+	ForegroundSettleMs  int    `toml:"foreground_settle_ms"`
+	KeyTapHoldMs        int    `toml:"key_tap_hold_ms"`
+	MouseHoldMs         int    `toml:"mouse_hold_ms"`
+	PollIntervalMs      int    `toml:"poll_interval_ms"`
+	ClickJitterRadiusPx int    `toml:"click_jitter_radius_px"`
+	Gamepad3DMode       string `toml:"gamepad_3d_mode"`
 }
 
 type rawC3 struct {
@@ -76,18 +77,21 @@ type rawC3Combat struct {
 }
 
 type rawC3Calibration struct {
-	DefaultYawDegPerPx float64 `toml:"default_yaw_deg_per_px"`
-	WalkMPS            float64 `toml:"walk_mps"`
-	RunMPS             float64 `toml:"run_mps"`
-	SprintMPS          float64 `toml:"sprint_mps"`
-	MountTrotMPS       float64 `toml:"mount_trot_mps"`
-	MountGallopMPS     float64 `toml:"mount_gallop_mps"`
-	MountThresholdM    float64 `toml:"mount_threshold_m"`
-	DismountThresholdM float64 `toml:"dismount_threshold_m"`
-	EWMAAlpha          float64 `toml:"ewma_alpha"`
-	PitchClampDownPx   int     `toml:"pitch_clamp_down_px"`
-	PitchClampUpPx     int     `toml:"pitch_clamp_up_px"`
-	MouseStepQuantumPx int     `toml:"mouse_step_quantum_px"`
+	DefaultYawDegPerPx    float64 `toml:"default_yaw_deg_per_px"`
+	WalkMPS               float64 `toml:"walk_mps"`
+	RunMPS                float64 `toml:"run_mps"`
+	SprintMPS             float64 `toml:"sprint_mps"`
+	MountTrotMPS          float64 `toml:"mount_trot_mps"`
+	MountGallopMPS        float64 `toml:"mount_gallop_mps"`
+	MountThresholdM       float64 `toml:"mount_threshold_m"`
+	DismountThresholdM    float64 `toml:"dismount_threshold_m"`
+	EWMAAlpha             float64 `toml:"ewma_alpha"`
+	PitchClampDownPx      int     `toml:"pitch_clamp_down_px"`
+	PitchClampUpPx        int     `toml:"pitch_clamp_up_px"`
+	MouseStepQuantumPx    int     `toml:"mouse_step_quantum_px"`
+	GamepadYawRampMs      int     `toml:"gamepad_yaw_ramp_ms"`
+	GamepadYawRampDeg     float64 `toml:"gamepad_yaw_ramp_deg"`
+	GamepadYawRateDegPerS float64 `toml:"gamepad_yaw_rate_deg_per_s"`
 }
 
 type rawNavigation struct {
@@ -239,11 +243,12 @@ type ViewportConfig struct {
 }
 
 type InputConfig struct {
-	ForegroundSettleMs  int ` + "`toml:\"foreground_settle_ms\" json:\"foreground_settle_ms\"`" + `
-	KeyTapHoldMs        int ` + "`toml:\"key_tap_hold_ms\" json:\"key_tap_hold_ms\"`" + `
-	MouseHoldMs         int ` + "`toml:\"mouse_hold_ms\" json:\"mouse_hold_ms\"`" + `
-	PollIntervalMs      int ` + "`toml:\"poll_interval_ms\" json:\"poll_interval_ms\"`" + `
-	ClickJitterRadiusPx int ` + "`toml:\"click_jitter_radius_px\" json:\"click_jitter_radius_px\"`" + `
+	ForegroundSettleMs  int    ` + "`toml:\"foreground_settle_ms\" json:\"foreground_settle_ms\"`" + `
+	KeyTapHoldMs        int    ` + "`toml:\"key_tap_hold_ms\" json:\"key_tap_hold_ms\"`" + `
+	MouseHoldMs         int    ` + "`toml:\"mouse_hold_ms\" json:\"mouse_hold_ms\"`" + `
+	PollIntervalMs      int    ` + "`toml:\"poll_interval_ms\" json:\"poll_interval_ms\"`" + `
+	ClickJitterRadiusPx int    ` + "`toml:\"click_jitter_radius_px\" json:\"click_jitter_radius_px\"`" + `
+	Gamepad3DMode       string ` + "`toml:\"gamepad_3d_mode\" json:\"gamepad_3d_mode\"`" + `
 }
 
 type C3Config struct {
@@ -293,9 +298,12 @@ type C3CalibrationConfig struct {
 	MountThresholdM    float64 ` + "`toml:\"mount_threshold_m\" json:\"mount_threshold_m\"`" + `
 	DismountThresholdM float64 ` + "`toml:\"dismount_threshold_m\" json:\"dismount_threshold_m\"`" + `
 	EWMAAlpha          float64 ` + "`toml:\"ewma_alpha\" json:\"ewma_alpha\"`" + `
-	PitchClampDownPx   int     ` + "`toml:\"pitch_clamp_down_px\" json:\"pitch_clamp_down_px\"`" + `
-	PitchClampUpPx     int     ` + "`toml:\"pitch_clamp_up_px\" json:\"pitch_clamp_up_px\"`" + `
-	MouseStepQuantumPx int     ` + "`toml:\"mouse_step_quantum_px\" json:\"mouse_step_quantum_px\"`" + `
+	PitchClampDownPx      int     ` + "`toml:\"pitch_clamp_down_px\" json:\"pitch_clamp_down_px\"`" + `
+	PitchClampUpPx        int     ` + "`toml:\"pitch_clamp_up_px\" json:\"pitch_clamp_up_px\"`" + `
+	MouseStepQuantumPx    int     ` + "`toml:\"mouse_step_quantum_px\" json:\"mouse_step_quantum_px\"`" + `
+	GamepadYawRampMs      int     ` + "`toml:\"gamepad_yaw_ramp_ms\" json:\"gamepad_yaw_ramp_ms\"`" + `
+	GamepadYawRampDeg     float64 ` + "`toml:\"gamepad_yaw_ramp_deg\" json:\"gamepad_yaw_ramp_deg\"`" + `
+	GamepadYawRateDegPerS float64 ` + "`toml:\"gamepad_yaw_rate_deg_per_s\" json:\"gamepad_yaw_rate_deg_per_s\"`" + `
 }
 
 type NavigationConfig struct {
@@ -363,8 +371,8 @@ type ChannelSpec struct {
 	fmt.Fprintf(&b, "\nfunc Default() Snapshot {\n\treturn Snapshot{\n")
 	fmt.Fprintf(&b, "\t\tViewport: ViewportConfig{ReferenceWidth: %d, ReferenceHeight: %d, StaminaPlusGuardRightPx: %d, StaminaPlusGuardTopPx: %d},\n",
 		r.Viewport.ReferenceWidth, r.Viewport.ReferenceHeight, r.Viewport.StaminaPlusGuardRightPx, r.Viewport.StaminaPlusGuardTopPx)
-	fmt.Fprintf(&b, "\t\tInput: InputConfig{ForegroundSettleMs: %d, KeyTapHoldMs: %d, MouseHoldMs: %d, PollIntervalMs: %d, ClickJitterRadiusPx: %d},\n",
-		r.Input.ForegroundSettleMs, r.Input.KeyTapHoldMs, r.Input.MouseHoldMs, r.Input.PollIntervalMs, r.Input.ClickJitterRadiusPx)
+	fmt.Fprintf(&b, "\t\tInput: InputConfig{ForegroundSettleMs: %d, KeyTapHoldMs: %d, MouseHoldMs: %d, PollIntervalMs: %d, ClickJitterRadiusPx: %d, Gamepad3DMode: %s},\n",
+		r.Input.ForegroundSettleMs, r.Input.KeyTapHoldMs, r.Input.MouseHoldMs, r.Input.PollIntervalMs, r.Input.ClickJitterRadiusPx, strconv.Quote(r.Input.Gamepad3DMode))
 	fmt.Fprintf(&b, "\t\tC3: C3Config{\n")
 	fmt.Fprintf(&b, "\t\t\tCamera: C3CameraConfig{ProbeDxPx: %d, CalibrationPairs: %d, MaxAsymmetryRatio: %v, YawToleranceDeg: %v, MaxTurnIters: %d, ServoGain: %v, ServoDeadbandPx: %d, ServoMaxStepDx: %d, ServoMaxTurnStreak: %d, MarkerMinConfidence: %v},\n",
 		r.C3.Camera.ProbeDxPx, r.C3.Camera.CalibrationPairs, r.C3.Camera.MaxAsymmetryRatio, r.C3.Camera.YawToleranceDeg, r.C3.Camera.MaxTurnIters,
@@ -373,10 +381,11 @@ type ChannelSpec struct {
 		r.C3.Locomotion.StepHoldMs, r.C3.Locomotion.VaultHoldMs, r.C3.Locomotion.StrafeHoldMs, r.C3.Locomotion.StuckPixelEps, r.C3.Locomotion.StuckStreakLimit, r.C3.Locomotion.MaxApproachSteps)
 	fmt.Fprintf(&b, "\t\t\tCombat: C3CombatConfig{BurstClicks: %d, BurstClickHoldMs: %d, BurstClickGapMs: %d, MaxArenaDurationS: %v, CombatEntryTimeoutS: %v},\n",
 		r.C3.Combat.BurstClicks, r.C3.Combat.BurstClickHoldMs, r.C3.Combat.BurstClickGapMs, r.C3.Combat.MaxArenaDurationS, r.C3.Combat.CombatEntryTimeoutS)
-	fmt.Fprintf(&b, "\t\t\tCalibration: C3CalibrationConfig{DefaultYawDegPerPx: %v, WalkMPS: %v, RunMPS: %v, SprintMPS: %v, MountTrotMPS: %v, MountGallopMPS: %v, MountThresholdM: %v, DismountThresholdM: %v, EWMAAlpha: %v, PitchClampDownPx: %d, PitchClampUpPx: %d, MouseStepQuantumPx: %d},\n",
+	fmt.Fprintf(&b, "\t\t\tCalibration: C3CalibrationConfig{DefaultYawDegPerPx: %v, WalkMPS: %v, RunMPS: %v, SprintMPS: %v, MountTrotMPS: %v, MountGallopMPS: %v, MountThresholdM: %v, DismountThresholdM: %v, EWMAAlpha: %v, PitchClampDownPx: %d, PitchClampUpPx: %d, MouseStepQuantumPx: %d, GamepadYawRampMs: %d, GamepadYawRampDeg: %v, GamepadYawRateDegPerS: %v},\n",
 		r.C3.Calibration.DefaultYawDegPerPx, r.C3.Calibration.WalkMPS, r.C3.Calibration.RunMPS, r.C3.Calibration.SprintMPS, r.C3.Calibration.MountTrotMPS,
 		r.C3.Calibration.MountGallopMPS, r.C3.Calibration.MountThresholdM, r.C3.Calibration.DismountThresholdM, r.C3.Calibration.EWMAAlpha,
-		r.C3.Calibration.PitchClampDownPx, r.C3.Calibration.PitchClampUpPx, r.C3.Calibration.MouseStepQuantumPx)
+		r.C3.Calibration.PitchClampDownPx, r.C3.Calibration.PitchClampUpPx, r.C3.Calibration.MouseStepQuantumPx,
+		r.C3.Calibration.GamepadYawRampMs, r.C3.Calibration.GamepadYawRampDeg, r.C3.Calibration.GamepadYawRateDegPerS)
 	fmt.Fprintf(&b, "\t\t},\n")
 	fmt.Fprintf(&b, "\t\tNavigation: NavigationConfig{BootLoadingTTLS: %v, WorldLoadingTTLS: %v, CutsceneTTLS: %v, EdgeRetryLimit: %d, StuckFrameLimit: %d, EscUnwindMaxSteps: %d, PollIntervalMs: %d, MaxRouteSteps: %d, BlankLoadingTTLS: %v, BlankLumaMax: %v, MaxOverlayDismissals: %d, SettingsTabRingSize: %d, Cost2DClick: %v, CostHomeShortcut: %v, CostFastTravel: %v, Cost3CApproach: %v, SplashDefaultTTLMs: %d, MapZoomResetTicks: %d, MapPanStepPx: %d, MapPanMinFlowConf: %v},\n",
 		r.Navigation.BootLoadingTTLS, r.Navigation.WorldLoadingTTLS, r.Navigation.CutsceneTTLS, r.Navigation.EdgeRetryLimit, r.Navigation.StuckFrameLimit,

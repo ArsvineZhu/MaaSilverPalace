@@ -84,14 +84,127 @@ const (
 	MouseMiddle MouseButton = "middle"
 )
 
-// InputBus arbitrates background 2D controller inputs and re-entrant 3D foreground leases.
+// Xbox 360 virtual gamepad contacts & XUSB button masks (matching maa-framework-go/v4/controller/gamepad).
+const (
+	GamepadStickLeft    int32 = 0
+	GamepadStickRight   int32 = 1
+	GamepadTriggerLeft  int32 = 2
+	GamepadTriggerRight int32 = 3
+)
+
+var gamepadButtons = map[string]int32{
+	"A": 0x1000, "B": 0x2000, "X": 0x4000, "Y": 0x8000,
+	"LB": 0x0100, "RB": 0x0200, "LS": 0x0040, "RS": 0x0080,
+	"START": 0x0010, "BACK": 0x0020,
+	"DPAD_UP": 0x0001, "DPAD_DOWN": 0x0002, "DPAD_LEFT": 0x0004, "DPAD_RIGHT": 0x0008,
+}
+
+func ResolveGamepadControl(name string) (code int32, isTrigger bool, ok bool) {
+	switch strings.ToUpper(strings.TrimSpace(name)) {
+	case "LT":
+		return GamepadTriggerLeft, true, true
+	case "RT":
+		return GamepadTriggerRight, true, true
+	default:
+		b, found := gamepadButtons[strings.ToUpper(strings.TrimSpace(name))]
+		return b, false, found
+	}
+}
+
+// InputBus arbitrates background 2D controller inputs, re-entrant 3D foreground leases,
+// and an optional headless virtual Xbox 360 gamepad for zero-mouse-hijack 3D/combat control.
 type InputBus struct {
-	mu           sync.Mutex
-	leaseDepth   int
-	restoreFocus func()
-	gameClassRe  string
-	gameTitleRe  string
-	cfg          config.InputConfig
+	mu             sync.Mutex
+	leaseDepth     int
+	gpLeaseDepth   int
+	gamepadTouched bool
+	restoreFocus   func()
+	gameClassRe    string
+	gameTitleRe    string
+	cfg            config.InputConfig
+	gp             virtualGamepad
+}
+
+func (b *InputBus) Close() { b.gp.close() }
+
+func (b *InputBus) GamepadAvailable() bool {
+	if !b.osInputAllowed() || strings.EqualFold(b.cfg.Gamepad3DMode, "off") || os.Getenv("MAASP_DISABLE_GAMEPAD") == "1" {
+		return false
+	}
+	return b.gp.ensureConnected()
+}
+
+// With3DLease runs 3D locomotion/camera/combat via the headless virtual Xbox 360 gamepad when available
+// (acquiring window focus once so UE5 polls XInput reliably, while NEVER touching or hijacking the OS mouse cursor).
+// Falls back seamlessly to WithForegroundLease when ViGEmBus is absent or disabled.
+func (b *InputBus) With3DLease(sess *Session, fn func() error) error {
+	if !b.GamepadAvailable() {
+		return b.WithForegroundLease(sess, fn)
+	}
+	b.mu.Lock()
+	firstAcquire := b.gpLeaseDepth == 0 && b.leaseDepth == 0
+	b.gpLeaseDepth++
+	if firstAcquire && b.osInputAllowed() {
+		b.restoreFocus = acquireOSForeground(b.gameClassRe, b.gameTitleRe, time.Duration(b.cfg.ForegroundSettleMs)*time.Millisecond)
+	}
+	b.mu.Unlock()
+	defer func() {
+		b.mu.Lock()
+		b.gpLeaseDepth--
+		releaseNow := b.gpLeaseDepth == 0 && b.leaseDepth == 0
+		restore := b.restoreFocus
+		if releaseNow {
+			b.restoreFocus = nil
+		}
+		b.mu.Unlock()
+		if releaseNow && restore != nil {
+			restore()
+		}
+	}()
+	return fn()
+}
+
+func (b *InputBus) GamepadTap(name string, holdMs int) bool {
+	code, isTrig, ok := ResolveGamepadControl(name)
+	if !ok || !b.GamepadAvailable() {
+		return false
+	}
+	b.markGamepadTouched()
+	if isTrig {
+		return b.gp.tapTrigger(code, holdMs)
+	}
+	return b.gp.tapButton(code, holdMs)
+}
+
+func (b *InputBus) GamepadHoldStick(stick, x, y int32, hold time.Duration, sess *Session) bool {
+	if !b.GamepadAvailable() {
+		return false
+	}
+	b.markGamepadTouched()
+	var sleepFn func(time.Duration) error
+	if sess != nil {
+		sleepFn = sess.SleepInterruptible
+	}
+	return b.gp.holdStick(stick, x, y, hold, sleepFn)
+}
+
+func (b *InputBus) GamepadHoldStickWithButton(stick, x, y int32, btnName string, hold, btnDelay time.Duration, tapOnly bool, sess *Session) bool {
+	btn, isTrig, ok := ResolveGamepadControl(btnName)
+	if !ok || isTrig || !b.GamepadAvailable() {
+		return false
+	}
+	b.markGamepadTouched()
+	var sleepFn func(time.Duration) error
+	if sess != nil {
+		sleepFn = sess.SleepInterruptible
+	}
+	return b.gp.holdStickWithButton(stick, x, y, btn, hold, btnDelay, tapOnly, sleepFn)
+}
+
+func (b *InputBus) markGamepadTouched() {
+	b.mu.Lock()
+	b.gamepadTouched = true
+	b.mu.Unlock()
 }
 
 func NewInputBus(cfg config.InputConfig, gameClassRe, gameTitleRe string) *InputBus {
@@ -210,7 +323,23 @@ func (b *InputBus) RotateCameraDelta(sess *Session, dx, dy int) error {
 }
 
 func (b *InputBus) ClickRef(sess *Session, refX, refY int, anchor contract.AnchorMode, allowRedline bool) error {
+	b.wakeKBMFor2D(sess)
 	return sess.ClickRef(refX, refY, anchor, allowRedline)
+}
+
+// wakeKBMFor2D flips the game HUD cleanly back from Xbox glyphs to KBM layout ONLY right before a 2D UI click
+// (never during 3D movement/combat transitions, avoiding mouse-mode flickering).
+func (b *InputBus) wakeKBMFor2D(sess *Session) {
+	b.mu.Lock()
+	touched := b.gamepadTouched && b.gpLeaseDepth == 0
+	if touched {
+		b.gamepadTouched = false
+	}
+	b.mu.Unlock()
+	if touched && sess != nil {
+		_ = sess.ClickKey(VKShift)
+		_ = sess.SleepInterruptible(80 * time.Millisecond)
+	}
 }
 
 // MouseWheel parks the cursor inside the game window center and dispatches a vertical wheel scroll delta.

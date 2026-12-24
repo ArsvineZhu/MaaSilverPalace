@@ -21,11 +21,12 @@ type ViewportConfig struct {
 }
 
 type InputConfig struct {
-	ForegroundSettleMs  int `toml:"foreground_settle_ms" json:"foreground_settle_ms"`
-	KeyTapHoldMs        int `toml:"key_tap_hold_ms" json:"key_tap_hold_ms"`
-	MouseHoldMs         int `toml:"mouse_hold_ms" json:"mouse_hold_ms"`
-	PollIntervalMs      int `toml:"poll_interval_ms" json:"poll_interval_ms"`
-	ClickJitterRadiusPx int `toml:"click_jitter_radius_px" json:"click_jitter_radius_px"`
+	ForegroundSettleMs  int    `toml:"foreground_settle_ms" json:"foreground_settle_ms"`
+	KeyTapHoldMs        int    `toml:"key_tap_hold_ms" json:"key_tap_hold_ms"`
+	MouseHoldMs         int    `toml:"mouse_hold_ms" json:"mouse_hold_ms"`
+	PollIntervalMs      int    `toml:"poll_interval_ms" json:"poll_interval_ms"`
+	ClickJitterRadiusPx int    `toml:"click_jitter_radius_px" json:"click_jitter_radius_px"`
+	Gamepad3DMode       string `toml:"gamepad_3d_mode" json:"gamepad_3d_mode"`
 }
 
 type C3Config struct {
@@ -66,18 +67,21 @@ type C3CombatConfig struct {
 }
 
 type C3CalibrationConfig struct {
-	DefaultYawDegPerPx float64 `toml:"default_yaw_deg_per_px" json:"default_yaw_deg_per_px"`
-	WalkMPS            float64 `toml:"walk_mps" json:"walk_mps"`
-	RunMPS             float64 `toml:"run_mps" json:"run_mps"`
-	SprintMPS          float64 `toml:"sprint_mps" json:"sprint_mps"`
-	MountTrotMPS       float64 `toml:"mount_trot_mps" json:"mount_trot_mps"`
-	MountGallopMPS     float64 `toml:"mount_gallop_mps" json:"mount_gallop_mps"`
-	MountThresholdM    float64 `toml:"mount_threshold_m" json:"mount_threshold_m"`
-	DismountThresholdM float64 `toml:"dismount_threshold_m" json:"dismount_threshold_m"`
-	EWMAAlpha          float64 `toml:"ewma_alpha" json:"ewma_alpha"`
-	PitchClampDownPx   int     `toml:"pitch_clamp_down_px" json:"pitch_clamp_down_px"`
-	PitchClampUpPx     int     `toml:"pitch_clamp_up_px" json:"pitch_clamp_up_px"`
-	MouseStepQuantumPx int     `toml:"mouse_step_quantum_px" json:"mouse_step_quantum_px"`
+	DefaultYawDegPerPx    float64 `toml:"default_yaw_deg_per_px" json:"default_yaw_deg_per_px"`
+	WalkMPS               float64 `toml:"walk_mps" json:"walk_mps"`
+	RunMPS                float64 `toml:"run_mps" json:"run_mps"`
+	SprintMPS             float64 `toml:"sprint_mps" json:"sprint_mps"`
+	MountTrotMPS          float64 `toml:"mount_trot_mps" json:"mount_trot_mps"`
+	MountGallopMPS        float64 `toml:"mount_gallop_mps" json:"mount_gallop_mps"`
+	MountThresholdM       float64 `toml:"mount_threshold_m" json:"mount_threshold_m"`
+	DismountThresholdM    float64 `toml:"dismount_threshold_m" json:"dismount_threshold_m"`
+	EWMAAlpha             float64 `toml:"ewma_alpha" json:"ewma_alpha"`
+	PitchClampDownPx      int     `toml:"pitch_clamp_down_px" json:"pitch_clamp_down_px"`
+	PitchClampUpPx        int     `toml:"pitch_clamp_up_px" json:"pitch_clamp_up_px"`
+	MouseStepQuantumPx    int     `toml:"mouse_step_quantum_px" json:"mouse_step_quantum_px"`
+	GamepadYawRampMs      int     `toml:"gamepad_yaw_ramp_ms" json:"gamepad_yaw_ramp_ms"`
+	GamepadYawRampDeg     float64 `toml:"gamepad_yaw_ramp_deg" json:"gamepad_yaw_ramp_deg"`
+	GamepadYawRateDegPerS float64 `toml:"gamepad_yaw_rate_deg_per_s" json:"gamepad_yaw_rate_deg_per_s"`
 }
 
 type NavigationConfig struct {
@@ -144,12 +148,12 @@ type ChannelSpec struct {
 func Default() Snapshot {
 	return Snapshot{
 		Viewport: ViewportConfig{ReferenceWidth: 1280, ReferenceHeight: 720, StaminaPlusGuardRightPx: 280, StaminaPlusGuardTopPx: 65},
-		Input:    InputConfig{ForegroundSettleMs: 80, KeyTapHoldMs: 50, MouseHoldMs: 75, PollIntervalMs: 350, ClickJitterRadiusPx: 4},
+		Input:    InputConfig{ForegroundSettleMs: 80, KeyTapHoldMs: 50, MouseHoldMs: 75, PollIntervalMs: 350, ClickJitterRadiusPx: 4, Gamepad3DMode: "auto"},
 		C3: C3Config{
 			Camera:      C3CameraConfig{ProbeDxPx: 1800, CalibrationPairs: 2, MaxAsymmetryRatio: 0.25, YawToleranceDeg: 6, MaxTurnIters: 5, ServoGain: 0.72, ServoDeadbandPx: 125, ServoMaxStepDx: 420, ServoMaxTurnStreak: 2, MarkerMinConfidence: 0.6},
 			Locomotion:  C3LocomotionConfig{StepHoldMs: 360, VaultHoldMs: 580, StrafeHoldMs: 650, StuckPixelEps: 22, StuckStreakLimit: 3, MaxApproachSteps: 45},
 			Combat:      C3CombatConfig{BurstClicks: 10, BurstClickHoldMs: 70, BurstClickGapMs: 55, MaxArenaDurationS: 150, CombatEntryTimeoutS: 18},
-			Calibration: C3CalibrationConfig{DefaultYawDegPerPx: 0.0445, WalkMPS: 1.67, RunMPS: 4.67, SprintMPS: 7, MountTrotMPS: 10, MountGallopMPS: 11.6, MountThresholdM: 40, DismountThresholdM: 12, EWMAAlpha: 0.25, PitchClampDownPx: 1500, PitchClampUpPx: -2000, MouseStepQuantumPx: 60},
+			Calibration: C3CalibrationConfig{DefaultYawDegPerPx: 0.0445, WalkMPS: 1.67, RunMPS: 4.67, SprintMPS: 7, MountTrotMPS: 10, MountGallopMPS: 11.6, MountThresholdM: 40, DismountThresholdM: 12, EWMAAlpha: 0.25, PitchClampDownPx: 1500, PitchClampUpPx: -2000, MouseStepQuantumPx: 60, GamepadYawRampMs: 250, GamepadYawRampDeg: 7, GamepadYawRateDegPerS: 206},
 		},
 		Navigation: NavigationConfig{BootLoadingTTLS: 50, WorldLoadingTTLS: 30, CutsceneTTLS: 25, EdgeRetryLimit: 3, StuckFrameLimit: 6, EscUnwindMaxSteps: 4, PollIntervalMs: 900, MaxRouteSteps: 16, BlankLoadingTTLS: 30, BlankLumaMax: 8, MaxOverlayDismissals: 8, SettingsTabRingSize: 9, Cost2DClick: 1, CostHomeShortcut: 2.5, CostFastTravel: 4, Cost3CApproach: 25, SplashDefaultTTLMs: 2000, MapZoomResetTicks: 6, MapPanStepPx: 260, MapPanMinFlowConf: 0.35},
 		Safety:     SafetyConfig{DefaultMinStaminaReserve: 0, SingleTrialMinStamina: 30, DoubleTrialMinStamina: 60},
