@@ -18,6 +18,16 @@ func TestLoadBountiesLayoutAndClueReticleMasking(t *testing.T) {
 	if len(lay.SubNodePositions) == 0 || len(lay.ROIs) == 0 || len(lay.ClickPoints) == 0 {
 		t.Fatalf("incomplete bounties layout: %+v", lay)
 	}
+	for _, k := range []string{"poster_0", "poster_1", "poster_2", "board_action", "board_records_btn"} {
+		if _, ok := lay.ClickPoints[k]; !ok {
+			t.Fatalf("missing physical board click point %q", k)
+		}
+	}
+	for _, k := range []string{"poster_wall", "poster_refreshing", "board_accepted"} {
+		if _, ok := lay.OCRKeywords[k]; !ok {
+			t.Fatalf("missing physical board keyword set %q", k)
+		}
+	}
 
 	// Build a distinctive 28x28 clue eye template.
 	stamp := image.NewRGBA(image.Rect(0, 0, 28, 28))

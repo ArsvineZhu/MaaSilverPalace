@@ -88,6 +88,7 @@ type CombatKernel struct {
 	sleepFn      func(time.Duration) error
 	nowFn        func() time.Time
 	activeCharFn func(*image.RGBA) string
+	activeSlotFn func(*image.RGBA) int
 }
 
 func NewCombatKernel(act *Actuators, qte *QTESensor, radar *RadarSensor, servo *CameraServo, cfg config.C3CombatConfig) *CombatKernel {
@@ -108,6 +109,7 @@ type combatTickState struct {
 	ultStage         int
 	ultCastAt        time.Time
 	ultSuppressUntil time.Time
+	activeSlot       int
 	activeCharID     string
 	lockedOnce       bool
 	pendingCounter   bool
@@ -156,7 +158,7 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 			if sess != nil {
 				vp = sess.Viewport()
 			}
-			ck.refreshActiveChar(img, tick, kcfg, &st)
+			ck.refreshActiveChar(img, vp, tick, kcfg, &st)
 			if ck.hud.InCombatHUD(img, vp) {
 				st.hudMissStreak = 0
 			} else {
@@ -203,6 +205,11 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 		return true
 	case QTEExecute:
 		st.pendingCounter = false
+		// Swap to MainDPSSlot before [F] Execution so the main carry lands the burst & gains energy.
+		if kcfg.MainDPSSlot >= 1 && kcfg.MainDPSSlot <= 4 && st.activeSlot != 0 && st.activeSlot != kcfg.MainDPSSlot {
+			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
+			_ = ck.execSleep(sess, 80*time.Millisecond)
+		}
 		_ = ck.callOr(ck.executeFn, func() error { return ck.act.TapInteract(sess) })
 		return true
 	case QTEParryPreAlert, QTEDodgePreAlert:
@@ -307,31 +314,47 @@ func (ck *CombatKernel) now() time.Time {
 	return time.Now()
 }
 
-func (ck *CombatKernel) refreshActiveChar(img *image.RGBA, tick int, kcfg CombatKernelConfig, st *combatTickState) {
-	var detected string
-	switch {
-	case ck.activeCharFn != nil:
-		detected = ck.activeCharFn(img)
-	case kcfg.AvatarMatcher != nil && tick%20 == 0:
-		if m := MatchActivePortrait(img, kcfg.AvatarMatcher, ck.act.Layout()); m.Hit {
-			detected = m.CharID
+func (ck *CombatKernel) refreshActiveChar(img *image.RGBA, vp viewportMapper, tick int, kcfg CombatKernelConfig, st *combatTickState) {
+	// Fast (<0.1ms) fixed-position radial wheel halo detection gives the exact active slot (1..4).
+	slot := 0
+	if ck.activeSlotFn != nil {
+		slot = ck.activeSlotFn(img)
+	} else if tick%10 == 0 {
+		slot = ck.hud.ActiveSlot(img, vp)
+	}
+	if slot >= 1 && slot <= 4 {
+		if st.activeSlot != 0 && st.activeSlot != slot {
+			st.ultStage = 0
 		}
-	default:
-		return
+		st.activeSlot = slot
+		for _, r := range kcfg.SquadRoles {
+			if r.Slot == slot && r.CharacterID != "" {
+				st.activeCharID = r.CharacterID
+				return
+			}
+		}
 	}
-	if detected == "" {
-		return
+	if ck.activeCharFn != nil {
+		if detected := ck.activeCharFn(img); detected != "" {
+			if st.activeCharID != "" && st.activeCharID != detected {
+				st.ultStage = 0
+			}
+			st.activeCharID = detected
+		}
 	}
-	if st.activeCharID != "" && st.activeCharID != detected {
-		st.ultStage = 0
-	}
-	st.activeCharID = detected
 }
 
 func (ck *CombatKernel) activeRole(kcfg CombatKernelConfig, st *combatTickState) SquadSlotRole {
 	if st.activeCharID != "" {
 		for _, r := range kcfg.SquadRoles {
 			if r.CharacterID == st.activeCharID {
+				return r
+			}
+		}
+	}
+	if st.activeSlot >= 1 && st.activeSlot <= 4 {
+		for _, r := range kcfg.SquadRoles {
+			if r.Slot == st.activeSlot {
 				return r
 			}
 		}
@@ -408,6 +431,23 @@ func (ck *CombatKernel) maybeReturnToMainDPS(sess *platform.Session, img *image.
 	if !st.lastSurvivalSwap.IsZero() && now.Sub(st.lastSurvivalSwap) < 5*time.Second {
 		return false
 	}
+	// Primary check: fixed-position radial wheel active slot (1..4), works for every character & skin.
+	if st.activeSlot >= 1 && st.activeSlot <= 4 {
+		if st.activeSlot == kcfg.MainDPSSlot {
+			st.offMainSince = time.Time{}
+			return false
+		}
+		if st.offMainSince.IsZero() {
+			st.offMainSince = now
+			return false
+		}
+		if now.Sub(st.offMainSince) >= returnAfter && now.Sub(st.lastMainReturn) >= 2500*time.Millisecond {
+			st.lastMainReturn = now
+			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
+			return true
+		}
+		return false
+	}
 	if st.activeCharID != "" && kcfg.MainDPSCharID != "" {
 		if st.activeCharID == kcfg.MainDPSCharID {
 			st.offMainSince = time.Time{}
@@ -424,7 +464,6 @@ func (ck *CombatKernel) maybeReturnToMainDPS(sess *platform.Session, img *image.
 		}
 		return false
 	}
-	// Fallback when portrait identity is unavailable: gentle periodic MainDPSSlot tap (no-op if already active).
 	if st.ultStage == 1 {
 		return false
 	}

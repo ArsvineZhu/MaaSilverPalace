@@ -121,20 +121,60 @@ func (s *CombatHUDSensor) InCombatHUD(img *image.RGBA, vp viewportMapper) bool {
 	return ok || s.UltReady(img, vp)
 }
 
+// ActiveSlot returns the 1-based slot (1..4) currently on-field by measuring the bright white/gold
+// outer halo ring (r in [22..31] at 720p) around each fixed compass position on the radial wheel.
+// Live proof: active slot has 686-1202 bright ring pixels vs 47-178 on inactive slots.
 func (s *CombatHUDSensor) ActiveSlot(img *image.RGBA, vp viewportMapper) int {
 	if img == nil {
 		return 1
 	}
 	b := img.Bounds()
-	bestSlot, bestLuma := 1, -1.0
+	w, h := b.Dx(), b.Dy()
+	scale := float64(h) / 720.0
+	if scale <= 0 {
+		scale = 1.0
+	}
+	rIn := 22.0 * scale
+	rOut := 31.0 * scale
+	rad := int(rOut) + 1
+	bestSlot, bestBright, secondBright := 1, -1, -1
 	for i, c := range s.spec.RadialSlots {
 		pt := contract.Point{X: c[0], Y: c[1]}
 		if vp != nil {
-			pt = vp.MapPoint(pt, b.Dx(), b.Dy(), contract.AnchorLeft)
+			pt = vp.MapPoint(pt, w, h, contract.AnchorLeft)
 		}
-		if luma := vision.MeanLuma(img, contract.Rect{X: pt.X - 10, Y: pt.Y - 10, W: 20, H: 20}); luma > bestLuma {
-			bestLuma, bestSlot = luma, i+1
+		var bright int
+		for dy := -rad; dy <= rad; dy++ {
+			sy := pt.Y + dy
+			if sy < 0 || sy >= h {
+				continue
+			}
+			off := sy * img.Stride
+			for dx := -rad; dx <= rad; dx++ {
+				d2 := float64(dx*dx + dy*dy)
+				if d2 < rIn*rIn || d2 > rOut*rOut {
+					continue
+				}
+				sx := pt.X + dx
+				if sx < 0 || sx >= w {
+					continue
+				}
+				p := off + sx*4
+				luma := (299*int(img.Pix[p]) + 587*int(img.Pix[p+1]) + 114*int(img.Pix[p+2])) / 1000
+				if luma >= 180 {
+					bright++
+				}
+			}
 		}
+		if bright > bestBright {
+			secondBright = bestBright
+			bestBright, bestSlot = bright, i+1
+		} else if bright > secondBright {
+			secondBright = bright
+		}
+	}
+	if bestBright < 120 || bestBright <= secondBright+40 {
+		return 0
 	}
 	return bestSlot
 }

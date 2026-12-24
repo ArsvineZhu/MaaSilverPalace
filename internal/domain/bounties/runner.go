@@ -142,6 +142,11 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 	skipCurrentBoardCard := false
 	triedBigOnDetail := false
 	subSweepMisses := 0
+	seekingBoard := false
+	acceptedOnBoard := false
+	trackingActive := false
+	posterIdx := 0
+	boardWalkSteps := 0
 	panStep := 0
 	unknownStreak := 0
 
@@ -206,6 +211,11 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 
 		case matchKWAt(eng, img, lay.ROIs["target_panel_action"], contract.AnchorRight, lay.OCRKeywords["map_fast_travel"]):
 			unknownStreak = 0
+			if matchKWAt(eng, img, lay.ROIs["map_pin_title"], contract.AnchorRight, lay.OCRKeywords["poster_wall"]) {
+				seekingBoard, trackingActive, boardWalkSteps = true, false, 0
+			} else {
+				seekingBoard, trackingActive = false, true
+			}
 			xy := lay.ClickPoints["map_fast_travel"]
 			_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorRight, false)
 			_ = sess.SleepInterruptible(2200 * time.Millisecond)
@@ -214,12 +224,32 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 			unknownStreak = 0
 			triedBigOnDetail = false
 			subSweepMisses = 0
+			trackingActive = true
+			seekingBoard = false
 			xy := lay.ClickPoints["panel_track"]
 			_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorRight, false)
 			_ = sess.SleepInterruptible(1200 * time.Millisecond)
 
+		case matchKW(eng, img, lay.ROIs["records_center"], lay.OCRKeywords["records_page"]):
+			unknownStreak = 0
+			triedBigOnDetail = false
+			subSweepMisses = 0
+			seekingBoard = true
+			acceptedOnBoard = false
+			trackingActive = false
+			clickGotoBoard(sess, bus, eng, img, lay)
+
+		case matchKWAt(eng, img, lay.ROIs["detail_header"], contract.AnchorLeft, lay.OCRKeywords["poster_wall"]):
+			unknownStreak = 0
+			seekingBoard = false
+			boardWalkSteps = 0
+			if done, resOut := handlePosterWall(sess, bus, eng, img, lay, &res, &acceptedOnBoard, &posterIdx); done {
+				return resOut, nil
+			}
+
 		case matchKWAt(eng, img, lay.ROIs["detail_header"], contract.AnchorLeft, lay.OCRKeywords["detail_page"]):
 			unknownStreak = 0
+			acceptedOnBoard = false
 			done, resOut := handleDetailPage(sess, bus, eng, img, lay, p, &res, &subIdx, &boardSkips, &skipCurrentBoardCard, &triedBigOnDetail, &subSweepMisses)
 			if done {
 				return resOut, nil
@@ -233,7 +263,7 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 				continue
 			}
 			var handled bool
-			boardCycles, handled = handleBountyBoardAndWorld(sess, bus, eng, homing, engage, router, img, lay, res.SmallCompleted, boardCycles, &skipCurrentBoardCard)
+			boardCycles, handled = handleBountyBoardAndWorld(sess, bus, eng, act, homing, engage, router, img, lay, res.SmallCompleted, boardCycles, &skipCurrentBoardCard, &seekingBoard, &acceptedOnBoard, &trackingActive, &boardWalkSteps)
 			if handled {
 				unknownStreak = 0
 			} else {
@@ -460,25 +490,90 @@ func handleBountyClue(
 	return panStep + 1
 }
 
+func clickGotoBoard(sess *platform.Session, bus *platform.InputBus, eng *vision.Engine, img *image.RGBA, lay Layout) {
+	if lines, err := eng.OCR(img, contract.RectFromArray(lay.ROIs["records_center"]), contract.AnchorCenter, false); err == nil {
+		for _, ln := range lines {
+			if _, ok := vision.ContainsAnyNormalized(ln.Text, []string{"前往万事公契栏", "gotobountyboard"}); ok {
+				c := ln.Box.Center()
+				_ = sess.ClickActual(c.X, c.Y, false)
+				_ = sess.SleepInterruptible(1400 * time.Millisecond)
+				return
+			}
+		}
+	}
+	xy := lay.ClickPoints["goto_board"]
+	_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
+	_ = sess.SleepInterruptible(1400 * time.Millisecond)
+}
+
+func handlePosterWall(
+	sess *platform.Session,
+	bus *platform.InputBus,
+	eng *vision.Engine,
+	img *image.RGBA,
+	lay Layout,
+	res *RunResult,
+	acceptedOnBoard *bool,
+	posterIdx *int,
+) (bool, RunResult) {
+	if *acceptedOnBoard || matchKW(eng, img, lay.ROIs["board_toast"], lay.OCRKeywords["board_accepted"]) {
+		*acceptedOnBoard = false
+		recXY := lay.ClickPoints["board_records_btn"]
+		if recXY[0] <= 0 {
+			recXY = [2]int{100, 628}
+		}
+		_ = bus.ClickRef(sess, recXY[0], recXY[1], contract.AnchorLeft, false)
+		_ = sess.SleepInterruptible(1300 * time.Millisecond)
+		return false, *res
+	}
+	posterKeys := []string{"poster_0", "poster_1", "poster_2"}
+	for offset := range len(posterKeys) {
+		k := posterKeys[(*posterIdx+offset)%len(posterKeys)]
+		pt, ok := lay.ClickPoints[k]
+		if !ok {
+			continue
+		}
+		cdROI := [4]int{max(pt[0]-130, 0), 505, 260, 75}
+		if matchKW(eng, img, cdROI, lay.OCRKeywords["poster_refreshing"]) {
+			continue
+		}
+		*posterIdx = (*posterIdx + offset + 1) % len(posterKeys)
+		_ = bus.ClickRef(sess, pt[0], pt[1], contract.AnchorCenter, false)
+		_ = sess.SleepInterruptible(1000 * time.Millisecond)
+		return false, *res
+	}
+	// All 3 posters are on refresh cooldown -> close board cleanly and finish.
+	closeXY := lay.ClickPoints["close_x"]
+	_ = bus.ClickRef(sess, closeXY[0], closeXY[1], contract.AnchorRight, true)
+	_ = sess.SleepInterruptible(1000 * time.Millisecond)
+	res.Succeeded = true
+	res.StopReason = "all_bounties_on_cooldown"
+	return true, *res
+}
+
 func handleBountyBoardAndWorld(
 	sess *platform.Session,
 	bus *platform.InputBus,
 	eng *vision.Engine,
+	act *c3.Actuators,
 	homing *c3.WorldMarkerHomingSkill,
 	engage *c3.EngageCombatSkill,
 	router *ariadne.Router,
 	img *image.RGBA,
 	lay Layout,
 	smallDone, boardCycles int,
-	skipCurrentBoardCard *bool,
+	skipCurrentBoardCard, seekingBoard, acceptedOnBoard, trackingActive *bool,
+	boardWalkSteps *int,
 ) (int, bool) {
 	switch {
 	case matchKW(eng, img, lay.ROIs["board_action"], lay.OCRKeywords["board_accept"]):
 		*skipCurrentBoardCard = false
+		*acceptedOnBoard = true
+		*seekingBoard = false
 		xy := lay.ClickPoints["board_action"]
 		_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(1200 * time.Millisecond)
-		return boardCycles, true
+		_ = sess.SleepInterruptible(1300 * time.Millisecond)
+		return boardCycles + 1, true
 	case matchKW(eng, img, lay.ROIs["board_action"], lay.OCRKeywords["board_view"]):
 		if *skipCurrentBoardCard {
 			*skipCurrentBoardCard = false
@@ -491,14 +586,23 @@ func handleBountyBoardAndWorld(
 		_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
 		_ = sess.SleepInterruptible(1200 * time.Millisecond)
 		return boardCycles, true
-	case matchKW(eng, img, lay.ROIs["records_center"], lay.OCRKeywords["records_page"]):
-		xy := lay.ClickPoints["goto_board"]
-		_ = bus.ClickRef(sess, xy[0], xy[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(1200 * time.Millisecond)
-		return boardCycles, true
 	case matchKWAt(eng, img, lay.ROIs["world_hud"], contract.AnchorRight, lay.OCRKeywords["world_idle"]):
-		if smallDone > 0 || boardCycles > 0 {
-			_, _ = homing.Run(sess, c3.HomingOptions{
+		if matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["poster_wall"]) {
+			*boardWalkSteps = 0
+			_ = act.TapInteract(sess)
+			_ = sess.SleepInterruptible(1500 * time.Millisecond)
+			return boardCycles, true
+		}
+		if (*seekingBoard || matchKW(eng, img, lay.ROIs["board_world_label"], lay.OCRKeywords["poster_wall"])) && *boardWalkSteps < 6 {
+			*boardWalkSteps++
+			_ = act.StepMove(sess, c3.MoveForward, 650)
+			_ = sess.SleepInterruptible(400 * time.Millisecond)
+			return boardCycles, true
+		}
+		*seekingBoard = false
+		*boardWalkSteps = 0
+		if *trackingActive || smallDone > 0 || boardCycles > 0 {
+			interacted, _ := homing.Run(sess, c3.HomingOptions{
 				MarkerTemplateRel: lay.MarkerTemplate,
 				InteractROI:       contract.RectFromArray(lay.ROIs["interact_prompt"]),
 				InteractAnchor:    contract.AnchorCenter,
@@ -510,16 +614,21 @@ func handleBountyBoardAndWorld(
 				AllowMount:        true,
 			})
 			// Passive enemies facing away require lock-on + opening LMB ("宣战") + aggro verification.
-			if afterImg, cErr := sess.Capture(); cErr == nil &&
-				!matchKWAt(eng, afterImg, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]) &&
-				!matchKW(eng, afterImg, lay.ROIs["dialogue_controls"], lay.OCRKeywords["dialogue_controls"]) && engage != nil {
-				_ = engage.Engage(sess, c3.EngageOptions{
-					ArenaMinimap:      false,
-					OpeningStrikes:    2,
-					CombatCheckROI:    contract.RectFromArray(lay.ROIs["combat_objective"]),
-					CombatCheckAnchor: contract.AnchorLeft,
-					CombatTerms:       map[string][]string{"zh_cn": lay.OCRKeywords["combat_active"], "en_us": lay.OCRKeywords["combat_active"]},
-				})
+			if !interacted {
+				if afterImg, cErr := sess.Capture(); cErr == nil &&
+					!matchKWAt(eng, afterImg, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]) &&
+					!matchKW(eng, afterImg, lay.ROIs["dialogue_controls"], lay.OCRKeywords["dialogue_controls"]) && engage != nil {
+					res := engage.Engage(sess, c3.EngageOptions{
+						ArenaMinimap:      false,
+						OpeningStrikes:    2,
+						CombatCheckROI:    contract.RectFromArray(lay.ROIs["combat_objective"]),
+						CombatCheckAnchor: contract.AnchorLeft,
+						CombatTerms:       map[string][]string{"zh_cn": lay.OCRKeywords["combat_active"], "en_us": lay.OCRKeywords["combat_active"]},
+					})
+					if !res.AggroVerified {
+						*trackingActive = false
+					}
+				}
 			}
 		} else {
 			if router != nil && router.Goto(eng, bus, ariadne.URIMenuBounties) == nil {

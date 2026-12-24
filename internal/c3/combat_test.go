@@ -52,6 +52,17 @@ func TestCombatHUDSensor_HPBarAndUltGlow(t *testing.T) {
 	if !hud.UltReady(frame, vp) {
 		t.Fatal("expected UltReady=true when orange glow ring is present")
 	}
+	// Paint bright outer halo ring (r in [22..31]) around Slot 4 center (198, 592).
+	for dy := -31; dy <= 31; dy++ {
+		for dx := -31; dx <= 31; dx++ {
+			if d2 := dx*dx + dy*dy; d2 >= 22*22 && d2 <= 31*31 {
+				frame.SetRGBA(198+dx, 592+dy, color.RGBA{R: 235, G: 230, B: 215, A: 255})
+			}
+		}
+	}
+	if got := hud.ActiveSlot(frame, vp); got != 4 {
+		t.Fatalf("ActiveSlot = %d, want 4 for bright outer halo around slot 4", got)
+	}
 }
 
 func TestCombatKernel_SimplifiedAssistNonBlockingPriority(t *testing.T) {
@@ -260,5 +271,34 @@ func TestCombatKernel_TwoStageStanceUltAndMainDPSReturn(t *testing.T) {
 	})
 	if len(swappedSlots) == 0 || swappedSlots[0] != 1 {
 		t.Fatalf("expected auto-return swap to MainDPSSlot 1 after off-main delay, got %v", swappedSlots)
+	}
+
+	// Verify QTEExecute swaps back to MainDPSSlot (1) BEFORE firing [F] when Slot 4 is active.
+	execFrame := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for dy := -31; dy <= 31; dy++ {
+		for dx := -31; dx <= 31; dx++ {
+			if d2 := dx*dx + dy*dy; d2 >= 22*22 && d2 <= 31*31 {
+				execFrame.SetRGBA(198+dx, 592+dy, color.RGBA{R: 240, G: 235, B: 220, A: 255})
+			}
+		}
+	}
+	var execSeq []string
+	k3 := NewCombatKernel(act, qte, radar, nil, def.C3.Combat)
+	k3.captureFn = func() (*image.RGBA, error) { return execFrame, nil }
+	k3.qteFn = func(_ *image.RGBA) QTEKind { return QTEExecute }
+	k3.swapFn = func(slot int) error {
+		if slot == 1 {
+			execSeq = append(execSeq, "swap1")
+		}
+		return nil
+	}
+	k3.executeFn = func() error { execSeq = append(execSeq, "exec"); return nil }
+	k3.sleepFn = func(_ time.Duration) error { return nil }
+	_, _ = k3.Run(nil, CombatKernelConfig{
+		Timeout: time.Second, Mode: CombatModeSimplifiedAssist, MainDPSSlot: 1,
+		CheckTerminal: func(_ *image.RGBA, tick int) (CombatOutcome, bool) { return CombatVictory, tick >= 1 },
+	})
+	if len(execSeq) < 2 || execSeq[0] != "swap1" || execSeq[1] != "exec" {
+		t.Fatalf("QTEExecute off-main sequence = %v, want [swap1 exec]", execSeq)
 	}
 }
