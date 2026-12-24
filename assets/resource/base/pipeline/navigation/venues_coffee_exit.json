@@ -12,7 +12,6 @@
       "SP_MainWorld_Reached",
       "[JumpBack]SP_Coffee_ConfirmExit",
       "[JumpBack]SP_Ariadne_ExitCoffee",
-      "SP_Coffee_ConfirmExit",
       "[JumpBack]SP_Coffee_DismissRulesModal",
       "SP_Coffee_ClickExitX",
       "[JumpBack]SP_StartGame_WaitLoading",

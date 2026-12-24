@@ -37,7 +37,7 @@
       "SP_TradePort_ReturnWorld"
     ],
     "on_error": [
-      "SP_TradePort_ReturnWorld"
+      "SP_EnsureMainWorld"
     ],
     "focus": {
       "Node.Action.Starting": "移交 SP_TradePortBuy 执行银河商港银币兑换"

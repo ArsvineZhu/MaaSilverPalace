@@ -41,7 +41,7 @@
       "SP_Hilbert_ReturnWorld"
     ],
     "on_error": [
-      "SP_Hilbert_ReturnWorld"
+      "SP_EnsureMainWorld"
     ],
     "focus": {
       "Node.Action.Starting": "移交 SP_HilbertRun 执行希尔伯特旅馆"

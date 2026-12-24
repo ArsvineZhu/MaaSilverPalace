@@ -143,7 +143,7 @@
       "SP_Stamina_ReturnWorld"
     ],
     "on_error": [
-      "SP_Stamina_ReturnWorld"
+      "SP_EnsureMainWorld"
     ],
     "focus": {
       "Node.Action.Starting": "移交 SP_StaminaCombatRun 执行有界竞技场简化战斗"

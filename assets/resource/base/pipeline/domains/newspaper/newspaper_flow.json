@@ -33,7 +33,7 @@
       "SP_Newspaper_ReturnWorld"
     ],
     "on_error": [
-      "SP_Newspaper_ReturnWorld"
+      "SP_EnsureMainWorld"
     ],
     "focus": {
       "Node.Action.Starting": "移交 SP_NewspaperPublish 执行每日发报"
