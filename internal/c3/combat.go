@@ -6,6 +6,7 @@ import (
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
 type CombatOutcome string
@@ -24,50 +25,69 @@ const (
 	CombatModeClassicRotation  CombatMode = "classic_rotation"
 )
 
+type UltMechanic string
+
+const (
+	UltMechanicInstant        UltMechanic = "instant"
+	UltMechanicTwoStageStance UltMechanic = "two_stage_stance"
+	UltMechanicChannel        UltMechanic = "channel"
+	UltMechanicBuff           UltMechanic = "buff"
+	UltMechanicHeal           UltMechanic = "heal"
+)
+
 type SquadSlotRole struct {
-	Slot          int     `json:"slot"`
-	CharacterID   string  `json:"character_id,omitempty"`
-	Archetype     string  `json:"archetype"`
-	MinFieldS     float64 `json:"min_field_s"`
-	BuffIntervalS float64 `json:"buff_interval_s"`
+	Slot               int         `json:"slot"`
+	CharacterID        string      `json:"character_id,omitempty"`
+	Archetype          string      `json:"archetype"`
+	MinFieldS          float64     `json:"min_field_s"`
+	BuffIntervalS      float64     `json:"buff_interval_s"`
+	UltMechanic        UltMechanic `json:"ult_mechanic,omitempty"`
+	UltStanceDurationS float64     `json:"ult_stance_duration_s,omitempty"`
+	UltFinisherDelayS  float64     `json:"ult_finisher_delay_s,omitempty"`
+	UltCooldownS       float64     `json:"ult_cooldown_s,omitempty"`
 }
 
 type CombatKernelConfig struct {
-	Timeout           time.Duration
-	Mode              CombatMode
-	ArenaMinimap      bool
-	MainDPSSlot       int
-	LowHPSwapSlot     int
-	AllowBuffSwap     bool
-	BuffSwapIntervalS float64
-	SquadRoles        []SquadSlotRole
-	AttackHoldMs      int
-	AttackBursts      int
-	IncludeSkill      bool
-	IncludeUltimate   bool
-	CheckTerminal     func(img *image.RGBA, tick int) (CombatOutcome, bool)
+	Timeout            time.Duration
+	Mode               CombatMode
+	ArenaMinimap       bool
+	MainDPSSlot        int
+	MainDPSCharID      string
+	ReturnToMainAfterS float64
+	LowHPSwapSlot      int
+	AllowBuffSwap      bool
+	BuffSwapIntervalS  float64
+	SquadRoles         []SquadSlotRole
+	AvatarMatcher      *vision.AvatarMatcher
+	AttackHoldMs       int
+	AttackBursts       int
+	IncludeSkill       bool
+	IncludeUltimate    bool
+	CheckTerminal      func(img *image.RGBA, tick int) (CombatOutcome, bool)
 }
 
 // CombatKernel runs a non-blocking 25Hz atomic-action loop cooperating with Simplified Mode
 // (or optional classic_rotation) using QTESensor, RadarSensor, and zero-OCR CombatHUDSensor.
 type CombatKernel struct {
-	act        *Actuators
-	qte        *QTESensor
-	radar      *RadarSensor
-	servo      *CameraServo
-	hud        *CombatHUDSensor
-	cfg        config.C3CombatConfig
-	captureFn  func() (*image.RGBA, error)
-	qteFn      func(*image.RGBA) QTEKind
-	parryFn    func() error
-	dodgeFn    func() error
-	executeFn  func() error
-	attackFn   func(int) error
-	skillFn    func() error
-	ultFn      func() error
-	swapFn     func(int) error
-	gapCloseFn func(float64) error
-	sleepFn    func(time.Duration) error
+	act          *Actuators
+	qte          *QTESensor
+	radar        *RadarSensor
+	servo        *CameraServo
+	hud          *CombatHUDSensor
+	cfg          config.C3CombatConfig
+	captureFn    func() (*image.RGBA, error)
+	qteFn        func(*image.RGBA) QTEKind
+	parryFn      func() error
+	dodgeFn      func() error
+	executeFn    func() error
+	attackFn     func(int) error
+	skillFn      func() error
+	ultFn        func() error
+	swapFn       func(int) error
+	gapCloseFn   func(float64) error
+	sleepFn      func(time.Duration) error
+	nowFn        func() time.Time
+	activeCharFn func(*image.RGBA) string
 }
 
 func NewCombatKernel(act *Actuators, qte *QTESensor, radar *RadarSensor, servo *CameraServo, cfg config.C3CombatConfig) *CombatKernel {
@@ -83,6 +103,12 @@ type combatTickState struct {
 	lastRadarDef     time.Time
 	lastSurvivalSwap time.Time
 	lastBuffSwap     time.Time
+	offMainSince     time.Time
+	lastMainReturn   time.Time
+	ultStage         int
+	ultCastAt        time.Time
+	ultSuppressUntil time.Time
+	activeCharID     string
 	lockedOnce       bool
 	pendingCounter   bool
 	hudMissStreak    int
@@ -114,6 +140,8 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
 		}
 		var st combatTickState
+		st.activeCharID = kcfg.MainDPSCharID
+		st.lastMainReturn = ck.now()
 		for tick := 0; time.Now().Before(deadline); tick++ {
 			if sess != nil && sess.Stopping() {
 				outcome = CombatStopped
@@ -128,6 +156,7 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 			if sess != nil {
 				vp = sess.Viewport()
 			}
+			ck.refreshActiveChar(img, tick, kcfg, &st)
 			if ck.hud.InCombatHUD(img, vp) {
 				st.hudMissStreak = 0
 			} else {
@@ -194,9 +223,11 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 		_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
 		return true
 	}
-	if kcfg.LowHPSwapSlot >= 1 && kcfg.LowHPSwapSlot <= 4 && time.Since(st.lastSurvivalSwap) > 8*time.Second {
+	if kcfg.LowHPSwapSlot >= 1 && kcfg.LowHPSwapSlot <= 4 && ck.now().Sub(st.lastSurvivalSwap) > 8*time.Second {
 		if hp, ok := ck.hud.ReadHPPercent(img, vp); ok && hp < ck.hud.LowHPThreshold() {
-			st.lastSurvivalSwap = time.Now()
+			st.lastSurvivalSwap = ck.now()
+			st.offMainSince = ck.now()
+			st.ultStage = 0
 			_ = ck.execSwap(sess, kcfg.LowHPSwapSlot)
 			return true
 		}
@@ -234,36 +265,176 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 
 func (ck *CombatKernel) stepModeAction(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, mode CombatMode, st *combatTickState) bool {
 	if mode == CombatModeClassicRotation {
-		if kcfg.IncludeUltimate && ck.hud.UltReady(img, vp) {
-			_ = ck.callOr(ck.ultFn, func() error { return ck.act.TapUlt(sess) })
+		if kcfg.IncludeUltimate && ck.tryCastUltimate(sess, img, vp, kcfg, st) {
 			return true
 		}
 		if kcfg.IncludeSkill && ck.hud.SkillReady(img, vp) {
 			_ = ck.callOr(ck.skillFn, func() error { return ck.act.TapSkill(sess) })
 			return true
 		}
-		if len(kcfg.SquadRoles) > 1 && time.Since(st.lastBuffSwap) > 6*time.Second {
+		if len(kcfg.SquadRoles) > 1 && ck.now().Sub(st.lastBuffSwap) > 6*time.Second {
 			st.roleIdx = (st.roleIdx + 1) % len(kcfg.SquadRoles)
-			st.lastBuffSwap = time.Now()
+			st.lastBuffSwap = ck.now()
 			_ = ck.execSwap(sess, kcfg.SquadRoles[st.roleIdx].Slot)
 			return true
 		}
 		return false
 	}
-	if kcfg.IncludeUltimate && ck.hud.UltReady(img, vp) {
-		_ = ck.callOr(ck.ultFn, func() error { return ck.act.TapUlt(sess) })
+	if ck.maybeReturnToMainDPS(sess, img, vp, kcfg, st) {
+		return true
+	}
+	if kcfg.IncludeUltimate && ck.tryCastUltimate(sess, img, vp, kcfg, st) {
 		return true
 	}
 	if kcfg.AllowBuffSwap && len(kcfg.SquadRoles) > 1 {
 		interval := time.Duration(nonZeroOr(kcfg.BuffSwapIntervalS, 30.0) * float64(time.Second))
 		if st.lastBuffSwap.IsZero() {
-			st.lastBuffSwap = time.Now()
-		} else if time.Since(st.lastBuffSwap) >= interval {
+			st.lastBuffSwap = ck.now()
+		} else if ck.now().Sub(st.lastBuffSwap) >= interval {
 			st.roleIdx = (st.roleIdx + 1) % len(kcfg.SquadRoles)
-			st.lastBuffSwap = time.Now()
+			st.lastBuffSwap = ck.now()
 			_ = ck.execSwap(sess, kcfg.SquadRoles[st.roleIdx].Slot)
 			return true
 		}
+	}
+	return false
+}
+
+func (ck *CombatKernel) now() time.Time {
+	if ck.nowFn != nil {
+		return ck.nowFn()
+	}
+	return time.Now()
+}
+
+func (ck *CombatKernel) refreshActiveChar(img *image.RGBA, tick int, kcfg CombatKernelConfig, st *combatTickState) {
+	var detected string
+	switch {
+	case ck.activeCharFn != nil:
+		detected = ck.activeCharFn(img)
+	case kcfg.AvatarMatcher != nil && tick%20 == 0:
+		if m := MatchActivePortrait(img, kcfg.AvatarMatcher, ck.act.Layout()); m.Hit {
+			detected = m.CharID
+		}
+	default:
+		return
+	}
+	if detected == "" {
+		return
+	}
+	if st.activeCharID != "" && st.activeCharID != detected {
+		st.ultStage = 0
+	}
+	st.activeCharID = detected
+}
+
+func (ck *CombatKernel) activeRole(kcfg CombatKernelConfig, st *combatTickState) SquadSlotRole {
+	if st.activeCharID != "" {
+		for _, r := range kcfg.SquadRoles {
+			if r.CharacterID == st.activeCharID {
+				return r
+			}
+		}
+	}
+	if kcfg.MainDPSCharID != "" {
+		for _, r := range kcfg.SquadRoles {
+			if r.CharacterID == kcfg.MainDPSCharID {
+				return r
+			}
+		}
+	}
+	for _, r := range kcfg.SquadRoles {
+		if r.Slot == kcfg.MainDPSSlot {
+			return r
+		}
+	}
+	return SquadSlotRole{}
+}
+
+// tryCastUltimate enforces per-character ultimate mechanics from profiles.json:
+// two_stage_stance characters (e.g. Ashley Quenched 12s) hold stage 2 finisher until ult_finisher_delay_s
+// so the enhanced burst state is never cancelled 50ms after activation.
+func (ck *CombatKernel) tryCastUltimate(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, st *combatTickState) bool {
+	now := ck.now()
+	if now.Before(st.ultSuppressUntil) {
+		return false
+	}
+	role := ck.activeRole(kcfg, st)
+	if role.UltMechanic == UltMechanicTwoStageStance {
+		stanceDur := time.Duration(nonZeroOr(role.UltStanceDurationS, 12.0) * float64(time.Second))
+		finisherDelay := time.Duration(nonZeroOr(role.UltFinisherDelayS, 10.5) * float64(time.Second))
+		cooldown := time.Duration(nonZeroOr(role.UltCooldownS, 4.0) * float64(time.Second))
+		if st.ultStage == 1 {
+			elapsed := now.Sub(st.ultCastAt)
+			switch {
+			case elapsed > stanceDur+1500*time.Millisecond:
+				st.ultStage = 0
+			case elapsed < finisherDelay:
+				return false
+			case ck.hud.UltReady(img, vp):
+				st.ultStage = 0
+				st.ultSuppressUntil = now.Add(cooldown)
+				_ = ck.callOr(ck.ultFn, func() error { return ck.act.TapUlt(sess) })
+				return true
+			default:
+				return false
+			}
+		}
+		if ck.hud.UltReady(img, vp) {
+			st.ultStage = 1
+			st.ultCastAt = now
+			_ = ck.callOr(ck.ultFn, func() error { return ck.act.TapUlt(sess) })
+			return true
+		}
+		return false
+	}
+	if !ck.hud.UltReady(img, vp) {
+		return false
+	}
+	cooldown := time.Duration(nonZeroOr(role.UltCooldownS, 2.5) * float64(time.Second))
+	st.ultSuppressUntil = now.Add(cooldown)
+	_ = ck.callOr(ck.ultFn, func() error { return ck.act.TapUlt(sess) })
+	return true
+}
+
+// maybeReturnToMainDPS swaps back to MainDPSSlot after game auto-swap or low-HP survival swap leaves
+// a support/sustain stranded on-field beyond ReturnToMainAfterS (default 3.5s).
+func (ck *CombatKernel) maybeReturnToMainDPS(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, st *combatTickState) bool {
+	if kcfg.MainDPSSlot < 1 || kcfg.MainDPSSlot > 4 || kcfg.AllowBuffSwap {
+		return false
+	}
+	now := ck.now()
+	returnAfter := time.Duration(nonZeroOr(kcfg.ReturnToMainAfterS, 3.5) * float64(time.Second))
+	if !st.lastSurvivalSwap.IsZero() && now.Sub(st.lastSurvivalSwap) < 5*time.Second {
+		return false
+	}
+	if st.activeCharID != "" && kcfg.MainDPSCharID != "" {
+		if st.activeCharID == kcfg.MainDPSCharID {
+			st.offMainSince = time.Time{}
+			return false
+		}
+		if st.offMainSince.IsZero() {
+			st.offMainSince = now
+			return false
+		}
+		if now.Sub(st.offMainSince) >= returnAfter && now.Sub(st.lastMainReturn) >= 2500*time.Millisecond {
+			st.lastMainReturn = now
+			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
+			return true
+		}
+		return false
+	}
+	// Fallback when portrait identity is unavailable: gentle periodic MainDPSSlot tap (no-op if already active).
+	if st.ultStage == 1 {
+		return false
+	}
+	if hp, ok := ck.hud.ReadHPPercent(img, vp); ok && hp < ck.hud.LowHPThreshold() {
+		return false
+	}
+	if now.Sub(st.lastMainReturn) >= max(returnAfter+2500*time.Millisecond, 6*time.Second) {
+		st.lastMainReturn = now
+		_ = ck.execSwap(sess, kcfg.MainDPSSlot)
+		return true
 	}
 	return false
 }

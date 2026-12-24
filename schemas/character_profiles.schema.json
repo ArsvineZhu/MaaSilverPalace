@@ -49,6 +49,10 @@
               "archetype": { "type": "string", "enum": ["carry", "breaker", "support", "sustain"] },
               "skill_priority": { "type": "string" },
               "ult_priority": { "type": "string" },
+              "ult_mechanic": { "type": "string", "enum": ["instant", "two_stage_stance", "channel", "buff", "heal"] },
+              "ult_stance_duration_s": { "type": "number", "minimum": 0 },
+              "ult_finisher_delay_s": { "type": "number", "minimum": 0 },
+              "ult_cooldown_s": { "type": "number", "minimum": 0 },
               "prefer_on_field_sec": { "type": "number", "minimum": 0 },
               "buff_interval_s": { "type": "number", "minimum": 0 },
               "simplified_friendly": { "type": "boolean" }

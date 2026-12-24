@@ -151,6 +151,7 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 	}
 	avatarMatcher, _ := vision.LoadAvatarMatcher(filepath.Join(sess.Paths().ResourceRoot(), "base", "image", "avatars"))
 	squadScanned := false
+	mainDPSCharID := ""
 
 	maxRuns := p.MaxRuns
 	if maxRuns <= 0 {
@@ -176,13 +177,7 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 			return res, capErr
 		}
 		if hasAnyTerm(eng, img, arenaUI.ROIs["refill_modal"], arenaUI.OCRKeywords["refill_guard"]) {
-			cancelPt := arenaUI.ClickPoints["refill_cancel"]
-			if cancelPt[0] <= 0 {
-				cancelPt = [2]int{525, 509}
-			}
-			_ = bus.ClickRef(sess, cancelPt[0], cancelPt[1], contract.AnchorCenter, false)
-			_ = sess.SleepInterruptible(350 * time.Millisecond)
-			_ = bus.TapKey(sess, platform.VKEscape, 0)
+			dismissRefillAndExitVictory(sess, bus, eng, arenaUI)
 			res.StopReason = "stamina_refill_cancelled"
 			res.Succeeded = true
 			return res, nil
@@ -195,9 +190,9 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 			}
 		}
 
-		maybeDetectSquad(&squadScanned, eng, img, avatarMatcher, reg, lay, arenaUI, homing, &p, &squadRoles)
+		maybeDetectSquad(&squadScanned, eng, img, avatarMatcher, reg, lay, arenaUI, homing, &p, &squadRoles, &mainDPSCharID)
 
-		done, kErr := arenaStep(sess, bus, eng, act, homing, engage, kernel, squadRoles, cat, stage, arenaUI, img, p, mult, maxRuns, applyGuardOnWorld, &res, &combated, &rewardClaimed, &approachSteps, &homingAttempts, &unknownStreak, &exiting)
+		done, kErr := arenaStep(sess, bus, eng, act, homing, engage, kernel, avatarMatcher, squadRoles, mainDPSCharID, cat, stage, arenaUI, img, p, mult, maxRuns, applyGuardOnWorld, &res, &combated, &rewardClaimed, &approachSteps, &homingAttempts, &unknownStreak, &exiting)
 		if kErr != nil {
 			return res, kErr
 		}
@@ -220,7 +215,9 @@ func arenaStep(
 	homing *c3.WorldMarkerHomingSkill,
 	engage *c3.EngageCombatSkill,
 	kernel *c3.CombatKernel,
+	avatarMatcher *vision.AvatarMatcher,
 	squadRoles []c3.SquadSlotRole,
+	mainDPSCharID string,
 	cat *Catalog,
 	stage StageSpec,
 	arenaUI arenaUISpec,
@@ -246,7 +243,7 @@ func arenaStep(
 	case hasAnyTerm(eng, img, arenaUI.ROIs["banner"], arenaUI.OCRKeywords["victory"]) ||
 		hasAnyTerm(eng, img, arenaUI.ROIs["settlement_actions"], arenaUI.OCRKeywords["retry"]):
 		*unknownStreak = 0
-		return handleArenaVictory(sess, bus, eng, arenaUI, maxRuns, *exiting, res, combated, rewardClaimed, approachSteps), nil
+		return handleArenaVictory(sess, bus, eng, img, arenaUI, maxRuns, *exiting, res, combated, rewardClaimed, approachSteps), nil
 	case hasAnyTermAt(eng, img, cat.UILayout.ROIs["weekly_enter_trial"], contract.AnchorRight, arenaUI.OCRKeywords["tier_enter"]):
 		*unknownStreak = 0
 		xy := cat.UILayout.ClickPoints["weekly_enter_trial"]
@@ -255,7 +252,7 @@ func arenaStep(
 	case hasAnyTermAt(eng, img, arenaUI.ROIs["combat_objective"], contract.AnchorLeft, arenaUI.OCRKeywords["combat_active"]) ||
 		hasAnyTermAt(eng, img, arenaUI.ROIs["combat_hud"], contract.AnchorRight, arenaUI.OCRKeywords["combat_active"]):
 		*unknownStreak = 0
-		outcome, kErr := runArenaCombatKernel(sess, eng, kernel, squadRoles, arenaUI, p)
+		outcome, kErr := runArenaCombatKernel(sess, eng, kernel, avatarMatcher, squadRoles, mainDPSCharID, arenaUI, p)
 		if kErr != nil {
 			return false, kErr
 		}
@@ -338,7 +335,17 @@ func handleArenaDefeat(sess *platform.Session, bus *platform.InputBus, arenaUI a
 	return false
 }
 
-func handleArenaVictory(sess *platform.Session, bus *platform.InputBus, eng *vision.Engine, arenaUI arenaUISpec, maxRuns int, exiting bool, res *RunResult, combated, rewardClaimed *bool, approachSteps *int) bool {
+func handleArenaVictory(sess *platform.Session, bus *platform.InputBus, eng *vision.Engine, img *image.RGBA, arenaUI arenaUISpec, maxRuns int, exiting bool, res *RunResult, combated, rewardClaimed *bool, approachSteps *int) bool {
+	// Red "消耗: 30" above 再来一次 means stamina is insufficient for another run -> exit via 退出历练 cleanly!
+	if hasRedRetryCost(img, arenaUI) {
+		if res.RunsCompleted == 0 {
+			res.RunsCompleted = 1
+		}
+		exitVictoryScreen(sess, bus, eng, arenaUI)
+		res.Succeeded = true
+		res.StopReason = "stamina_insufficient_exit"
+		return true
+	}
 	if exiting || res.RunsCompleted >= maxRuns {
 		exitVictoryScreen(sess, bus, eng, arenaUI)
 		res.Succeeded = res.RunsCompleted > 0
@@ -363,6 +370,48 @@ func handleArenaVictory(sess *platform.Session, bus *platform.InputBus, eng *vis
 	return false
 }
 
+func hasRedRetryCost(img *image.RGBA, arenaUI arenaUISpec) bool {
+	if img == nil {
+		return false
+	}
+	raw := arenaUI.ROIs["retry_cost_red"]
+	if raw[2] <= 0 || raw[3] <= 0 {
+		raw = [4]int{760, 608, 160, 42}
+	}
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	x0, y0 := max(raw[0]*w/1280, 0), max(raw[1]*h/720, 0)
+	x1, y1 := min((raw[0]+raw[2])*w/1280, w), min((raw[1]+raw[3])*h/720, h)
+	var redPx int
+	for y := y0; y < y1; y++ {
+		off := y * img.Stride
+		for x := x0; x < x1; x++ {
+			p := off + x*4
+			r, g, bl := int(img.Pix[p]), int(img.Pix[p+1]), int(img.Pix[p+2])
+			if r >= 150 && g <= 90 && bl <= 90 && r-g >= 70 {
+				redPx++
+			}
+		}
+	}
+	return redPx >= 10
+}
+
+func dismissRefillAndExitVictory(sess *platform.Session, bus *platform.InputBus, eng *vision.Engine, arenaUI arenaUISpec) {
+	cancelPt := arenaUI.ClickPoints["refill_cancel"]
+	if cancelPt[0] <= 0 {
+		cancelPt = [2]int{525, 509}
+	}
+	_ = bus.ClickRef(sess, cancelPt[0], cancelPt[1], contract.AnchorCenter, false)
+	_ = sess.SleepInterruptible(500 * time.Millisecond)
+	if after, aErr := sess.Capture(); aErr == nil &&
+		(hasAnyTerm(eng, after, arenaUI.ROIs["banner"], arenaUI.OCRKeywords["victory"]) ||
+			hasAnyTerm(eng, after, arenaUI.ROIs["settlement_actions"], arenaUI.OCRKeywords["exit"])) {
+		exitVictoryScreen(sess, bus, eng, arenaUI)
+		return
+	}
+	_ = bus.TapKey(sess, platform.VKEscape, 0)
+}
+
 func exitVictoryScreen(sess *platform.Session, bus *platform.InputBus, eng *vision.Engine, arenaUI arenaUISpec) {
 	exitXY := arenaUI.ClickPoints["exit"]
 	_ = sess.SleepInterruptible(900 * time.Millisecond)
@@ -380,7 +429,7 @@ func exitVictoryScreen(sess *platform.Session, bus *platform.InputBus, eng *visi
 	}
 }
 
-func runArenaCombatKernel(sess *platform.Session, eng *vision.Engine, kernel *c3.CombatKernel, squadRoles []c3.SquadSlotRole, arenaUI arenaUISpec, p RunParams) (c3.CombatOutcome, error) {
+func runArenaCombatKernel(sess *platform.Session, eng *vision.Engine, kernel *c3.CombatKernel, avatarMatcher *vision.AvatarMatcher, squadRoles []c3.SquadSlotRole, mainDPSCharID string, arenaUI arenaUISpec, p RunParams) (c3.CombatOutcome, error) {
 	mode := c3.CombatMode(p.CombatMode)
 	if mode == "" {
 		if p.SimplifiedCombat {
@@ -394,8 +443,10 @@ func runArenaCombatKernel(sess *platform.Session, eng *vision.Engine, kernel *c3
 		Mode:            mode,
 		ArenaMinimap:    true,
 		MainDPSSlot:     p.MainDPSSlot,
+		MainDPSCharID:   mainDPSCharID,
 		LowHPSwapSlot:   p.LowHPSwapSlot,
 		SquadRoles:      squadRoles,
+		AvatarMatcher:   avatarMatcher,
 		AttackHoldMs:    p.AttackHoldMs,
 		AttackBursts:    p.AttackBursts,
 		IncludeSkill:    p.IncludeSkill,
@@ -515,7 +566,7 @@ func handleArenaWorldIdle(
 	return false, *res
 }
 
-func maybeDetectSquad(scanned *bool, eng *vision.Engine, img *image.RGBA, matcher *vision.AvatarMatcher, reg *ProfileRegistry, lay c3.Layout, arenaUI arenaUISpec, homing *c3.WorldMarkerHomingSkill, p *RunParams, squadRoles *[]c3.SquadSlotRole) {
+func maybeDetectSquad(scanned *bool, eng *vision.Engine, img *image.RGBA, matcher *vision.AvatarMatcher, reg *ProfileRegistry, lay c3.Layout, arenaUI arenaUISpec, homing *c3.WorldMarkerHomingSkill, p *RunParams, squadRoles *[]c3.SquadSlotRole, mainDPSCharID *string) {
 	if *scanned || matcher == nil {
 		return
 	}
@@ -535,6 +586,11 @@ func maybeDetectSquad(scanned *bool, eng *vision.Engine, img *image.RGBA, matche
 	}
 	if p.MainDPSSlot <= 0 && plan.MainDPSSlot >= 1 && plan.MainDPSSlot <= 4 {
 		p.MainDPSSlot = plan.MainDPSSlot
+	}
+	if p.MainDPSSlot >= 1 && p.MainDPSSlot <= 4 && matches[p.MainDPSSlot-1].Hit {
+		*mainDPSCharID = matches[p.MainDPSSlot-1].CharID
+	} else if plan.MainDPSCharID != "" {
+		*mainDPSCharID = plan.MainDPSCharID
 	}
 	if len(*squadRoles) == 0 && reg != nil {
 		ids := make([]string, 0, 4)

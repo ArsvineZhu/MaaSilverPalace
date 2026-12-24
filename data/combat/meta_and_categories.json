@@ -39,7 +39,8 @@
         "combat_objective": [20, 155, 220, 50],
         "combat_timer": [585, 100, 120, 38],
         "stamina_counter": [1035, 20, 140, 38],
-        "reward_modal_stamina": [1135, 20, 120, 36]
+        "reward_modal_stamina": [1135, 20, 120, 36],
+        "retry_cost_red": [760, 608, 160, 42]
       },
       "click_points": {
         "retry": [808, 658],

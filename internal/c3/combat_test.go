@@ -180,3 +180,85 @@ func TestCombatKernel_SimplifiedAssistNonBlockingPriority(t *testing.T) {
 		t.Fatal("outer-rim red arc must trigger reactive dodge")
 	}
 }
+
+func TestCombatKernel_TwoStageStanceUltAndMainDPSReturn(t *testing.T) {
+	def := config.Default()
+	lay := DefaultLayout()
+	bus := platform.NewInputBus(def.Input, "", "")
+	act := NewActuators(bus, def.C3, lay)
+	radar := NewRadarSensor(lay)
+	qte := NewQTESensor(nil, lay)
+
+	// Frame with active HP bar + glowing Ult ring on every tick.
+	ultFrame := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 668; y < 674; y++ {
+		for x := 524; x < 756; x++ {
+			ultFrame.SetRGBA(x, y, color.RGBA{R: 235, G: 235, B: 235, A: 255})
+		}
+	}
+	for y := 618; y < 632; y++ {
+		for x := 1110; x < 1140; x++ {
+			ultFrame.SetRGBA(x, y, color.RGBA{R: 210, G: 70, B: 240, A: 255})
+		}
+	}
+
+	// Simulate Ashley two_stage_stance (12s stance, 10.5s finisher delay):
+	// Ticks at t=0s, 1s, 5s, 9s, 11s, 12s -> Q MUST fire ONLY at t=0s (stage 1) and t=11s (stage 2 finisher).
+	base := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	times := []time.Duration{0, 1 * time.Second, 5 * time.Second, 9 * time.Second, 11 * time.Second, 12 * time.Second}
+	idx := 0
+	var ultTimes []time.Duration
+	k := NewCombatKernel(act, qte, radar, nil, def.C3.Combat)
+	k.nowFn = func() time.Time { return base.Add(times[min(idx, len(times)-1)]) }
+	k.captureFn = func() (*image.RGBA, error) { return ultFrame, nil }
+	k.qteFn = func(_ *image.RGBA) QTEKind { return QTENone }
+	k.activeCharFn = func(_ *image.RGBA) string { return "ashley" }
+	k.ultFn = func() error { ultTimes = append(ultTimes, times[min(idx, len(times)-1)]); return nil }
+	k.attackFn, k.sleepFn = func(_ int) error { return nil }, func(_ time.Duration) error { return nil }
+	_, _ = k.Run(nil, CombatKernelConfig{
+		Timeout:         2 * time.Second,
+		Mode:            CombatModeSimplifiedAssist,
+		ArenaMinimap:    true,
+		MainDPSSlot:     1,
+		MainDPSCharID:   "ashley",
+		IncludeUltimate: true,
+		SquadRoles: []SquadSlotRole{{
+			Slot: 1, CharacterID: "ashley", Archetype: "carry",
+			UltMechanic: UltMechanicTwoStageStance, UltStanceDurationS: 12.0, UltFinisherDelayS: 10.5, UltCooldownS: 4.0,
+		}},
+		CheckTerminal: func(_ *image.RGBA, tick int) (CombatOutcome, bool) {
+			idx = tick
+			return CombatVictory, tick >= len(times)
+		},
+	})
+	if len(ultTimes) != 2 || ultTimes[0] != 0 || ultTimes[1] != 11*time.Second {
+		t.Fatalf("Ashley two_stage_stance ult casts = %v, want [0s, 11s]", ultTimes)
+	}
+
+	// Verify return to MainDPSSlot (1) when auto-swap leaves support "cynthia_ii" on-field >= 3.5s.
+	retTimes := []time.Duration{0, 2 * time.Second, 4 * time.Second, 5 * time.Second}
+	rIdx := 0
+	var swappedSlots []int
+	k2 := NewCombatKernel(act, qte, radar, nil, def.C3.Combat)
+	k2.nowFn = func() time.Time { return base.Add(retTimes[min(rIdx, len(retTimes)-1)]) }
+	k2.captureFn = func() (*image.RGBA, error) { return ultFrame, nil }
+	k2.qteFn = func(_ *image.RGBA) QTEKind { return QTENone }
+	k2.activeCharFn = func(_ *image.RGBA) string { return "cynthia_ii" }
+	k2.swapFn = func(slot int) error { swappedSlots = append(swappedSlots, slot); return nil }
+	k2.attackFn, k2.ultFn, k2.sleepFn = func(_ int) error { return nil }, func() error { return nil }, func(_ time.Duration) error { return nil }
+	_, _ = k2.Run(nil, CombatKernelConfig{
+		Timeout:            2 * time.Second,
+		Mode:               CombatModeSimplifiedAssist,
+		MainDPSSlot:        1,
+		MainDPSCharID:      "ashley",
+		ReturnToMainAfterS: 3.5,
+		IncludeUltimate:    false,
+		CheckTerminal: func(_ *image.RGBA, tick int) (CombatOutcome, bool) {
+			rIdx = tick
+			return CombatVictory, tick >= len(retTimes)
+		},
+	})
+	if len(swappedSlots) == 0 || swappedSlots[0] != 1 {
+		t.Fatalf("expected auto-return swap to MainDPSSlot 1 after off-main delay, got %v", swappedSlots)
+	}
+}

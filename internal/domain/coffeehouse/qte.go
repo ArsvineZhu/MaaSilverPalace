@@ -186,6 +186,10 @@ func (a *MatchAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	prevStep := StateUnknown
 	unknownStreak := 0
 	lobbyRetries := 0
+	stepTileClicks := 0
+	lastClickedTile := -1
+	sameTileStreak := 0
+	nextWaitStreak := 0
 	deadline := time.Now().Add(time.Duration(runsTarget*180) * time.Second)
 	var prevFoamY float64
 	var hasPrevFoam bool
@@ -229,28 +233,7 @@ func (a *MatchAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 			enteredMatch = true
 			unknownStreak = 0
 			lobbyRetries = 0
-			if st == StateMatchStepBeans && prevStep != StateMatchStepBeans {
-				prevStep = st
-				_ = sess.SleepInterruptible(220 * time.Millisecond)
-				continue
-			}
-			prevStep = st
-			tiles := AnalyzeTiles(img, lay, st == StateMatchStepMix)
-			dec := PlanTileClicks(tiles, lay, st == StateMatchStepMix)
-			if dec.Kind == DecisionServeNext && !IsNextButtonActive(img, lay) {
-				_ = sess.SleepInterruptible(160 * time.Millisecond)
-				continue
-			}
-			_ = a.bus.ClickRef(sess, dec.ClickXY.X, dec.ClickXY.Y, contract.AnchorCenter, false)
-			if dec.Kind == DecisionServeNext {
-				if st == StateMatchStepBeans {
-					_ = sess.SleepInterruptible(450 * time.Millisecond)
-				} else {
-					_ = sess.SleepInterruptible(1100 * time.Millisecond)
-				}
-			} else {
-				_ = sess.SleepInterruptible(160 * time.Millisecond)
-			}
+			a.handleMatchStep(sess, img, lay, st, &prevStep, &stepTileClicks, &lastClickedTile, &sameTileStreak, &nextWaitStreak)
 
 		case StateMatchQTEHeat:
 			enteredMatch = true
@@ -316,6 +299,58 @@ func (a *MatchAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	}
 	a.diag.Emit("coffeehouse", "runs_finished", map[string]any{"completed": completed, "target": runsTarget})
 	return completed > 0
+}
+
+func (a *MatchAction) handleMatchStep(
+	sess *platform.Session,
+	img *image.RGBA,
+	lay UILayout,
+	st State,
+	prevStep *State,
+	stepTileClicks, lastClickedTile, sameTileStreak, nextWaitStreak *int,
+) {
+	if st != *prevStep {
+		*stepTileClicks, *lastClickedTile, *sameTileStreak, *nextWaitStreak = 0, -1, 0, 0
+		if st == StateMatchStepBeans {
+			*prevStep = st
+			_ = sess.SleepInterruptible(220 * time.Millisecond)
+			return
+		}
+	}
+	*prevStep = st
+	tiles := AnalyzeTiles(img, lay, st == StateMatchStepMix)
+	dec := PlanTileClicks(tiles, lay, st == StateMatchStepMix)
+	if dec.Kind == DecisionClickTile {
+		if dec.TileIndex == *lastClickedTile {
+			*sameTileStreak++
+		} else {
+			*lastClickedTile, *sameTileStreak = dec.TileIndex, 1
+		}
+		if *stepTileClicks >= 6 || *sameTileStreak >= 3 {
+			nxt := lay.Match.NextButton.ClickXY
+			dec = TileDecision{Kind: DecisionServeNext, TileIndex: -1, ClickXY: contract.Point{X: nxt[0], Y: nxt[1]}}
+		}
+	}
+	if dec.Kind == DecisionServeNext && !IsNextButtonActive(img, lay) {
+		*nextWaitStreak++
+		if st != StateMatchStepMix || *nextWaitStreak < 3 {
+			_ = sess.SleepInterruptible(160 * time.Millisecond)
+			return
+		}
+	}
+	_ = a.bus.ClickRef(sess, dec.ClickXY.X, dec.ClickXY.Y, contract.AnchorCenter, false)
+	if dec.Kind == DecisionServeNext {
+		*stepTileClicks, *lastClickedTile, *sameTileStreak, *nextWaitStreak = 0, -1, 0, 0
+		if st == StateMatchStepBeans {
+			_ = sess.SleepInterruptible(450 * time.Millisecond)
+		} else {
+			_ = sess.SleepInterruptible(1100 * time.Millisecond)
+		}
+		return
+	}
+	*stepTileClicks++
+	*nextWaitStreak = 0
+	_ = sess.SleepInterruptible(160 * time.Millisecond)
 }
 
 func (a *MatchAction) handleLobbyState(

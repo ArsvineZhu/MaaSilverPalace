@@ -22,10 +22,14 @@ var (
 
 // CharacterSynergy holds main-carry metadata loaded from data/characters/profiles.json.
 type CharacterSynergy struct {
-	ID            string
-	ElementCN     string
-	CarryPriority int
-	Role          string
+	ID                 string
+	ElementCN          string
+	CarryPriority      int
+	Role               string
+	UltMechanic        c3.UltMechanic
+	UltStanceDurationS float64
+	UltFinisherDelayS  float64
+	UltCooldownS       float64
 }
 
 var elementCNMap = map[string]string{
@@ -46,10 +50,16 @@ func LoadCharacterSynergies(dataDir string) map[string]CharacterSynergy {
 	}
 	var doc struct {
 		Characters []struct {
-			ID            string `json:"id"`
-			Element       string `json:"element"`
-			Role          string `json:"role"`
-			CarryPriority int    `json:"carry_priority"`
+			ID     string `json:"id"`
+			Combat struct {
+				Element            string  `json:"element"`
+				Role               string  `json:"role"`
+				CarryPriority      int     `json:"carry_priority"`
+				UltMechanic        string  `json:"ult_mechanic"`
+				UltStanceDurationS float64 `json:"ult_stance_duration_s"`
+				UltFinisherDelayS  float64 `json:"ult_finisher_delay_s"`
+				UltCooldownS       float64 `json:"ult_cooldown_s"`
+			} `json:"combat"`
 		} `json:"characters"`
 	}
 	if json.Unmarshal(raw, &doc) != nil {
@@ -57,10 +67,35 @@ func LoadCharacterSynergies(dataDir string) map[string]CharacterSynergy {
 	}
 	for _, ch := range doc.Characters {
 		out[ch.ID] = CharacterSynergy{
-			ID:            ch.ID,
-			ElementCN:     elementCNMap[ch.Element],
-			CarryPriority: ch.CarryPriority,
-			Role:          ch.Role,
+			ID:                 ch.ID,
+			ElementCN:          elementCNMap[ch.Combat.Element],
+			CarryPriority:      ch.Combat.CarryPriority,
+			Role:               ch.Combat.Role,
+			UltMechanic:        c3.UltMechanic(ch.Combat.UltMechanic),
+			UltStanceDurationS: ch.Combat.UltStanceDurationS,
+			UltFinisherDelayS:  ch.Combat.UltFinisherDelayS,
+			UltCooldownS:       ch.Combat.UltCooldownS,
+		}
+	}
+	return out
+}
+
+func BuildSquadRolesFromSynergies(syns map[string]CharacterSynergy, matches [4]vision.AvatarMatch) []c3.SquadSlotRole {
+	out := make([]c3.SquadSlotRole, 0, 4)
+	for i, m := range matches {
+		if !m.Hit || m.CharID == "" {
+			continue
+		}
+		if s, ok := syns[m.CharID]; ok {
+			out = append(out, c3.SquadSlotRole{
+				Slot:               i + 1,
+				CharacterID:        s.ID,
+				Archetype:          s.Role,
+				UltMechanic:        s.UltMechanic,
+				UltStanceDurationS: s.UltStanceDurationS,
+				UltFinisherDelayS:  s.UltFinisherDelayS,
+				UltCooldownS:       s.UltCooldownS,
+			})
 		}
 	}
 	return out

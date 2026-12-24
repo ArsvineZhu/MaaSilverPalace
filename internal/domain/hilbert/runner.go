@@ -88,6 +88,9 @@ type runState struct {
 	squadScanned  bool
 	carry         CharacterSynergy
 	mainSlot      int
+	mainCharID    string
+	squadRoles    []c3.SquadSlotRole
+	avatarMatcher *vision.AvatarMatcher
 	nav           NavState
 	shopDoneRoom  int
 	lastRoomNum   int
@@ -125,6 +128,7 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 	router, _ := ariadne.NewRouter(sess.Config().Navigation)
 	syns := LoadCharacterSynergies(sess.Paths().DataPath())
 	avatarMatcher, _ := vision.LoadAvatarMatcher(filepath.Join(sess.Paths().ResourceRoot(), "base", "image", "avatars"))
+	st.avatarMatcher = avatarMatcher
 
 	deadline := time.Now().Add(time.Duration(max(p.SessionTimeoutS, 30.0) * float64(time.Second)))
 	poll := time.Duration(max(sess.Config().Input.PollIntervalMs, 100)) * time.Millisecond
@@ -152,10 +156,17 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 				matchKWAt(eng, img, lay.ROIs["combat_hud"], contract.AnchorRight, lay.OCRKeywords["combat_active"]) ||
 				matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_idle"])) {
 			st.squadScanned = true
+			matches := c3.ScanSquadWheel(img, avatarMatcher, c3Lay)
+			st.squadRoles = BuildSquadRolesFromSynergies(syns, matches)
 			slot, syn := DetectCarrySynergy(img, avatarMatcher, syns, c3Lay)
 			st.carry = syn
 			if p.MainDPSSlot <= 0 {
 				st.mainSlot = slot
+			}
+			if st.mainSlot >= 1 && st.mainSlot <= 4 && matches[st.mainSlot-1].Hit {
+				st.mainCharID = matches[st.mainSlot-1].CharID
+			} else if syn.ID != "" {
+				st.mainCharID = syn.ID
 			}
 		}
 		if done := hilbertStep(sess, bus, eng, act, servo, kernel, router, img, lay, p, applyGuardOnWorld, st); done {
@@ -202,6 +213,9 @@ func hilbertStep(
 			Mode:            c3.CombatModeSimplifiedAssist,
 			ArenaMinimap:    true,
 			MainDPSSlot:     st.mainSlot,
+			MainDPSCharID:   st.mainCharID,
+			SquadRoles:      st.squadRoles,
+			AvatarMatcher:   st.avatarMatcher,
 			IncludeSkill:    true,
 			IncludeUltimate: true,
 			CheckTerminal: func(f *image.RGBA, _ int) (c3.CombatOutcome, bool) {

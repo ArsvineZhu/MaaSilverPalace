@@ -128,6 +128,10 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 	kernel := c3.NewCombatKernel(act, c3.NewQTESensor(eng, c3Lay), radar, servo, sess.Config().C3.Combat)
 	router, _ := ariadne.NewRouter(sess.Config().Navigation)
 	clueTpl, _ := eng.LoadTemplate(clueEyeTemplateRel, 0)
+	avatarMatcher, _ := vision.LoadAvatarMatcher(filepath.Join(sess.Paths().ResourceRoot(), "base", "image", "avatars"))
+	ultRolesByID := c3.LoadCharacterUltRoles(sess.Paths().DataPath())
+	var squadRoles []c3.SquadSlotRole
+	mainDPSCharID := ""
 
 	deadline := time.Now().Add(time.Duration(max(p.SessionTimeoutS, 30.0) * float64(time.Second)))
 	poll := time.Duration(max(sess.Config().Input.PollIntervalMs, 100)) * time.Millisecond
@@ -198,22 +202,7 @@ func Execute(sess *platform.Session, bus *platform.InputBus, lay Layout, p RunPa
 
 		case matchKWAt(eng, img, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]):
 			unknownStreak = 0
-			_, _ = kernel.Run(sess, c3.CombatKernelConfig{
-				Timeout:         time.Duration(max(p.CombatTimeoutS, 20.0) * float64(time.Second)),
-				Mode:            c3.CombatModeSimplifiedAssist,
-				ArenaMinimap:    false,
-				MainDPSSlot:     p.MainDPSSlot,
-				AttackHoldMs:    p.AttackHoldMs,
-				IncludeSkill:    true,
-				IncludeUltimate: true,
-				CheckTerminal: func(f *image.RGBA, _ int) (c3.CombatOutcome, bool) {
-					if !matchKWAt(eng, f, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]) {
-						return c3.CombatVictory, true
-					}
-					return "", false
-				},
-			})
-			_ = sess.SleepInterruptible(900 * time.Millisecond)
+			runBountyCombat(sess, eng, kernel, avatarMatcher, ultRolesByID, c3Lay, lay, img, p, &squadRoles, &mainDPSCharID)
 
 		case matchKWAt(eng, img, lay.ROIs["target_panel_action"], contract.AnchorRight, lay.OCRKeywords["map_fast_travel"]):
 			unknownStreak = 0
@@ -398,6 +387,47 @@ func (a *BountyRunAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	}
 	a.diag.Emit("bounties", "run_finished", map[string]any{"small": res.SmallCompleted, "big": res.BigCompleted, "reason": res.StopReason})
 	return res.Succeeded
+}
+
+func runBountyCombat(
+	sess *platform.Session,
+	eng *vision.Engine,
+	kernel *c3.CombatKernel,
+	avatarMatcher *vision.AvatarMatcher,
+	ultRolesByID map[string]c3.SquadSlotRole,
+	c3Lay c3.Layout,
+	lay Layout,
+	img *image.RGBA,
+	p RunParams,
+	squadRoles *[]c3.SquadSlotRole,
+	mainDPSCharID *string,
+) {
+	if len(*squadRoles) == 0 && avatarMatcher != nil {
+		matches := c3.ScanSquadWheel(img, avatarMatcher, c3Lay)
+		*squadRoles = c3.RolesFromWheelMatches(matches, ultRolesByID)
+		if p.MainDPSSlot >= 1 && p.MainDPSSlot <= 4 && matches[p.MainDPSSlot-1].Hit {
+			*mainDPSCharID = matches[p.MainDPSSlot-1].CharID
+		}
+	}
+	_, _ = kernel.Run(sess, c3.CombatKernelConfig{
+		Timeout:         time.Duration(max(p.CombatTimeoutS, 20.0) * float64(time.Second)),
+		Mode:            c3.CombatModeSimplifiedAssist,
+		ArenaMinimap:    false,
+		MainDPSSlot:     p.MainDPSSlot,
+		MainDPSCharID:   *mainDPSCharID,
+		SquadRoles:      *squadRoles,
+		AvatarMatcher:   avatarMatcher,
+		AttackHoldMs:    p.AttackHoldMs,
+		IncludeSkill:    true,
+		IncludeUltimate: true,
+		CheckTerminal: func(f *image.RGBA, _ int) (c3.CombatOutcome, bool) {
+			if !matchKWAt(eng, f, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]) {
+				return c3.CombatVictory, true
+			}
+			return "", false
+		},
+	})
+	_ = sess.SleepInterruptible(900 * time.Millisecond)
 }
 
 func handleBountyClue(

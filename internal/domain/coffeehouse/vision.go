@@ -29,7 +29,7 @@ func ClassifyState(img *image.RGBA, lay UILayout) State {
 	isMatchPanel := step.PanelDarkMeanMax <= 0 || panelDark <= step.PanelDarkMeanMax
 	if isMatchPanel {
 		row0 := vision.MeanLuma(img, contract.RectFromArray(step.Row0LabelROI))
-		row2 := vision.MeanLuma(img, contract.RectFromArray(step.Row2LabelROI))
+		row2 := maxRow2LabelLuma(img, contract.RectFromArray(step.Row2LabelROI))
 		if row0 >= step.Row0MeanMin {
 			if row2 >= step.Row2MixMeanMin {
 				return StateMatchStepMix
@@ -108,15 +108,15 @@ func IsLobbyDaily(img *image.RGBA, lay UILayout) bool {
 	return true
 }
 
-// IsNextButtonActive checks whether the green Serve/Next button is illuminated and clickable.
+// IsNextButtonActive checks whether the Serve/Next button text is illuminated and clickable.
 func IsNextButtonActive(img *image.RGBA, lay UILayout) bool {
 	nb := lay.Match.NextButton
 	if nb.ActiveROI[2] <= 0 || nb.ActiveROI[3] <= 0 || nb.ActiveGreenMaxMin <= 0 {
 		return true
 	}
 	b := img.Bounds()
-	x0, y0 := max(nb.ActiveROI[0], 0), max(nb.ActiveROI[1], 0)
-	x1, y1 := min(nb.ActiveROI[0]+nb.ActiveROI[2], b.Dx()), min(nb.ActiveROI[1]+nb.ActiveROI[3], b.Dy())
+	x0, y0 := max(nb.ActiveROI[0], 0), max(nb.ActiveROI[1]-10, 0)
+	x1, y1 := min(nb.ActiveROI[0]+nb.ActiveROI[2]+8, b.Dx()), min(nb.ActiveROI[1]+nb.ActiveROI[3]+20, b.Dy())
 	var brightGreen int
 	for y := y0; y < y1; y++ {
 		off := y * img.Stride
@@ -130,8 +130,8 @@ func IsNextButtonActive(img *image.RGBA, lay UILayout) bool {
 	return brightGreen >= 10
 }
 
-// AnalyzeTiles matches the order-strip slots against the active step's ingredient tiles
-// using exact 3-channel RGB zero-mean unit-norm NCC (mirroring e752432 match_order_self_template).
+// AnalyzeTiles matches occupied order-strip slots against the active step's ingredient tiles
+// using 3-channel RGB NCC fused with 2D HSV color histograms and one-winner-per-slot assignment.
 func AnalyzeTiles(img *image.RGBA, lay UILayout, isMixStep bool) []TileObservation {
 	grid := lay.Match.TileGrid
 	tileCount := grid.StepTileCounts.Beans
@@ -170,12 +170,28 @@ func AnalyzeTiles(img *image.RGBA, lay UILayout, isMixStep bool) []TileObservati
 	}
 	searchW := max(int(math.Round(float64(lay.Match.OrderSlotStrideX)*scale*0.6)), 6)
 
-	// Build normalized 3-channel RGB templates for every ingredient tile.
+	// Detect occupied slots and precompute 2D HSV color histograms for occupied order slots.
+	slotOccupied := make([]bool, slotCount)
+	slotHSV := make([][]float64, slotCount)
+	slotSat := make([]float64, slotCount)
+	hsvBox := lay.Match.OrderSlotHSVBoxXYWH
+	for s := startSlot; s < slotCount; s++ {
+		sx := stripRect.X + int(math.Round(float64(s)*lay.Match.OrderSlotStrideX))
+		box := contract.Rect{X: sx + hsvBox[0], Y: stripRect.Y + hsvBox[1], W: hsvBox[2], H: hsvBox[3]}
+		slotOccupied[s] = isOrderSlotOccupied(img, box)
+		if slotOccupied[s] {
+			slotHSV[s], slotSat[s] = tileHSVHist(img, box)
+		}
+	}
+
+	// Build normalized 3-channel RGB templates + 2D HSV histograms for every ingredient tile.
 	type rgbVec struct {
 		data  []float32
 		valid bool
 	}
 	tpls := make([]rgbVec, tileCount)
+	tileHSV := make([][]float64, tileCount)
+	tileSat := make([]float64, tileCount)
 	centers := make([]contract.Point, tileCount)
 	for idx := range tileCount {
 		r := idx / cols
@@ -193,6 +209,11 @@ func AnalyzeTiles(img *image.RGBA, lay UILayout, isMixStep bool) []TileObservati
 		cropped := vision.CropRGBA(resized, contract.Rect{X: trim, Y: trim, W: kw, H: kh})
 		vec, ok := normalizeRGBVec(cropped, kw, kh)
 		tpls[idx] = rgbVec{data: vec, valid: ok}
+		innerHalfX := max(grid.HalfSizeXY[0]-8, 12)
+		innerHalfY := max(grid.HalfSizeXY[1]-9, 12)
+		tileHSV[idx], tileSat[idx] = tileHSVHist(img, contract.Rect{
+			X: cx - innerHalfX, Y: cy - innerHalfY, W: innerHalfX * 2, H: innerHalfY * 2,
+		})
 	}
 
 	nxMax := max(swStrip-kw+1, 0)
@@ -202,6 +223,9 @@ func AnalyzeTiles(img *image.RGBA, lay UILayout, isMixStep bool) []TileObservati
 		slotScores[s] = make([]float64, tileCount)
 	}
 	for s := startSlot; s < slotCount; s++ {
+		if !slotOccupied[s] {
+			continue
+		}
 		x0 := max(int(math.Round(float64(s)*strideX)), 0)
 		x1 := min(int(math.Round(float64(s)*strideX))+searchW, nxMax)
 		if s == 0 && searchOff >= 0 {
@@ -220,48 +244,86 @@ func AnalyzeTiles(img *image.RGBA, lay UILayout, isMixStep bool) []TileObservati
 					if !tpls[idx].valid {
 						continue
 					}
-					dot := dotF32(pVec, tpls[idx].data)
-					if float64(dot) > slotScores[s][idx] {
-						slotScores[s][idx] = float64(dot)
+					dot := float64(dotF32(pVec, tpls[idx].data))
+					if dot > slotScores[s][idx] {
+						slotScores[s][idx] = dot
 					}
 				}
 			}
+		}
+		// Fuse RGB NCC with 2D HSV color correlation so identical-shape colored syrups/beans separate cleanly.
+		minSat := lay.Match.Thresholds.HSVMinSaturationMean
+		if minSat <= 0 {
+			minSat = 18.0
+		}
+		for idx := range tileCount {
+			ncc := slotScores[s][idx]
+			if ncc <= 0 {
+				continue
+			}
+			slotScores[s][idx] = fuseNCCHSV(ncc, slotSat[s], tileSat[idx], cosineSim(slotHSV[s], tileHSV[idx]), minSat)
 		}
 	}
 
+	// Enforce one-winner-per-occupied-slot on MIX (and on BEANS secondary slots 1..3) so two similar
+	// syrup bottles or cup sizes can never both claim the same order icon.
+	bestTileScore, bestTileSlot := assignSlotWinners(slotScores, slotOccupied, tileCount, startSlot, grid.BeansPrimaryCount, isMixStep)
+
 	out := make([]TileObservation, tileCount)
 	for idx := range tileCount {
-		bestSlot, bestScore := -1, 0.0
-		for s := startSlot; s < slotCount; s++ {
-			if slotScores[s][idx] > bestScore {
-				bestScore = slotScores[s][idx]
-				bestSlot = s
-			}
-		}
-		// Enforce slot-role separation on BEANS: primary beans (0..2) match slot 0, cups (3..5) match slots 1..3.
-		if !isMixStep {
-			if idx < grid.BeansPrimaryCount {
-				bestSlot = 0
-				bestScore = slotScores[0][idx]
-			} else {
-				bestSlot, bestScore = -1, 0.0
-				for s := 1; s < slotCount; s++ {
-					if slotScores[s][idx] > bestScore {
-						bestScore = slotScores[s][idx]
-						bestSlot = s
-					}
-				}
-			}
-		}
 		out[idx] = TileObservation{
 			Index:    idx,
 			Center:   centers[idx],
 			Selected: isTileSelected(img, centers[idx].X, centers[idx].Y, lay),
-			BestSlot: bestSlot,
-			Score:    bestScore,
+			BestSlot: bestTileSlot[idx],
+			Score:    bestTileScore[idx],
 		}
 	}
 	return out
+}
+
+func assignSlotWinners(slotScores [][]float64, slotOccupied []bool, tileCount, startSlot, primaryCount int, isMixStep bool) ([]float64, []int) {
+	bestScore := make([]float64, tileCount)
+	bestSlot := make([]int, tileCount)
+	for i := range bestSlot {
+		bestSlot[i] = -1
+	}
+	slotCount := len(slotScores)
+	if !isMixStep {
+		for idx := 0; idx < min(primaryCount, tileCount); idx++ {
+			bestSlot[idx], bestScore[idx] = 0, slotScores[0][idx]
+		}
+		for s := 1; s < slotCount; s++ {
+			if !slotOccupied[s] {
+				continue
+			}
+			winIdx, winScore := -1, 0.0
+			for idx := primaryCount; idx < tileCount; idx++ {
+				if slotScores[s][idx] > winScore {
+					winIdx, winScore = idx, slotScores[s][idx]
+				}
+			}
+			if winIdx >= 0 && winScore > bestScore[winIdx] {
+				bestScore[winIdx], bestSlot[winIdx] = winScore, s
+			}
+		}
+		return bestScore, bestSlot
+	}
+	for s := startSlot; s < slotCount; s++ {
+		if !slotOccupied[s] {
+			continue
+		}
+		winIdx, winScore := -1, 0.0
+		for idx := range tileCount {
+			if slotScores[s][idx] > winScore {
+				winIdx, winScore = idx, slotScores[s][idx]
+			}
+		}
+		if winIdx >= 0 && winScore > bestScore[winIdx] {
+			bestScore[winIdx], bestSlot[winIdx] = winScore, s
+		}
+	}
+	return bestScore, bestSlot
 }
 
 func normalizeRGBVec(img *image.RGBA, w, h int) ([]float32, bool) {
@@ -310,37 +372,48 @@ func dotF32(a, b []float32) float32 {
 	return sum
 }
 
-// PlanTileClicks decides the next click: enforces exact primary bean match in Step 0 (unselecting wrong primary),
-// clicks required unselected tiles, and advances via Next button once satisfied.
+// PlanTileClicks decides the next click while enforcing radio-group exclusivity:
+//   - Step 1 (BEANS): Row 0 (beans 0..2) and Row 1 (cup sizes 3..5) are each single-select radio groups.
+//   - Step 2 (MIX): Row 0 (base 0..2) are multi-select checkboxes; Row 1 (syrups 3..5) is a single-select
+//     radio group (at most one winner -> prevents infinite ping-pong); Row 2 (snow-top 6) is optional.
 func PlanTileClicks(tiles []TileObservation, lay UILayout, isMixStep bool) TileDecision {
 	th := lay.Match.Thresholds
+	cols := max(lay.Match.TileGrid.Cols, 3)
 	primaryCount := lay.Match.TileGrid.BeansPrimaryCount
 
 	if !isMixStep && len(tiles) >= primaryCount {
-		bestPrimary := 0
-		bestPrimaryScore := -1.0
-		for i := range primaryCount {
-			if tiles[i].Score > bestPrimaryScore {
-				bestPrimaryScore = tiles[i].Score
-				bestPrimary = i
+		bestPrimary := bestInRange(tiles, 0, primaryCount)
+		if bestPrimary >= 0 {
+			for i := range primaryCount {
+				if i != bestPrimary && tiles[i].Selected {
+					return TileDecision{Kind: DecisionClickTile, TileIndex: i, ClickXY: tiles[i].Center, Score: tiles[i].Score}
+				}
+			}
+			if tiles[bestPrimary].Score >= th.BeansPrimary && !tiles[bestPrimary].Selected {
+				return TileDecision{Kind: DecisionClickTile, TileIndex: bestPrimary, ClickXY: tiles[bestPrimary].Center, Score: tiles[bestPrimary].Score}
 			}
 		}
-		// Unselect any mistakenly selected wrong primary bean first.
-		for i := range primaryCount {
-			if i != bestPrimary && tiles[i].Selected {
-				return TileDecision{Kind: DecisionClickTile, TileIndex: i, ClickXY: tiles[i].Center, Score: tiles[i].Score}
-			}
-		}
-		if bestPrimaryScore >= th.BeansPrimary && !tiles[bestPrimary].Selected {
-			return TileDecision{Kind: DecisionClickTile, TileIndex: bestPrimary, ClickXY: tiles[bestPrimary].Center, Score: bestPrimaryScore}
-		}
-		for i := primaryCount; i < len(tiles); i++ {
-			if tiles[i].Score >= th.BeansSecondary && !tiles[i].Selected {
-				return TileDecision{Kind: DecisionClickTile, TileIndex: i, ClickXY: tiles[i].Center, Score: tiles[i].Score}
-			}
+		// Row 1 cup sizes (3..5) are mutually exclusive: pick only the single highest-scoring cup.
+		if bestCup := bestInRange(tiles, primaryCount, len(tiles)); bestCup >= 0 &&
+			tiles[bestCup].Score >= th.BeansSecondary && !tiles[bestCup].Selected {
+			return TileDecision{Kind: DecisionClickTile, TileIndex: bestCup, ClickXY: tiles[bestCup].Center, Score: tiles[bestCup].Score}
 		}
 	} else {
-		for i := range tiles {
+		// Row 0 (基础配料选择: 牛奶/冰块/热水): multi-select checkboxes.
+		row1Start := min(cols, len(tiles))
+		for i := range row1Start {
+			if tiles[i].Score >= th.MixItem && !tiles[i].Selected {
+				return TileDecision{Kind: DecisionClickTile, TileIndex: i, ClickXY: tiles[i].Center, Score: tiles[i].Score}
+			}
+		}
+		// Row 1 (糖浆: 经典香草/馥郁榛果/琥珀焦糖): mutually-exclusive radio group -> pick ONLY best syrup.
+		row2Start := min(cols*2, len(tiles))
+		if bestSyrup := bestInRange(tiles, row1Start, row2Start); bestSyrup >= 0 &&
+			tiles[bestSyrup].Score >= th.MixItem && !tiles[bestSyrup].Selected {
+			return TileDecision{Kind: DecisionClickTile, TileIndex: bestSyrup, ClickXY: tiles[bestSyrup].Center, Score: tiles[bestSyrup].Score}
+		}
+		// Row 2 (雪顶): optional topping.
+		for i := row2Start; i < len(tiles); i++ {
 			if tiles[i].Score >= th.MixItem && !tiles[i].Selected {
 				return TileDecision{Kind: DecisionClickTile, TileIndex: i, ClickXY: tiles[i].Center, Score: tiles[i].Score}
 			}
@@ -353,6 +426,122 @@ func PlanTileClicks(tiles []TileObservation, lay UILayout, isMixStep bool) TileD
 		TileIndex: -1,
 		ClickXY:   contract.Point{X: nxt[0], Y: nxt[1]},
 	}
+}
+
+func bestInRange(tiles []TileObservation, lo, hi int) int {
+	lo, hi = max(lo, 0), min(hi, len(tiles))
+	bestIdx, bestScore := -1, -1.0
+	for i := lo; i < hi; i++ {
+		if tiles[i].Score > bestScore {
+			bestScore, bestIdx = tiles[i].Score, i
+		}
+	}
+	return bestIdx
+}
+
+func maxRow2LabelLuma(img *image.RGBA, base contract.Rect) float64 {
+	best := vision.MeanLuma(img, base)
+	for _, dy := range []int{-6, 6, 12, 18} {
+		r := contract.Rect{X: base.X, Y: max(base.Y+dy, 0), W: base.W, H: base.H}
+		if m := vision.MeanLuma(img, r); m > best {
+			best = m
+		}
+	}
+	return best
+}
+
+func isOrderSlotOccupied(img *image.RGBA, roi contract.Rect) bool {
+	if img == nil || roi.Empty() {
+		return false
+	}
+	b := img.Bounds()
+	x0, y0 := max(roi.X, 0), max(roi.Y, 0)
+	x1, y1 := min(roi.X+roi.W, b.Dx()), min(roi.Y+roi.H, b.Dy())
+	if x1 <= x0 || y1 <= y0 {
+		return false
+	}
+	var sumL, sumL2 float64
+	var bright, n int
+	for y := y0; y < y1; y++ {
+		off := y * img.Stride
+		for x := x0; x < x1; x++ {
+			p := off + x*4
+			l := (299*float64(img.Pix[p]) + 587*float64(img.Pix[p+1]) + 114*float64(img.Pix[p+2])) / 1000.0
+			sumL += l
+			sumL2 += l * l
+			if l >= 140.0 {
+				bright++
+			}
+			n++
+		}
+	}
+	if n == 0 {
+		return false
+	}
+	mean := sumL / float64(n)
+	std := math.Sqrt(max(sumL2/float64(n)-mean*mean, 0))
+	return std >= 20.0 || bright >= 24
+}
+
+func tileHSVHist(img *image.RGBA, roi contract.Rect) ([]float64, float64) {
+	hist := make([]float64, 18*8)
+	if img == nil || roi.Empty() {
+		return hist, 0
+	}
+	b := img.Bounds()
+	x0, y0 := max(roi.X, 0), max(roi.Y, 0)
+	x1, y1 := min(roi.X+roi.W, b.Dx()), min(roi.Y+roi.H, b.Dy())
+	var sumS float64
+	var n int
+	for y := y0; y < y1; y++ {
+		off := y * img.Stride
+		for x := x0; x < x1; x++ {
+			p := off + x*4
+			h, s, v := vision.RGBToHSV(img.Pix[p], img.Pix[p+1], img.Pix[p+2])
+			sumS += float64(s)
+			n++
+			if s < 30 || v < 40 {
+				continue
+			}
+			hb := min(int(h)*18/180, 17)
+			sb := min(int(s)*8/256, 7)
+			hist[hb*8+sb]++
+		}
+	}
+	var normSq float64
+	for _, v := range hist {
+		normSq += v * v
+	}
+	if norm := math.Sqrt(normSq); norm > 1e-6 {
+		for i := range hist {
+			hist[i] /= norm
+		}
+	}
+	return hist, sumS / float64(max(n, 1))
+}
+
+func cosineSim(a, b []float64) float64 {
+	var sum float64
+	for i := 0; i < len(a) && i < len(b); i++ {
+		sum += a[i] * b[i]
+	}
+	return sum
+}
+
+func fuseNCCHSV(ncc, slotSat, tileSat, hsvSim, minSat float64) float64 {
+	if slotSat >= minSat {
+		if tileSat >= minSat {
+			return 0.60*ncc + 0.40*hsvSim
+		}
+		if slotSat >= minSat*2.0 {
+			return ncc * 0.70
+		}
+		return ncc
+	}
+	if tileSat >= minSat*2.0 {
+		return ncc * 0.80
+	}
+	return ncc
 }
 
 func isTileSelected(img *image.RGBA, cx, cy int, lay UILayout) bool {

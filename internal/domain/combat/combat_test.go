@@ -1,9 +1,12 @@
 package combat
 
 import (
+	"image"
+	"image/color"
 	"path/filepath"
 	"testing"
 
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/c3"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
 )
 
@@ -70,6 +73,22 @@ func TestLoadProfiles_ValidatesArchetypesAndCharacters(t *testing.T) {
 	roles := reg.BuildSquadRoles([]string{"ashley", "gratia", "cynthia_ii", "tinsley"})
 	if len(roles) != 4 || roles[0].Slot != 1 || roles[1].Archetype != "sustain" {
 		t.Fatalf("BuildSquadRoles unexpected: %+v", roles)
+	}
+	if roles[0].UltMechanic != c3.UltMechanicTwoStageStance || roles[0].UltFinisherDelayS < 9.0 {
+		t.Fatalf("expected ashley two_stage_stance ult profile, got %+v", roles[0])
+	}
+	// Verify red "消耗: 30" above 再来一次 is detected cleanly.
+	victoryRed := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 628; y < 638; y++ {
+		for x := 860; x < 878; x++ {
+			victoryRed.SetRGBA(x, y, color.RGBA{R: 220, G: 45, B: 45, A: 255})
+		}
+	}
+	if !hasRedRetryCost(victoryRed, arenaUISpec{}) {
+		t.Fatal("expected hasRedRetryCost=true when red stamina cost digits are present")
+	}
+	if hasRedRetryCost(image.NewRGBA(image.Rect(0, 0, 1280, 720)), arenaUISpec{}) {
+		t.Fatal("expected hasRedRetryCost=false on empty frame")
 	}
 }
 

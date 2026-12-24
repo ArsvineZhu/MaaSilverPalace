@@ -40,6 +40,10 @@ type CharacterCombat struct {
 	Archetype          string  `json:"archetype"`
 	SkillPriority      string  `json:"skill_priority"`
 	UltPriority        string  `json:"ult_priority"`
+	UltMechanic        string  `json:"ult_mechanic"`
+	UltStanceDurationS float64 `json:"ult_stance_duration_s"`
+	UltFinisherDelayS  float64 `json:"ult_finisher_delay_s"`
+	UltCooldownS       float64 `json:"ult_cooldown_s"`
 	PreferOnFieldSec   float64 `json:"prefer_on_field_sec"`
 	BuffIntervalS      float64 `json:"buff_interval_s"`
 	SimplifiedFriendly bool    `json:"simplified_friendly"`
@@ -159,6 +163,10 @@ func (r *ProfileRegistry) BuildSquadRoles(ids []string) []c3.SquadSlotRole {
 			role.Archetype = ch.Combat.Archetype
 			role.MinFieldS = ch.Combat.PreferOnFieldSec
 			role.BuffIntervalS = ch.Combat.BuffIntervalS
+			role.UltMechanic = c3.UltMechanic(ch.Combat.UltMechanic)
+			role.UltStanceDurationS = ch.Combat.UltStanceDurationS
+			role.UltFinisherDelayS = ch.Combat.UltFinisherDelayS
+			role.UltCooldownS = ch.Combat.UltCooldownS
 			if arch, has := r.archByID[strings.ToLower(ch.Combat.Archetype)]; has {
 				if role.MinFieldS <= 0 {
 					role.MinFieldS = arch.MinFieldS
