@@ -9,8 +9,10 @@ MaaSilverPalace (MaaSP) 是面向《白银之城》（`SilverPalace`）的 **纯
 | [README.md](../README.md) / [README.en.md](../README.en.md) | 玩家与社区 | 纯 Go 零 Python 便携版快速上手、多服支持、功能概览与透明 Vibe Coding 欢迎说明 |
 | [CHANGELOG.md](../CHANGELOG.md) | 玩家与社区 | 自纯 Go 原生重构首版起的分类更新日志 |
 | [docs/templates/CHANGELOG_ENTRY.md](templates/CHANGELOG_ENTRY.md) / [RELEASE_NOTES.md](templates/RELEASE_NOTES.md) | 发布维护 | MAA 风格更新日志与直链下载 Release 正文模板（配 `scripts/render_release_notes.py`） |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) | 社区贡献者 | 零门槛玩家 Issue、Vibe Coding 模型标注约定、防 AI Slop 门禁定位与本地校验流程 |
-| [AGENTS.md](../AGENTS.md) | 协作者与 Agents | Go 5 层单向 DAG、`AG-01..08` / `RG-01..04` 门禁、安全红线与验收命令 |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | 社区贡献者 | 贡献准则、MSE 逐节点调试、Vibe Coding 与中文提交规范 |
+| [AGENTS.md](../AGENTS.md) | 协作者与 Agents | MAA 生态第一性原则（Pipeline 管流程 / Go 管难点）、按需 Skill 入口与验收命令 |
+| [docs/coding-standards.md](coding-standards.md) | 全员 | Pipeline 编写规范（`next` 轮询、`wait_freezes`、OCR 英文正则）与 Go Agent 句柄生命周期规范 |
+| [.agents/skills/pipeline-guide/SKILL.md](../.agents/skills/pipeline-guide/SKILL.md) / [go-agent-guide](../.agents/skills/go-agent-guide/SKILL.md) | 协作者与 Agents | 按需加载的 Pipeline 与 Go Agent 实战规范 Skill |
 | [ARCHITECTURE_MAP.md](../ARCHITECTURE_MAP.md) | 架构与审查 | 由 `scripts/gen_architecture_map.py` 确定性生成的 20 个 Go 包、54 份管线、21 份数据分片与 14 份 Schema 清单 |
 | [GLOSSARY.md](../GLOSSARY.md) | 全员 | Go 核心包符号（`Session`、`InputBus`、`CameraServo`、`CombatKernel`、`Router` 等）与术语定义 |
 | [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | 开源合规 | 上游开源组件与社区资产许可清单 |

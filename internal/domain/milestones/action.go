@@ -59,6 +59,8 @@ func NewSweepAction(cfg config.Snapshot, paths platform.Paths, diag *platform.Di
 	return &SweepAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
 }
 
+var _ maa.CustomActionRunner = (*SweepAction)(nil)
+
 func (a *SweepAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {

@@ -8,7 +8,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Newspaper|Telegraph",
+        "expected": "(?i)Newspaper|(?i)Telegraph",
         "roi": [40, 15, 140, 50]
       }
     },
@@ -20,7 +20,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Newspaper|Telegraph",
+        "expected": "(?i)Newspaper|(?i)Telegraph",
         "roi": [140, 260, 1020, 300]
       }
     }

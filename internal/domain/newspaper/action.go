@@ -55,6 +55,8 @@ func NewPublishAction(cfg config.Snapshot, paths platform.Paths, diag *platform.
 	return &PublishAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
 }
 
+var _ maa.CustomActionRunner = (*PublishAction)(nil)
+
 func (a *PublishAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {

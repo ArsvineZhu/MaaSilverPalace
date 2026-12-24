@@ -122,6 +122,8 @@ func NewShopAction(cfg config.Snapshot, paths platform.Paths, diag *platform.Dia
 	return &ShopAction{cfg: cfg, paths: paths, diag: diag, bus: bus, tracker: tracker}
 }
 
+var _ maa.CustomActionRunner = (*ShopAction)(nil)
+
 func (a *ShopAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {
@@ -473,6 +475,8 @@ type ShopReaderRecognition struct {
 func NewShopReaderRecognition(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream) *ShopReaderRecognition {
 	return &ShopReaderRecognition{cfg: cfg, paths: paths, diag: diag}
 }
+
+var _ maa.CustomRecognitionRunner = (*ShopReaderRecognition)(nil)
 
 func (r *ShopReaderRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
 	sess, err := platform.NewSession(ctx, r.cfg, r.paths, r.diag)

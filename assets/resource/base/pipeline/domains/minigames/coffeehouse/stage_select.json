@@ -1,6 +1,9 @@
 {
   "SP_Coffee_StageSelect_Entry": {
     "doc": "纯 Pipeline 大厅选模式与选关入口：先消除规则弹窗，再按 Coffee_Mode/Coffee_Stage 选关并点击「开始制作」",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
     "recognition": {
       "type": "DirectHit"
     },
@@ -16,6 +19,9 @@
   },
   "SP_Coffee_Lobby_DailyReady": {
     "doc": "确认处于「咖啡工坊 -> 日常营业」且右下角可见「开始制作」，随后按选中关卡点选并开局",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
     "recognition": {
       "type": "And",
       "param": {
@@ -270,7 +276,7 @@
         "target": [1100, 610, 24, 24 ]
       }
     },
-    "post_delay": 2000,
+    "post_delay": 500,
     "next": [],
     "focus": {
       "Node.Action.Succeeded": "已点击「开始制作」进入咖啡工坊对局"

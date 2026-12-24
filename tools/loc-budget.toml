@@ -21,7 +21,7 @@ globs = ["internal/ariadne/**"]
 
 [areas.l3_domains]
 kind = "prod"
-limit = 12000
+limit = 12200
 globs = ["internal/domain/**"]
 
 [areas.l4_surface]

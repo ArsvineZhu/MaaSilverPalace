@@ -55,6 +55,8 @@ func NewBuyAction(cfg config.Snapshot, paths platform.Paths, diag *platform.Diag
 	return &BuyAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
 }
 
+var _ maa.CustomActionRunner = (*BuyAction)(nil)
+
 func (a *BuyAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {

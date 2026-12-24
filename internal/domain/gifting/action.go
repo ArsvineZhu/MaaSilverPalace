@@ -64,6 +64,8 @@ func NewGiftingAction(cfg config.Snapshot, paths platform.Paths, diag *platform.
 	return &GiftingAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
 }
 
+var _ maa.CustomActionRunner = (*GiftingAction)(nil)
+
 func (a *GiftingAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {

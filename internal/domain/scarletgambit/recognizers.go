@@ -574,6 +574,8 @@ func NewStateClassifierRecognition(cfg config.Snapshot, paths platform.Paths, di
 	return &StateClassifierRecognition{cfg: cfg, paths: paths, diag: diag}
 }
 
+var _ maa.CustomRecognitionRunner = (*StateClassifierRecognition)(nil)
+
 func (r *StateClassifierRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
 	sess, err := platform.NewSession(ctx, r.cfg, r.paths, r.diag)
 	if err != nil || arg == nil {
@@ -664,6 +666,8 @@ type BoardReaderRecognition struct {
 func NewBoardReaderRecognition(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream) *BoardReaderRecognition {
 	return &BoardReaderRecognition{cfg: cfg, paths: paths, diag: diag}
 }
+
+var _ maa.CustomRecognitionRunner = (*BoardReaderRecognition)(nil)
 
 func (r *BoardReaderRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
 	sess, err := platform.NewSession(ctx, r.cfg, r.paths, r.diag)

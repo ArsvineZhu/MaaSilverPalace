@@ -43,6 +43,8 @@ func (a *GotoAction) LastError() error {
 }
 func (a *GotoAction) setLastError(err error) { a.mu.Lock(); a.lastErr = err; a.mu.Unlock() }
 
+var _ maa.CustomActionRunner = (*GotoAction)(nil)
+
 func (a *GotoAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {

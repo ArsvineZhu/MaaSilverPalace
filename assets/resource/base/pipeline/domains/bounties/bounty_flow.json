@@ -1,29 +1,15 @@
 {
   "SP_RunBounties": {
-    "doc": "悬赏缉录自动化入口（零体力）：先经纯 Pipeline 导航至「悬赏缉录」页面，再移交 SP_BountyRun 执行 3D 告示板/寻路/战斗核",
+    "doc": "悬赏缉录自动化入口（零体力）：纯 Pipeline 轮询直达「悬赏缉录」界面，再移交 SP_BountyRun 执行 3D 告示板/寻路/战斗核",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
     "recognition": {
       "type": "DirectHit"
     },
     "action": {
       "type": "DoNothing"
     },
-    "next": [
-      "SP_Bounty_EnsureRecords"
-    ],
-    "focus": {
-      "Node.Action.Starting": "开始执行「悬赏缉录」"
-    }
-  },
-  "SP_Bounty_EnsureRecords": {
-    "doc": "纯 Pipeline 进场链：从大世界/ESC 菜单直达「悬赏缉录」页（保障 MSE 识别框与节点时间线可见）",
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "action": {
-      "type": "DoNothing"
-    },
-    "max_hit": 1,
-    "timeout": 18000,
     "next": [
       "SP_Bounty_RecordsReady",
       "[JumpBack]SP_Bounty_ClickEscTile",
@@ -32,12 +18,15 @@
       "[JumpBack]SP_Overlay_Dismiss",
       "[JumpBack]SP_StartGame_WaitLoading"
     ],
-    "on_error": [
-      "SP_Bounty_Run"
-    ]
+    "focus": {
+      "Node.Action.Starting": "开始执行「悬赏缉录」"
+    }
   },
   "SP_Bounty_RecordsReady": {
     "doc": "确认已进入「悬赏缉录」或「万事公契栏」界面",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -56,7 +45,7 @@
     }
   },
   "SP_Bounty_ClickEscTile": {
-    "doc": "在 ESC 菜单第 2 页点击「悬赏缉录」瓷砖",
+    "doc": "在 ESC 菜单第 2 页点击「悬赏缉录」瓷砖，由上级 next 轮询等待目标界面就绪",
     "recognition": {
       "type": "OCR",
       "param": {
@@ -67,7 +56,7 @@
     "action": {
       "type": "Click"
     },
-    "post_delay": 1500
+    "post_delay": 300
   },
   "SP_Bounty_EscNextPage": {
     "doc": "位于 ESC 菜单第 1 页时点击右侧翻页箭头 (1126,355) 前往第 2 页",
@@ -84,7 +73,7 @@
         "target": [1116, 345, 20, 20]
       }
     },
-    "post_delay": 1000
+    "post_delay": 300
   },
   "SP_Bounty_Run": {
     "doc": "调用 SP_BountyRun 执行悬赏流程（默认 zero-stamina，支持 scope=all|small_only）",

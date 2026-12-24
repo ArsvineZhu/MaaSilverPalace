@@ -19,6 +19,8 @@ type CloseGameAction struct {
 	diag  *platform.DiagStream
 }
 
+var _ maa.CustomActionRunner = (*CloseGameAction)(nil)
+
 func (a *CloseGameAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {
@@ -61,6 +63,8 @@ type WindowVisibleRecognition struct {
 	diag  *platform.DiagStream
 }
 
+var _ maa.CustomRecognitionRunner = (*WindowVisibleRecognition)(nil)
+
 func (r *WindowVisibleRecognition) Run(_ *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
 	var param struct {
 		ClassRegex string `json:"class_regex"`
@@ -71,16 +75,18 @@ func (r *WindowVisibleRecognition) Run(_ *maa.Context, arg *maa.CustomRecognitio
 	if arg != nil && arg.CustomRecognitionParam != "" {
 		_ = json.Unmarshal([]byte(arg.CustomRecognitionParam), &param)
 	}
-	vis := platform.IsWindowVisibleByRegex(param.ClassRegex, param.TitleRegex)
+	if !platform.IsWindowVisibleByRegex(param.ClassRegex, param.TitleRegex) {
+		return nil, false
+	}
 	type winDetail struct {
 		Visible    bool   `json:"visible"`
 		ClassRegex string `json:"class_regex"`
 	}
-	detail, err := json.Marshal(winDetail{Visible: vis, ClassRegex: param.ClassRegex})
+	detail, err := json.Marshal(winDetail{Visible: true, ClassRegex: param.ClassRegex})
 	if err != nil {
 		return nil, false
 	}
-	return &maa.CustomRecognitionResult{Detail: string(detail)}, vis
+	return &maa.CustomRecognitionResult{Detail: string(detail)}, true
 }
 
 // SubTaskAction implements MaaEnd-inspired SP_SubTask dynamic subtask orchestration with Stopping() short-circuit.
@@ -89,6 +95,8 @@ type SubTaskAction struct {
 	paths platform.Paths
 	diag  *platform.DiagStream
 }
+
+var _ maa.CustomActionRunner = (*SubTaskAction)(nil)
 
 func (a *SubTaskAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
@@ -128,6 +136,8 @@ type FailureCollectorAction struct {
 	mu       sync.Mutex
 	failures []string
 }
+
+var _ maa.CustomActionRunner = (*FailureCollectorAction)(nil)
 
 func (a *FailureCollectorAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
@@ -182,6 +192,8 @@ type PipelineOverrideAction struct {
 	paths platform.Paths
 	diag  *platform.DiagStream
 }
+
+var _ maa.CustomActionRunner = (*PipelineOverrideAction)(nil)
 
 func (a *PipelineOverrideAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)

@@ -9,7 +9,7 @@
             "recognition": {
               "type": "OCR",
               "param": {
-                "expected": "Coffeehouse|Coffee Workshop",
+                "expected": "(?i)Coffeehouse|(?i)Coffee\\s*Workshop",
                 "roi": [45, 15, 140, 50 ]
               }
             }
@@ -19,7 +19,7 @@
             "recognition": {
               "type": "OCR",
               "param": {
-                "expected": "Start Brewing|Start",
+                "expected": "(?i)Start\\s*Brewing|(?i)Start",
                 "roi": [1000, 585, 220, 70 ]
               }
             }
@@ -61,7 +61,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Daily Business",
+        "expected": "(?i)Daily\\s*Business",
         "roi": [50, 55, 130, 50 ]
       }
     }
@@ -70,7 +70,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Peak Business",
+        "expected": "(?i)Peak\\s*Business",
         "roi": [210, 55, 130, 50 ]
       }
     }
@@ -79,7 +79,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Beginner's Guide",
+        "expected": "(?i)Beginner.?s\\s*Guide",
         "roi": [35, 128, 195, 65 ]
       }
     }

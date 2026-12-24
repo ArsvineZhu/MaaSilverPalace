@@ -30,6 +30,8 @@ func NewCardAction(cfg config.Snapshot, paths platform.Paths, diag *platform.Dia
 	return &CardAction{cfg: cfg, paths: paths, diag: diag, bus: bus, tracker: tracker}
 }
 
+var _ maa.CustomActionRunner = (*CardAction)(nil)
+
 func (a *CardAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {
@@ -352,6 +354,8 @@ type NavigationAction struct {
 func NewNavigationAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus, tracker *RuntimeTracker) *NavigationAction {
 	return &NavigationAction{cfg: cfg, paths: paths, diag: diag, bus: bus, tracker: tracker}
 }
+
+var _ maa.CustomActionRunner = (*NavigationAction)(nil)
 
 func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)

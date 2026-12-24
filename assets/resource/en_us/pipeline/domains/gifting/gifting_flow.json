@@ -8,7 +8,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Accomplices|Companions",
+        "expected": "(?i)Accomplices|(?i)Companions",
         "roi": [20, 15, 180, 60]
       }
     },
@@ -20,7 +20,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Accomplices|Companions",
+        "expected": "(?i)Accomplices|(?i)Companions",
         "roi": [140, 260, 1020, 300]
       }
     }

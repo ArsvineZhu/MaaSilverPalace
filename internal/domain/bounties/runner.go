@@ -396,6 +396,8 @@ func NewBountyRunAction(cfg config.Snapshot, paths platform.Paths, diag *platfor
 	return &BountyRunAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
 }
 
+var _ maa.CustomActionRunner = (*BountyRunAction)(nil)
+
 func (a *BountyRunAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {

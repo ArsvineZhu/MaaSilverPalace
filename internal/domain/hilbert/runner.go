@@ -557,6 +557,8 @@ func NewHilbertRunAction(cfg config.Snapshot, paths platform.Paths, diag *platfo
 	return &HilbertRunAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
 }
 
+var _ maa.CustomActionRunner = (*HilbertRunAction)(nil)
+
 func (a *HilbertRunAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {

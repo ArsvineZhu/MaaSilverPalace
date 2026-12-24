@@ -8,7 +8,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Bounty Records|Tracking Progress|No Tracking Target|Bounty Board",
+        "expected": "(?i)Bounty\\s*Records|(?i)Tracking\\s*Progress|(?i)No\\s*Tracking\\s*Target|(?i)Bounty\\s*Board",
         "roi": [20, 15, 680, 380]
       }
     },
@@ -20,7 +20,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Bounty Records|Bounties",
+        "expected": "(?i)Bounty\\s*Records|(?i)Bounties",
         "roi": [140, 290, 1020, 240]
       }
     }
@@ -29,7 +29,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "City Events|Events",
+        "expected": "(?i)City\\s*Events|(?i)Events",
         "roi": [240, 295, 110, 45]
       }
     }
