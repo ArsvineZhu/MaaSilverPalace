@@ -65,3 +65,57 @@ func TestEstimateShift2D_FlatFeatureless(t *testing.T) {
 		t.Fatalf("expected near-zero confidence on flat image, got %.3f", conf)
 	}
 }
+
+func TestDetectDoorways_IgnoresAvatarHairAndFindsTruePortal(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			img.SetRGBA(x, y, color.RGBA{R: 110, G: 110, B: 112, A: 255})
+		}
+	}
+	// Paint bright orange/gold avatar hair inside avatar mask [180..540, 160..720] (must be ignored!).
+	for y := 220; y < 540; y++ {
+		for x := 300; x < 440; x++ {
+			img.SetRGBA(x, y, color.RGBA{R: 235, G: 170, B: 55, A: 255})
+		}
+	}
+	// Paint true open doorway at x=[590..650]: dark corridor interior + golden floor mist lip.
+	for y := 260; y < 410; y++ {
+		for x := 590; x < 650; x++ {
+			img.SetRGBA(x, y, color.RGBA{R: 35, G: 42, B: 48, A: 255})
+		}
+	}
+	for y := 410; y < 436; y++ {
+		for x := 590; x < 650; x++ {
+			img.SetRGBA(x, y, color.RGBA{R: 220, G: 175, B: 70, A: 255})
+		}
+	}
+	doors := DetectDoorways(img, DefaultAvatarMask(1280, 720))
+	if len(doors) != 1 || math.Abs(float64(doors[0].CenterX-620)) > 20 {
+		t.Fatalf("DetectDoorways = %+v, want 1 doorway near x=620 (hair ignored)", doors)
+	}
+}
+
+func TestDetectOffscreenIndicator_AsymmetricEllipse(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			img.SetRGBA(x, y, color.RGBA{R: 45, G: 52, B: 60, A: 255})
+		}
+	}
+	// Paint pale cyan-white waypoint at (1110, 360) on right ellipse boundary + outward white chevron at (1126, 360).
+	for y := 352; y <= 368; y++ {
+		for x := 1102; x <= 1118; x++ {
+			img.SetRGBA(x, y, color.RGBA{R: 215, G: 235, B: 240, A: 255})
+		}
+	}
+	for y := 356; y <= 364; y++ {
+		for x := 1122; x <= 1130; x++ {
+			img.SetRGBA(x, y, color.RGBA{R: 250, G: 252, B: 255, A: 255})
+		}
+	}
+	ind := DetectOffscreenIndicator(img, DefaultOffscreenEllipseSpec())
+	if !ind.Hit || !ind.Clamped || math.Abs(float64(ind.Center.X-1110)) > 16 {
+		t.Fatalf("DetectOffscreenIndicator = %+v, want Hit near (1110,360)", ind)
+	}
+}

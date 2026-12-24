@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
@@ -17,27 +18,79 @@ type CalibrationRecord struct {
 	LayoutDigest string  `json:"layout_digest"`
 }
 
-// CameraServo converts yaw errors and 2D screen offsets into FOV-normalized horizontal and clamped pitch mouse deltas.
+// CameraServo converts yaw errors and 2D screen offsets into exact pinhole perspective turns
+// with over-shoulder aim compensation u*(Z), in-flight pending-turn deduction, overshoot damping,
+// and 150/120 deg behind-target hysteresis latching.
 type CameraServo struct {
 	act          *Actuators
 	compass      *CompassSensor
 	cfg          config.C3CameraConfig
 	degPerPx     float64
 	calibrated   bool
-	turnStreak   int
 	pitchAccumPx int
+	fracPx       float64
+	behindLatch  int // -1 = committed left, +1 = committed right, 0 = unlocked
+	history      ControlHistory
+	excCal       *ExcitationCalibrator
+	belief       *BeliefFilter6D
 }
 
 func (cs *CameraServo) ResetTracking() {
-	cs.turnStreak, cs.pitchAccumPx = 0, 0
+	cs.pitchAccumPx, cs.fracPx, cs.behindLatch = 0, 0, 0
+	cs.history.Reset()
+	if cs.excCal != nil {
+		cs.excCal.Reset()
+	}
 }
 
 func NewCameraServo(act *Actuators, compass *CompassSensor, cfg config.C3CameraConfig, userDataDir string) *CameraServo {
-	cs := &CameraServo{act: act, compass: compass, cfg: cfg, degPerPx: 0.0445}
+	defRate := 0.0554
+	if act != nil && act.cfg.Calibration.DefaultYawDegPerPx > 0 {
+		defRate = act.cfg.Calibration.DefaultYawDegPerPx
+	}
+	cs := &CameraServo{
+		act:      act,
+		compass:  compass,
+		cfg:      cfg,
+		degPerPx: defRate,
+		excCal:   NewExcitationCalibrator(),
+		belief:   NewBeliefFilter6D(),
+	}
 	if userDataDir != "" {
 		cs.loadCached(filepath.Join(userDataDir, "config", "camera_calibration.json"))
 	}
 	return cs
+}
+
+func (cs *CameraServo) Belief() *BeliefFilter6D { return cs.belief }
+
+// FocalPx returns the exact pinhole horizontal focal length for the given frame height (602.27 @ 720p).
+func (cs *CameraServo) FocalPx(frameH int) float64 {
+	f720 := 602.27
+	if cs.act != nil && cs.act.Layout().CameraRig.FocalPx720 > 0 {
+		f720 = cs.act.Layout().CameraRig.FocalPx720
+	}
+	if frameH <= 0 {
+		return f720
+	}
+	return f720 * (float64(frameH) / 720.0)
+}
+
+// OverShoulderAimX computes the distance-coupled horizontal aim pixel u*(Z) = cx - fx * B / Z
+// so the left-offset avatar body walks straight through narrow doorways instead of clipping the left leaf.
+func (cs *CameraServo) OverShoulderAimX(frameW, frameH int, distM float64) float64 {
+	cx := float64(frameW) * 0.5
+	if distM <= 0 {
+		return cx
+	}
+	bOff := 0.58
+	if cs.act != nil && cs.act.Layout().CameraRig.ShoulderOffsetM > 0 {
+		bOff = cs.act.Layout().CameraRig.ShoulderOffsetM
+	}
+	z := max(distM, 1.8)
+	shift := cs.FocalPx(frameH) * bOff / z
+	maxShift := float64(frameW) * 0.16
+	return cx - min(shift, maxShift)
 }
 
 func (cs *CameraServo) DegPerPx() float64 { return cs.degPerPx }
@@ -94,10 +147,14 @@ func (cs *CameraServo) PxForDeg(deg float64) int {
 	return clampStep(int(math.Round(deg/rate)), 3600)
 }
 
-// TurnByDeg performs a single calibrated horizontal turn by deg degrees.
+// TurnByDeg performs a single calibrated horizontal turn by deg degrees and logs it for pending-turn compensation.
 func (cs *CameraServo) TurnByDeg(sess *platform.Session, deg float64) error {
 	if sess == nil || math.Abs(deg) < 0.5 {
 		return nil
+	}
+	cs.history.Record(time.Now(), deg, 0)
+	if cs.belief != nil {
+		cs.belief.Predict(0, 0, 0, deg, 0)
 	}
 	if cs.act.UsingGamepad() {
 		return cs.act.RotateCameraDeg(sess, deg, 0)
@@ -148,42 +205,97 @@ func (cs *CameraServo) RotateToYaw(sess *platform.Session, targetYawDeg float64)
 	return false
 }
 
-// StepScreenTracking2D turns strictly in place until |errX| <= 95px (1280w) with zero vertical
-// pitch chasing (dy=0), preventing circular orbiting when walking before facing the target.
-func (cs *CameraServo) StepScreenTracking2D(sess *platform.Session, targetPt, aimPt contract.Point, _ config.C3CalibrationConfig) (bool, error) {
-	w := 1280
+// StepScreenTracking2D turns strictly in place using exact pinhole perspective atan2((u - u*)/fx),
+// in-flight pending-turn deduction, and zero vertical pitch chasing (dy=0). Never fakes alignment on turn streak.
+func (cs *CameraServo) StepScreenTracking2D(sess *platform.Session, targetPt, aimPt contract.Point, cal config.C3CalibrationConfig) (bool, error) {
+	return cs.StepScreenTrackingWithDist(sess, targetPt, aimPt, -1, false, time.Time{}, cal)
+}
+
+// StepScreenTrackingWithDist tracks targetPt with optional distance-coupled over-shoulder aim u*(Z),
+// CLAMPED_ORBIT hard pitch zeroing (dy=0), and pending-turn deduction for frames captured at captureAt.
+func (cs *CameraServo) StepScreenTrackingWithDist(
+	sess *platform.Session,
+	targetPt, aimPt contract.Point,
+	distM float64,
+	clamped bool,
+	captureAt time.Time,
+	_ config.C3CalibrationConfig,
+) (bool, error) {
+	w, h := 1280, 720
 	if sess != nil {
-		if fw, _ := sess.FrameSize(); fw > 0 {
-			w = fw
+		if fw, fh := sess.FrameSize(); fw > 0 && fh > 0 {
+			w, h = fw, fh
 		}
 	}
-	errX := targetPt.X - aimPt.X
-	absX := int(math.Abs(float64(errX)))
-	if absX <= max(min(cs.cfg.ServoDeadbandPx, 60), 55) {
-		cs.turnStreak = 0
+	aimX := float64(aimPt.X)
+	if distM > 0 {
+		aimX = cs.OverShoulderAimX(w, h, distM)
+	}
+	errPx := float64(targetPt.X) - aimX
+	deadband := float64(max(min(cs.cfg.ServoDeadbandPx, 65), 55)) * (float64(w) / 1280.0)
+	fx := cs.FocalPx(h)
+	errDeg := math.Atan2(errPx, fx) * 180.0 / math.Pi
+
+	if !clamped && math.Abs(errPx) <= deadband {
+		cs.behindLatch = 0
 		return true, nil
 	}
-	dx := cs.computeScreenDeltaX(errX, w)
-	aligned := absX <= w*95/1280 || cs.turnStreak >= max(cs.cfg.ServoMaxTurnStreak, 3)
-	if aligned {
-		cs.turnStreak = 0
-	} else {
-		cs.turnStreak++
+	// Apply 150/120 deg hysteresis latch when clamped or near rear pole to eliminate left-right oscillation.
+	latchEnter := 150.0
+	latchExit := 120.0
+	if cs.act != nil {
+		if cs.act.Layout().CameraRig.BehindLatchEnter > 0 {
+			latchEnter = cs.act.Layout().CameraRig.BehindLatchEnter
+		}
+		if cs.act.Layout().CameraRig.BehindLatchExit > 0 {
+			latchExit = cs.act.Layout().CameraRig.BehindLatchExit
+		}
 	}
+	if math.Abs(errDeg) >= latchEnter || (clamped && math.Abs(errPx) < float64(w)*45.0/1280.0) {
+		if cs.behindLatch == 0 {
+			if errPx < 0 {
+				cs.behindLatch = -1
+			} else {
+				cs.behindLatch = 1
+			}
+		}
+		errDeg = float64(cs.behindLatch) * 90.0
+	} else if cs.behindLatch != 0 && math.Abs(errDeg) < latchExit && !clamped {
+		cs.behindLatch = 0
+	}
+
+	// Deduct in-flight yaw already dispatched after captureAt so frame latency does not cause overshoot.
+	pending := cs.history.PendingYawSince(captureAt)
+	effDeg := errDeg - clampFloat(pending, min(0, errDeg), max(0, errDeg))
+	gainScale := 1.0
+	if cs.excCal != nil {
+		gainScale = cs.excCal.ObserveServoError(effDeg)
+	}
+	cmdDeg := clampFloat(effDeg*0.92*gainScale, -115, 115)
+	aligned := !clamped && math.Abs(errPx) <= float64(w)*95.0/1280.0
 	if sess == nil {
 		return aligned, nil
 	}
+	cs.history.Record(time.Now(), cmdDeg, 0)
+	if cs.belief != nil {
+		cs.belief.Predict(0, 0, 0, cmdDeg, 0)
+	}
 	if cs.act.UsingGamepad() {
-		errDeg := clampFloat(float64(errX)*(90.0/float64(max(w, 1)))*0.92, -115, 115)
-		return aligned, cs.act.RotateCameraDeg(sess, errDeg, 0)
+		return aligned, cs.act.RotateCameraDeg(sess, cmdDeg, 0)
+	}
+	dx := cs.computeDeltaXFromDeg(cmdDeg)
+	if dx == 0 {
+		return aligned, nil
 	}
 	return aligned, cs.act.RotateCamera(sess, dx, 0)
 }
 
-func (cs *CameraServo) computeScreenDeltaX(errPx, frameW int) int {
-	errDeg := float64(errPx) * (90.0 / float64(max(frameW, 1)))
+func (cs *CameraServo) computeDeltaXFromDeg(deg float64) int {
 	maxStep := max(max(cs.cfg.ServoMaxStepDx, 1200), int(math.Abs(float64(cs.PxForDeg(115)))))
-	return clampStep(int(math.Round((errDeg/max(cs.degPerPx, 0.008))*0.98)), maxStep)
+	raw := deg/max(cs.degPerPx, 0.008) + cs.fracPx
+	step := int(math.Round(raw))
+	cs.fracPx = raw - float64(step)
+	return clampStep(step, maxStep)
 }
 
 func (cs *CameraServo) clampPitchStep(rawDy int, cal config.C3CalibrationConfig) int {

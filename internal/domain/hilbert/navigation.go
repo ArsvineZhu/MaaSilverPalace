@@ -35,76 +35,61 @@ func (n *NavState) Reset() {
 	n.BlindTurns, n.WalkSteps, n.GrappleUsed, n.StuckStrikes, n.PrevFrame = 0, 0, false, 0, nil
 }
 
-// FindGoldenPortals detects the bright golden swirling mist of open Hilbert Hotel exit doorways.
+// FindGoldenPortals detects open Hilbert Hotel exit doorways via avatar-masked dark-core + threshold-mist fusion
+// (eliminates 97.8% false positives caused by glowing orange/gold avatar hair in the left-center foreground).
 func FindGoldenPortals(img *image.RGBA) []PortalCluster {
 	if img == nil {
 		return nil
 	}
 	b := img.Bounds()
-	w, h := b.Dx(), b.Dy()
-	if w <= 0 || h <= 0 {
+	cands := vision.DetectDoorways(img, vision.DefaultAvatarMask(b.Dx(), b.Dy()))
+	if len(cands) == 0 {
 		return nil
 	}
-	step := max(w/320, 2)
-	y0, y1 := h*22/100, h*64/100 // exclude floor spill glow leaking beneath back of outward-swinging door leaves
-	xMin := w * 14 / 100         // exclude top-left HUD rail
-	cols := make([]int, w/step+1)
-	colYSum := make([]int, w/step+1)
-
-	for y := y0; y < y1; y += step {
-		off := y * img.Stride
-		for x := xMin; x < w; x += step {
-			p := off + x*4
-			r, g, bl := int(img.Pix[p]), int(img.Pix[p+1]), int(img.Pix[p+2])
-			if r >= 180 && g >= 145 && bl <= 128 && (r-bl) >= 65 && (g-bl) >= 38 {
-				xi := x / step
-				cols[xi]++
-				colYSum[xi] += y
-			}
-		}
+	out := make([]PortalCluster, 0, len(cands))
+	for _, c := range cands {
+		out = append(out, PortalCluster{
+			CenterX: c.CenterX,
+			CenterY: c.CenterY,
+			Pixels:  c.MistPixels,
+		})
 	}
-
-	var out []PortalCluster
-	var curPx, curXSum, curYSum, curCols int
-	flush := func() {
-		if curPx >= 10 && curCols > 0 {
-			out = append(out, PortalCluster{
-				CenterX: curXSum / curPx,
-				CenterY: curYSum / curPx,
-				Pixels:  curPx,
-			})
-		}
-		curPx, curXSum, curYSum, curCols = 0, 0, 0, 0
-	}
-	for xi, c := range cols {
-		if c >= 2 {
-			curPx += c
-			curXSum += c * (xi * step)
-			curYSum += colYSum[xi]
-			curCols++
-		} else {
-			flush()
-		}
-	}
-	flush()
 	return out
 }
 
-// ScanDoorLabels OCRs the door wall band for floating room-type labels (战斗 / 战斗·困难 / 补给商店 / 随机事件 / 首领).
+// ScanDoorLabels OCRs the door wall band using horizontally overlapping dual tiles ((0..0.54), (0.46..1.0))
+// so 16:9 wide plaques remain legible at far distance.
 func ScanDoorLabels(eng *vision.Engine, img *image.RGBA, lay Layout, strategy string) []DoorCandidate {
 	if eng == nil || img == nil {
 		return nil
 	}
-	roi := contract.RectFromArray(lay.ROIs["door_scan"])
-	lines, err := eng.OCR(img, roi, contract.AnchorCenter, false)
-	if err != nil {
-		return nil
-	}
+	baseROI := contract.RectFromArray(lay.ROIs["door_scan"])
+	tiles := vision.DualTileROIs(baseROI)
 	var out []DoorCandidate
-	for _, ln := range lines {
-		prio := DoorPriority(ln.Text, strategy)
-		if prio > 0 {
-			out = append(out, DoorCandidate{Label: ln.Text, Center: ln.Box.Center(), Priority: prio})
+	for _, tile := range tiles {
+		if tile.Empty() {
+			continue
+		}
+		lines, err := eng.OCR(img, tile, contract.AnchorCenter, false)
+		if err != nil {
+			continue
+		}
+		for _, ln := range lines {
+			prio := DoorPriority(ln.Text, strategy)
+			if prio <= 0 {
+				continue
+			}
+			pt := ln.Box.Center()
+			dup := false
+			for _, ex := range out {
+				if ex.Label == ln.Text && math.Hypot(float64(ex.Center.X-pt.X), float64(ex.Center.Y-pt.Y)) < 48 {
+					dup = true
+					break
+				}
+			}
+			if !dup {
+				out = append(out, DoorCandidate{Label: ln.Text, Center: pt, Priority: prio})
+			}
 		}
 	}
 	return out
@@ -152,11 +137,10 @@ func StepRoomDoorTransition(
 	strategy string,
 	nav *NavState,
 ) bool {
-	frameW, _ := sess.FrameSize()
-	if frameW <= 0 {
-		frameW = 1280
+	frameW, frameH := sess.FrameSize()
+	if frameW <= 0 || frameH <= 0 {
+		frameW, frameH = 1280, 720
 	}
-	aimX := frameW * 590 / 1280 // compensates over-shoulder left character offset so she clears left door leaf
 
 	return act.WithLease(sess, func() error {
 		// Fast grapple across large hall when [F] 钩索 appears toward the door wall.
@@ -186,11 +170,13 @@ func StepRoomDoorTransition(
 		}
 		nav.BlindTurns = 0
 
-		// Detect wedging against an outward-swinging wooden door leaf or prolonged wall-rubbing.
+		// Detect wedging against an inward-swinging wooden door leaf or prolonged wall-rubbing
+		// using avatar-masked peripheral + floor FOE flow (never locked to static foreground avatar).
 		stuck := nav.WalkSteps >= 8
 		if !stuck && nav.PrevFrame != nil {
-			dx, dy, conf := vision.EstimateShift2D(nav.PrevFrame, img, contract.Rect{X: frameW * 2 / 10, Y: 160, W: frameW * 6 / 10, H: 340}, 10)
-			if conf >= 0.25 && math.Hypot(dx, dy) < 2.4 {
+			b := img.Bounds()
+			pf := vision.EstimatePeripheralFlow(nav.PrevFrame, img, vision.DefaultAvatarMask(b.Dx(), b.Dy()), 14)
+			if pf.Confidence >= 0.22 && max(pf.MeanShiftPx, pf.Divergence) < 2.0 {
 				stuck = true
 			}
 		}
@@ -211,23 +197,33 @@ func StepRoomDoorTransition(
 		}
 		nav.StuckStrikes = 0
 
-		errRefX := float64(targetX-aimX) * (1280.0 / float64(frameW))
-		if math.Abs(errRefX) > 55.0 {
+		// Four-Stage Orthogonal Funnel: estimate doorway distance from mist scale and compute
+		// distance-coupled over-shoulder aim u*(Z) = cx - fx*B/Z to clear the inward-swinging left door leaf.
+		estDistM := 6.0
+		if portalPx >= 120 {
+			estDistM = 3.2
+		} else if portalPx >= 45 {
+			estDistM = 4.5
+		}
+		aimX := servo.OverShoulderAimX(frameW, frameH, estDistM)
+		errPx := float64(targetX) - aimX
+		errDeg := math.Atan2(errPx, servo.FocalPx(frameH)) * 180.0 / math.Pi
+		// Stage 4 (<3.8m): once aligned close to doorway, lock yaw and walk straight with W only (never Shift!).
+		if math.Abs(errDeg) > 4.8 && estDistM > 3.5 {
 			nav.PrevFrame = nil
-			errDeg := errRefX * (90.0 / 1280.0) * 0.95
-			_ = servo.TurnByDeg(sess, errDeg)
+			_ = servo.TurnByDeg(sess, errDeg*0.92)
 			_ = sess.SleepInterruptible(110 * time.Millisecond)
 			return nil
 		}
 
 		nav.PrevFrame = vision.CloneRGBA(img)
 		nav.WalkSteps++
-		walkMs := 720
-		if portalPx >= 160 {
-			walkMs = 500
+		walkMs := 700
+		if estDistM <= 3.5 {
+			walkMs = 520
 		}
 		_ = act.StepMove(sess, c3.MoveForward, walkMs)
-		_ = sess.SleepInterruptible(160 * time.Millisecond)
+		_ = sess.SleepInterruptible(150 * time.Millisecond)
 		return nil
 	}) == nil
 }

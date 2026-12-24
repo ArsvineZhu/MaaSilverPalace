@@ -14,7 +14,7 @@ key_tap_hold_ms = 50
 mouse_hold_ms = 75
 poll_interval_ms = 350
 click_jitter_radius_px = 4
-gamepad_3d_mode = "auto"
+gamepad_3d_mode = "off"
 
 [c3.camera]
 probe_dx_px = 1800
@@ -35,6 +35,8 @@ strafe_hold_ms = 650
 stuck_pixel_eps = 22
 stuck_streak_limit = 3
 max_approach_steps = 45
+hysteresis_dwell_ms = 140
+gaze_chord_max_offset_deg = 22.5
 
 [c3.combat]
 burst_clicks = 10
@@ -44,7 +46,7 @@ max_arena_duration_s = 150.0
 combat_entry_timeout_s = 18.0
 
 [c3.calibration]
-default_yaw_deg_per_px = 0.0445
+default_yaw_deg_per_px = 0.0554
 walk_mps = 1.67
 run_mps = 4.67
 sprint_mps = 7.0

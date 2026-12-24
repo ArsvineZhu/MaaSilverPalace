@@ -50,12 +50,14 @@ type C3CameraConfig struct {
 }
 
 type C3LocomotionConfig struct {
-	StepHoldMs       int `toml:"step_hold_ms" json:"step_hold_ms"`
-	VaultHoldMs      int `toml:"vault_hold_ms" json:"vault_hold_ms"`
-	StrafeHoldMs     int `toml:"strafe_hold_ms" json:"strafe_hold_ms"`
-	StuckPixelEps    int `toml:"stuck_pixel_eps" json:"stuck_pixel_eps"`
-	StuckStreakLimit int `toml:"stuck_streak_limit" json:"stuck_streak_limit"`
-	MaxApproachSteps int `toml:"max_approach_steps" json:"max_approach_steps"`
+	StepHoldMs            int     `toml:"step_hold_ms" json:"step_hold_ms"`
+	VaultHoldMs           int     `toml:"vault_hold_ms" json:"vault_hold_ms"`
+	StrafeHoldMs          int     `toml:"strafe_hold_ms" json:"strafe_hold_ms"`
+	StuckPixelEps         int     `toml:"stuck_pixel_eps" json:"stuck_pixel_eps"`
+	StuckStreakLimit      int     `toml:"stuck_streak_limit" json:"stuck_streak_limit"`
+	MaxApproachSteps      int     `toml:"max_approach_steps" json:"max_approach_steps"`
+	HysteresisDwellMs     int     `toml:"hysteresis_dwell_ms" json:"hysteresis_dwell_ms"`
+	GazeChordMaxOffsetDeg float64 `toml:"gaze_chord_max_offset_deg" json:"gaze_chord_max_offset_deg"`
 }
 
 type C3CombatConfig struct {
@@ -148,12 +150,12 @@ type ChannelSpec struct {
 func Default() Snapshot {
 	return Snapshot{
 		Viewport: ViewportConfig{ReferenceWidth: 1280, ReferenceHeight: 720, StaminaPlusGuardRightPx: 280, StaminaPlusGuardTopPx: 65},
-		Input:    InputConfig{ForegroundSettleMs: 80, KeyTapHoldMs: 50, MouseHoldMs: 75, PollIntervalMs: 350, ClickJitterRadiusPx: 4, Gamepad3DMode: "auto"},
+		Input:    InputConfig{ForegroundSettleMs: 80, KeyTapHoldMs: 50, MouseHoldMs: 75, PollIntervalMs: 350, ClickJitterRadiusPx: 4, Gamepad3DMode: "off"},
 		C3: C3Config{
 			Camera:      C3CameraConfig{ProbeDxPx: 1800, CalibrationPairs: 2, MaxAsymmetryRatio: 0.25, YawToleranceDeg: 6, MaxTurnIters: 5, ServoGain: 0.72, ServoDeadbandPx: 125, ServoMaxStepDx: 420, ServoMaxTurnStreak: 2, MarkerMinConfidence: 0.6},
-			Locomotion:  C3LocomotionConfig{StepHoldMs: 360, VaultHoldMs: 580, StrafeHoldMs: 650, StuckPixelEps: 22, StuckStreakLimit: 3, MaxApproachSteps: 45},
+			Locomotion:  C3LocomotionConfig{StepHoldMs: 360, VaultHoldMs: 580, StrafeHoldMs: 650, StuckPixelEps: 22, StuckStreakLimit: 3, MaxApproachSteps: 45, HysteresisDwellMs: 140, GazeChordMaxOffsetDeg: 22.5},
 			Combat:      C3CombatConfig{BurstClicks: 10, BurstClickHoldMs: 70, BurstClickGapMs: 55, MaxArenaDurationS: 150, CombatEntryTimeoutS: 18},
-			Calibration: C3CalibrationConfig{DefaultYawDegPerPx: 0.0445, WalkMPS: 1.67, RunMPS: 4.67, SprintMPS: 7, MountTrotMPS: 10, MountGallopMPS: 11.6, MountThresholdM: 40, DismountThresholdM: 12, EWMAAlpha: 0.25, PitchClampDownPx: 1500, PitchClampUpPx: -2000, MouseStepQuantumPx: 60, GamepadYawRampMs: 250, GamepadYawRampDeg: 7, GamepadYawRateDegPerS: 206},
+			Calibration: C3CalibrationConfig{DefaultYawDegPerPx: 0.0554, WalkMPS: 1.67, RunMPS: 4.67, SprintMPS: 7, MountTrotMPS: 10, MountGallopMPS: 11.6, MountThresholdM: 40, DismountThresholdM: 12, EWMAAlpha: 0.25, PitchClampDownPx: 1500, PitchClampUpPx: -2000, MouseStepQuantumPx: 60, GamepadYawRampMs: 250, GamepadYawRampDeg: 7, GamepadYawRateDegPerS: 206},
 		},
 		Navigation: NavigationConfig{BootLoadingTTLS: 50, WorldLoadingTTLS: 30, CutsceneTTLS: 25, EdgeRetryLimit: 3, StuckFrameLimit: 6, EscUnwindMaxSteps: 4, PollIntervalMs: 900, MaxRouteSteps: 16, BlankLoadingTTLS: 30, BlankLumaMax: 8, MaxOverlayDismissals: 8, SettingsTabRingSize: 9, Cost2DClick: 1, CostHomeShortcut: 2.5, CostFastTravel: 4, Cost3CApproach: 25, SplashDefaultTTLMs: 2000, MapZoomResetTicks: 6, MapPanStepPx: 260, MapPanMinFlowConf: 0.35},
 		Safety:     SafetyConfig{DefaultMinStaminaReserve: 0, SingleTrialMinStamina: 30, DoubleTrialMinStamina: 60},

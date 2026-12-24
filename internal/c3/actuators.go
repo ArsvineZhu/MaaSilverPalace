@@ -85,32 +85,122 @@ func (a *Actuators) StepMove(sess *platform.Session, dir MoveDir, holdMs int) er
 	return a.bus.WithForegroundLease(sess, func() error { return a.bus.HoldKey(sess, a.vkForDir(dir), time.Duration(holdMs)*time.Millisecond) })
 }
 
-// MoveAngle drives continuous 360-degree locomotion relative to camera heading (0=forward, +90=right)
-// via Xbox LeftStick when available, falling back to cardinal StepMove on KBM.
+// MoveAngle drives 360-degree locomotion relative to camera heading (0=forward, +90=right):
+// Tier 1: Xbox LeftStick with XInput radial anti-deadzone (dz=7849/32767=0.2395) when enabled;
+// Tier 2/3: KBM 8-chord WASD (including diagonals W+D, W+A, S+D, S+A) with zero PWM jitter.
 func (a *Actuators) MoveAngle(sess *platform.Session, relDeg, speedFrac float64, holdMs int) error {
 	if holdMs <= 0 {
 		holdMs = a.cfg.Locomotion.StepHoldMs
 	}
 	if a.UsingGamepad() {
-		sp := clampFloat(speedFrac, 0.25, 1.0)
+		const xinputDeadzone = 7849.0 / 32767.0
+		sp := clampFloat(speedFrac, 0.15, 1.0)
+		rOut := xinputDeadzone + (1.0-xinputDeadzone)*sp
 		rad := relDeg * math.Pi / 180.0
-		sx := int32(math.Round(math.Sin(rad) * 32767.0 * sp))
-		sy := int32(math.Round(math.Cos(rad) * 32767.0 * sp))
+		sx := int32(math.Round(math.Sin(rad) * 32767.0 * rOut))
+		sy := int32(math.Round(math.Cos(rad) * 32767.0 * rOut))
 		if a.bus.GamepadHoldStick(platform.GamepadStickLeft, sx, sy, time.Duration(holdMs)*time.Millisecond, sess) {
 			return nil
 		}
 	}
-	norm := ShortestAngleDiff(0, relDeg)
-	switch {
-	case norm >= 45 && norm <= 135:
-		return a.StepMove(sess, MoveRight, holdMs)
-	case norm <= -45 && norm >= -135:
-		return a.StepMove(sess, MoveLeft, holdMs)
-	case norm > 135 || norm < -135:
-		return a.StepMove(sess, MoveBackward, holdMs)
-	default:
-		return a.StepMove(sess, MoveForward, holdMs)
+	dirs := ChordForRelAngle(relDeg)
+	return a.StepChord(sess, dirs, holdMs)
+}
+
+// StepChord holds a 1-key cardinal or 2-key diagonal WASD chord cleanly without 60Hz PWM oscillation.
+func (a *Actuators) StepChord(sess *platform.Session, dirs []MoveDir, holdMs int) error {
+	if len(dirs) == 0 {
+		return nil
 	}
+	if holdMs <= 0 {
+		holdMs = a.cfg.Locomotion.StepHoldMs
+	}
+	if len(dirs) == 1 {
+		return a.StepMove(sess, dirs[0], holdMs)
+	}
+	return a.bus.WithForegroundLease(sess, func() error {
+		return a.bus.HoldChord(sess, a.vkForDir(dirs[0]), a.vkForDir(dirs[1]), time.Duration(holdMs)*time.Millisecond)
+	})
+}
+
+// ChordForRelAngle maps a camera-relative heading (-180..+180 deg) to the nearest 45-deg WASD chord.
+func ChordForRelAngle(relDeg float64) []MoveDir {
+	norm := ShortestAngleDiff(0, relDeg)
+	idx := int(math.Round(norm/45.0)) % 8
+	if idx < 0 {
+		idx += 8
+	}
+	switch idx {
+	case 0:
+		return []MoveDir{MoveForward}
+	case 1:
+		return []MoveDir{MoveForward, MoveRight}
+	case 2:
+		return []MoveDir{MoveRight}
+	case 3:
+		return []MoveDir{MoveBackward, MoveRight}
+	case 4:
+		return []MoveDir{MoveBackward}
+	case 5:
+		return []MoveDir{MoveBackward, MoveLeft}
+	case 6:
+		return []MoveDir{MoveLeft}
+	default:
+		return []MoveDir{MoveForward, MoveLeft}
+	}
+}
+
+// GazeAssisted8Chord solves the UE5 zero-RMSE keyboard allocation law: picks the discrete 45-deg
+// WASD chord whose required camera yaw offset from idealGazeDeg is smallest (<= 22.5 deg),
+// yielding exact continuous heading tracking with 0 Hz key switching.
+func GazeAssisted8Chord(desiredWorldDeg, idealGazeDeg float64) (targetCamYawDeg float64, chord []MoveDir, gazeOffsetDeg float64) {
+	bestAbs := 999.0
+	bestK := 0
+	for k := range 8 {
+		chordDeg := float64(k * 45)
+		camYaw := math.Mod(desiredWorldDeg-chordDeg+360.0, 360.0)
+		off := ShortestAngleDiff(idealGazeDeg, camYaw)
+		if math.Abs(off) < bestAbs {
+			bestAbs = math.Abs(off)
+			bestK = k
+			targetCamYawDeg = camYaw
+			gazeOffsetDeg = off
+		}
+	}
+	return targetCamYawDeg, ChordForRelAngle(float64(bestK * 45)), gazeOffsetDeg
+}
+
+// HysteresisWalkAllocator enforces min-dwell (>=140ms) and deadband hysteresis when gaze is rigidly locked.
+type HysteresisWalkAllocator struct {
+	dwell     time.Duration
+	lastChord int
+	hasChord  bool
+	lastAt    time.Time
+}
+
+func NewHysteresisWalkAllocator(dwellMs int) *HysteresisWalkAllocator {
+	if dwellMs <= 0 {
+		dwellMs = 140
+	}
+	return &HysteresisWalkAllocator{dwell: time.Duration(dwellMs) * time.Millisecond}
+}
+
+func (ha *HysteresisWalkAllocator) Select(relDeg float64, now time.Time) []MoveDir {
+	norm := ShortestAngleDiff(0, relDeg)
+	rawIdx := (int(math.Round(norm/45.0))%8 + 8) % 8
+	if !ha.hasChord {
+		ha.lastChord, ha.hasChord, ha.lastAt = rawIdx, true, now
+		return ChordForRelAngle(float64(rawIdx * 45))
+	}
+	if rawIdx == ha.lastChord {
+		return ChordForRelAngle(float64(ha.lastChord * 45))
+	}
+	curCenter := float64(ha.lastChord * 45)
+	if math.Abs(ShortestAngleDiff(curCenter, relDeg)) < 30.0 || now.Sub(ha.lastAt) < ha.dwell {
+		return ChordForRelAngle(curCenter)
+	}
+	ha.lastChord, ha.lastAt = rawIdx, now
+	return ChordForRelAngle(float64(rawIdx * 45))
 }
 
 func (a *Actuators) SprintForward(sess *platform.Session, holdMs int) error {

@@ -48,10 +48,28 @@
       "lock_on": "RS"
     }
   },
+  "camera_rig": {
+    "hfov_deg": 93.48,
+    "focal_px_720": 602.27,
+    "shoulder_offset_m": 0.58,
+    "pitch_limits_deg": [-60.0, 35.0],
+    "behind_latch_enter_deg": 150.0,
+    "behind_latch_exit_deg": 120.0
+  },
+  "offscreen_ellipse": {
+    "center": [640, 360],
+    "rx": 470,
+    "ry_up": 244,
+    "ry_down": 188,
+    "band_min": 0.78,
+    "band_max": 1.18
+  },
   "minimap": {
-    "center": [128, 95],
-    "overworld_center": [134, 103],
+    "center": [127, 95],
+    "overworld_center": [127, 95],
     "arena_center": [127, 95],
+    "bezel_radius_px": 55.7,
+    "arena_v_max": 45.0,
     "crop_radius": 28,
     "mask_rect": [0, 0, 220, 220],
     "anchor": "left",
@@ -110,6 +128,9 @@
     "execute_threshold": 0.60,
     "parry_pre_alert_threshold": 0.56,
     "dodge_pre_alert_threshold": 0.54,
+    "min_contrast_ratio": 0.35,
+    "confirm_frames": 2,
+    "confirm_window_ms": 120,
     "cooldown_ms": 110
   },
   "combat_hud": {

@@ -60,12 +60,14 @@ type rawC3Camera struct {
 }
 
 type rawC3Locomotion struct {
-	StepHoldMs       int `toml:"step_hold_ms"`
-	VaultHoldMs      int `toml:"vault_hold_ms"`
-	StrafeHoldMs     int `toml:"strafe_hold_ms"`
-	StuckPixelEps    int `toml:"stuck_pixel_eps"`
-	StuckStreakLimit int `toml:"stuck_streak_limit"`
-	MaxApproachSteps int `toml:"max_approach_steps"`
+	StepHoldMs            int     `toml:"step_hold_ms"`
+	VaultHoldMs           int     `toml:"vault_hold_ms"`
+	StrafeHoldMs          int     `toml:"strafe_hold_ms"`
+	StuckPixelEps         int     `toml:"stuck_pixel_eps"`
+	StuckStreakLimit      int     `toml:"stuck_streak_limit"`
+	MaxApproachSteps      int     `toml:"max_approach_steps"`
+	HysteresisDwellMs     int     `toml:"hysteresis_dwell_ms"`
+	GazeChordMaxOffsetDeg float64 `toml:"gaze_chord_max_offset_deg"`
 }
 
 type rawC3Combat struct {
@@ -272,12 +274,14 @@ type C3CameraConfig struct {
 }
 
 type C3LocomotionConfig struct {
-	StepHoldMs       int ` + "`toml:\"step_hold_ms\" json:\"step_hold_ms\"`" + `
-	VaultHoldMs      int ` + "`toml:\"vault_hold_ms\" json:\"vault_hold_ms\"`" + `
-	StrafeHoldMs     int ` + "`toml:\"strafe_hold_ms\" json:\"strafe_hold_ms\"`" + `
-	StuckPixelEps    int ` + "`toml:\"stuck_pixel_eps\" json:\"stuck_pixel_eps\"`" + `
-	StuckStreakLimit int ` + "`toml:\"stuck_streak_limit\" json:\"stuck_streak_limit\"`" + `
-	MaxApproachSteps int ` + "`toml:\"max_approach_steps\" json:\"max_approach_steps\"`" + `
+	StepHoldMs            int     ` + "`toml:\"step_hold_ms\" json:\"step_hold_ms\"`" + `
+	VaultHoldMs           int     ` + "`toml:\"vault_hold_ms\" json:\"vault_hold_ms\"`" + `
+	StrafeHoldMs          int     ` + "`toml:\"strafe_hold_ms\" json:\"strafe_hold_ms\"`" + `
+	StuckPixelEps         int     ` + "`toml:\"stuck_pixel_eps\" json:\"stuck_pixel_eps\"`" + `
+	StuckStreakLimit      int     ` + "`toml:\"stuck_streak_limit\" json:\"stuck_streak_limit\"`" + `
+	MaxApproachSteps      int     ` + "`toml:\"max_approach_steps\" json:\"max_approach_steps\"`" + `
+	HysteresisDwellMs     int     ` + "`toml:\"hysteresis_dwell_ms\" json:\"hysteresis_dwell_ms\"`" + `
+	GazeChordMaxOffsetDeg float64 ` + "`toml:\"gaze_chord_max_offset_deg\" json:\"gaze_chord_max_offset_deg\"`" + `
 }
 
 type C3CombatConfig struct {
@@ -377,8 +381,8 @@ type ChannelSpec struct {
 	fmt.Fprintf(&b, "\t\t\tCamera: C3CameraConfig{ProbeDxPx: %d, CalibrationPairs: %d, MaxAsymmetryRatio: %v, YawToleranceDeg: %v, MaxTurnIters: %d, ServoGain: %v, ServoDeadbandPx: %d, ServoMaxStepDx: %d, ServoMaxTurnStreak: %d, MarkerMinConfidence: %v},\n",
 		r.C3.Camera.ProbeDxPx, r.C3.Camera.CalibrationPairs, r.C3.Camera.MaxAsymmetryRatio, r.C3.Camera.YawToleranceDeg, r.C3.Camera.MaxTurnIters,
 		r.C3.Camera.ServoGain, r.C3.Camera.ServoDeadbandPx, r.C3.Camera.ServoMaxStepDx, r.C3.Camera.ServoMaxTurnStreak, r.C3.Camera.MarkerMinConfidence)
-	fmt.Fprintf(&b, "\t\t\tLocomotion: C3LocomotionConfig{StepHoldMs: %d, VaultHoldMs: %d, StrafeHoldMs: %d, StuckPixelEps: %d, StuckStreakLimit: %d, MaxApproachSteps: %d},\n",
-		r.C3.Locomotion.StepHoldMs, r.C3.Locomotion.VaultHoldMs, r.C3.Locomotion.StrafeHoldMs, r.C3.Locomotion.StuckPixelEps, r.C3.Locomotion.StuckStreakLimit, r.C3.Locomotion.MaxApproachSteps)
+	fmt.Fprintf(&b, "\t\t\tLocomotion: C3LocomotionConfig{StepHoldMs: %d, VaultHoldMs: %d, StrafeHoldMs: %d, StuckPixelEps: %d, StuckStreakLimit: %d, MaxApproachSteps: %d, HysteresisDwellMs: %d, GazeChordMaxOffsetDeg: %v},\n",
+		r.C3.Locomotion.StepHoldMs, r.C3.Locomotion.VaultHoldMs, r.C3.Locomotion.StrafeHoldMs, r.C3.Locomotion.StuckPixelEps, r.C3.Locomotion.StuckStreakLimit, r.C3.Locomotion.MaxApproachSteps, r.C3.Locomotion.HysteresisDwellMs, r.C3.Locomotion.GazeChordMaxOffsetDeg)
 	fmt.Fprintf(&b, "\t\t\tCombat: C3CombatConfig{BurstClicks: %d, BurstClickHoldMs: %d, BurstClickGapMs: %d, MaxArenaDurationS: %v, CombatEntryTimeoutS: %v},\n",
 		r.C3.Combat.BurstClicks, r.C3.Combat.BurstClickHoldMs, r.C3.Combat.BurstClickGapMs, r.C3.Combat.MaxArenaDurationS, r.C3.Combat.CombatEntryTimeoutS)
 	fmt.Fprintf(&b, "\t\t\tCalibration: C3CalibrationConfig{DefaultYawDegPerPx: %v, WalkMPS: %v, RunMPS: %v, SprintMPS: %v, MountTrotMPS: %v, MountGallopMPS: %v, MountThresholdM: %v, DismountThresholdM: %v, EWMAAlpha: %v, PitchClampDownPx: %d, PitchClampUpPx: %d, MouseStepQuantumPx: %d, GamepadYawRampMs: %d, GamepadYawRampDeg: %v, GamepadYawRateDegPerS: %v},\n",

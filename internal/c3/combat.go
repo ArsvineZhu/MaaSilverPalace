@@ -229,7 +229,13 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 		return true
 	}
 	rd := ck.radar.ReadMode(img, vp, kcfg.ArenaMinimap)
-	// High-confidence outer-rim crimson attack arc (>=42px, S>=165, V>=170) triggers reactive dodge (1200ms cooldown).
+	// High-confidence outer-rim crimson attack arc (>=42px) triggers reactive dodge;
+	// outer-rim orange parry arc (>=14px) triggers reactive parry (1200ms cooldown).
+	if rd.Cue == RadarCueParryAlert && time.Since(st.lastRadarDef) > 1200*time.Millisecond {
+		st.lastRadarDef, st.pendingCounter = time.Now(), true
+		_ = ck.callOr(ck.parryFn, func() error { return ck.act.TapParry(sess) })
+		return true
+	}
 	if rd.Cue == RadarCueAttackAlert && time.Since(st.lastRadarDef) > 1200*time.Millisecond {
 		st.lastRadarDef, st.pendingCounter = time.Now(), true
 		_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
@@ -244,6 +250,10 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 			return true
 		}
 	}
+	return ck.stepGapCloseAndLockOn(sess, img, vp, kcfg, rd, st)
+}
+
+func (ck *CombatKernel) stepGapCloseAndLockOn(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, rd RadarReading, st *combatTickState) bool {
 	// Gap-close with W ONLY (never SHIFT sprint, which triggers dodge in Silver Palace!) and one-shot calibrated turn.
 	if rd.HasEnemy && !rd.InMelee && time.Since(st.lastGapClose) > 1100*time.Millisecond {
 		if ck.gapCloseFn != nil {
@@ -252,13 +262,10 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 			return true
 		}
 		if sess != nil {
-			bigTurn := false
-			relDeg := 0.0
-			hasRel := false
+			bigTurn, relDeg, hasRel := false, 0.0, false
 			if ck.servo != nil && ck.servo.compass != nil {
 				if yaw, _, ok := ck.servo.compass.ReadYawMode(img, vp, kcfg.ArenaMinimap); ok {
-					relDeg = ShortestAngleDiff(yaw, rd.BearingDeg)
-					hasRel = true
+					relDeg, hasRel = ShortestAngleDiff(yaw, rd.BearingDeg), true
 					turnThresh := 18.0
 					if ck.act.UsingGamepad() {
 						turnThresh = 45.0
@@ -275,14 +282,22 @@ func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *im
 			} else {
 				_ = ck.act.StepMove(sess, MoveForward, 160)
 			}
-			// Only tap lock-on once at combat entry or after a large re-facing turn (avoid toggling lock-on off!).
-			if !st.lockedOnce || bigTurn {
+			// Only tap lock-on when dual-arc reticle confirms we are NOT already locked (avoids toggling lock-on off!).
+			if (!st.lockedOnce || bigTurn) && !ck.hud.IsLockedOn(img, vp) {
 				_ = ck.act.TapLockOn(sess)
+				st.lockedOnce = true
+			} else if ck.hud.IsLockedOn(img, vp) {
 				st.lockedOnce = true
 			}
 			st.lastGapClose = time.Now()
 			return true
 		}
+	}
+	// If combat just started and dual-arc reticle is still absent while an enemy is on radar, acquire lock-on once.
+	if sess != nil && !st.lockedOnce && rd.HasEnemy && !ck.hud.IsLockedOn(img, vp) {
+		_ = ck.act.TapLockOn(sess)
+		st.lockedOnce = true
+		return true
 	}
 	return false
 }

@@ -14,15 +14,35 @@ import (
 var embeddedLayoutJSON []byte
 
 type Layout struct {
-	ReferenceResolution [2]int             `json:"reference_resolution"`
-	Keymap              KeymapSpec         `json:"keymap"`
-	GamepadKeymap       GamepadKeymapSpec  `json:"gamepad_keymap"`
-	Minimap             MinimapSpec        `json:"minimap"`
-	QTEIcons            QTESpec            `json:"qte_icons"`
-	CombatHUD           CombatHUDSpec      `json:"combat_hud"`
-	HUDROIs             map[string]ROISpec `json:"hud_rois"`
-	Timing              TimingSpec         `json:"timing"`
-	Digest              string             `json:"-"`
+	ReferenceResolution [2]int               `json:"reference_resolution"`
+	Keymap              KeymapSpec           `json:"keymap"`
+	GamepadKeymap       GamepadKeymapSpec    `json:"gamepad_keymap"`
+	CameraRig           CameraRigSpec        `json:"camera_rig"`
+	OffscreenEllipse    OffscreenEllipseSpec `json:"offscreen_ellipse"`
+	Minimap             MinimapSpec          `json:"minimap"`
+	QTEIcons            QTESpec              `json:"qte_icons"`
+	CombatHUD           CombatHUDSpec        `json:"combat_hud"`
+	HUDROIs             map[string]ROISpec   `json:"hud_rois"`
+	Timing              TimingSpec           `json:"timing"`
+	Digest              string               `json:"-"`
+}
+
+type CameraRigSpec struct {
+	HFOVDeg          float64    `json:"hfov_deg"`
+	FocalPx720       float64    `json:"focal_px_720"`
+	ShoulderOffsetM  float64    `json:"shoulder_offset_m"`
+	PitchLimitsDeg   [2]float64 `json:"pitch_limits_deg"`
+	BehindLatchEnter float64    `json:"behind_latch_enter_deg"`
+	BehindLatchExit  float64    `json:"behind_latch_exit_deg"`
+}
+
+type OffscreenEllipseSpec struct {
+	Center  [2]int  `json:"center"`
+	Rx      float64 `json:"rx"`
+	RyUp    float64 `json:"ry_up"`
+	RyDown  float64 `json:"ry_down"`
+	BandMin float64 `json:"band_min"`
+	BandMax float64 `json:"band_max"`
 }
 
 type GamepadKeymapSpec struct {
@@ -75,6 +95,8 @@ type MinimapSpec struct {
 	Center          [2]int              `json:"center"`
 	OverworldCenter [2]int              `json:"overworld_center"`
 	ArenaCenter     [2]int              `json:"arena_center"`
+	BezelRadiusPx   float64             `json:"bezel_radius_px"`
+	ArenaVMax       float64             `json:"arena_v_max"`
 	CropRadius      int                 `json:"crop_radius"`
 	MaskRect        [4]int              `json:"mask_rect"`
 	Anchor          contract.AnchorMode `json:"anchor"`
@@ -134,6 +156,9 @@ type QTESpec struct {
 	ExecuteThreshold       float64             `json:"execute_threshold"`
 	ParryPreAlertThreshold float64             `json:"parry_pre_alert_threshold"`
 	DodgePreAlertThreshold float64             `json:"dodge_pre_alert_threshold"`
+	MinContrastRatio       float64             `json:"min_contrast_ratio"`
+	ConfirmFrames          int                 `json:"confirm_frames"`
+	ConfirmWindowMs        int                 `json:"confirm_window_ms"`
 	CooldownMs             int                 `json:"cooldown_ms"`
 }
 

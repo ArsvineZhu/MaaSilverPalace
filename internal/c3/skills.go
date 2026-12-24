@@ -23,7 +23,7 @@ const (
 	UnstuckEscalateTeleport
 )
 
-// UnstuckSkill executes a 3-phase vault & strafe escape when marker/flow displacement stalls.
+// UnstuckSkill executes an 8-stage progressive escape state machine when marker/flow displacement stalls.
 type UnstuckSkill struct {
 	act     *Actuators
 	cfg     config.C3LocomotionConfig
@@ -62,32 +62,51 @@ func (u *UnstuckSkill) ObserveAndRecoverMode(sess *platform.Session, markerPt co
 func (u *UnstuckSkill) TriggerRecovery(sess *platform.Session, noVault bool) (UnstuckAction, error) {
 	u.phase++
 	backMs, strafeMs := u.act.Layout().Timing.UnstuckBackMs, u.cfg.StrafeHoldMs
+	gentle := min(max(strafeMs/2, 240), 360)
 	if noVault {
-		gentle := min(max(strafeMs/2, 240), 340)
 		switch u.phase {
 		case 1:
 			return UnstuckRecovered, u.act.StepMove(sess, MoveRight, gentle)
 		case 2:
 			return UnstuckRecovered, u.act.StepMove(sess, MoveLeft, gentle)
 		case 3:
-			_ = u.act.StepMove(sess, MoveBackward, min(backMs, 240))
-			return UnstuckRecovered, u.act.StepMove(sess, MoveRight, gentle)
+			_ = u.act.StepMove(sess, MoveBackward, min(backMs, 300))
+			return UnstuckRecovered, u.act.StepChord(sess, []MoveDir{MoveForward, MoveRight}, gentle)
+		case 4:
+			_ = u.act.StepMove(sess, MoveBackward, min(backMs, 360))
+			return UnstuckRecovered, u.act.StepChord(sess, []MoveDir{MoveForward, MoveLeft}, gentle)
+		case 5:
+			_ = u.act.StepMove(sess, MoveBackward, max(backMs, 520))
+			return UnstuckRecovered, u.act.StepMove(sess, MoveRight, strafeMs)
 		default:
 			return UnstuckEscalateTeleport, nil
 		}
 	}
-	if u.phase == 2 || u.phase == 3 {
+	// 8-stage progressive escape: gentle strafes -> diagonal back-outs -> vault-strafes -> wide reset -> escalate.
+	switch u.phase {
+	case 1:
+		return UnstuckRecovered, u.act.StepMove(sess, MoveRight, gentle)
+	case 2:
+		return UnstuckRecovered, u.act.StepMove(sess, MoveLeft, gentle)
+	case 3:
 		_ = u.act.StepMove(sess, MoveBackward, backMs)
-		dir := MoveRight
-		if u.phase == 3 {
-			dir = MoveLeft
-		}
-		_ = u.act.StepMove(sess, dir, strafeMs)
-	}
-	if u.phase <= 3 {
+		return UnstuckRecovered, u.act.StepChord(sess, []MoveDir{MoveForward, MoveRight}, strafeMs)
+	case 4:
+		_ = u.act.StepMove(sess, MoveBackward, backMs)
+		return UnstuckRecovered, u.act.StepChord(sess, []MoveDir{MoveForward, MoveLeft}, strafeMs)
+	case 5:
+		_ = u.act.StepMove(sess, MoveRight, gentle)
 		return UnstuckRecovered, u.act.Vault(sess)
+	case 6:
+		_ = u.act.StepMove(sess, MoveLeft, gentle)
+		return UnstuckRecovered, u.act.Vault(sess)
+	case 7:
+		_ = u.act.StepMove(sess, MoveBackward, max(backMs*2, 700))
+		_ = u.act.StepMove(sess, MoveRight, strafeMs)
+		return UnstuckRecovered, u.act.Vault(sess)
+	default:
+		return UnstuckEscalateTeleport, nil
 	}
-	return UnstuckEscalateTeleport, nil
 }
 
 type HomingOptions struct {
@@ -184,6 +203,7 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 			if err != nil {
 				return err
 			}
+			captureAt := time.Now()
 			if _, _, hit := h.eng.MatchKeywords(img, opts.InteractROI, opts.InteractAnchor, opts.InteractTerms); hit {
 				interacted = true
 				return h.act.TapInteract(sess)
@@ -196,14 +216,7 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 				}
 			}
 
-			targetPt, distM, found, behindTurn := h.locateHomingTarget(sess, img, markerTpl, opts, hudExcludes)
-			if behindTurn {
-				consecutiveMisses, justSteppedForward, prevFrame, prevDistM = 0, false, nil, -1
-				if err := h.act.RotateCamera(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(95)), 0); err != nil {
-					return err
-				}
-				continue
-			}
+			targetPt, distM, found, clampedOrbit := h.locateHomingTarget(sess, img, markerTpl, opts, hudExcludes)
 			if !found {
 				consecutiveMisses++
 				justSteppedForward, prevFrame, prevDistM = false, nil, -1
@@ -214,18 +227,30 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 			}
 			consecutiveMisses = 0
 
+			if clampedOrbit {
+				// CLAMPED_ORBIT hard pitch zeroing (dy=0) + 150/120 deg behind-target hysteresis turn.
+				justSteppedForward, prevFrame, prevDistM = false, nil, -1
+				if _, err := h.servo.StepScreenTrackingWithDist(sess, targetPt, contract.Point{X: frameW / 2, Y: frameH / 2}, -1, true, captureAt, h.cfg.Calibration); err != nil {
+					return err
+				}
+				continue
+			}
+
 			if h.maybeReverseOnDistIncrease(sess, targetPt, frameW, frameH, distM, prevDistM, justSteppedForward) {
 				justSteppedForward, prevFrame, prevDistM = false, nil, -1
 				continue
 			}
 			if justSteppedForward && prevFrame != nil {
 				yaw, _, _ := h.servo.compass.ReadYawMode(img, sess.Viewport(), false)
-				if h.estimator.Observe(prevFrame, img, float64(distM), distM >= 0, yaw, lastStepMode, lastStepDur).Stuck {
+				flowStuck := h.estimator.Observe(prevFrame, img, float64(distM), distM >= 0, yaw, lastStepMode, lastStepDur).Stuck
+				if flowStuck {
 					act, recErr := h.unstuck.TriggerRecovery(sess, opts.DisableVault)
 					if recErr != nil || act == UnstuckEscalateTeleport {
 						return recErr
 					}
 					h.estimator.Reset()
+				} else if act, recErr := h.unstuck.ObserveAndRecoverMode(sess, targetPt, opts.DisableVault); recErr != nil || act == UnstuckEscalateTeleport {
+					return recErr
 				}
 			}
 			if handled, err := h.handleEdgeOrOvershoot(sess, targetPt, frameW, frameH, opts.SearchYawOnMiss, &justSteppedForward); err != nil {
@@ -234,7 +259,7 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 				prevFrame, prevDistM = nil, -1
 				continue
 			}
-			if aligned, err := h.servo.StepScreenTracking2D(sess, targetPt, contract.Point{X: frameW * 610 / 1280, Y: frameH * 310 / 720}, h.cfg.Calibration); err != nil {
+			if aligned, err := h.servo.StepScreenTrackingWithDist(sess, targetPt, contract.Point{X: frameW * 610 / 1280, Y: frameH * 310 / 720}, float64(distM), false, captureAt, h.cfg.Calibration); err != nil {
 				return err
 			} else if !aligned {
 				justSteppedForward, prevFrame, prevDistM = false, nil, -1
@@ -292,11 +317,9 @@ func (h *WorldMarkerHomingSkill) rotateAndObserveYaw(sess *platform.Session, dx,
 	y0, _, ok0 := h.servo.compass.ReadYaw(img0, sess.Viewport())
 	img1, _ := sess.Capture()
 	if y1, _, ok1 := h.servo.compass.ReadYaw(img1, sess.Viewport()); ok0 && ok1 {
-		if dYaw := math.Abs(ShortestAngleDiff(y0, y1)); dYaw >= 6.0 && dYaw <= 165.0 {
-			if rate := dYaw / float64(absDx); rate > 0.008 && rate < 1.0 {
-				if h.calibrator.Profile().Calibrated {
-					rate = 0.75*h.calibrator.Profile().YawDegPerPx + 0.25*rate
-				}
+		dYaw := math.Abs(ShortestAngleDiff(y0, y1))
+		if h.servo.excCal != nil {
+			if rate, updated := h.servo.excCal.TryUpdateYawGain(dx, true, dYaw, h.servo.DegPerPx()); updated {
 				h.calibrator.SetYawDegPerPx(rate)
 				h.servo.SetDegPerPx(rate)
 			}
@@ -435,8 +458,17 @@ func (h *WorldMarkerHomingSkill) locateHomingTarget(sess *platform.Session, img 
 				}
 				return res.Center, distM, true, false
 			}
-			return res.Center, -1, false, true
+			return res.Center, -1, true, true
 		}
+	}
+	// Color-agnostic DoG + asymmetric reticle-orbit ellipse (rx=470, ry_up=244, ry_down=188) off-screen waypoint fallback.
+	el := h.act.Layout().OffscreenEllipse
+	if off := vision.DetectOffscreenIndicator(img, vision.OffscreenEllipseSpec{
+		CenterX: el.Center[0], CenterY: el.Center[1],
+		Rx: el.Rx, RyUp: el.RyUp, RyDown: el.RyDown,
+		BandMin: el.BandMin, BandMax: el.BandMax,
+	}); off.Hit {
+		return off.Center, -1, true, true
 	}
 	// Fallback to on-screen distance indicator ("18m") when edge-clamped/scaled marker misses template NCC.
 	if distM, pt, ok := h.ocrDistanceMarkerExcluding(img, searchROI, 60, exclude); ok {

@@ -9,17 +9,19 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
-// CompassSensor estimates camera yaw [0, 360) from the white frustum cone on the locked-north minimap.
+// CompassSensor estimates camera yaw [0, 360) via unified 4-mode minimap decoding
+// (CAMERA_LOCKED 4-cardinal bezel, NORTH_LOCKED/ARENA Gia 90-deg orthogonal frustum + template fallback).
 type CompassSensor struct {
 	layout    Layout
 	side      int
 	templates [360][]float32
+	decoder   *minimapDecoder
 }
 
 func NewCompassSensor(layout Layout) *CompassSensor {
 	rad := max(layout.Minimap.CropRadius, 24)
 	side := 2*rad + 1
-	cs := &CompassSensor{layout: layout, side: side}
+	cs := &CompassSensor{layout: layout, side: side, decoder: newMinimapDecoder(layout)}
 	f := layout.Minimap.Frustum
 	halfRad := f.HalfAngleDeg * math.Pi / 180.0
 	cx, cy := float64(rad), float64(rad)
@@ -65,23 +67,44 @@ func NewCompassSensor(layout Layout) *CompassSensor {
 	return cs
 }
 
+func (cs *CompassSensor) Decode(img *image.RGBA, vp interface {
+	MapPoint(contract.Point, int, int, contract.AnchorMode) contract.Point
+}) MinimapReading {
+	if cs.decoder == nil {
+		return MinimapReading{Mode: MinimapAbsent}
+	}
+	return cs.decoder.Decode(img, vp, false)
+}
+
+func (cs *CompassSensor) ResetBackground() {
+	if cs.decoder != nil {
+		cs.decoder.ResetBackground()
+	}
+}
+
 func (cs *CompassSensor) ReadYaw(img *image.RGBA, vp interface {
 	MapPoint(contract.Point, int, int, contract.AnchorMode) contract.Point
 }) (float64, float64, bool) {
-	yawOW, scOW, okOW := cs.ReadYawMode(img, vp, false)
-	yawAR, scAR, okAR := cs.ReadYawMode(img, vp, true)
-	if okAR && (!okOW || scAR > scOW) {
-		return yawAR, scAR, true
+	if cs.decoder != nil {
+		if mr := cs.decoder.Decode(img, vp, false); mr.HasCameraYaw {
+			return mr.CameraYawDeg, mr.Confidence, true
+		}
 	}
-	return yawOW, scOW, okOW
+	return cs.ReadYawMode(img, vp, false)
 }
 
-// ReadYawMode reads camera yaw using the live-calibrated Overworld (134,103) or Arena (127,95) minimap center.
+// ReadYawMode reads camera yaw using the unified calibrated minimap center (127,95 @ 720p),
+// preferring 4-mode bezel/orthogonal frustum decoding and falling back to cone correlation.
 func (cs *CompassSensor) ReadYawMode(img *image.RGBA, vp interface {
 	MapPoint(contract.Point, int, int, contract.AnchorMode) contract.Point
 }, arena bool) (float64, float64, bool) {
 	if img == nil {
 		return 0, 0, false
+	}
+	if cs.decoder != nil {
+		if mr := cs.decoder.Decode(img, vp, arena); mr.HasCameraYaw && mr.Mode != MinimapAbsent {
+			return mr.CameraYawDeg, mr.Confidence, true
+		}
 	}
 	b := img.Bounds()
 	cArr := cs.layout.Minimap.CenterFor(arena)
@@ -159,6 +182,7 @@ type RadarCueKind string
 const (
 	RadarCueNone        RadarCueKind = "none"
 	RadarCueAttackAlert RadarCueKind = "attack_alert"
+	RadarCueParryAlert  RadarCueKind = "parry_alert"
 	RadarCueTarget      RadarCueKind = "target"
 )
 
@@ -167,6 +191,7 @@ type RadarReading struct {
 	HasEnemy        bool
 	HasDistantEnemy bool
 	Attacking       bool
+	ParryAlert      bool
 	InMelee         bool
 	BearingDeg      float64
 	DistancePx      float64
@@ -203,8 +228,8 @@ func (rs *RadarSensor) ReadMode(img *image.RGBA, vp interface {
 	}
 	rad := int(math.Ceil(rs.layout.Minimap.Radar.RimOuterRadiusPx)) + 2
 	side, spec := 2*rad+1, rs.layout.Minimap.Radar
-	rimRedMask, innerRedMask := make([]uint8, side*side), make([]uint8, side*side)
-	innerYellowMask, rimYellowMask := make([]uint8, side*side), make([]uint8, side*side)
+	rimRedMask, rimOrangeMask := make([]uint8, side*side), make([]uint8, side*side)
+	innerRedMask, innerYellowMask, rimYellowMask := make([]uint8, side*side), make([]uint8, side*side), make([]uint8, side*side)
 
 	for y := range side {
 		sy := center.Y - rad + y
@@ -225,10 +250,13 @@ func (rs *RadarSensor) ReadMode(img *image.RGBA, vp interface {
 			h, s, v := vision.RGBToHSV(img.Pix[p], img.Pix[p+1], img.Pix[p+2])
 			idx := y*side + x
 			isRed := matchHSV(h, s, v, spec.DodgeRed, true)
-			isYellow := !isRed && (matchHSV(h, s, v, spec.CalmYellow, false) || matchHSV(h, s, v, spec.RimArcGold, false))
+			isOrange := !isRed && spec.ParryOrange.MinPixels > 0 && matchHSV(h, s, v, spec.ParryOrange, false)
+			isYellow := !isRed && !isOrange && (matchHSV(h, s, v, spec.CalmYellow, false) || matchHSV(h, s, v, spec.RimArcGold, false))
 			switch {
 			case dist >= spec.RimInnerRadiusPx && isRed:
 				rimRedMask[idx] = 1
+			case dist >= spec.RimInnerRadiusPx && isOrange:
+				rimOrangeMask[idx] = 1
 			case dist >= spec.RimInnerRadiusPx && isYellow:
 				rimYellowMask[idx] = 1
 			case isRed:
@@ -244,7 +272,14 @@ func (rs *RadarSensor) ReadMode(img *image.RGBA, vp interface {
 		rd.Attacking, rd.InMelee = true, false
 		return rd
 	}
-	if c := vision.ConnectedComponents8(innerRedMask, side, side, spec.CalmYellow.MinPixels); len(c) > 0 {
+	if spec.ParryOrange.MinPixels > 0 {
+		if c := vision.ConnectedComponents8(rimOrangeMask, side, side, spec.ParryOrange.MinPixels); len(c) > 0 {
+			rd := componentToRadar(c[0], float64(rad), spec.MeleeRadiusPx, RadarCueParryAlert)
+			rd.Attacking, rd.ParryAlert, rd.InMelee = true, true, false
+			return rd
+		}
+	}
+	if c := vision.ConnectedComponents8(innerRedMask, side, side, max(spec.DodgeRed.MinPixels, 24)); len(c) > 0 {
 		rd := componentToRadar(c[0], float64(rad), spec.MeleeRadiusPx, RadarCueTarget)
 		rd.Attacking = true
 		return rd
@@ -291,7 +326,8 @@ const (
 	QTEDodgePreAlert QTEKind = "dodge_pre"
 )
 
-// QTESensor matches center-screen parry/dodge/execute QTE icons at 25Hz with cooldown protection.
+// QTESensor matches center-screen parry/dodge/execute QTE icons at 25-60Hz with
+// local contrast ratio gating (>=0.35), 2-frame debounce, and cooldown protection.
 type QTESensor struct {
 	layout          Layout
 	eng             *vision.Engine
@@ -300,6 +336,9 @@ type QTESensor struct {
 	dodgeTpl        *vision.GrayTemplate
 	executeTpl      *vision.GrayTemplate
 	lastFire        time.Time
+	pendingCue      QTEKind
+	pendingHits     int
+	pendingAt       time.Time
 }
 
 func NewQTESensor(eng *vision.Engine, layout Layout) *QTESensor {
@@ -337,22 +376,42 @@ func (qs *QTESensor) Detect(img *image.RGBA) QTEKind {
 		return vision.MatchTemplateNCC(img, roi, tpl, th, nil, 1).Score
 	}
 	q := qs.layout.QTEIcons
+	minContrast := q.MinContrastRatio
+	if minContrast <= 0 {
+		minContrast = 0.35
+	}
+	if roiContrastRatio(img, roi) < minContrast {
+		qs.pendingCue, qs.pendingHits = QTENone, 0
+		return QTENone
+	}
 	parryScore := max(match(qs.parryTpl, q.ParryPreAlertThreshold), match(qs.parryGamepadTpl, q.ParryPreAlertThreshold))
 	dodgeScore, execScore := match(qs.dodgeTpl, q.DodgePreAlertThreshold), match(qs.executeTpl, q.ExecuteThreshold)
 
 	if !inCooldown {
-		if parryScore >= q.ParryThreshold && parryScore >= dodgeScore {
-			qs.lastFire = time.Now()
-			return QTEParry
+		rawCue := QTENone
+		switch {
+		case parryScore >= q.ParryThreshold && parryScore >= dodgeScore:
+			rawCue = QTEParry
+		case dodgeScore >= q.DodgeThreshold:
+			rawCue = QTEDodge
+		case execScore >= q.ExecuteThreshold && q.ExecuteThreshold > 0:
+			rawCue = QTEExecute
 		}
-		if dodgeScore >= q.DodgeThreshold {
-			qs.lastFire = time.Now()
-			return QTEDodge
+		if rawCue != QTENone {
+			if qs.confirmCue(rawCue) {
+				qs.lastFire = time.Now()
+				return rawCue
+			}
+			// While awaiting frame-2 confirmation, emit pre-alert so combat loop stays responsive.
+			if rawCue == QTEParry {
+				return QTEParryPreAlert
+			}
+			if rawCue == QTEDodge {
+				return QTEDodgePreAlert
+			}
+			return QTENone
 		}
-		if execScore >= q.ExecuteThreshold && q.ExecuteThreshold > 0 {
-			qs.lastFire = time.Now()
-			return QTEExecute
-		}
+		qs.pendingCue, qs.pendingHits = QTENone, 0
 		if cue := qs.detectGamepadCueOCR(img, roi); cue != QTENone {
 			qs.lastFire = time.Now()
 			return cue
@@ -365,6 +424,57 @@ func (qs *QTESensor) Detect(img *image.RGBA) QTEKind {
 		return QTEDodgePreAlert
 	}
 	return QTENone
+}
+
+func (qs *QTESensor) confirmCue(cue QTEKind) bool {
+	need := qs.layout.QTEIcons.ConfirmFrames
+	if need <= 1 {
+		qs.pendingCue, qs.pendingHits = QTENone, 0
+		return true
+	}
+	winMs := qs.layout.QTEIcons.ConfirmWindowMs
+	if winMs <= 0 {
+		winMs = 120
+	}
+	now := time.Now()
+	if qs.pendingCue == cue && now.Sub(qs.pendingAt) <= time.Duration(winMs)*time.Millisecond {
+		qs.pendingHits++
+	} else {
+		qs.pendingCue, qs.pendingHits = cue, 1
+	}
+	qs.pendingAt = now
+	if qs.pendingHits >= need {
+		qs.pendingCue, qs.pendingHits = QTENone, 0
+		return true
+	}
+	return false
+}
+
+func roiContrastRatio(img *image.RGBA, roi contract.Rect) float64 {
+	b := img.Bounds()
+	x0, y0 := max(roi.X, 0), max(roi.Y, 0)
+	x1, y1 := min(roi.Right(), b.Dx()), min(roi.Bottom(), b.Dy())
+	if x1 <= x0 || y1 <= y0 {
+		return 0
+	}
+	minL, maxL := 255.0, 0.0
+	for y := y0; y < y1; y += 2 {
+		off := y * img.Stride
+		for x := x0; x < x1; x += 2 {
+			p := off + x*4
+			l := 0.299*float64(img.Pix[p]) + 0.587*float64(img.Pix[p+1]) + 0.114*float64(img.Pix[p+2])
+			if l < minL {
+				minL = l
+			}
+			if l > maxL {
+				maxL = l
+			}
+		}
+	}
+	if maxL < 35.0 {
+		return 0
+	}
+	return (maxL - minL) / 255.0
 }
 
 // detectGamepadCueOCR runs a cheap (<0.1ms) bright-glyph gate in the center QTE badge area before

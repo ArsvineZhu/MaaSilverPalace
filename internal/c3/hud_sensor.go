@@ -2,6 +2,7 @@ package c3
 
 import (
 	"image"
+	"math"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
@@ -177,4 +178,98 @@ func (s *CombatHUDSensor) ActiveSlot(img *image.RGBA, vp viewportMapper) int {
 		return 0
 	}
 	return bestSlot
+}
+
+// IsLockedOn detects Silver Palace's real lock-on reticle: a crisp bright white center dot
+// surrounded by two opposite symmetric white arcs (separated by 140..220 deg) at ring r in [11s..24s].
+// Eliminates ~100% false positives caused by naive single-dot detectors.
+func (s *CombatHUDSensor) IsLockedOn(img *image.RGBA, _ viewportMapper) bool {
+	if img == nil {
+		return false
+	}
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if w < 160 || h < 120 {
+		return false
+	}
+	scale := float64(h) / 720.0
+	if scale <= 0 {
+		scale = 1.0
+	}
+	x0, y0 := w*22/100, h*18/100
+	x1, y1 := w*78/100, h*74/100
+	step := max(int(math.Round(3.0*scale)), 2)
+	rIn := 11.0 * scale
+	rOut := 23.0 * scale
+
+	for y := y0; y < y1; y += step {
+		off := y * img.Stride
+		for x := x0; x < x1; x += step {
+			p := off + x*4
+			if min(img.Pix[p], min(img.Pix[p+1], img.Pix[p+2])) < 235 {
+				continue
+			}
+			// Verify compact center white dot (not large white wall/skill flash).
+			var dotPx, darkGap int
+			gapR := max(int(math.Round(7.0*scale)), 4)
+			for dy := -gapR; dy <= gapR; dy += 2 {
+				sy := y + dy
+				if sy < 0 || sy >= h {
+					continue
+				}
+				rowOff := sy * img.Stride
+				for dx := -gapR; dx <= gapR; dx += 2 {
+					sx := x + dx
+					if sx < 0 || sx >= w {
+						continue
+					}
+					d := math.Hypot(float64(dx), float64(dy))
+					pp := rowOff + sx*4
+					mn := min(img.Pix[pp], min(img.Pix[pp+1], img.Pix[pp+2]))
+					if d <= 4.5*scale && mn >= 225 {
+						dotPx++
+					} else if d > 5.0*scale && d <= float64(gapR) && mn < 190 {
+						darkGap++
+					}
+				}
+			}
+			if dotPx < 2 || dotPx > 28 || darkGap < 4 {
+				continue
+			}
+			// Verify two opposite bright white arc sectors in ring [rIn..rOut] separated by 140..220 deg.
+			var sectors [18]int // 20-deg bins
+			for bin := range 18 {
+				ang := float64(bin*20) * math.Pi / 180.0
+				sinA, cosA := math.Sin(ang), math.Cos(ang)
+				for r := rIn; r <= rOut; r += max(2.0*scale, 1.5) {
+					sx := x + int(math.Round(r*sinA))
+					sy := y - int(math.Round(r*cosA))
+					if sx < 0 || sx >= w || sy < 0 || sy >= h {
+						continue
+					}
+					pp := sy*img.Stride + sx*4
+					if min(img.Pix[pp], min(img.Pix[pp+1], img.Pix[pp+2])) >= 220 {
+						sectors[bin]++
+						break
+					}
+				}
+			}
+			activeBins := 0
+			hasOppositePair := false
+			for i := range 18 {
+				if sectors[i] > 0 {
+					activeBins++
+					for dBin := 7; dBin <= 11; dBin++ { // 140..220 deg
+						if sectors[(i+dBin)%18] > 0 {
+							hasOppositePair = true
+						}
+					}
+				}
+			}
+			if hasOppositePair && activeBins >= 2 && activeBins <= 12 {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -5,7 +5,6 @@ import (
 	"math"
 	"time"
 
-	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
@@ -56,16 +55,11 @@ func (me *MovementEstimator) Observe(
 
 	if prev != nil && curr != nil {
 		b := curr.Bounds()
-		// Sample central lower-mid band (avoids minimap top-left and HUD bottom-right/top-right).
-		flowROI := contract.Rect{
-			X: b.Dx() * 24 / 100,
-			Y: b.Dy() * 26 / 100,
-			W: b.Dx() * 52 / 100,
-			H: b.Dy() * 44 / 100,
-		}
-		dx, dy, conf := vision.EstimateShift2D(prev, curr, flowROI, 28)
-		est.FlowMag = math.Hypot(dx, dy)
-		est.FlowConf = conf
+		// Avatar-masked peripheral + lower-right floor flow & FOE radial divergence
+		// (prevents static over-shoulder avatar body from locking ZNCC peak to (0,0)).
+		pf := vision.EstimatePeripheralFlow(prev, curr, vision.DefaultAvatarMask(b.Dx(), b.Dy()), 28)
+		est.FlowMag = max(pf.MeanShiftPx, max(pf.Divergence, 0))
+		est.FlowConf = pf.Confidence
 	}
 
 	yawScale := 1.0

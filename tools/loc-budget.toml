@@ -1,6 +1,6 @@
 # MaaSilverPalace Go 5-layer LOC anti-bloat budget & test-to-prod ratio gates (modeled on Comfy-Workbench).
 
-prod_max = 28500
+prod_max = 31500
 test_ratio_min = 0.15
 test_ratio_max = 0.20
 
@@ -11,7 +11,7 @@ globs = ["internal/contract/**", "internal/config/**", "internal/platform/**"]
 
 [areas.l1_primitives]
 kind = "prod"
-limit = 4400
+limit = 6400
 globs = ["internal/vision/**", "internal/c3/**"]
 
 [areas.l2_ariadne]

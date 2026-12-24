@@ -39,8 +39,8 @@ func TestMotionCalibrator_PersistenceAndEWMA(t *testing.T) {
 	cfg := config.Default().C3.Calibration
 	mc := NewMotionCalibrator(dir, cfg)
 
-	if math.Abs(mc.Profile().YawDegPerPx-0.0445) > 1e-6 {
-		t.Fatalf("default YawDegPerPx = %.5f, want 0.0445", mc.Profile().YawDegPerPx)
+	if math.Abs(mc.Profile().YawDegPerPx-0.0554) > 1e-6 {
+		t.Fatalf("default YawDegPerPx = %.5f, want 0.0554", mc.Profile().YawDegPerPx)
 	}
 	if math.Abs(mc.SpeedFor(MoveWalk)-1.67) > 1e-3 || math.Abs(mc.SpeedFor(MoveMountGallop)-11.6) > 1e-3 {
 		t.Fatalf("unexpected default speeds: walk=%.2f gallop=%.2f", mc.SpeedFor(MoveWalk), mc.SpeedFor(MoveMountGallop))
@@ -110,8 +110,8 @@ func CloneRGBAForTest(src *image.RGBA) *image.RGBA {
 
 func TestCompassSensor_DualMinimapCenter(t *testing.T) {
 	lay := DefaultLayout()
-	if lay.Minimap.OverworldCenter != [2]int{134, 103} {
-		t.Fatalf("OverworldCenter = %v, want [134 103]", lay.Minimap.OverworldCenter)
+	if lay.Minimap.OverworldCenter != [2]int{127, 95} {
+		t.Fatalf("OverworldCenter = %v, want [127 95]", lay.Minimap.OverworldCenter)
 	}
 	if lay.Minimap.ArenaCenter != [2]int{127, 95} {
 		t.Fatalf("ArenaCenter = %v, want [127 95]", lay.Minimap.ArenaCenter)
@@ -136,7 +136,7 @@ func TestCompassSensor_DualMinimapCenter(t *testing.T) {
 		return frame
 	}
 
-	owFrame := paintCone(134, 103)
+	owFrame := paintCone(127, 95)
 	yawOW, _, okOW := compass.ReadYawMode(owFrame, vp, false)
 	if !okOW || math.Abs(ShortestAngleDiff(yawOW, 0)) > 15 {
 		t.Fatalf("overworld center compass failed: yaw=%.1f ok=%v", yawOW, okOW)
@@ -155,15 +155,29 @@ func TestCameraServo_FOVNormalizedAndPitchClamp(t *testing.T) {
 	act := NewActuators(bus, def.C3, DefaultLayout())
 	servo := NewCameraServo(act, NewCompassSensor(DefaultLayout()), def.C3.Camera, t.TempDir())
 
-	if math.Abs(servo.DegPerPx()-0.0445) > 1e-6 {
-		t.Fatalf("default servo DegPerPx = %.5f, want 0.0445", servo.DegPerPx())
+	if math.Abs(servo.DegPerPx()-0.0554) > 1e-6 {
+		t.Fatalf("default servo DegPerPx = %.5f, want 0.0554", servo.DegPerPx())
 	}
-	// Verify FOV-normalized delta scales inversely with DegPerPx.
-	dxDefault := servo.computeScreenDeltaX(200, 1280)
-	servo.degPerPx = 0.089
-	dxHalf := servo.computeScreenDeltaX(200, 1280)
+	// Verify pinhole delta scales inversely with DegPerPx and OverShoulderAimX shifts left at close range.
+	dxDefault := servo.computeDeltaXFromDeg(18.0)
+	servo.degPerPx = 0.1108
+	dxHalf := servo.computeDeltaXFromDeg(18.0)
 	if dxDefault <= dxHalf {
 		t.Fatalf("expected smaller degPerPx to command larger mouse dx: default=%d half=%d", dxDefault, dxHalf)
+	}
+	if aimClose := servo.OverShoulderAimX(1280, 720, 3.0); aimClose >= 600 || aimClose <= 480 {
+		t.Fatalf("OverShoulderAimX(3.0m) = %.1f, want left-shifted in (480,600)", aimClose)
+	}
+	// Verify GazeAssisted8Chord keeps gaze offset <= 22.5 deg and BeliefFilter6D tracks yaw.
+	_, chord, off := GazeAssisted8Chord(20.0, 0.0)
+	if len(chord) == 0 || math.Abs(off) > 22.51 {
+		t.Fatalf("GazeAssisted8Chord(20,0) = chord=%v off=%.2f, want |off|<=22.5", chord, off)
+	}
+	bf := NewBeliefFilter6D()
+	bf.UpdateCameraYaw(120.0, 6.0)
+	bf.Predict(100*time.Millisecond, 0, 0, 15.0, 0)
+	if math.Abs(ShortestAngleDiff(bf.State.YawCamDeg, 135.0)) > 1.0 {
+		t.Fatalf("BeliefFilter6D yaw = %.2f, want 135.0", bf.State.YawCamDeg)
 	}
 
 	// Verify asymmetric pitch clamping (+1500 down / -2000 up).

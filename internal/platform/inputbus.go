@@ -128,7 +128,10 @@ type InputBus struct {
 func (b *InputBus) Close() { b.gp.close() }
 
 func (b *InputBus) GamepadAvailable() bool {
-	if !b.osInputAllowed() || strings.EqualFold(b.cfg.Gamepad3DMode, "off") || os.Getenv("MAASP_DISABLE_GAMEPAD") == "1" {
+	if !b.osInputAllowed() || os.Getenv("MAASP_DISABLE_GAMEPAD") == "1" {
+		return false
+	}
+	if strings.EqualFold(b.cfg.Gamepad3DMode, "off") && os.Getenv("MAASP_ENABLE_GAMEPAD") != "1" {
 		return false
 	}
 	return b.gp.ensureConnected()
