@@ -2,7 +2,7 @@ name: CD (Nightly & Stable Release)
 
 on:
   push:
-    branches: ["main"]
+    branches: ["dev"]
     tags:
       - "[0-9]+.[0-9]+.[0-9]+"
     paths-ignore:
@@ -107,10 +107,6 @@ jobs:
             "win_online=MaaSilverPalace-win-x86_64-$buildVersion-online.zip"
             "linux_full=MaaSilverPalace-linux-x86_64-$buildVersion.zip"
             "macos_full=MaaSilverPalace-macos-arm64-$buildVersion.zip"
-            "rolling_win_full=MaaSilverPalace-win-x86_64-dev-latest.zip"
-            "rolling_win_online=MaaSilverPalace-win-x86_64-dev-latest-online.zip"
-            "rolling_linux_full=MaaSilverPalace-linux-x86_64-dev-latest.zip"
-            "rolling_macos_full=MaaSilverPalace-macos-arm64-dev-latest.zip"
           ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Build Windows, Linux, and macOS pure-Go release bundles
@@ -124,8 +120,8 @@ jobs:
         shell: pwsh
         run: |
           $extra = @()
-          if ("${{ steps.meta.outputs.channel }}" -ne "stable") {
-            $extra += "--allow-unreleased"
+          if ("${{ steps.meta.outputs.channel }}" -eq "nightly") {
+            $extra += "--nightly"
           }
           uv run python scripts/render_release_notes.py `
             --version "${{ steps.meta.outputs.build_version }}" `
@@ -198,29 +194,6 @@ jobs:
             Remove-Item -Recurse -Force $smokeRoot -ErrorAction SilentlyContinue
           }
 
-      - name: Prepare rolling dev-latest archives (nightly compatibility)
-        if: steps.meta.outputs.channel == 'nightly'
-        shell: pwsh
-        run: |
-          $rollingDir = "dist/rolling"
-          New-Item -ItemType Directory -Force -Path $rollingDir | Out-Null
-          $pairs = @(
-            @{ src = "${{ steps.meta.outputs.win_full }}"; dst = "${{ steps.meta.outputs.rolling_win_full }}" },
-            @{ src = "${{ steps.meta.outputs.win_online }}"; dst = "${{ steps.meta.outputs.rolling_win_online }}" },
-            @{ src = "${{ steps.meta.outputs.linux_full }}"; dst = "${{ steps.meta.outputs.rolling_linux_full }}" },
-            @{ src = "${{ steps.meta.outputs.macos_full }}"; dst = "${{ steps.meta.outputs.rolling_macos_full }}" }
-          )
-          $lines = @()
-          foreach ($pair in $pairs) {
-            $src = Join-Path "dist/release" $pair.src
-            $dst = Join-Path $rollingDir $pair.dst
-            Copy-Item -Path $src -Destination $dst -Force
-            $hash = (Get-FileHash -Path $dst -Algorithm SHA256).Hash.ToLowerInvariant()
-            $lines += "$hash  $($pair.dst)"
-          }
-          $text = (($lines | Sort-Object) -join "`n") + "`n"
-          [System.IO.File]::WriteAllText((Join-Path $rollingDir "SHA256SUMS.txt"), $text, [System.Text.UTF8Encoding]::new($false))
-
       - name: Upload dated workflow artifacts
         uses: actions/upload-artifact@v6
         with:
@@ -249,30 +222,6 @@ jobs:
             dist/release/${{ steps.meta.outputs.linux_full }}
             dist/release/${{ steps.meta.outputs.macos_full }}
             dist/release/SHA256SUMS.txt
-
-      - name: Update rolling dev-latest mirror alias
-        if: steps.meta.outputs.channel == 'nightly'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: dev-latest
-          target_commitish: ${{ github.sha }}
-          name: "Nightly Latest (${{ steps.meta.outputs.build_version }})"
-          prerelease: true
-          make_latest: false
-          overwrite_files: true
-          body: |
-            指向最新夜间构建 `${{ steps.meta.outputs.build_version }}`（提交 `${{ steps.meta.outputs.short_sha }}`，构建于 `${{ steps.meta.outputs.build_ts }}`）。
-
-            - **Windows 轻量版**：`${{ steps.meta.outputs.rolling_win_online }}`
-            - **Windows 完整版**：`${{ steps.meta.outputs.rolling_win_full }}`
-            - **Linux 完整版**：`${{ steps.meta.outputs.rolling_linux_full }}`
-            - **macOS Apple Silicon 完整版**：`${{ steps.meta.outputs.rolling_macos_full }}`
-          files: |
-            dist/rolling/${{ steps.meta.outputs.rolling_win_full }}
-            dist/rolling/${{ steps.meta.outputs.rolling_win_online }}
-            dist/rolling/${{ steps.meta.outputs.rolling_linux_full }}
-            dist/rolling/${{ steps.meta.outputs.rolling_macos_full }}
-            dist/rolling/SHA256SUMS.txt
 
   mirrorchyan:
     name: Sync Release to MirrorChyan
@@ -320,3 +269,27 @@ jobs:
           upload_token: ${{ secrets.MIRRORCHYAN_UPLOAD_TOKEN }}
           os: ${{ matrix.os }}
           arch: ${{ matrix.arch }}
+
+  prune-nightlies:
+    name: Keep Latest 3 Nightly Releases
+    needs: [package, mirrorchyan]
+    if: always() && needs.package.result == 'success' && needs.package.outputs.channel == 'nightly'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prune older nightly releases beyond retention limit (3)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          KEEP_COUNT: "3"
+        run: |
+          tags=$(gh release list -R "$REPO" --limit 50 --json tagName,createdAt \
+            | jq -r 'sort_by(.createdAt) | reverse | .[].tagName | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+-nightly\\.[0-9]{8}\\.[0-9]{4}$"))')
+          idx=0
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            idx=$((idx + 1))
+            if [ "$idx" -gt "$KEEP_COUNT" ]; then
+              echo "Pruning obsolete nightly release & tag: $tag"
+              gh release delete "$tag" -R "$REPO" --yes --cleanup-tag || true
+            fi
+          done <<< "$tags"

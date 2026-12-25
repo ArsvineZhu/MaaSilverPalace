@@ -1,0 +1,16 @@
+`{{VERSION}}` · {{BUILD_DATE}}（`dev` 分支夜间构建）
+
+{{NIGHTLY_HIGHLIGHTS}}
+
+{{NIGHTLY_SUMMARY_LINE}}
+
+### 下载
+
+| 平台 | 下载链接 | 体积 |
+| --- | --- | ---: |
+| **Windows 轻量版**（推荐） | [Windows 轻量版]({{WIN_ONLINE_URL}}) | {{WIN_ONLINE_SIZE}} |
+| **Windows 完整版** | [Windows 完整版]({{WIN_FULL_URL}}) | {{WIN_FULL_SIZE}} |
+| **Linux x86_64** | [Linux 完整版]({{LINUX_FULL_URL}}) | {{LINUX_FULL_SIZE}} |
+| **macOS Apple Silicon** | [macOS 完整版]({{MACOS_FULL_URL}}) | {{MACOS_FULL_SIZE}} |
+
+校验文件：[SHA256SUMS.txt]({{SUMS_URL}}) · MirrorChyan RID：`MaaSilverPalace`（`alpha` 通道）

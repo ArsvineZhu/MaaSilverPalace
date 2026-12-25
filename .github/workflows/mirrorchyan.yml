@@ -46,9 +46,9 @@ jobs:
             exit 0
           fi
           TARGET_TAG="${INPUT_TAG:-$EVENT_TAG}"
-          if [ "$TARGET_TAG" = "dev-latest" ]; then
+          if [ "$TARGET_TAG" = "fixtures-captures-v1" ]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping dev-latest alias; versioned nightly tags sync directly."
+            echo "Skipping data-only fixtures archive."
             exit 0
           fi
           if [ -z "$TARGET_TAG" ]; then

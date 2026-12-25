@@ -13,7 +13,8 @@
 | `uv run python scripts/resgate.py` | `scripts/resgate.py` | 执行 `RG-01..RG-04` 资源目录、节点前缀、`interface.json` 与模板/节点引用完整性检查 | 修改 `assets/`、`data/` 或 `interface.json` 后 |
 | `uv run python scripts/gen_architecture_map.py` | `scripts/gen_architecture_map.py` | 自动扫描 Go 包、Pipeline、数据分片与 Schema，生成或 `--check` `ARCHITECTURE_MAP.md` | 增删 Go 包、Pipeline 文件、Schema 或数据文件后 |
 | `uv run python scripts/bundle_release.py` | `scripts/bundle_release.py` | 交叉编译零 Python 跨平台离线包与在线引导包并生成 `SHA256SUMS.txt` | 构建 Win/Linux/macOS 分发产物时 |
-| `uv run python scripts/render_release_notes.py` | `scripts/render_release_notes.py` | 计算日构建短版本号、校验 `CHANGELOG.md` 并渲染 GitHub Release 正文 | 发版流水线或校验更新日志格式时 |
+| `uv run python scripts/render_release_notes.py` | `scripts/render_release_notes.py` | 计算 SemVer / Nightly 版本号、校验 `CHANGELOG.md`，并分别渲染正式版（MAA 全量）与 Nightly（增量要点）发布说明 | 发版流水线或校验更新日志格式时 |
+| `go run ./tools/capturesync` | `tools/capturesync/main.go` | 对 `docs/captures/` 实机截图按 UID/名片/好友规则增量脱敏打包，并可选覆盖更新 `fixtures-captures-v1` | 新增实机回放截图需要增量归档时 |
 | `go run ./tools/configgen` | `tools/configgen/main.go` | 从 `config/registry.toml` 生成强类型 `internal/config/generated.go` | 修改 `config/registry.toml` 后 |
 | `go run ./tools/ifgen` | `tools/ifgen/main.go` | 校验/编译 `assets/interface.json`，或生成发布根目录扁平化 `interface.json` | 修改 `assets/interface.json` 或打包发布时 |
 | `go run ./tools/archgate` | `tools/archgate/main.go` | 基于 `go/packages` + `go/types` + `go/ast` 执行 `AG-01..AG-04, AG-06` 静态架构门禁 | 修改 `internal/`、`cmd/` 或 `tools/` 后 |
@@ -54,7 +55,7 @@ uv run setup-workspace --no-mirror   # 跳过国内镜像，直连 GitHub 源站
 - **Windows 目录 Junction（`mklink /J`） / Linux·macOS 符号链接**：
   - `dist/gui/resource` → `assets/resource`
   - `dist/gui/data` → `data`
-  - `dist/gui/locales` → `assets/locales`
+  - `dist/gui/locales/interface` → `assets/locales/interface`（`dist/gui/locales/` 保持为真实目录并实体拷贝 `logo.png`，以满足 MXU `update_tray_icon` 路径安全校验）
   - **热重载效果**：修改任何 Pipeline JSON、模板图片或 `data/*.json` 后，无需重编 Go 或重新运行 `setup-workspace`，直接在 MXU 中重新开始任务即可生效。
 - **独立的真实 `dist/gui/config/` 目录**：
   - `config/` **不会**挂接为目录链接，防止 MXU 运行时写入用户配置 `config/config.json` 污染 Git 工作区；仅将 `config/registry.toml` 硬链接（或兜底复制）至 `dist/gui/config/registry.toml`。
@@ -223,12 +224,27 @@ uv run python scripts/bundle_release.py --platform macos-arm64 --bundle full --v
 
 ### 6.2 `scripts/render_release_notes.py`
 
-管理短版本号计算、`CHANGELOG.md` 规范校验与 GitHub Release 正文渲染：
+管理正式版（`N.N.N`）与 Nightly（`<N.N.N>-nightly.<YYYYMMDD>.<4位尾号>`）版本号、`CHANGELOG.md` 校验与两套发布正文渲染：
 
 ```bash
-uv run python scripts/render_release_notes.py --next-version       # 基于 pyproject.toml 与 git tag 计算 <base>-dev.<YYMMDD>.<NN>
+uv run python scripts/render_release_notes.py --latest-semver      # 读取最新正式 SemVer 标签（默认 0.1.0）
+uv run python scripts/render_release_notes.py --next-version       # 计算 <latest_semver>-nightly.<YYYYMMDD>.<4位尾号>
+uv run python scripts/render_release_notes.py --preview-nightly    # 预览自上次 Nightly/正式版以来的本次增量要点
 uv run python scripts/render_release_notes.py --check-changelog    # 校验 CHANGELOG.md 首节为 [Unreleased] 且分类符合 MAA 规范
-uv run python scripts/render_release_notes.py --version 0.1.0-dev.261225.01 --dist-dir dist/release --prev-tag 0.1.0-dev.261224.01 --out dist/release/RELEASE_NOTES.md
+# 渲染 Nightly 增量说明（dev 分支自动构建使用）
+uv run python scripts/render_release_notes.py --nightly --version 0.1.0-nightly.20261225.9212 --dist-dir dist/release --out dist/release/RELEASE_NOTES.md
+# 渲染正式版全量说明（main 分支打 N.N.N 标签使用）
+uv run python scripts/render_release_notes.py --version 0.1.1 --dist-dir dist/release --out dist/release/RELEASE_NOTES.md
+```
+
+### 6.3 `tools/capturesync`（实机截图增量脱敏存档）
+
+对本地 `docs/captures/` 下的实机回放 PNG 执行哈希增量检测，仅重新脱敏新增或改动的图片（自动遮罩左下角 UID/延迟栏、ESC 菜单名片与好友列表），打包为 `maasp-replay-captures-sanitized-v1.zip` 并可选直接刷新 GitHub Release `fixtures-captures-v1`：
+
+```bash
+go run ./tools/capturesync --dry-run   # 仅统计新增/改动/缓存复用数量
+go run ./tools/capturesync             # 增量脱敏并生成 dist/release/maasp-replay-captures-sanitized-v1.zip
+go run ./tools/capturesync --upload    # 增量脱敏打包并覆盖更新 fixtures-captures-v1 资产与说明
 ```
 
 ---

@@ -1,4 +1,4 @@
-"""Render MAA-style GitHub release notes from CHANGELOG.md, compute SemVer/nightly versions, and validate changelog format."""
+"""Render MAA-style stable release notes & T3-style incremental nightly notes, compute SemVer/nightly versions, and validate CHANGELOG.md."""
 
 from __future__ import annotations
 
@@ -22,9 +22,35 @@ ALLOWED_CATEGORIES: frozenset[str] = frozenset(
     }
 )
 CST = timezone(timedelta(hours=8))
-
-
 STABLE_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
+NIGHTLY_TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)-nightly\.(\d{8})\.(\d{4})$")
+CONVENTIONAL_RE = re.compile(r"^([a-zA-Z]+(?:,[a-zA-Z]+)*)(?:\(([^)]+)\))?!?:\s*(.+)$")
+
+PRIMARY_COMMIT_TYPES: frozenset[str] = frozenset({"feat", "fix", "perf", "refactor"})
+SCOPE_LABELS: dict[str, str] = {
+    "scarlet-gambit": "红藤秘弈",
+    "coffeehouse": "咖啡工坊",
+    "combat": "战斗",
+    "c3": "3C 导航",
+    "hilbert": "希尔伯特旅馆",
+    "bounties": "悬赏缉录",
+    "dailies": "日常",
+    "gifting": "同谋赠礼",
+    "tradeport": "银河商港",
+    "ariadne": "界面导航",
+    "platform": "平台与启动",
+    "pipeline": "管线",
+    "interface": "界面选项",
+    "workspace": "本地工作区",
+    "release": "发布流水线",
+    "launcher": "启动器",
+    "cli": "命令行",
+    "domains": "业务域",
+    "governance": "工程治理",
+    "maa-ecosystem": "MAA 生态",
+    "docs": "文档",
+    "templates": "模板",
+}
 
 
 def read_base_version(root: Path) -> str:
@@ -35,8 +61,7 @@ def read_base_version(root: Path) -> str:
     return str(project["version"]).strip()
 
 
-def read_latest_semver(root: Path) -> str:
-    """读取仓库最新正式语义版本（N.N.N），尚未发布正式版时默认回退至 pyproject.toml（0.1.0）。"""
+def _git_tags(root: Path) -> list[str]:
     proc = subprocess.run(
         ["git", "tag", "--list"],
         cwd=root,
@@ -45,9 +70,14 @@ def read_latest_semver(root: Path) -> str:
         errors="replace",
         check=True,
     )
+    return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+
+
+def read_latest_semver(root: Path) -> str:
+    """读取仓库最新正式语义版本（N.N.N），尚未发布正式版时默认回退至 pyproject.toml（0.1.0）。"""
     best: tuple[int, int, int] | None = None
-    for line in proc.stdout.splitlines():
-        m = STABLE_SEMVER_RE.match(line.strip())
+    for tag in _git_tags(root):
+        m = STABLE_SEMVER_RE.match(tag)
         if not m:
             continue
         ver = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
@@ -56,6 +86,39 @@ def read_latest_semver(root: Path) -> str:
     if best is not None:
         return f"{best[0]}.{best[1]}.{best[2]}"
     return read_base_version(root)
+
+
+def find_previous_tag(root: Path, *, current_version: str, channel: str) -> str | None:
+    """查找用于生成增量对比的上一个基准 Tag：正式版对比上一正式版；nightly 对比上一 nightly 或正式版。"""
+    tags = [t for t in _git_tags(root) if t != current_version]
+    stable: list[tuple[tuple[int, int, int], str]] = []
+    nightly: list[tuple[tuple[int, int, int, int, int], str]] = []
+    for tag in tags:
+        if m := STABLE_SEMVER_RE.match(tag):
+            stable.append(((int(m.group(1)), int(m.group(2)), int(m.group(3))), tag))
+        elif nm := NIGHTLY_TAG_RE.match(tag):
+            key = (
+                int(nm.group(1)),
+                int(nm.group(2)),
+                int(nm.group(3)),
+                int(nm.group(4)),
+                int(nm.group(5)),
+            )
+            nightly.append((key, tag))
+
+    if channel == "stable":
+        if not stable:
+            return None
+        stable.sort(reverse=True)
+        return stable[0][1]
+
+    if nightly:
+        nightly.sort(reverse=True)
+        return nightly[0][1]
+    if stable:
+        stable.sort(reverse=True)
+        return stable[0][1]
+    return None
 
 
 def compute_next_version(root: Path) -> str:
@@ -68,16 +131,8 @@ def compute_next_version(root: Path) -> str:
     tail = 1000 + secs_today // 10
 
     pattern = re.compile(rf"^{re.escape(base)}-nightly\.{ymd}\.(\d{{4}})$")
-    proc = subprocess.run(
-        ["git", "tag", "--list"],
-        cwd=root,
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-        check=True,
-    )
-    for line in proc.stdout.splitlines():
-        m = pattern.match(line.strip())
+    for tag in _git_tags(root):
+        m = pattern.match(tag)
         if m:
             tail = max(tail, int(m.group(1)) + 1)
     return f"{base}-nightly.{ymd}.{tail:04d}"
@@ -139,19 +194,103 @@ def check_changelog(root: Path) -> list[str]:
     return errors
 
 
-def _extract_version_body(root: Path, version: str, *, allow_unreleased: bool = False) -> str:
+def _extract_version_body(root: Path, version: str) -> str:
     sections = _parse_sections((root / "CHANGELOG.md").read_text(encoding="utf-8"))
     for header, body in sections:
         if header == version or header.startswith((f"{version} ", f"{version}(")):
             if not any(line.strip().startswith("- ") for line in body.splitlines()):
                 raise ValueError(f"CHANGELOG.md section '{header}' contains no entries")
             return body
-    if allow_unreleased:
-        for header, body in sections:
-            if header == "[Unreleased]" and any(line.strip().startswith("- ") for line in body.splitlines()):
-                return body
-        return "- 夜间自动构建版本，详见本次提交对比记录。"
     raise ValueError(f"CHANGELOG.md missing section for version '{version}'")
+
+
+def _format_scope_prefix(raw_scope: str | None) -> str:
+    if not raw_scope:
+        return ""
+    parts = [p.strip() for p in re.split(r"[,/]", raw_scope) if p.strip()]
+    mapped = [SCOPE_LABELS.get(p.lower(), p) for p in parts]
+    # 去重保序
+    uniq: list[str] = []
+    for item in mapped:
+        if item not in uniq:
+            uniq.append(item)
+    return " / ".join(uniq)
+
+
+def build_nightly_summary(
+    root: Path,
+    version: str,
+    prev_tag: str | None,
+    *,
+    max_highlights: int = 10,
+) -> tuple[str, str]:
+    """按 T3 Code 夜间版风格，仅从上次基准 Tag 到 HEAD 提取本次增量改动要点与统计摘要。"""
+    cmd = ["git", "log", "--no-merges", "--pretty=format:%H\x1f%an\x1f%s"]
+    if prev_tag:
+        cmd.append(f"{prev_tag}..HEAD")
+    else:
+        cmd.extend(["-n", "12", "HEAD"])
+    proc = subprocess.run(
+        cmd,
+        cwd=root,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    )
+    commits: list[tuple[str, str, str]] = []
+    for line in proc.stdout.splitlines():
+        parts = line.split("\x1f")
+        if len(parts) == 3:
+            commits.append((parts[0], parts[1].strip(), parts[2].strip()))
+
+    primary: list[str] = []
+    secondary_count = 0
+    authors: set[str] = set()
+    for _, author, subject in commits:
+        if author:
+            authors.add(author)
+        m = CONVENTIONAL_RE.match(subject)
+        if m:
+            ctypes = {t.strip().lower() for t in m.group(1).split(",") if t.strip()}
+            scope = _format_scope_prefix(m.group(2))
+            desc = m.group(3).strip()
+            bullet = f"- **{scope}**：{desc}" if scope else f"- {desc}"
+            if ctypes & PRIMARY_COMMIT_TYPES:
+                primary.append(bullet)
+            else:
+                secondary_count += 1
+        else:
+            primary.append(f"- {subject}")
+
+    shown = primary[:max_highlights]
+    extra_primary = max(0, len(primary) - len(shown))
+    hidden_total = secondary_count + extra_primary
+
+    if not shown:
+        if commits:
+            shown = [f"- {commits[0][2]}"]
+            hidden_total = max(0, len(commits) - 1)
+        else:
+            shown = ["- 本次构建无新增代码提交（定时/手动重新构建）。"]
+
+    highlights_md = "\n".join(shown)
+    summary_parts: list[str] = []
+    if hidden_total > 0:
+        summary_parts.append(f"**另有 {hidden_total} 项文档、测试与工程细节改进。**")
+
+    total_commits = len(commits)
+    contrib_count = max(len(authors), 1)
+    if prev_tag:
+        compare_url = f"{REPO_URL}/compare/{prev_tag}...{version}"
+        summary_parts.append(
+            f"[共 {total_commits} 项改动，来自 {contrib_count} 位贡献者 · 查看对比]({compare_url})"
+        )
+    else:
+        summary_parts.append(
+            f"共 {total_commits} 项改动，来自 {contrib_count} 位贡献者 · [标签页]({REPO_URL}/releases/tag/{version})"
+        )
+    return highlights_md, "\n\n".join(summary_parts)
 
 
 def _format_mb(path: Path) -> str:
@@ -165,9 +304,8 @@ def render_release_notes(
     prev_tag: str | None,
     out_path: Path,
     *,
-    allow_unreleased: bool = False,
+    nightly: bool = False,
 ) -> None:
-    body = _extract_version_body(root, version, allow_unreleased=allow_unreleased)
     win_online = dist_dir / f"MaaSilverPalace-win-x86_64-{version}-online.zip"
     win_full = dist_dir / f"MaaSilverPalace-win-x86_64-{version}.zip"
     linux_full = dist_dir / f"MaaSilverPalace-linux-x86_64-{version}.zip"
@@ -177,13 +315,12 @@ def render_release_notes(
         if not required.is_file():
             raise FileNotFoundError(f"Missing release artifact: {required}")
 
-    base_dl = f"{REPO_URL}/releases/download/{version}"
-    compare_line = (
-        f"**Full Changelog**: {REPO_URL}/compare/{prev_tag}...{version}"
-        if prev_tag
-        else f"**Release Tag**: {REPO_URL}/releases/tag/{version}"
+    resolved_prev = prev_tag or find_previous_tag(
+        root,
+        current_version=version,
+        channel="nightly" if nightly else "stable",
     )
-    template = (root / "docs" / "templates" / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+    base_dl = f"{REPO_URL}/releases/download/{version}"
     replacements = {
         "{{VERSION}}": version,
         "{{REPO_URL}}": REPO_URL,
@@ -196,9 +333,25 @@ def render_release_notes(
         "{{MACOS_FULL_URL}}": f"{base_dl}/{macos_full.name}",
         "{{MACOS_FULL_SIZE}}": _format_mb(macos_full),
         "{{SUMS_URL}}": f"{base_dl}/{sums_file.name}",
-        "{{CHANGELOG_BODY}}": body,
-        "{{COMPARE_LINE}}": compare_line,
     }
+
+    if nightly:
+        highlights_md, summary_line = build_nightly_summary(root, version, resolved_prev)
+        template = (root / "docs" / "templates" / "NIGHTLY_NOTES.md").read_text(encoding="utf-8")
+        replacements["{{BUILD_DATE}}"] = datetime.now(UTC).astimezone(CST).strftime("%Y-%m-%d %H:%M UTC+8")
+        replacements["{{NIGHTLY_HIGHLIGHTS}}"] = highlights_md
+        replacements["{{NIGHTLY_SUMMARY_LINE}}"] = summary_line
+    else:
+        body = _extract_version_body(root, version)
+        compare_line = (
+            f"**Full Changelog**: {REPO_URL}/compare/{resolved_prev}...{version}"
+            if resolved_prev
+            else f"**Release Tag**: {REPO_URL}/releases/tag/{version}"
+        )
+        template = (root / "docs" / "templates" / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+        replacements["{{CHANGELOG_BODY}}"] = body
+        replacements["{{COMPARE_LINE}}"] = compare_line
+
     rendered = template
     for key, val in replacements.items():
         rendered = rendered.replace(key, val)
@@ -212,7 +365,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--next-version", action="store_true")
     parser.add_argument("--latest-semver", action="store_true")
     parser.add_argument("--check-changelog", action="store_true")
-    parser.add_argument("--allow-unreleased", action="store_true")
+    parser.add_argument("--nightly", action="store_true", help="Render T3-style incremental nightly notes")
+    parser.add_argument("--preview-nightly", action="store_true", help="Print incremental nightly highlights")
     parser.add_argument("--version", default="")
     parser.add_argument("--dist-dir", type=Path, default=None)
     parser.add_argument("--prev-tag", default=None)
@@ -225,6 +379,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.next_version:
         print(compute_next_version(root))
+        return 0
+    if args.preview_nightly:
+        ver = str(args.version) or compute_next_version(root)
+        prev = (
+            str(args.prev_tag)
+            if args.prev_tag
+            else find_previous_tag(root, current_version=ver, channel="nightly")
+        )
+        hl, sm = build_nightly_summary(root, ver, prev)
+        print(f"{ver} (prev={prev})\n{hl}\n\n{sm}")
         return 0
     if args.check_changelog:
         errs = check_changelog(root)
@@ -242,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
         dist_dir=args.dist_dir.resolve(),
         prev_tag=str(args.prev_tag) if args.prev_tag else None,
         out_path=args.out.resolve(),
-        allow_unreleased=bool(args.allow_unreleased),
+        nightly=bool(args.nightly),
     )
     print(f"Wrote release notes to {args.out}")
     return 0
