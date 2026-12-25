@@ -1,5 +1,5 @@
 {
-  "SP_Todo_PressF2FromWorld": {
+  "SP_Todo_OpenEscFromWorld": {
     "recognition": {
       "type": "OCR",
       "param": {
@@ -13,7 +13,7 @@
       "type": "OCR",
       "param": {
         "expected": "城中漫游",
-        "roi": [170, 135, 160, 45 ]
+        "roi": [140, 130, 800, 60 ]
       }
     }
   },

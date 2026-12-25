@@ -1,6 +1,6 @@
 {
   "SP_ClaimStamina": {
-    "doc": "历练清体力入口（默认不开启）：F2 -> 历练 -> 选分类 -> 目标副本 -> 纯 Pipeline 历练状态机（SP_Arena_CombatKernel + SP_Arena_RewardHoming） -> 复位至大世界",
+    "doc": "历练清体力入口（默认不开启）：ESC -> 待办事项 -> 历练 -> 选分类 -> 目标副本 -> 纯 Pipeline 历练状态机（SP_Arena_CombatKernel + SP_Arena_RewardHoming） -> 复位至大世界",
     "recognition": {
       "type": "DirectHit"
     },
@@ -15,7 +15,7 @@
     }
   },
   "SP_Stamina_EnterTrialsLoop": {
-    "doc": "确保打开 F2 待办事项并切换至「历练」顶层页签：首选 SP_AriadneGoto (sp://combat/trial_menu)，单次未达自动回退至 F2 与页签点击声明式兜底链",
+    "doc": "确保通过不可改键的 ESC 主菜单打开待办事项并切换至「历练」顶层页签：首选 SP_AriadneGoto (sp://combat/trial_menu)，单次未达自动回退至 ESC -> 待办事项声明式兜底链",
     "recognition": {
       "type": "DirectHit"
     },
@@ -27,7 +27,9 @@
       "SP_Stamina_TrialsReady",
       "[JumpBack]SP_Stamina_Ariadne_EnterTrials",
       "[JumpBack]SP_Stamina_SwitchToTrialsTab",
-      "[JumpBack]SP_Stamina_PressF2FromWorld",
+      "[JumpBack]SP_Stamina_ClickTodoTile",
+      "[JumpBack]__ScenePrivate_ESC第二页上一页",
+      "[JumpBack]SP_Stamina_OpenEscFromWorld",
       "[JumpBack]SP_StartGame_WaitLoading",
       "[JumpBack]SP_Overlay_Dismiss",
       "[JumpBack]SP_EscMenu_PressEscFallback"
@@ -36,8 +38,8 @@
       "SP_Stamina_ReturnWorld"
     ]
   },
-  "SP_Stamina_PressF2FromWorld": {
-    "doc": "在 /world/idle 主界面按 F2 (vk=113) 打开待办事项",
+  "SP_Stamina_OpenEscFromWorld": {
+    "doc": "在 /world/idle 主界面按 ESC (vk=27) 打开主菜单（禁用 F2 等可改快捷键）",
     "recognition": {
       "type": "OCR",
       "param": {
@@ -48,24 +50,41 @@
     "action": {
       "type": "ClickKey",
       "param": {
-        "key": 113
+        "key": 27
       }
     },
-    "post_delay": 1800
+    "post_delay": 1000
+  },
+  "SP_Stamina_ClickTodoTile": {
+    "doc": "在 ESC 主菜单第 1 页点击「待办事项」(371,304) 进入待办/历练界面",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "待办事项",
+        "roi": [320, 280, 120, 60]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [371, 304, 20, 20]
+      }
+    },
+    "post_delay": 1000
   },
   "SP_Stamina_SwitchToTrialsTab": {
-    "doc": "在待办事项顶栏点击「历练」页签",
+    "doc": "在待办事项顶栏自适应 OCR 点击「历练」页签",
     "recognition": {
       "type": "OCR",
       "param": {
         "expected": "历练",
-        "roi": [350, 132, 150, 48]
+        "roi": [140, 130, 800, 60]
       }
     },
     "action": {
       "type": "Click"
     },
-    "post_delay": 1200
+    "post_delay": 1000
   },
   "SP_Stamina_TrialsReady": {
     "doc": "确认左上角二级标题已显示「历练」",

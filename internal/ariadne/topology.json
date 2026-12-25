@@ -212,16 +212,6 @@
       "expected_uris": ["sp://menu/root/p1", "sp://menu/root/p2"], "pushes_history": true
     },
     {
-      "from_uri": "sp://world/idle", "to_uri": "sp://map/world", "trigger_kind": "key", "cost_key": "cost_2d_click",
-      "trigger_param": { "key": "M", "settle_ms": 1200 },
-      "expected_uris": ["sp://map/world"], "pushes_history": true
-    },
-    {
-      "from_uri": "sp://world/idle", "to_uri": "sp://menu/todo", "trigger_kind": "key", "cost_key": "cost_2d_click",
-      "trigger_param": { "key": "F2", "settle_ms": 1200 },
-      "expected_uris": ["sp://combat/trial_menu", "sp://menu/todo"], "pushes_history": true
-    },
-    {
       "from_uri": "sp://menu/root/p1", "to_uri": "sp://world/idle", "trigger_kind": "key", "cost_key": "cost_2d_click",
       "trigger_param": { "key": "ESC" }, "expected_uris": ["sp://world/idle"], "replaces_stack_to_world": true
     },

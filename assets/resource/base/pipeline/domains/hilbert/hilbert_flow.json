@@ -76,7 +76,8 @@
       "SP_Hilbert_走近旅馆马车",
       "SP_Hilbert_地图快速移动",
       "SP_Hilbert_切到待办页签",
-      "SP_Hilbert_大世界按F2",
+      "SP_Hilbert_ESC进待办",
+      "SP_Hilbert_大世界按ESC",
       "SP_Hilbert_事件选右侧项",
       "SP_Hilbert_事件推进对话"
     ],
@@ -221,8 +222,30 @@
       "SP_Hilbert_局内主循环"
     ]
   },
-  "SP_Hilbert_大世界按F2": {
-    "doc": "在大世界按 F2 (vk=113) 打开待办事项（实证自 world/02_main_world.png）",
+  "SP_Hilbert_ESC进待办": {
+    "doc": "在 ESC 主菜单第 1 页点击「待办事项」(371,304)（替代 F2 热键，免疫用户改键）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 800,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "待办事项",
+        "roi": [320, 280, 120, 60]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [371, 304, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Hilbert_局内主循环"
+    ]
+  },
+  "SP_Hilbert_大世界按ESC": {
+    "doc": "在大世界按 ESC (vk=27) 打开主菜单（禁用 F2 等可改快捷键）",
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 800,
@@ -237,7 +260,7 @@
     "action": {
       "type": "ClickKey",
       "param": {
-        "key": 113
+        "key": 27
       }
     },
     "next": [

@@ -73,7 +73,7 @@
     ]
   },
   "SP_Scene_待办事项": {
-    "doc": "双层场景门面：确保进入「待办事项」界面（支持大世界 F2 直达与 ESC 第 1 页入口）",
+    "doc": "双层场景门面：确保进入「待办事项」界面（统一经由不可改键的 ESC 主菜单进入，免疫 Fx 热键改键）",
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 0,
@@ -88,8 +88,8 @@
       "__ScenePrivate_待办就绪",
       "[JumpBack]SP_Scene_RedlineGuard",
       "[JumpBack]__ScenePrivate_ESC进待办",
-      "[JumpBack]__ScenePrivate_大世界按F2",
       "[JumpBack]__ScenePrivate_ESC第二页上一页",
+      "[JumpBack]__ScenePrivate_大世界按ESC",
       "[JumpBack]__ScenePrivate_点击空白关弹窗",
       "[JumpBack]__ScenePrivate_等待加载"
     ]
@@ -164,25 +164,6 @@
       "type": "ClickKey",
       "param": {
         "key": 27
-      }
-    }
-  },
-  "__ScenePrivate_大世界按F2": {
-    "doc": "私有按键：处于大世界时按 F2 打开待办事项（实证自 world/02_main_world.png）",
-    "rate_limit": 0,
-    "pre_delay": 0,
-    "post_delay": 600,
-    "recognition": {
-      "type": "OCR",
-      "param": {
-        "expected": "功能轮盘",
-        "roi": [1120, 665, 155, 45]
-      }
-    },
-    "action": {
-      "type": "ClickKey",
-      "param": {
-        "key": 113
       }
     }
   },

@@ -1,5 +1,5 @@
 {
-  "SP_Stamina_PressF2FromWorld": {
+  "SP_Stamina_OpenEscFromWorld": {
     "recognition": {
       "type": "OCR",
       "param": {
@@ -13,7 +13,7 @@
       "type": "OCR",
       "param": {
         "expected": "历练",
-        "roi": [350, 132, 150, 48 ]
+        "roi": [140, 130, 800, 60 ]
       }
     }
   },

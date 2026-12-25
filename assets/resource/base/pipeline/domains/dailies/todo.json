@@ -1,6 +1,6 @@
 {
   "SP_ClaimTodo": {
-    "doc": "通过 F2 打开待办事项「城中漫游」，领取已完成活跃任务与档位奖励",
+    "doc": "通过 ESC 主菜单打开待办事项「城中漫游」，领取已完成活跃任务与档位奖励",
     "recognition": {
       "type": "DirectHit"
     },
@@ -23,7 +23,9 @@
       "SP_Todo_RoamReady",
       "[JumpBack]SP_Todo_Ariadne_Enter",
       "[JumpBack]SP_Todo_SwitchToRoamTab",
-      "[JumpBack]SP_Todo_PressF2FromWorld",
+      "[JumpBack]SP_Todo_ClickTodoTile",
+      "[JumpBack]__ScenePrivate_ESC第二页上一页",
+      "[JumpBack]SP_Todo_OpenEscFromWorld",
       "[JumpBack]SP_StartGame_ClickMonthlyCard",
       "[JumpBack]SP_StartGame_ClickToStart",
       "[JumpBack]SP_StartGame_TitleIdleWake",
@@ -31,7 +33,8 @@
       "[JumpBack]SP_EscMenu_PressEscFallback"
     ]
   },
-  "SP_Todo_PressF2FromWorld": {
+  "SP_Todo_OpenEscFromWorld": {
+    "doc": "在 /world/idle 主界面按 ESC (vk=27) 打开主菜单（禁用 F2 等可改快捷键）",
     "recognition": {
       "type": "OCR",
       "param": {
@@ -42,23 +45,40 @@
     "action": {
       "type": "ClickKey",
       "param": {
-        "key": 113
+        "key": 27
       }
     },
-    "post_delay": 2000
+    "post_delay": 1000
+  },
+  "SP_Todo_ClickTodoTile": {
+    "doc": "在 ESC 主菜单第 1 页点击「待办事项」(371,304)",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "待办事项",
+        "roi": [320, 280, 120, 60 ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [371, 304, 20, 20 ]
+      }
+    },
+    "post_delay": 1000
   },
   "SP_Todo_SwitchToRoamTab": {
     "recognition": {
       "type": "OCR",
       "param": {
         "expected": "城中漫游",
-        "roi": [170, 135, 160, 45 ]
+        "roi": [140, 130, 800, 60 ]
       }
     },
     "action": {
       "type": "Click"
     },
-    "post_delay": 1200
+    "post_delay": 1000
   },
   "SP_Todo_RoamReady": {
     "recognition": {
@@ -211,7 +231,7 @@
     "focus": {"Node.PipelineNode.Succeeded": "城中漫游日常活跃检查完成"}
   },
   "SP_Todo_Ariadne_Enter": {
-    "doc": "首选动态路由：调用 AriadneRouter 导航至 sp://menu/todo；未达经 max_hit=1 回退声明式 F2/页签路径",
+    "doc": "首选动态路由：调用 AriadneRouter 导航至 sp://menu/todo；未达经 max_hit=1 回退声明式 ESC -> 待办事项路径",
     "recognition": {"type": "DirectHit"},
     "max_hit": 1,
     "action": {"type": "Custom", "param": {"custom_action": "SP_AriadneGoto", "custom_action_param": {"target": "sp://menu/todo", "fallback_on_failure": true}}},
