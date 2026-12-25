@@ -316,7 +316,7 @@
   "pretask.LaunchGamePC.label": "自动启动游戏与环境预检",
   "project.contact": "官网：https://maasp.arsvine.com | QQ 交流群：1125166753 | 反馈：https://github.com/ArsvineZhu/MaaSilverPalace/issues",
   "project.description": "《白银之城》开源自动化助手，基于 MaaFramework 与 MXU 图形界面。",
-  "project.welcome": "### 首次使用必看（3 件事）\n\n1. **游戏必须设为 16:9 窗口模式**：推荐 `1280×720` 或 `1920×1080`，运行期间不要全屏或最小化，建议关闭 Windows Auto-HDR。\n2. **怎么选预设和改配置**：顶部下拉框可一键切换预设（日常一条龙 / 快速收菜 / 清体与战斗 / 红藤秘弈专刷）；左侧勾选想跑的任务，**点一下任务名称，右侧就会展开该任务的详细选项**（如切换官服 / B 服 / 国际服、选历练副本、改红藤难度或是否领奖）。\n3. **管理员权限运行**：Windows 下请右键以管理员身份启动 `MaaSilverPalace.exe`，连接设置保持「后台窗口」并选择 `SilverPalace` 窗口。\n\n遇到问题欢迎附截图与 `debug/` 日志反馈至 QQ 群 **1125166753**。",
+  "project.welcome": "### 上手前准备\n\n- **游戏窗口设置**\n  将《白银之城》设为 `16:9` 窗口模式，推荐 `1280×720` 或 `1920×1080`。运行期间请保持窗口可见、不要最小化或切全屏，建议关闭 Windows Auto-HDR。\n\n- **以管理员身份启动**\n  右键 `MaaSilverPalace.exe` 选择「以管理员身份运行」。连接设置保持「后台窗口」，在下拉框中选择 `SilverPalace` 窗口即可。\n\n- **预设与任务选项**\n  顶部下拉框可切换「日常一条龙 / 快速收菜 / 清体与战斗 / 红藤秘弈专刷」预设。左侧勾选所需任务，**点击任意任务名称**即可在右侧调整服务器渠道、历练副本、红藤难度或领奖方式。\n\n---\n\n纯视觉图像识别，不读取或修改游戏内存。遇到异常请附截图与 `debug/` 日志反馈至 QQ 群 **1125166753**。",
   "resource.CN.label": "国服（简体中文）",
   "resource.Global-EN.label": "国际服（English）",
   "task.ClaimEstate.description": "收取城市地产日常收益，并可选开启协助派遣与阶段计划领奖。",

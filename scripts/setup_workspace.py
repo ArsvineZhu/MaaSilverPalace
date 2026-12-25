@@ -334,9 +334,19 @@ def _link_source_assets(root: Path, workspace: Path) -> None:
     for src_rel, dst_name in (
         ("assets/resource", "resource"),
         ("data", "data"),
-        ("assets/locales", "locales"),
     ):
         _link_dir(root / src_rel, workspace / dst_name)
+
+    # locales/ 保持为真实目录并实体拷贝 logo.png（满足 MXU update_tray_icon「图标必须在应用目录内」的规范校验），
+    # 仅将 locales/interface/ 挂接为目录链接以保留中英文文案热重载。
+    locales_dir = workspace / "locales"
+    if _is_dir_link(locales_dir):
+        _remove_path(locales_dir)
+    locales_dir.mkdir(parents=True, exist_ok=True)
+    logo_src = root / "assets" / "locales" / "logo.png"
+    if logo_src.is_file():
+        shutil.copy2(logo_src, locales_dir / "logo.png")
+    _link_dir(root / "assets" / "locales" / "interface", locales_dir / "interface")
 
     # config/ 保持为真实目录，防止 MXU 运行时写入 config/config.json 污染 Git 仓库
     cfg_dir = workspace / "config"
@@ -344,7 +354,9 @@ def _link_source_assets(root: Path, workspace: Path) -> None:
         _remove_path(cfg_dir)
     cfg_dir.mkdir(parents=True, exist_ok=True)
     _link_file(root / "config" / "registry.toml", cfg_dir / "registry.toml")
-    print("[link] 已挂接 resource / data / locales 目录链接与 config/registry.toml。")
+    print(
+        "[link] 已挂接 resource / data / locales/interface 目录链接，并同步 logo.png 与 config/registry.toml。"
+    )
 
 
 def _build_go_runtime(root: Path, target: TargetSpec, version: str, workspace: Path) -> None:

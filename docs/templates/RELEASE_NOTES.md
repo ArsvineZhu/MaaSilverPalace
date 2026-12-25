@@ -1,23 +1,25 @@
-《白银之城》跨平台开源助手，版本 `{{VERSION}}`（纯 Go 原生运行时，无需安装 Python）。
+《白银之城》跨平台开源自动化助手，版本 `{{VERSION}}`。
 
-### 直接下载
+### 下载
 
-| 我是哪类玩家 | 直接点这里下载 | 体积 | 说明 |
+| 适用平台 | 下载链接 | 体积 | 说明 |
 | --- | --- | ---: | --- |
-| **大多数 Windows 玩家（推荐）** | [下载 Windows 轻量版]({{WIN_ONLINE_URL}}) | {{WIN_ONLINE_SIZE}} | 下载最快，首次打开会自动补齐运行组件 |
-| **离线或网络受限 Windows 玩家** | [下载 Windows 完整版]({{WIN_FULL_URL}}) | {{WIN_FULL_SIZE}} | 解压即用，无需联网下载组件 |
-| **Linux 玩家（x86_64）** | [下载 Linux 完整版]({{LINUX_FULL_URL}}) | {{LINUX_FULL_SIZE}} | 解压后运行 `./MaaSilverPalace` |
-| **Mac 玩家（M 系列芯片）** | [下载 macOS 完整版]({{MACOS_FULL_URL}}) | {{MACOS_FULL_SIZE}} | 解压后运行 `./MaaSilverPalace` |
+| **Windows 轻量版** | [下载 Windows 轻量版]({{WIN_ONLINE_URL}}) | {{WIN_ONLINE_SIZE}} | 推荐常规用户；体积最小，首次运行自动补齐运行组件 |
+| **Windows 完整版** | [下载 Windows 完整版]({{WIN_FULL_URL}}) | {{WIN_FULL_SIZE}} | 离线即用，解压后无需联网下载组件 |
+| **Linux x86_64** | [下载 Linux 完整版]({{LINUX_FULL_URL}}) | {{LINUX_FULL_SIZE}} | 解压后运行 `./MaaSilverPalace` |
+| **macOS Apple Silicon** | [下载 macOS 完整版]({{MACOS_FULL_URL}}) | {{MACOS_FULL_SIZE}} | 解压后运行 `./MaaSilverPalace` |
 
-校验文件：[SHA256SUMS.txt]({{SUMS_URL}}) · 官网高速分流：[maasp.arsvine.com](https://maasp.arsvine.com)
+校验文件：[SHA256SUMS.txt]({{SUMS_URL}}) · 官网直下：[maasp.arsvine.com](https://maasp.arsvine.com)
 
-### 上手前必看 3 件事
+### 上手前准备
 
-1. **游戏必须设为 16:9 窗口模式**（推荐 `1280×720` 或 `1920×1080`，运行期间不要全屏或最小化，建议关闭 Windows Auto-HDR）。
-2. **Windows 解压到纯英文短路径**（如 `D:\MaaSilverPalace`），右键 `MaaSilverPalace.exe` 选择「以管理员身份运行」。
-3. **怎么选预设和改配置**：顶部下拉框切换预设；左侧勾选想跑的任务，**点一下任务名称，右侧就会展开该任务的详细选项**（可切换官服 / B 服 / 国际服、选历练副本、改红藤难度或领奖方式）。
+- **窗口设置**：游戏设为 `16:9` 窗口模式，推荐 `1280×720` 或 `1920×1080`。运行期间请保持窗口可见、不要全屏或最小化，建议关闭 Windows Auto-HDR。
+- **目录与权限**：Windows 请解压至纯英文短路径（如 `D:\MaaSilverPalace`），右键 `MaaSilverPalace.exe` 选择「以管理员身份运行」。
+- **预设与选项**：顶部切换预设、左侧勾选任务，**点击任意任务名称**即可在右侧展开详细选项，支持切换官服 / B 服 / 国际服、选择历练副本、设置红藤连续推图及领奖策略。
+- **已知边界**：3D 空间导航与复杂地形寻路仍在持续打磨，希尔伯特旅馆换房及部分战后领奖偶发偏差，欢迎附日志反馈。
 
-> 纯视觉图像识别，不读取或修改游戏内存、不注入、不破解；遵循 `AGPL-3.0` 开源协议。遇到问题请附截图与 `debug/` 日志反馈至 QQ 群 `1125166753` 或 [GitHub Issues]({{REPO_URL}}/issues)。
+> 纯视觉图像识别，不读取或修改游戏内存、不注入、不破解；遵循 `AGPL-3.0` 开源协议。
+> 遇到问题请附截图与 `debug/` 日志反馈至 QQ 群 `1125166753` 或 [GitHub Issues]({{REPO_URL}}/issues)。
 
 ### 更新日志
 
