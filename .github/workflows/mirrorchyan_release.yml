@@ -1,0 +1,52 @@
+name: mirrorchyan_release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: ''
+        required: false
+
+jobs:
+  mirrorchyan:
+    if: ${{ github.repository_owner == 'ArsvineZhu' && (inputs.tag || github.event.release.tag_name) != 'fixtures-captures-v1' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: win
+            arch: x86_64
+            filename: 'MaaSilverPalace-win-x86_64-!(*-online).zip'
+          - os: linux
+            arch: x86_64
+            filename: 'MaaSilverPalace-linux-x86_64-*.zip'
+          - os: macos
+            arch: aarch64
+            filename: 'MaaSilverPalace-macos-arm64-*.zip'
+    steps:
+      - name: Resolve release and MirrorChyan channel
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          gh release view ${TAG:+"$TAG"} --repo ArsvineZhu/MaaSilverPalace \
+            --json tagName,isPrerelease \
+            --jq '"tag=\(.tagName)", "channel=\(if .isPrerelease then "alpha" else "stable" end)"' >> "$GITHUB_OUTPUT"
+
+      - uses: MirrorChyan/uploading-action@v1
+        with:
+          filetype: latest-release
+          filename: ${{ matrix.filename }}
+          mirrorchyan_rid: MaaSilverPalace
+          tag: ${{ steps.release.outputs.tag }}
+          channel: ${{ steps.release.outputs.channel }}
+
+          os: ${{ matrix.os }}
+          arch: ${{ matrix.arch }}
+
+          owner: ArsvineZhu
+          repo: MaaSilverPalace
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          upload_token: ${{ secrets.MirrorChyanUploadToken }}
