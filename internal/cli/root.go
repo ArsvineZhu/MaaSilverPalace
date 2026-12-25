@@ -320,6 +320,9 @@ func runMinigameNoun(args []string, stdout, stderr io.Writer) int {
 		fs := flag.NewFlagSet("minigame scarlet-gambit", flag.ContinueOnError)
 		diff := fs.Int("difficulty", 1, "difficulty 1..8")
 		runs := fs.Int("runs", 1, "number of runs")
+		progMode := fs.String("progression-mode", scarletgambit.ProgressionSingle, "single | climb_difficulties | climb_all_characters")
+		skipCleared := fs.Bool("skip-cleared", true, "skip cleared stages in progression modes")
+		maxRetries := fs.Int("max-retries", 0, "max consecutive retries on defeat")
 		claim := fs.Bool("claim-rewards", false, "claim rewards (consumes Free Time)")
 		allowFT := fs.Bool("allow-free-time", false, "authorize Free Time expenditure")
 		dryRun := fs.Bool("dry-run", false, "dry run")
@@ -336,12 +339,15 @@ func runMinigameNoun(args []string, stdout, stderr io.Writer) int {
 			return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "minigame.scarlet-gambit", nil, cErr)
 		}
 		return emitResult(stdout, *asJSON, "minigame.scarlet-gambit", map[string]any{
-			"difficulty":       *diff,
-			"runs":             *runs,
-			"claim_rewards":    *claim,
-			"informants_count": len(cat.Informants),
-			"characters_count": len(cat.Characters),
-			"dry_run":          *dryRun,
+			"difficulty":            *diff,
+			"runs":                  *runs,
+			"progression_mode":      scarletgambit.NormalizeProgressionMode(*progMode),
+			"skip_cleared":          *skipCleared,
+			"max_retries_on_defeat": max(*maxRetries, 0),
+			"claim_rewards":         *claim,
+			"informants_count":      len(cat.Informants),
+			"characters_count":      len(cat.Characters),
+			"dry_run":               *dryRun,
 		}, nil)
 
 	case "coffeehouse", "coffee":

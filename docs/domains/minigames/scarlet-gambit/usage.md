@@ -42,10 +42,13 @@ go run ./cmd/maasp dev diag --limit 25 --json
 
 | 参数 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `--difficulty 1..8` | `1` | 选择难度 `I` 至 `VIII`（角色 `02`–`06` 仅含 `I`–`III`） |
-| `--runs N` | `1` | 连续完成局数，达成后在大厅自动停止 |
-| `--claim-rewards` | 关闭 | 开启后在奖励结算页点击 `Claim Rewards` 消耗 `Free Time` 领取奖励；默认关闭并点击 `Skip and Exit`（**零体力消耗**） |
-| `--allow-free-time` | 关闭 | 实机消耗 `Free Time` 领奖的显式安全授权开关 |
+| `--difficulty 1..8` | `1` | 选择起始或目标难度 `I` 至 `VIII`（角色 `01 红蔷薇` 含 `I`–`VIII`，`02`–`06` 角色含 `I`–`III`） |
+| `--runs N` | `1` | 单关重复模式下连续完成局数，达成后在大厅自动停止 |
+| `--progression-mode` | `single` | `single`（单关重复）/ `climb_difficulties`（单角色连续推难度）/ `climb_all_characters`（全角色连续推难度） |
+| `--skip-cleared` | 开启 | 连续推图模式下是否通过实机绿勾识别自动跳过已通关难度与已全通角色（`--skip-cleared=false` 从所选起始难度逐级重打） |
+| `--max-retries N` | `0` | 失败后原地重试同一难度的最大连续次数（不计入完成局数） |
+| `--claim-rewards` | 关闭 | 开启后在奖励结算页点击 `领取奖励` 消耗空闲行程；默认关闭并跳过领奖 |
+| `--allow-free-time` | 关闭 | 实机消耗空闲行程领奖的显式安全授权开关 |
 | `--dry-run` | 关闭 | 离线校验配置与目录数据，不触碰实机游戏窗口 |
 | `--json` | 关闭 | 输出统一 `contract.Envelope` JSON 响应 |
 
@@ -70,11 +73,16 @@ go run ./cmd/maasp dev diag --limit 25 --json
 
 | Option 名称 | 可选值 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `SG_Difficulty` | `1`..`8` | `1` | 挑战难度 |
-| `SG_Character` | `auto`, `01_red_rose`..`06_gratia` | `auto` | 目标角色卡组 |
-| `SG_Runs` | `1`, `2`, `3`, `5`, `10` | `1` | 连续完成局数 |
+| `SG_AutoNavigate` | `auto_enter_exit`, `auto_enter_stay`, `lobby_only` | `auto_enter_exit` | 自动进出红藤秘弈并返回大世界 |
+| `SG_ProgressionMode` | `single`, `climb_difficulties`, `climb_all_characters` | `single` | 单关重复 / 单角色连续推难度 / 全角色连续推难度 |
+| `SG_SkipCleared` | `skip`, `replay` | `skip` | 连续推图时跳过已通关绿勾难度或从所选难度逐级重打 |
+| `SG_RetryOnDefeat` | `0`, `2`, `3`, `5` | `0` | 失败后原地连续重试上限（不计入局数） |
+| `SG_Difficulty` | `1`..`8` | `1` | 目标难度或连续推图起始难度 |
+| `SG_Character` | `auto`, `01_red_rose`..`06_gratia` | `auto` | 目标角色卡组或全角色推图起始角色 |
+| `SG_Runs` | `1`, `2`, `3`, `5`, `10` | `1` | 单关重复模式下的连续完成局数 |
 | `SG_FinaleMode` | `auto`, `tally`, `finale` | `auto` | 红藤终局策略 |
-| `SG_ClaimRewards` | `skip`, `claim` | `skip` | 默认 `skip`（0 Free Time） |
+| `SG_ClaimRewards` | `claim`, `skip` | `claim` | 结算领奖开关 |
+| `SG_FreeTimeRefill` | `none`, `schedule_item` | `none` | 空闲行程不足弹窗处理策略 |
 | `SG_ReorderInformants` | `off`, `on` | `off` | 自动拖拽重排知情者 |
 
-内置一键预设 `ScarletGambitZeroStamina` 对应：`Difficulty I`、`auto` 角色、`1 Run`、`tally` 结算、`skip` 零体力、`off` 不抢焦点。
+内置一键预设 `ScarletGambitOnly` 可单独运行红藤秘弈自动进出与结算领奖。

@@ -414,6 +414,9 @@
       "name": "ScarletGambit",
       "option": [
         "SG_AutoNavigate",
+        "SG_ProgressionMode",
+        "SG_SkipCleared",
+        "SG_RetryOnDefeat",
         "SG_Difficulty",
         "SG_Character",
         "SG_Runs",
@@ -2252,6 +2255,47 @@
       "label": "$option.SG_FreeTimeRefill.label",
       "type": "select"
     },
+    "SG_ProgressionMode": {
+      "cases": [
+        {
+          "label": "$case.SG_ProgressionMode.single.label",
+          "name": "single",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "progression_mode": "single"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_ProgressionMode.climb_difficulties.label",
+          "name": "climb_difficulties",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "progression_mode": "climb_difficulties"
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_ProgressionMode.climb_all_characters.label",
+          "name": "climb_all_characters",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "progression_mode": "climb_all_characters"
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "single",
+      "description": "$option.SG_ProgressionMode.description",
+      "label": "$option.SG_ProgressionMode.label",
+      "type": "select"
+    },
     "SG_ReorderInformants": {
       "cases": [
         {
@@ -2280,6 +2324,58 @@
       "default_case": "off",
       "description": "$option.SG_ReorderInformants.description",
       "label": "$option.SG_ReorderInformants.label",
+      "type": "select"
+    },
+    "SG_RetryOnDefeat": {
+      "cases": [
+        {
+          "label": "$case.SG_RetryOnDefeat.0.label",
+          "name": "0",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "max_retries_on_defeat": 0
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_RetryOnDefeat.2.label",
+          "name": "2",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "max_retries_on_defeat": 2
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_RetryOnDefeat.3.label",
+          "name": "3",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "max_retries_on_defeat": 3
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_RetryOnDefeat.5.label",
+          "name": "5",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "max_retries_on_defeat": 5
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "0",
+      "description": "$option.SG_RetryOnDefeat.description",
+      "label": "$option.SG_RetryOnDefeat.label",
       "type": "select"
     },
     "SG_Runs": {
@@ -2343,6 +2439,36 @@
       "default_case": "1",
       "description": "$option.SG_Runs.description",
       "label": "$option.SG_Runs.label",
+      "type": "select"
+    },
+    "SG_SkipCleared": {
+      "cases": [
+        {
+          "label": "$case.SG_SkipCleared.skip.label",
+          "name": "skip",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "skip_cleared": true
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.SG_SkipCleared.replay.label",
+          "name": "replay",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "skip_cleared": false
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "skip",
+      "description": "$option.SG_SkipCleared.description",
+      "label": "$option.SG_SkipCleared.label",
       "type": "select"
     },
     "Stamina_Category": {

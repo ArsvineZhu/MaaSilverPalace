@@ -419,3 +419,72 @@ func TestSGFreeTimeRefillConfigAndSafetyGate(t *testing.T) {
 		}
 	}
 }
+
+func TestProgressionCursorsSkipClearedAndDefeatRetries(t *testing.T) {
+	cat := loadTestCatalog(t)
+
+	// 1. 关卡选择页绿勾圆章识别（已通 row 1 含亮绿对勾，未通 row 2 暗灰底）。
+	frame := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	pt1 := difficultyButtonPoint(cat, 1)
+	for y := pt1[1] - 8; y < pt1[1]+8; y++ {
+		for x := 62; x < 78; x++ {
+			frame.SetRGBA(x, y, color.RGBA{R: 155, G: 215, B: 60, A: 255}) // H≈83/2=42° (lime green)
+		}
+	}
+	if !isDifficultyRowCleared(frame, nil, cat, 1) {
+		t.Fatal("expected difficulty 1 with green checkmark circle to be detected as cleared")
+	}
+	if isDifficultyRowCleared(frame, nil, cat, 2) {
+		t.Fatal("expected dark difficulty 2 row to NOT be detected as cleared")
+	}
+
+	// 2. 单角色连续推图（climb_difficulties）+ 失败重试计数 + 单局幂等。
+	rt := NewRuntimeTracker()
+	rt.Configure(SessionConfig{
+		Difficulty:         2,
+		Character:          "02_alf",
+		ProgressionMode:    ProgressionClimbDifficulties,
+		SkipCleared:        true,
+		MaxRetriesOnDefeat: 2,
+	})
+	if rt.CurrentCharacterMaxDifficulty() != 3 || rt.CurrentTargetDifficulty() != 2 {
+		t.Fatalf("expected 02_alf max=3 start=2, got max=%d diff=%d", rt.CurrentCharacterMaxDifficulty(), rt.CurrentTargetDifficulty())
+	}
+	// 连续失败 2 次均原地重试，第 3 次耗尽上限。
+	if ok, n := rt.TryConsumeDefeatRetry(); !ok || n != 1 {
+		t.Fatalf("retry 1 failed: ok=%v n=%d", ok, n)
+	}
+	if ok, n := rt.TryConsumeDefeatRetry(); !ok || n != 2 {
+		t.Fatalf("retry 2 failed: ok=%v n=%d", ok, n)
+	}
+	if ok, _ := rt.TryConsumeDefeatRetry(); ok {
+		t.Fatal("retry 3 must fail after exhausting MaxRetriesOnDefeat=2")
+	}
+	// 胜利推进：diff 2 -> 3（连续调用两次必须幂等，不得跳关），ResetRun 后 diff 3 -> done。
+	if !rt.OnProgressionVictory() || rt.CurrentTargetDifficulty() != 3 {
+		t.Fatalf("expected advance to diff 3, got diff=%d done=%v", rt.CurrentTargetDifficulty(), rt.IsProgressionDone())
+	}
+	if !rt.OnProgressionVictory() || rt.CurrentTargetDifficulty() != 3 {
+		t.Fatalf("second OnProgressionVictory in same run must be idempotent, got diff=%d", rt.CurrentTargetDifficulty())
+	}
+	rt.ResetRun(cat)
+	if rt.OnProgressionVictory() || !rt.IsProgressionDone() {
+		t.Fatalf("expected climb_difficulties to finish after 02_alf diff 3, done=%v", rt.IsProgressionDone())
+	}
+
+	// 3. 全角色连续推图（climb_all_characters）：01 红蔷薇(8关) -> 02 阿芙(3关) 切人并遵循 SkipCleared=false 起始难度。
+	rtAll := NewRuntimeTracker()
+	rtAll.Configure(SessionConfig{
+		Difficulty:      2,
+		Character:       "01_red_rose",
+		ProgressionMode: ProgressionClimbAllCharacters,
+		SkipCleared:     false,
+	})
+	rtAll.SetCurrentDifficulty(8)
+	if !rtAll.OnProgressionVictory() || !rtAll.NeedsCharacterSwitch() || rtAll.CurrentTargetCharacter() != "02_alf" {
+		t.Fatalf("expected switch to 02_alf after 01_red_rose diff 8, got char=%q switch=%v", rtAll.CurrentTargetCharacter(), rtAll.NeedsCharacterSwitch())
+	}
+	if rtAll.CurrentTargetDifficulty() != 2 || rtAll.CurrentCharacterMaxDifficulty() != 3 {
+		t.Fatalf("expected replay mode to start 02_alf at diff 2 (max 3), got diff=%d max=%d", rtAll.CurrentTargetDifficulty(), rtAll.CurrentCharacterMaxDifficulty())
+	}
+}

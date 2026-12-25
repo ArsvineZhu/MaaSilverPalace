@@ -371,7 +371,16 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 	}
 
 	if cmdParam.Command == "init" {
-		scfg := SessionConfig{Difficulty: 1, Character: "auto", Runs: 1, FinaleMode: "auto", ClaimRewards: true, FreeTimeRefill: "none"}
+		scfg := SessionConfig{
+			Difficulty:      1,
+			Character:       "auto",
+			Runs:            1,
+			ProgressionMode: ProgressionSingle,
+			SkipCleared:     true,
+			FinaleMode:      "auto",
+			ClaimRewards:    true,
+			FreeTimeRefill:  "none",
+		}
 		if arg != nil {
 			_ = sess.DecodeActionParams(arg, &scfg)
 		}
@@ -396,60 +405,10 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 
 	switch cmdParam.Command {
 	case "lobby":
-		if completed >= scfg.Runs {
-			_ = sess.OverridePipeline(map[string]any{
-				"SG_State_Lobby": map[string]any{"next": []string{"SG_Stop"}},
-			})
-			return true
-		}
-		if scfg.Character != "" && scfg.Character != "auto" {
-			a.selectLobbyCharacter(sess, eng, cat, scfg.Character)
-		} else if img, cErr := sess.Capture(); cErr == nil {
-			a.detectAndRecordCharacter(eng, img, cat)
-		}
-		clickBtn("lobby_challenge", false)
-		_ = sess.SleepInterruptible(500 * time.Millisecond)
+		a.handleLobby(sess, eng, cat, scfg, completed, clickBtn)
 
 	case "level_select":
-		a.tracker.ResetRun(cat)
-		// 残局续局优先：若关卡选择底栏已显示「继续游戏」（当前进度 X/12 + 结算/继续游戏），直接点击「继续游戏」(1168,661) 续打当前未完成对局，避免切走难度或点击无效区域卡死。
-		if img, cErr := sess.Capture(); cErr == nil {
-			barTxt, _ := eng.OCRText(img, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]), contract.AnchorCenter, false)
-			if hasSuspendedRunContinue(barTxt) {
-				a.diag.Emit("scarletgambit", "level_select_resume", map[string]any{"source": "active_selection", "bar_text": barTxt})
-				clickBtn("level_select_continue", false)
-				_ = sess.SleepInterruptible(650 * time.Millisecond)
-				break
-			}
-		}
-		diff := clamp(scfg.Difficulty, 1, max(cat.UI.DifficultyButtons.Count, 8))
-		pt := difficultyButtonPoint(cat, diff)
-		if pt[0] > 0 {
-			_ = a.bus.ClickRef(sess, pt[0], pt[1], contract.AnchorCenter, false)
-			_ = sess.SleepInterruptible(350 * time.Millisecond)
-			if img, cErr := sess.Capture(); cErr == nil && !matchesDifficultyHeader(eng, img, cat, diff) {
-				_ = a.bus.ClickRef(sess, pt[0], pt[1], contract.AnchorCenter, false)
-				_ = sess.SleepInterruptible(350 * time.Millisecond)
-			}
-		}
-		if img, cErr := sess.Capture(); cErr == nil {
-			barTxt, _ := eng.OCRText(img, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]), contract.AnchorCenter, false)
-			if hasSuspendedRunContinue(barTxt) {
-				a.diag.Emit("scarletgambit", "level_select_resume", map[string]any{"source": "target_difficulty", "difficulty": diff, "bar_text": barTxt})
-				clickBtn("level_select_continue", false)
-				_ = sess.SleepInterruptible(650 * time.Millisecond)
-				break
-			}
-			if _, locked := vision.ContainsAnyNormalized(barTxt, []string{"完成前置难度后解锁", "unlock"}); locked {
-				_ = sess.OverridePipeline(map[string]any{
-					"SG_State_LevelSelect": map[string]any{"next": []string{"SG_Stop"}},
-				})
-				return true
-			}
-		}
-		a.diag.Emit("scarletgambit", "level_select_begin", map[string]any{"difficulty": diff})
-		clickBtn("level_select_begin", false)
-		_ = sess.SleepInterruptible(650 * time.Millisecond)
+		a.handleLevelSelect(sess, eng, cat, scfg, clickBtn)
 
 	case "round_start":
 		a.tracker.MarkRunActive()
@@ -469,14 +428,7 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 		a.handleRewardClaim(sess, eng, cat, scfg, clickBtn)
 
 	case "defeat_actions":
-		nowDone := a.tracker.IncrementRunOnce()
-		if nowDone < scfg.Runs {
-			a.tracker.ResetRun(cat)
-			clickBtn("defeat_try_again", false)
-		} else {
-			clickBtn("defeat_exit", false)
-		}
-		_ = sess.SleepInterruptible(600 * time.Millisecond)
+		a.handleDefeatActions(sess, cat, scfg, clickBtn)
 
 	case "refill_modal":
 		_ = a.handleRefillModal(sess, eng, cat, scfg, clickBtn)
@@ -543,6 +495,284 @@ func matchesDifficultyHeader(eng *vision.Engine, img *image.RGBA, cat *Catalog, 
 	return strings.HasSuffix(norm, want) || strings.Contains(norm, "难度"+want) || strings.Contains(norm, "DIFFICULTY"+want)
 }
 
+func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, completed int, clickBtn func(string, bool)) {
+	if scfg.ProgressionMode == ProgressionSingle {
+		if completed >= scfg.Runs {
+			_ = sess.OverridePipeline(map[string]any{
+				"SG_State_Lobby": map[string]any{"next": []string{"SG_Stop"}},
+			})
+			return
+		}
+		if scfg.Character != "" && scfg.Character != "auto" {
+			_ = a.selectLobbyCharacter(sess, eng, cat, scfg.Character)
+		} else if img, cErr := sess.Capture(); cErr == nil {
+			a.detectAndRecordCharacter(eng, img, cat)
+		}
+		clickBtn("lobby_challenge", false)
+		_ = sess.SleepInterruptible(500 * time.Millisecond)
+		return
+	}
+
+	// 连续推图模式（单角色推难度 / 全角色推难度）：自动读取「已通关 N/M」与角色解锁态，跳过已全通或未解锁角色。
+	for range 7 {
+		if a.tracker.IsProgressionDone() {
+			_ = sess.OverridePipeline(map[string]any{
+				"SG_State_Lobby": map[string]any{"next": []string{"SG_Stop"}},
+			})
+			return
+		}
+		targetChar := a.tracker.CurrentTargetCharacter()
+		if targetChar != "" {
+			if !a.selectLobbyCharacter(sess, eng, cat, targetChar) {
+				a.diag.Emit("scarletgambit", "character_not_found_skip", map[string]any{"character": targetChar})
+				if !a.tracker.FinishCurrentCharacter() {
+					_ = sess.OverridePipeline(map[string]any{"SG_State_Lobby": map[string]any{"next": []string{"SG_Stop"}}})
+					return
+				}
+				continue
+			}
+		}
+		img, cErr := sess.Capture()
+		if cErr == nil {
+			if targetChar == "" {
+				a.detectAndRecordCharacter(eng, img, cat)
+			}
+			if isLobbyChallengeLocked(eng, img) {
+				a.diag.Emit("scarletgambit", "character_locked_skip", map[string]any{"character": targetChar})
+				if !a.tracker.FinishCurrentCharacter() {
+					_ = sess.OverridePipeline(map[string]any{"SG_State_Lobby": map[string]any{"next": []string{"SG_Stop"}}})
+					return
+				}
+				continue
+			}
+			if cleared, total, ok := readLobbyClearedProgress(eng, img, cat); ok {
+				a.tracker.SetCharacterMaxDifficulty(total)
+				if scfg.SkipCleared && cleared >= total {
+					a.diag.Emit("scarletgambit", "character_all_cleared_skip", map[string]any{"character": targetChar, "cleared": cleared, "total": total})
+					if !a.tracker.FinishCurrentCharacter() {
+						_ = sess.OverridePipeline(map[string]any{"SG_State_Lobby": map[string]any{"next": []string{"SG_Stop"}}})
+						return
+					}
+					continue
+				}
+			}
+		}
+		clickBtn("lobby_challenge", false)
+		_ = sess.SleepInterruptible(500 * time.Millisecond)
+		return
+	}
+	_ = sess.OverridePipeline(map[string]any{"SG_State_Lobby": map[string]any{"next": []string{"SG_Stop"}}})
+}
+
+func (a *NavigationAction) handleLevelSelect(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, clickBtn func(string, bool)) {
+	a.tracker.ResetRun(cat)
+	if a.tracker.IsProgressionDone() {
+		_ = sess.OverridePipeline(map[string]any{"SG_State_LevelSelect": map[string]any{"next": []string{"SG_Stop"}}})
+		return
+	}
+	// 当前角色难度已全部推完且还有下一位角色：点击右上返回箭头 (1230,42) 回到大厅切人。
+	if a.tracker.NeedsCharacterSwitch() {
+		a.diag.Emit("scarletgambit", "level_select_back_for_next_char", map[string]any{"next_char": a.tracker.CurrentTargetCharacter()})
+		clickBtn("level_select_back", true)
+		_ = sess.SleepInterruptible(650 * time.Millisecond)
+		return
+	}
+
+	// 残局续局优先：若关卡选择底栏已显示「继续游戏」，直接点击「继续游戏」(1168,661) 续打未完成对局。
+	img, capErr := sess.Capture()
+	if capErr == nil {
+		barTxt, _ := eng.OCRText(img, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]), contract.AnchorCenter, false)
+		if hasSuspendedRunContinue(barTxt) {
+			a.diag.Emit("scarletgambit", "level_select_resume", map[string]any{"source": "active_selection", "bar_text": barTxt})
+			clickBtn("level_select_continue", false)
+			_ = sess.SleepInterruptible(650 * time.Millisecond)
+			return
+		}
+	}
+
+	maxDiff := max(cat.UI.DifficultyButtons.Count, 8)
+	if scfg.ProgressionMode != ProgressionSingle {
+		maxDiff = min(a.tracker.CurrentCharacterMaxDifficulty(), maxDiff)
+	}
+	diff := clamp(a.tracker.CurrentTargetDifficulty(), 1, maxDiff)
+
+	// 连续推图且启用「跳过已通关」时，基于实机标定的绿勾圆章（H∈[32..68], S>=110, V>=130, ratio>=0.025）跳过已通关难度。
+	if scfg.ProgressionMode != ProgressionSingle && scfg.SkipCleared && capErr == nil {
+		var vp *platform.Viewport
+		if sess != nil {
+			v := sess.Viewport()
+			vp = &v
+		}
+		for diff <= maxDiff && isDifficultyRowCleared(img, vp, cat, diff) {
+			a.diag.Emit("scarletgambit", "difficulty_cleared_skip", map[string]any{"difficulty": diff})
+			diff++
+		}
+		if diff > maxDiff {
+			if a.tracker.FinishCurrentCharacter() {
+				clickBtn("level_select_back", true)
+				_ = sess.SleepInterruptible(650 * time.Millisecond)
+			} else {
+				_ = sess.OverridePipeline(map[string]any{"SG_State_LevelSelect": map[string]any{"next": []string{"SG_Stop"}}})
+			}
+			return
+		}
+	}
+
+	pt := difficultyButtonPoint(cat, diff)
+	if pt[0] > 0 {
+		_ = a.bus.ClickRef(sess, pt[0], pt[1], contract.AnchorCenter, false)
+		_ = sess.SleepInterruptible(350 * time.Millisecond)
+		if fresh, cErr := sess.Capture(); cErr == nil && !matchesDifficultyHeader(eng, fresh, cat, diff) {
+			_ = a.bus.ClickRef(sess, pt[0], pt[1], contract.AnchorCenter, false)
+			_ = sess.SleepInterruptible(350 * time.Millisecond)
+		}
+	}
+	if checkImg, cErr := sess.Capture(); cErr == nil {
+		barTxt, _ := eng.OCRText(checkImg, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]), contract.AnchorCenter, false)
+		if hasSuspendedRunContinue(barTxt) {
+			a.diag.Emit("scarletgambit", "level_select_resume", map[string]any{"source": "target_difficulty", "difficulty": diff, "bar_text": barTxt})
+			clickBtn("level_select_continue", false)
+			_ = sess.SleepInterruptible(650 * time.Millisecond)
+			return
+		}
+		if _, locked := vision.ContainsAnyNormalized(barTxt, []string{"完成前置难度后解锁", "unlock"}); locked {
+			a.diag.Emit("scarletgambit", "difficulty_locked", map[string]any{"difficulty": diff})
+			if scfg.ProgressionMode != ProgressionSingle && a.tracker.FinishCurrentCharacter() {
+				clickBtn("level_select_back", true)
+				_ = sess.SleepInterruptible(650 * time.Millisecond)
+				return
+			}
+			_ = sess.OverridePipeline(map[string]any{"SG_State_LevelSelect": map[string]any{"next": []string{"SG_Stop"}}})
+			return
+		}
+	}
+	a.tracker.SetCurrentDifficulty(diff)
+	a.diag.Emit("scarletgambit", "level_select_begin", map[string]any{"difficulty": diff, "mode": scfg.ProgressionMode})
+	clickBtn("level_select_begin", false)
+	_ = sess.SleepInterruptible(650 * time.Millisecond)
+}
+
+func (a *NavigationAction) handleDefeatActions(sess *platform.Session, cat *Catalog, scfg SessionConfig, clickBtn func(string, bool)) {
+	// 失败自动重试：未超过单关重试上限时直接点「再来一局」，不计入完成局数也不切走当前难度。
+	if ok, attempt := a.tracker.TryConsumeDefeatRetry(); ok {
+		a.diag.Emit("scarletgambit", "defeat_auto_retry", map[string]any{
+			"attempt":     attempt,
+			"max_retries": scfg.MaxRetriesOnDefeat,
+			"difficulty":  a.tracker.CurrentTargetDifficulty(),
+		})
+		a.tracker.ResetRun(cat)
+		clickBtn("defeat_try_again", false)
+		_ = sess.SleepInterruptible(600 * time.Millisecond)
+		return
+	}
+	if scfg.ProgressionMode != ProgressionSingle {
+		hasMore := a.tracker.FinishCurrentCharacter()
+		a.diag.Emit("scarletgambit", "progression_defeat_exhausted", map[string]any{
+			"difficulty":     a.tracker.CurrentTargetDifficulty(),
+			"next_character": a.tracker.CurrentTargetCharacter(),
+			"has_more":       hasMore,
+		})
+		clickBtn("defeat_exit", false)
+		_ = sess.SleepInterruptible(600 * time.Millisecond)
+		return
+	}
+	nowDone := a.tracker.IncrementRunOnce()
+	if nowDone < scfg.Runs {
+		a.tracker.ResetRun(cat)
+		clickBtn("defeat_try_again", false)
+	} else {
+		clickBtn("defeat_exit", false)
+	}
+	_ = sess.SleepInterruptible(600 * time.Millisecond)
+}
+
+// isDifficultyRowCleared 识别关卡选择页左侧难度行中的亮绿色通关对勾圆章（实机 3 帧标定：已通 0.0667 vs 未通 0.0000）。
+func isDifficultyRowCleared(img *image.RGBA, vp *platform.Viewport, cat *Catalog, diff int) bool {
+	if img == nil || diff < 1 {
+		return false
+	}
+	pt := difficultyButtonPoint(cat, diff)
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	refROI := contract.Rect{X: 50, Y: pt[1] - 22, W: 40, H: 44}
+	roi := refROI
+	if vp != nil {
+		roi = vp.MapRect(refROI, w, h, contract.AnchorLeft)
+	} else if w != 1280 || h != 720 {
+		roi = contract.Rect{
+			X: refROI.X * w / 1280,
+			Y: refROI.Y * h / 720,
+			W: max(refROI.W*w/1280, 1),
+			H: max(refROI.H*h/720, 1),
+		}
+	}
+	x0, y0 := max(roi.X, 0), max(roi.Y, 0)
+	x1, y1 := min(roi.Right(), w), min(roi.Bottom(), h)
+	var greenPx, totalPx int
+	for y := y0; y < y1; y++ {
+		off := y * img.Stride
+		for x := x0; x < x1; x++ {
+			p := off + x*4
+			hue, sat, val := vision.RGBToHSV(img.Pix[p], img.Pix[p+1], img.Pix[p+2])
+			totalPx++
+			if hue >= 32 && hue <= 68 && sat >= 110 && val >= 130 {
+				greenPx++
+			}
+		}
+	}
+	return totalPx > 0 && float64(greenPx)/float64(totalPx) >= 0.025
+}
+
+func isLobbyChallengeLocked(eng *vision.Engine, img *image.RGBA) bool {
+	if eng == nil || img == nil {
+		return false
+	}
+	txt, err := eng.OCRText(img, contract.Rect{X: 1005, Y: 605, W: 230, H: 46}, contract.AnchorRight, false)
+	if err != nil || strings.TrimSpace(txt) == "" {
+		return false
+	}
+	if _, locked := vision.ContainsAnyNormalized(txt, []string{"未解锁", "解锁条件", "locked", "unlock"}); locked {
+		return true
+	}
+	return false
+}
+
+func readLobbyClearedProgress(eng *vision.Engine, img *image.RGBA, cat *Catalog) (int, int, bool) {
+	if eng == nil || img == nil {
+		return 0, 0, false
+	}
+	roi, ok := cat.UI.ROIs["lobby_cleared"]
+	if !ok {
+		roi = [4]int{1050, 650, 140, 25}
+	}
+	cur, total := readRoundPair(eng, img, roi)
+	if total < 1 || total > 8 {
+		return 0, 0, false
+	}
+	return cur, total, true
+}
+
+func (a *NavigationAction) tryClaimRewardWithRefill(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, clickBtn func(string, bool)) bool {
+	clickBtn("reward_claim", false)
+	_ = sess.SleepInterruptible(750 * time.Millisecond)
+	postImg, pErr := sess.Capture()
+	if pErr != nil || ClassifyFrameState(eng, postImg, cat) != StateRefillModal {
+		return true
+	}
+	if !a.handleRefillModal(sess, eng, cat, scfg, clickBtn) {
+		return false
+	}
+	clickBtn("reward_claim", false)
+	_ = sess.SleepInterruptible(750 * time.Millisecond)
+	if againImg, aErr := sess.Capture(); aErr == nil && ClassifyFrameState(eng, againImg, cat) == StateRefillModal {
+		a.tracker.MarkRefillBlocked()
+		clickBtn("refill_cancel", false)
+		_ = sess.SleepInterruptible(450 * time.Millisecond)
+		return false
+	}
+	return true
+}
+
 func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, clickBtn func(string, bool)) {
 	hasClaim := false
 	if img, cErr := sess.Capture(); cErr == nil {
@@ -550,24 +780,40 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 		_, hasClaim = vision.ContainsAnyNormalized(barTxt, []string{"领取奖励", "claim rewards"})
 	}
 	wantClaim := scfg.ClaimRewards && hasClaim && !a.tracker.IsRefillBlocked()
+	a.tracker.ResetDefeatRetries()
 	nowDone := a.tracker.IncrementRunOnce()
+
+	// 连续推图模式胜利后推进难度/角色游标，并统一退出本局回到关卡选择页/大厅切换下一关。
+	if scfg.ProgressionMode != ProgressionSingle {
+		if wantClaim && a.tryClaimRewardWithRefill(sess, eng, cat, scfg, clickBtn) {
+			hasMore := a.tracker.OnProgressionVictory()
+			a.diag.Emit("scarletgambit", "progression_victory", map[string]any{
+				"claimed":         true,
+				"next_difficulty": a.tracker.CurrentTargetDifficulty(),
+				"next_character":  a.tracker.CurrentTargetCharacter(),
+				"has_more":        hasMore,
+			})
+			return
+		}
+		hasMore := a.tracker.OnProgressionVictory()
+		a.diag.Emit("scarletgambit", "progression_victory", map[string]any{
+			"claimed":         false,
+			"next_difficulty": a.tracker.CurrentTargetDifficulty(),
+			"next_character":  a.tracker.CurrentTargetCharacter(),
+			"has_more":        hasMore,
+		})
+		if hasClaim {
+			clickBtn("reward_skip_and_exit", false)
+		} else {
+			clickBtn("defeat_exit", false)
+		}
+		_ = sess.SleepInterruptible(600 * time.Millisecond)
+		return
+	}
+
 	switch {
 	case wantClaim:
-		clickBtn("reward_claim", false)
-		_ = sess.SleepInterruptible(750 * time.Millisecond)
-		// 空闲行程耗尽弹出「空闲行程补充」时：按 SG_FreeTimeRefill 策略决定取消或安全使用背包「行程计划表」
-		if postImg, pErr := sess.Capture(); pErr == nil && ClassifyFrameState(eng, postImg, cat) == StateRefillModal {
-			if a.handleRefillModal(sess, eng, cat, scfg, clickBtn) {
-				clickBtn("reward_claim", false)
-				_ = sess.SleepInterruptible(750 * time.Millisecond)
-				if againImg, aErr := sess.Capture(); aErr == nil && ClassifyFrameState(eng, againImg, cat) == StateRefillModal {
-					a.tracker.MarkRefillBlocked()
-					clickBtn("refill_cancel", false)
-					_ = sess.SleepInterruptible(450 * time.Millisecond)
-				} else {
-					break
-				}
-			}
+		if !a.tryClaimRewardWithRefill(sess, eng, cat, scfg, clickBtn) {
 			if nowDone < scfg.Runs {
 				a.tracker.ResetRun(cat)
 				clickBtn("reward_try_again", false)
@@ -616,7 +862,7 @@ func (a *NavigationAction) handleDismissOverlay(sess *platform.Session, eng *vis
 	_ = sess.SleepInterruptible(350 * time.Millisecond)
 }
 
-func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vision.Engine, cat *Catalog, target string) {
+func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vision.Engine, cat *Catalog, target string) bool {
 	spec, hasSpec := cat.Characters[target]
 	var kws []string
 	kws = append(kws, target)
@@ -631,19 +877,20 @@ func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vis
 	for range 6 {
 		img, err := sess.Capture()
 		if err != nil {
-			return
+			return false
 		}
 		txt, _ := eng.OCRText(img, roi, contract.AnchorLeft, false)
 		if _, hit := vision.ContainsAnyNormalized(txt, kws); hit {
 			a.tracker.SetDetectedCharacter(target)
-			return
+			return true
 		}
 		if !hasNext {
-			return
+			return false
 		}
 		_ = a.bus.ClickRef(sess, nextXY[0], nextXY[1], contract.AnchorCenter, false)
 		_ = sess.SleepInterruptible(300 * time.Millisecond)
 	}
+	return false
 }
 
 func evaluateRefillScheduleModal(descTxt, statusTxt, confirmTxt, modalTxt string) (bool, string) {

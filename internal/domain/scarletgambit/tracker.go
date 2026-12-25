@@ -8,14 +8,32 @@ import (
 )
 
 type SessionConfig struct {
-	Difficulty        int    `json:"difficulty"`
-	Character         string `json:"character"`
-	Runs              int    `json:"runs"`
-	FinaleMode        string `json:"finale_mode"`
-	ClaimRewards      bool   `json:"claim_rewards"`
-	FreeTimeRefill    string `json:"free_time_refill"`
-	ReorderInformants bool   `json:"reorder_informants"`
-	DryRun            bool   `json:"dry_run"`
+	Difficulty         int    `json:"difficulty"`
+	Character          string `json:"character"`
+	Runs               int    `json:"runs"`
+	ProgressionMode    string `json:"progression_mode"` // "single" | "climb_difficulties" | "climb_all_characters"
+	SkipCleared        bool   `json:"skip_cleared"`
+	MaxRetriesOnDefeat int    `json:"max_retries_on_defeat"`
+	FinaleMode         string `json:"finale_mode"`
+	ClaimRewards       bool   `json:"claim_rewards"`
+	FreeTimeRefill     string `json:"free_time_refill"`
+	ReorderInformants  bool   `json:"reorder_informants"`
+	DryRun             bool   `json:"dry_run"`
+}
+
+const (
+	ProgressionSingle             = "single"
+	ProgressionClimbDifficulties  = "climb_difficulties"
+	ProgressionClimbAllCharacters = "climb_all_characters"
+)
+
+var defaultCharacterOrder = []string{
+	"01_red_rose",
+	"02_alf",
+	"03_lorin",
+	"04_bentham",
+	"05_argos",
+	"06_gratia",
 }
 
 // IsScheduleItemRefillAllowed 判断当前会话策略是否允许使用背包「行程计划表」补充空闲行程。
@@ -23,8 +41,28 @@ func IsScheduleItemRefillAllowed(cfg SessionConfig) bool {
 	return strings.EqualFold(strings.TrimSpace(cfg.FreeTimeRefill), "schedule_item")
 }
 
+// NormalizeProgressionMode 规范化连续挑战模式（默认单关重复 single）。
+func NormalizeProgressionMode(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case ProgressionClimbDifficulties:
+		return ProgressionClimbDifficulties
+	case ProgressionClimbAllCharacters:
+		return ProgressionClimbAllCharacters
+	default:
+		return ProgressionSingle
+	}
+}
+
+// DefaultMaxDifficultyForCharacter 返回角色默认最高难度（01 红蔷薇 8 关，02–06 角色 3 关；大厅读到 N/M 时以实测为准）。
+func DefaultMaxDifficultyForCharacter(charID string) int {
+	if charID == "" || charID == "01_red_rose" {
+		return 8
+	}
+	return 3
+}
+
 // RuntimeTracker persists run-scoped Scarlet Gambit state (informants, hand levels, wax seals,
-// remaining deck, round counters, and shop state) across pipeline ticks so the solver never plays blind.
+// remaining deck, round counters, shop state, and multi-difficulty/character progression cursors).
 type RuntimeTracker struct {
 	mu               sync.Mutex
 	cfg              SessionConfig
@@ -35,6 +73,16 @@ type RuntimeTracker struct {
 	lastShopInfo     int
 	lastShopAttempts int
 	shopBlacklist    map[int]bool
+
+	// 连续挑战推图与失败重试状态游标。
+	charQueue          []string
+	charQueueIdx       int
+	currentDifficulty  int
+	charMaxDifficulty  int
+	consecutiveDefeats int
+	needsCharSwitch    bool
+	progressionDone    bool
+	progressionCounted bool
 
 	// Live run state carried across board & shop turns.
 	characterID     string
@@ -62,18 +110,22 @@ type RuntimeTracker struct {
 func NewRuntimeTracker() *RuntimeTracker {
 	return &RuntimeTracker{
 		cfg: SessionConfig{
-			Difficulty:     1,
-			Character:      "auto",
-			Runs:           1,
-			FinaleMode:     "auto",
-			ClaimRewards:   true,
-			FreeTimeRefill: "none",
+			Difficulty:      1,
+			Character:       "auto",
+			Runs:            1,
+			ProgressionMode: ProgressionSingle,
+			SkipCleared:     true,
+			FinaleMode:      "auto",
+			ClaimRewards:    true,
+			FreeTimeRefill:  "none",
 		},
-		lastShopSlot:    -1,
-		shopBlacklist:   map[int]bool{},
-		observedTargets: map[int]int{},
-		handLevels:      map[HandTypeID]int{},
-		handPlayCounts:  map[HandTypeID]int{},
+		currentDifficulty: 1,
+		charMaxDifficulty: 8,
+		lastShopSlot:      -1,
+		shopBlacklist:     map[int]bool{},
+		observedTargets:   map[int]int{},
+		handLevels:        map[HandTypeID]int{},
+		handPlayCounts:    map[HandTypeID]int{},
 	}
 }
 
@@ -89,6 +141,10 @@ func (rt *RuntimeTracker) Configure(cfg SessionConfig) {
 	if cfg.Character == "" {
 		cfg.Character = "auto"
 	}
+	cfg.ProgressionMode = NormalizeProgressionMode(cfg.ProgressionMode)
+	if cfg.MaxRetriesOnDefeat < 0 {
+		cfg.MaxRetriesOnDefeat = 0
+	}
 	if cfg.FinaleMode == "" {
 		cfg.FinaleMode = "auto"
 	}
@@ -97,7 +153,183 @@ func (rt *RuntimeTracker) Configure(cfg SessionConfig) {
 	}
 	rt.cfg = cfg
 	rt.runsCompleted = 0
+	rt.consecutiveDefeats = 0
+	rt.needsCharSwitch = false
+	rt.progressionDone = false
+	rt.currentDifficulty = cfg.Difficulty
+	rt.charQueue = buildCharacterQueue(cfg)
+	rt.charQueueIdx = 0
+	if len(rt.charQueue) > 0 {
+		rt.characterID = rt.charQueue[0]
+		rt.charMaxDifficulty = DefaultMaxDifficultyForCharacter(rt.characterID)
+	} else {
+		rt.charMaxDifficulty = DefaultMaxDifficultyForCharacter(cfg.Character)
+	}
 	rt.resetRunLocked(nil)
+}
+
+func buildCharacterQueue(cfg SessionConfig) []string {
+	if cfg.ProgressionMode != ProgressionClimbAllCharacters {
+		if cfg.Character != "" && cfg.Character != "auto" {
+			return []string{cfg.Character}
+		}
+		return nil
+	}
+	startIdx := 0
+	if cfg.Character != "" && cfg.Character != "auto" {
+		if idx := slices.Index(defaultCharacterOrder, cfg.Character); idx >= 0 {
+			startIdx = idx
+		}
+	}
+	return slices.Clone(defaultCharacterOrder[startIdx:])
+}
+
+// IsProgressionActive 返回当前是否处于连续推图模式（单角色推难度或全角色推难度）。
+func (rt *RuntimeTracker) IsProgressionActive() bool {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.cfg.ProgressionMode != ProgressionSingle
+}
+
+// IsProgressionDone 返回连续推图队列是否已全部完成。
+func (rt *RuntimeTracker) IsProgressionDone() bool {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.progressionDone
+}
+
+// NeedsCharacterSwitch 返回当前角色难度已推完、需返回大厅切换下一角色的状态。
+func (rt *RuntimeTracker) NeedsCharacterSwitch() bool {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.needsCharSwitch
+}
+
+// CurrentTargetCharacter 返回当前目标角色 ID（空字符串表示遵循大厅当前选中角色）。
+func (rt *RuntimeTracker) CurrentTargetCharacter() string {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.charQueueIdx >= 0 && rt.charQueueIdx < len(rt.charQueue) {
+		return rt.charQueue[rt.charQueueIdx]
+	}
+	if rt.cfg.Character != "" && rt.cfg.Character != "auto" {
+		return rt.cfg.Character
+	}
+	return ""
+}
+
+// CurrentTargetDifficulty 返回当前应挑战的目标难度（单关模式固定为 cfg.Difficulty）。
+func (rt *RuntimeTracker) CurrentTargetDifficulty() int {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.cfg.ProgressionMode == ProgressionSingle {
+		return rt.cfg.Difficulty
+	}
+	return max(rt.currentDifficulty, 1)
+}
+
+// SetCurrentDifficulty 在跳过已通关难度后同步当前实际开打的难度游标。
+func (rt *RuntimeTracker) SetCurrentDifficulty(diff int) {
+	if diff < 1 {
+		return
+	}
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.currentDifficulty = diff
+	rt.needsCharSwitch = false
+}
+
+// SetCharacterMaxDifficulty 记录从大厅「已通关 N/M」实测读出的当前角色难度总数（01 红蔷薇=8，其余=3）。
+func (rt *RuntimeTracker) SetCharacterMaxDifficulty(maxDiff int) {
+	if maxDiff < 1 || maxDiff > 8 {
+		return
+	}
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.charMaxDifficulty = maxDiff
+}
+
+// CurrentCharacterMaxDifficulty 返回当前角色的最高难度上限。
+func (rt *RuntimeTracker) CurrentCharacterMaxDifficulty() int {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.charMaxDifficulty >= 1 && rt.charMaxDifficulty <= 8 {
+		return rt.charMaxDifficulty
+	}
+	return DefaultMaxDifficultyForCharacter(rt.characterID)
+}
+
+// OnProgressionVictory 在连续推图模式下记录当前难度通关并推进游标（单局幂等），返回是否仍有后续任务。
+func (rt *RuntimeTracker) OnProgressionVictory() bool {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.consecutiveDefeats = 0
+	if rt.cfg.ProgressionMode == ProgressionSingle {
+		return rt.runsCompleted < rt.cfg.Runs
+	}
+	if rt.progressionCounted {
+		return !rt.progressionDone
+	}
+	rt.progressionCounted = true
+	maxDiff := rt.charMaxDifficulty
+	if maxDiff < 1 {
+		maxDiff = DefaultMaxDifficultyForCharacter(rt.characterID)
+	}
+	rt.currentDifficulty++
+	if rt.currentDifficulty <= maxDiff {
+		return true
+	}
+	return rt.advanceCharacterLocked()
+}
+
+// FinishCurrentCharacter 在当前角色全部通关、未解锁后续难度或被跳过时推进至下一角色；返回是否仍有剩余角色。
+func (rt *RuntimeTracker) FinishCurrentCharacter() bool {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.consecutiveDefeats = 0
+	return rt.advanceCharacterLocked()
+}
+
+func (rt *RuntimeTracker) advanceCharacterLocked() bool {
+	if rt.cfg.ProgressionMode != ProgressionClimbAllCharacters {
+		rt.progressionDone = true
+		rt.needsCharSwitch = false
+		return false
+	}
+	rt.charQueueIdx++
+	if rt.charQueueIdx >= len(rt.charQueue) {
+		rt.progressionDone = true
+		rt.needsCharSwitch = false
+		return false
+	}
+	rt.characterID = rt.charQueue[rt.charQueueIdx]
+	rt.charMaxDifficulty = DefaultMaxDifficultyForCharacter(rt.characterID)
+	// 切换新角色时从难度 I 开始（若用户选择了不跳过已通关且起始难度在范围内，则遵循起始难度）。
+	if !rt.cfg.SkipCleared && rt.cfg.Difficulty >= 1 && rt.cfg.Difficulty <= rt.charMaxDifficulty {
+		rt.currentDifficulty = rt.cfg.Difficulty
+	} else {
+		rt.currentDifficulty = 1
+	}
+	rt.needsCharSwitch = true
+	return true
+}
+
+// TryConsumeDefeatRetry 判断失败后是否允许原地重试（不计入局数、不推进难度）。
+func (rt *RuntimeTracker) TryConsumeDefeatRetry() (bool, int) {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.cfg.MaxRetriesOnDefeat <= 0 || rt.consecutiveDefeats >= rt.cfg.MaxRetriesOnDefeat {
+		return false, rt.consecutiveDefeats
+	}
+	rt.consecutiveDefeats++
+	return true, rt.consecutiveDefeats
+}
+
+// ResetDefeatRetries 在胜利或切关后清空连续失败计数。
+func (rt *RuntimeTracker) ResetDefeatRetries() {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.consecutiveDefeats = 0
 }
 
 func (rt *RuntimeTracker) ResetRun(cat *Catalog) {
@@ -109,12 +341,17 @@ func (rt *RuntimeTracker) ResetRun(cat *Catalog) {
 func (rt *RuntimeTracker) resetRunLocked(cat *Catalog) {
 	rt.rerollsInShop = 0
 	rt.runCounted = false
+	rt.progressionCounted = false
 	rt.lastShopSlot = -1
 	rt.lastShopInfo = 0
 	rt.lastShopAttempts = 0
 	rt.shopBlacklist = map[int]bool{}
 	rt.roundNum = 1
-	rt.totalRounds = totalRoundsForDifficulty(rt.cfg.Difficulty, cat)
+	activeDiff := rt.cfg.Difficulty
+	if rt.cfg.ProgressionMode != ProgressionSingle && rt.currentDifficulty > 0 {
+		activeDiff = rt.currentDifficulty
+	}
+	rt.totalRounds = totalRoundsForDifficulty(activeDiff, cat)
 	rt.deckRound = 0
 	rt.playsInRound = 0
 	rt.maxInformants = 0
@@ -132,7 +369,7 @@ func (rt *RuntimeTracker) resetRunLocked(cat *Catalog) {
 	rt.destroyedCards = 0
 	rt.addedCards = 0
 	rt.waxSealsUsed = 0
-	if rt.cfg.Character != "" && rt.cfg.Character != "auto" {
+	if rt.cfg.ProgressionMode == ProgressionSingle && rt.cfg.Character != "" && rt.cfg.Character != "auto" {
 		rt.characterID = rt.cfg.Character
 	} else if rt.characterID == "" {
 		rt.characterID = "01_red_rose"
@@ -207,9 +444,13 @@ func (rt *RuntimeTracker) SyncBoardContext(rc *RunContext, hand []Card, cat *Cat
 	if rc.TotalRounds > 0 {
 		rt.totalRounds = rc.TotalRounds
 	} else if rt.totalRounds <= 0 {
-		rt.totalRounds = totalRoundsForDifficulty(rt.cfg.Difficulty, cat)
+		activeDiff := rt.cfg.Difficulty
+		if rt.cfg.ProgressionMode != ProgressionSingle && rt.currentDifficulty > 0 {
+			activeDiff = rt.currentDifficulty
+		}
+		rt.totalRounds = totalRoundsForDifficulty(activeDiff, cat)
 	}
-	if rt.cfg.Character != "" && rt.cfg.Character != "auto" {
+	if rt.cfg.ProgressionMode == ProgressionSingle && rt.cfg.Character != "" && rt.cfg.Character != "auto" {
 		rt.characterID = rt.cfg.Character
 	}
 	if rt.deckRound != rt.roundNum || len(rt.remainingDeck) == 0 {
@@ -530,6 +771,7 @@ func (rt *RuntimeTracker) MarkRunActive() {
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
 	rt.runCounted = false
+	rt.progressionCounted = false
 }
 
 func (rt *RuntimeTracker) IncrementRunOnce() int {

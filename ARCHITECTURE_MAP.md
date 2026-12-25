@@ -17,33 +17,33 @@
 | `L3` | `internal/domain/dailies` | 2 | 245 |
 | `L3` | `internal/domain/gifting` | 2 | 613 |
 | `L3` | `internal/domain/hilbert` | 3 | 1,005 |
-| `L3` | `internal/domain/scarletgambit` | 11 | 5,668 |
+| `L3` | `internal/domain/scarletgambit` | 11 | 6,157 |
 | `L3` | `internal/domain/tradeport` | 2 | 278 |
 | `L4` | `internal/catalog` | 2 | 495 |
 | `L4` | `internal/host` | 4 | 934 |
-| `L4` | `internal/cli` | 3 | 965 |
+| `L4` | `internal/cli` | 3 | 971 |
 | `L5` | `cmd/maasp` | 1 | 11 |
 | `L5` | `cmd/launcher` | 4 | 960 |
 | `L5` | `tools/configgen` | 1 | 423 |
 | `L5` | `tools/archgate` | 3 | 355 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **22 Go packages** | **103** | **29,595** |
+| **Total** | **22 Go packages** | **103** | **30,090** |
 
-## MaaFramework Pipelines (62 files, 645 nodes, 0 dangling)
+## MaaFramework Pipelines (62 files, 647 nodes, 0 dangling)
 | Pipeline | Nodes |
 | --- | ---: |
 | `assets/resource/base/pipeline/domains/bounties/bounty_flow.json` | 28 |
 | `assets/resource/base/pipeline/domains/combat/arena_entry.json` | 30 |
 | `assets/resource/base/pipeline/domains/combat/trials_build_target.json` | 3 |
-| `assets/resource/base/pipeline/domains/combat/trials_select.json` | 19 |
+| `assets/resource/base/pipeline/domains/combat/trials_select.json` | 20 |
 | `assets/resource/base/pipeline/domains/dailies/estate.json` | 20 |
 | `assets/resource/base/pipeline/domains/dailies/events.json` | 15 |
 | `assets/resource/base/pipeline/domains/dailies/mail.json` | 10 |
 | `assets/resource/base/pipeline/domains/dailies/pass_entry.json` | 11 |
 | `assets/resource/base/pipeline/domains/dailies/pass_scopes.json` | 12 |
-| `assets/resource/base/pipeline/domains/dailies/todo.json` | 18 |
+| `assets/resource/base/pipeline/domains/dailies/todo.json` | 19 |
 | `assets/resource/base/pipeline/domains/gifting/gifting_flow.json` | 29 |
-| `assets/resource/base/pipeline/domains/hilbert/hilbert_flow.json` | 29 |
+| `assets/resource/base/pipeline/domains/hilbert/hilbert_flow.json` | 30 |
 | `assets/resource/base/pipeline/domains/milestones/milestones_flow.json` | 41 |
 | `assets/resource/base/pipeline/domains/minigames/coffeehouse/runner.json` | 13 |
 | `assets/resource/base/pipeline/domains/minigames/coffeehouse/stage_select.json` | 13 |
@@ -55,7 +55,7 @@
 | `assets/resource/base/pipeline/lifecycle/boot.json` | 12 |
 | `assets/resource/base/pipeline/lifecycle/close.json` | 3 |
 | `assets/resource/base/pipeline/lifecycle/launch.json` | 10 |
-| `assets/resource/base/pipeline/navigation/scene/scene.json` | 18 |
+| `assets/resource/base/pipeline/navigation/scene/scene.json` | 17 |
 | `assets/resource/base/pipeline/navigation/venues_coffee_enter.json` | 10 |
 | `assets/resource/base/pipeline/navigation/venues_coffee_exit.json` | 4 |
 | `assets/resource/base/pipeline/navigation/venues_sg.json` | 14 |
