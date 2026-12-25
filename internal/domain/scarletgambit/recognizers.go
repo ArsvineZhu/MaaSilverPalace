@@ -76,12 +76,13 @@ func ClassifyFrameState(eng *vision.Engine, img *image.RGBA, cat *Catalog) GameS
 	}
 
 	// Fast-path 3: Bottom-bar driven states (shared single OCR call on state_bottom_bar via Engine memoization).
+	// StateLevelSelect 必须排在 StateScarletFinalePrompt 之前，避免关卡选择残局页（「当前进度 X/12」+「结算」+「继续游戏」）被误判。
 	bottomOrder := []GameState{
+		StateLevelSelect,
 		StateScarletFinalePrompt,
 		StateRewardClaim,
 		StateDefeatActions,
 		StateWaxSealTarget,
-		StateLevelSelect,
 		StateLobby,
 	}
 	for _, st := range bottomOrder {

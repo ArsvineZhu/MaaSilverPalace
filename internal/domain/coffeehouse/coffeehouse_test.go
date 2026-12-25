@@ -1,8 +1,13 @@
 package coffeehouse
 
 import (
+	"encoding/json"
 	"image"
 	"image/color"
+	"image/draw"
+	"image/png"
+	"math"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -159,5 +164,476 @@ func TestPlanTileClicks_SyrupAndCupRadioExclusivityNoPingPong(t *testing.T) {
 	// HSV fusion separates matching yellow syrup from mismatched blue syrup cleanly.
 	if fuseNCCHSV(0.73, 88.0, 30.0, 0.89, 18.0) <= fuseNCCHSV(0.72, 88.0, 20.0, 0.51, 18.0)+0.12 {
 		t.Fatal("expected fuseNCCHSV to cleanly separate matching vs mismatched colored syrups")
+	}
+}
+
+func loadTestPNG(t *testing.T, rel string) *image.RGBA {
+	t.Helper()
+	p := filepath.Clean(filepath.Join("..", "..", "..", rel))
+	f, err := os.Open(p)
+	if err != nil {
+		t.Skipf("capture %s unavailable: %v", p, err)
+		return nil
+	}
+	defer func() { _ = f.Close() }()
+	src, err := png.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rgba := image.NewRGBA(src.Bounds())
+	draw.Draw(rgba, rgba.Bounds(), src, src.Bounds().Min, draw.Src)
+	return rgba
+}
+
+func TestHighDiffMultiOrder_Scale50_LockedSuppression_CupDisambiguation_AndResetUndo(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	lay, err := LoadLayout(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lay.Match.SelfTemplateScale != 0.5 {
+		t.Fatalf("expected self_template_scale=0.5, got %.2f", lay.Match.SelfTemplateScale)
+	}
+
+	// 1. Live capture verification: locked syrups/snow-top (3..6) suppressed, unlocked tiles (0..2 & Step 1 0..5) preserved.
+	if mixImg := loadTestPNG(t, "docs/captures/coffeehouse/live_match_03_step1_mix.png"); mixImg != nil {
+		res := AnalyzeTilesWithOrder(mixImg, lay, true, nil)
+		for _, idx := range []int{3, 4, 5, 6} {
+			if !isTileLocked(mixImg, res.Tiles[idx].Center.X, res.Tiles[idx].Center.Y, lay) || res.Tiles[idx].Score != 0 {
+				t.Fatalf("locked mix tile %d must be detected as locked with Score=0, got score=%.3f", idx, res.Tiles[idx].Score)
+			}
+		}
+		for _, idx := range []int{0, 1, 2} {
+			if isTileLocked(mixImg, res.Tiles[idx].Center.X, res.Tiles[idx].Center.Y, lay) {
+				t.Fatalf("unlocked mix tile %d falsely flagged as locked", idx)
+			}
+		}
+		decLive := PlanTileClicks(res.Tiles, lay, true)
+		if res.Tiles[0].BestSlot != 1 || decLive.Kind != DecisionClickTile || decLive.TileIndex != 0 {
+			t.Fatalf("expected PlanTileClicks to click milk tile 0 on live_match_03_step1_mix, got tile=%+v dec=%+v", res.Tiles[0], decLive)
+		}
+	}
+	if beansImg := loadTestPNG(t, "docs/captures/coffeehouse/live_match_01_step0_beans.png"); beansImg != nil {
+		res := AnalyzeTilesWithOrder(beansImg, lay, false, nil)
+		for idx := range 6 {
+			if isTileLocked(beansImg, res.Tiles[idx].Center.X, res.Tiles[idx].Center.Y, lay) {
+				t.Fatalf("unlocked beans/cup tile %d falsely flagged as locked", idx)
+			}
+		}
+		if pt := FindResetUndoPoint(beansImg, lay, 2); pt.X != 231 || pt.Y != 645 {
+			t.Fatalf("FindResetUndoPoint(2 slots) = %+v, want (231,645)", pt)
+		}
+	}
+
+	// 2. Step 1 cupSlot + Step 2 Bean/Cup template disambiguation prevents slot 1 cup from matching Mix tiles.
+	// Synthesize a 720p Step 2 image where slot 1 has a distinct Cup icon and slot 2 has a Milk icon,
+	// and pass Step 1 Cup template in OrderContext (with CupSlot=-1 to test template disambiguation directly!).
+	synth := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			synth.SetRGBA(x, y, color.RGBA{R: 28, G: 28, B: 32, A: 255})
+		}
+	}
+	paintPattern := func(cx, cy int, isCup bool, sc float64) {
+		rLim := int(math.Round(14.0 * sc))
+		wLim := int(math.Round(11.0 * sc))
+		hLim := int(math.Round(22.0 * sc))
+		bLim := int(math.Round(24.0 * sc))
+		for dy := -bLim; dy <= bLim; dy++ {
+			for dx := -bLim; dx <= bLim; dx++ {
+				if isCup {
+					if dx*dx+dy*dy <= rLim*rLim && (dx < -4 || dx > 4 || dy > 6) {
+						synth.SetRGBA(cx+dx, cy+dy, color.RGBA{R: 180, G: 190, B: 210, A: 255})
+					}
+				} else {
+					if dx >= -wLim && dx <= wLim && dy >= -hLim && dy <= hLim {
+						synth.SetRGBA(cx+dx, cy+dy, color.RGBA{R: 235, G: 235, B: 230, A: 255})
+					}
+				}
+			}
+		}
+	}
+	// Order strip slot 0 (bean), slot 1 (cup), slot 2 (milk) at 0.75x size matching UI order strip icons.
+	stripX := lay.Match.OrderStripROI[0] + lay.Match.OrderSlotHSVBoxXYWH[0] + lay.Match.OrderSlotHSVBoxXYWH[2]/2
+	stripY := lay.Match.OrderStripROI[1] + lay.Match.OrderSlotHSVBoxXYWH[1] + lay.Match.OrderSlotHSVBoxXYWH[3]/2
+	paintPattern(stripX, stripY, true, 0.75)
+	paintPattern(stripX+int(lay.Match.OrderSlotStrideX), stripY, true, 0.75)
+	paintPattern(stripX+2*int(lay.Match.OrderSlotStrideX), stripY, false, 0.75)
+	// Mix tile 0 (milk) at (1003, 179), tile 1 (different pattern) at (1100, 179) at 1.0x tile size.
+	paintPattern(1003, 179, false, 1.0)
+	paintPattern(1100, 179, true, 1.0) // deliberately similar to cup to test Step 1 template disambiguation!
+
+	step1Tpls := ExtractTileTemplates(synth, lay, 6, 3, 26, 27, 2, 22, 23)
+	// Set Step 1 tile 3 (cup) identical to slot 1 pattern.
+	step1CupOnly := []CachedTileTemplate{step1Tpls[1]}
+	step1CupOnly[0].Index = 3
+	analysis := AnalyzeTilesWithOrder(synth, lay, true, &OrderContext{
+		BeanSlot:       0,
+		CupSlot:        -1,
+		Step1Templates: step1CupOnly,
+	})
+	if analysis.Tiles[1].BestSlot == 1 {
+		t.Fatalf("Step 2 must not assign slot 1 (cup) to mix tile 1 when Step 1 cup template matches slot 1: %+v", analysis.Tiles[1])
+	}
+	if analysis.Tiles[0].BestSlot != 2 {
+		t.Fatalf("expected milk tile 0 to match slot 2 cleanly, got %+v", analysis.Tiles[0])
+	}
+
+	// 3. RefineMatchDecision: forbid ServeNext when occupiedSlots > 0 && matchedCnt == 0, and trigger ResetOrder on streak >= 3.
+	emptyAnalysis := TileAnalysisResult{
+		Tiles:         []TileObservation{{Index: 0, BestSlot: -1, Score: 0.1}},
+		OccupiedMask:  []bool{true, true, false, false},
+		OccupiedCount: 2,
+	}
+	nxt := lay.Match.NextButton.ClickXY
+	serveDec := TileDecision{Kind: DecisionServeNext, TileIndex: -1, ClickXY: contract.Point{X: nxt[0], Y: nxt[1]}}
+	guarded, _, _ := RefineMatchDecision(StateMatchStepMix, lay, emptyAnalysis, serveDec, &OrderContext{BeanSlot: 0, CupSlot: -1}, 0, 0)
+	if guarded.Kind != DecisionWait {
+		t.Fatalf("RefineMatchDecision must forbid ServeNext when occupiedSlots>0 && matchedCnt==0, got %+v", guarded)
+	}
+	clickDec := TileDecision{Kind: DecisionClickTile, TileIndex: 0, ClickXY: contract.Point{X: 1003, Y: 179}, Score: 0.85}
+	resetDec, _, _ := RefineMatchDecision(StateMatchStepMix, lay, analysis, clickDec, &OrderContext{BeanSlot: 0, CupSlot: 1}, 3, 3)
+	if resetDec.Kind != DecisionResetOrder {
+		t.Fatalf("expected DecisionResetOrder on sameTileStreak>=3, got %+v", resetDec)
+	}
+}
+
+func TestCoffeehouse_InterferenceRecovery_WrongMixUnselect_AndDynamicResetUndo(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	lay, err := LoadLayout(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Interference clicked wrong Mix checkbox (tile 1 selected with low score 0.25) -> PlanTileClicks unselects it first.
+	mixTiles := []TileObservation{
+		{Index: 0, Center: contract.Point{X: 1003, Y: 179}, Selected: false, BestSlot: 1, Score: 0.80},
+		{Index: 1, Center: contract.Point{X: 1100, Y: 179}, Selected: true, BestSlot: -1, Score: 0.25},
+		{Index: 2, Center: contract.Point{X: 1197, Y: 179}, Selected: false, BestSlot: -1, Score: 0.20},
+	}
+	dUnselect := PlanTileClicks(mixTiles, lay, true)
+	if dUnselect.Kind != DecisionClickTile || dUnselect.TileIndex != 1 {
+		t.Fatalf("expected PlanTileClicks to unselect wrong Mix tile 1, got %+v", dUnselect)
+	}
+
+	// 2. Interference clicked a Cup when order has no cup -> PlanTileClicks unselects wrong cup (tile 4).
+	beansTiles := []TileObservation{
+		{Index: 0, Center: contract.Point{X: 1003, Y: 179}, Selected: true, BestSlot: 0, Score: 0.92},
+		{Index: 1, Center: contract.Point{X: 1100, Y: 179}, Selected: false, BestSlot: -1, Score: 0.15},
+		{Index: 2, Center: contract.Point{X: 1197, Y: 179}, Selected: false, BestSlot: -1, Score: 0.20},
+		{Index: 3, Center: contract.Point{X: 1003, Y: 329}, Selected: false, BestSlot: -1, Score: 0.20},
+		{Index: 4, Center: contract.Point{X: 1100, Y: 329}, Selected: true, BestSlot: -1, Score: 0.22},
+		{Index: 5, Center: contract.Point{X: 1197, Y: 329}, Selected: false, BestSlot: -1, Score: 0.18},
+	}
+	dCupUnselect := PlanTileClicks(beansTiles, lay, false)
+	if dCupUnselect.Kind != DecisionClickTile || dCupUnselect.TileIndex != 4 {
+		t.Fatalf("expected PlanTileClicks to unselect spurious cup tile 4, got %+v", dCupUnselect)
+	}
+
+	// 3. Dynamic reset_undo scan for 3-slot (319) and 4-slot (407) with bright glare interference at wrong X.
+	for _, tc := range []struct {
+		slots int
+		wantX int
+		glare int
+	}{
+		{3, 319, 231},
+		{4, 407, 319},
+	} {
+		frame := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+		for y := 625; y <= 665; y++ {
+			for x := 200; x <= 440; x++ {
+				frame.SetRGBA(x, y, color.RGBA{R: 120, G: 120, B: 120, A: 255})
+			}
+		}
+		// Paint bright coffee machine glare at tc.glare (must be rejected because dark < 280).
+		for y := 631; y <= 659; y++ {
+			for x := tc.glare - 14; x <= tc.glare+14; x++ {
+				frame.SetRGBA(x, y, color.RGBA{R: 235, G: 230, B: 220, A: 255})
+			}
+		}
+		// Paint real dark circular button + compact white icon at tc.wantX.
+		for y := 631; y <= 659; y++ {
+			for x := tc.wantX - 14; x <= tc.wantX+14; x++ {
+				frame.SetRGBA(x, y, color.RGBA{R: 25, G: 25, B: 28, A: 255})
+			}
+		}
+		for y := 640; y <= 650; y++ {
+			for x := tc.wantX - 3; x <= tc.wantX+3; x++ {
+				frame.SetRGBA(x, y, color.RGBA{R: 245, G: 245, B: 245, A: 255})
+			}
+		}
+		pt := FindResetUndoPoint(frame, lay, tc.slots)
+		if pt.X != tc.wantX || pt.Y != 645 {
+			t.Fatalf("FindResetUndoPoint(slots=%d) = %+v, want (%d, 645)", tc.slots, pt, tc.wantX)
+		}
+	}
+}
+
+func TestHeatQTE_InitialBlackBarDetection_AndGoalMarkRelease(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	lay, err := LoadLayout(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Blank dark loading frame must stay StateUnknown (not false-trigger Heat QTE).
+	blankDark := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			blankDark.SetRGBA(x, y, color.RGBA{R: 12, G: 12, B: 14, A: 255})
+		}
+	}
+	if st := ClassifyState(blankDark, lay); st != StateUnknown {
+		t.Fatalf("blank dark frame classified as %q, want StateUnknown", st)
+	}
+
+	// 2. Initial Heat QTE frame (0 red pixels, dark vertical track [845..859], 精确火候 pill at y=294..304).
+	heatInit := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			heatInit.SetRGBA(x, y, color.RGBA{R: 90, G: 85, B: 80, A: 255})
+		}
+	}
+	for y := 200; y <= 490; y++ {
+		for x := 847; x <= 857; x++ {
+			heatInit.SetRGBA(x, y, color.RGBA{R: 10, G: 10, B: 12, A: 255})
+		}
+	}
+	for y := 293; y <= 305; y++ {
+		for x := 882; x <= 955; x++ {
+			c := color.RGBA{R: 25, G: 25, B: 28, A: 255}
+			if x >= 895 && x <= 912 {
+				c = color.RGBA{R: 235, G: 235, B: 235, A: 255}
+			}
+			heatInit.SetRGBA(x, y, c)
+		}
+	}
+	if st := ClassifyState(heatInit, lay); st != StateMatchQTEHeat {
+		t.Fatalf("initial heat QTE frame (0 red) = %q, want %q", st, StateMatchQTEHeat)
+	}
+	goalY, okGoal := DetectHeatMarkY(heatInit, lay)
+	if !okGoal || math.Abs(goalY-299.0) > 2.0 {
+		t.Fatalf("DetectHeatMarkY = (%.1f, %v), want ~299.0", goalY, okGoal)
+	}
+	if done, _ := ShouldReleaseHeat(heatInit, lay, goalY, true); done {
+		t.Fatal("ShouldReleaseHeat must be false when bar has zero red fill")
+	}
+
+	// 3. Rising red bar reaching y=308 (within 12px of goalY=299) -> triggers release!
+	for y := 308; y <= 515; y++ {
+		for x := 847; x <= 857; x++ {
+			heatInit.SetRGBA(x, y, color.RGBA{R: 215, G: 50, B: 40, A: 255})
+		}
+	}
+	if done, _ := ShouldReleaseHeat(heatInit, lay, goalY, true); !done {
+		t.Fatal("ShouldReleaseHeat should trigger once red top rises to goalY+12")
+	}
+
+	if pt, ok := buttonPoint(lay.Match.Buttons, "failed_exit"); !ok || pt.X != 468 || pt.Y != 652 {
+		t.Fatalf("failed_exit button = (%+v, %v), want (468,652)", pt, ok)
+	}
+	if pt, ok := buttonPoint(lay.Match.Buttons, "heat_hold_xy"); !ok || pt.X != 1116 || pt.Y != 560 {
+		t.Fatalf("heat_hold_xy button = (%+v, %v), want (1116,560)", pt, ok)
+	}
+
+	// 4. Pure espresso [Bean] and [Bean, Cup] orders with zero Step 2 Mix slots must allow DecisionServeNext.
+	nxt := lay.Match.NextButton.ClickXY
+	serveDec := TileDecision{Kind: DecisionServeNext, TileIndex: -1, ClickXY: contract.Point{X: nxt[0], Y: nxt[1]}}
+	espressoOnly := TileAnalysisResult{
+		Tiles:         []TileObservation{{Index: 0, BestSlot: -1, Score: 0.1}},
+		OccupiedMask:  []bool{true, false, false, false},
+		OccupiedCount: 1,
+	}
+	if got, _, _ := RefineMatchDecision(StateMatchStepMix, lay, espressoOnly, serveDec, &OrderContext{BeanSlot: 0, CupSlot: -1}, 0, 0); got.Kind != DecisionServeNext {
+		t.Fatalf("pure espresso (0 Step 2 slots) must allow ServeNext, got %+v", got)
+	}
+	beanCupOnly := TileAnalysisResult{
+		Tiles:         []TileObservation{{Index: 0, BestSlot: -1, Score: 0.1}},
+		OccupiedMask:  []bool{true, true, false, false},
+		OccupiedCount: 2,
+	}
+	if got, _, _ := RefineMatchDecision(StateMatchStepMix, lay, beanCupOnly, serveDec, &OrderContext{BeanSlot: 0, CupSlot: 1}, 0, 0); got.Kind != DecisionServeNext {
+		t.Fatalf("[Bean, Cup] (0 Step 2 slots) must allow ServeNext, got %+v", got)
+	}
+}
+
+func TestRefillGuard_Classification_SessionParam_AndSafetyPolicy(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	lay, err := LoadLayout(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. DefaultSessionParams & JSON decoding of free_time_refill.
+	def := DefaultSessionParams()
+	if def.FreeTimeRefill != "none" {
+		t.Fatalf("DefaultSessionParams().FreeTimeRefill = %q, want \"none\"", def.FreeTimeRefill)
+	}
+	var parsed SessionParams
+	if err := json.Unmarshal([]byte(`{"mode":"daily","free_time_refill":"schedule_item"}`), &parsed); err != nil || parsed.FreeTimeRefill != "schedule_item" {
+		t.Fatalf("unmarshal free_time_refill failed: parsed=%+v err=%v", parsed, err)
+	}
+
+	// 2. Synthesize 14d_freetime_refill_modal.png signature: gold confirm (y=488..518), dark cancel (y=488..518), white title (310..490, 180..222).
+	refillImg := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			refillImg.SetRGBA(x, y, color.RGBA{R: 18, G: 18, B: 22, A: 255})
+		}
+	}
+	for y := 488; y < 518; y++ {
+		for x := 655; x < 850; x++ {
+			refillImg.SetRGBA(x, y, color.RGBA{R: 230, G: 205, B: 145, A: 255})
+		}
+	}
+	for y := 190; y < 210; y++ {
+		for x := 320; x < 345; x++ {
+			refillImg.SetRGBA(x, y, color.RGBA{R: 230, G: 230, B: 230, A: 255})
+		}
+	}
+	if st := ClassifyState(refillImg, lay); st != StateRefillGuard {
+		t.Fatalf("ClassifyState(refill modal) = %q, want %q", st, StateRefillGuard)
+	}
+
+	// 3. Policy & safety redline enforcement.
+	if got := ResolveRefillAction("none", "消耗 1 行程计划表补充 60 空闲行程"); got != "cancel" {
+		t.Fatalf("policy=none must always cancel, got %q", got)
+	}
+	if got := ResolveRefillAction("schedule_item", "消耗 1 行程计划表补充 60 空闲行程"); got != "confirm" {
+		t.Fatalf("policy=schedule_item with 行程计划表 must confirm, got %q", got)
+	}
+	for _, danger := range []string{
+		"消耗 1 反应釜晶体补充 60 空闲行程",
+		"消耗 60 哲人石补充",
+		"当前空闲行程已满",
+		"立即充值 ¥30",
+		"未知道具描述",
+	} {
+		if got := ResolveRefillAction("schedule_item", danger); got != "cancel" {
+			t.Fatalf("policy=schedule_item on %q must cancel safely, got %q", danger, got)
+		}
+	}
+	for _, key := range []string{"refill_cancel", "refill_item_card", "refill_confirm"} {
+		if _, ok := buttonPoint(lay.Match.Buttons, key); !ok {
+			t.Fatalf("expected button %q in ui_layout.json", key)
+		}
+	}
+}
+
+func TestClassifyState_AdversarialNonFalsePositives(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	lay, err := LoadLayout(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. 14d refill modal: gold confirm button overlaps foam.bar_roi [853..861, 488..518] -> MUST NOT classify as match_qte_foam!
+	refillOverlap := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			refillOverlap.SetRGBA(x, y, color.RGBA{R: 18, G: 18, B: 22, A: 255})
+		}
+	}
+	for y := 488; y < 518; y++ {
+		for x := 648; x < 862; x++ { // extends into foam.bar_roi [853..861]!
+			refillOverlap.SetRGBA(x, y, color.RGBA{R: 235, G: 210, B: 145, A: 255})
+		}
+	}
+	for y := 185; y < 215; y++ {
+		for x := 315; x < 340; x++ {
+			refillOverlap.SetRGBA(x, y, color.RGBA{R: 235, G: 235, B: 235, A: 255})
+		}
+	}
+	if _, ok := DetectFoamGoldBandCenter(refillOverlap, lay); ok {
+		t.Fatal("wide gold refill confirm button overlapping foam.bar_roi must NOT trigger DetectFoamGoldBandCenter")
+	}
+	if st := ClassifyState(refillOverlap, lay); st != StateRefillGuard {
+		t.Fatalf("ClassifyState(refill modal overlap) = %q, want %q", st, StateRefillGuard)
+	}
+
+	// 2. 14g exit confirm modal: gold confirm button overlaps foam.bar_roi [853..861, 412..442] -> StateMatchEndConfirm!
+	exitOverlap := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			exitOverlap.SetRGBA(x, y, color.RGBA{R: 18, G: 18, B: 22, A: 255})
+		}
+	}
+	for y := 412; y < 442; y++ {
+		for x := 648; x < 862; x++ {
+			exitOverlap.SetRGBA(x, y, color.RGBA{R: 235, G: 210, B: 145, A: 255})
+		}
+	}
+	for y := 270; y < 295; y++ {
+		for x := 600; x < 625; x++ {
+			exitOverlap.SetRGBA(x, y, color.RGBA{R: 235, G: 235, B: 235, A: 255})
+		}
+	}
+	if _, ok := DetectFoamGoldBandCenter(exitOverlap, lay); ok {
+		t.Fatal("wide gold exit confirm button overlapping foam.bar_roi must NOT trigger DetectFoamGoldBandCenter")
+	}
+	if st := ClassifyState(exitOverlap, lay); st != StateMatchEndConfirm {
+		t.Fatalf("ClassifyState(exit modal overlap) = %q, want %q", st, StateMatchEndConfirm)
+	}
+
+	// 3. 14j_back_world loading screen: dark rooftops at panel_dark_roi + bright sky at row0_label_roi & drawer top [970,95,250,30] -> StateUnknown!
+	loadingScreen := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			if y < 320 {
+				loadingScreen.SetRGBA(x, y, color.RGBA{R: 155, G: 175, B: 195, A: 255}) // bright sky
+			} else {
+				loadingScreen.SetRGBA(x, y, color.RGBA{R: 24, G: 22, B: 20, A: 255}) // dark rooftops
+			}
+		}
+	}
+	if st := ClassifyState(loadingScreen, lay); st != StateUnknown {
+		t.Fatalf("ClassifyState(14j_back_world loading screen) = %q, want %q", st, StateUnknown)
+	}
+
+	// 4. Real right-side match drawer (dark top [970,95,250,30] + left border + bottom + white row0 label) -> StateMatchStepBeans!
+	matchDrawer := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			matchDrawer.SetRGBA(x, y, color.RGBA{R: 110, G: 90, B: 70, A: 255})
+		}
+	}
+	for y := 90; y < 650; y++ {
+		for x := 955; x < 1240; x++ {
+			matchDrawer.SetRGBA(x, y, color.RGBA{R: 22, G: 22, B: 24, A: 255})
+		}
+	}
+	r0 := lay.Match.StepDetector.Row0LabelROI
+	for y := r0[1]; y < r0[1]+r0[3]; y++ {
+		for x := r0[0]; x < r0[0]+r0[2]; x++ {
+			matchDrawer.SetRGBA(x, y, color.RGBA{R: 210, G: 210, B: 210, A: 255})
+		}
+	}
+	if st := ClassifyState(matchDrawer, lay); st != StateMatchStepBeans {
+		t.Fatalf("ClassifyState(valid match drawer) = %q, want %q", st, StateMatchStepBeans)
+	}
+
+	// 5. 2-button vs 3-button settlement layout discrimination.
+	settle2 := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 644; y < 672; y++ {
+		for x := 700; x < 906; x++ {
+			settle2.SetRGBA(x, y, color.RGBA{R: 228, G: 202, B: 145, A: 255})
+		}
+	}
+	if IsThreeButtonSettlement(settle2, lay) {
+		t.Fatal("2-button settlement (claim centered at 803) must return IsThreeButtonSettlement=false")
+	}
+	for y := 644; y < 672; y++ {
+		for x := 906; x < 970; x++ {
+			settle2.SetRGBA(x, y, color.RGBA{R: 228, G: 202, B: 145, A: 255})
+		}
+	}
+	if !IsThreeButtonSettlement(settle2, lay) {
+		t.Fatal("3-button settlement (claim extending to 970) must return IsThreeButtonSettlement=true")
+	}
+	if pt, ok := buttonPoint(lay.Match.Buttons, "settlement_single_skip"); !ok || pt.X != 485 || pt.Y != 658 {
+		t.Fatalf("settlement_single_skip = (%+v, %v), want (485,658)", pt, ok)
+	}
+	if pt, ok := buttonPoint(lay.Match.Buttons, "settlement_skip_exit"); !ok || pt.X != 322 || pt.Y != 658 {
+		t.Fatalf("settlement_skip_exit = (%+v, %v), want (322,658)", pt, ok)
 	}
 }

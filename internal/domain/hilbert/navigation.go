@@ -125,8 +125,7 @@ func pickDoorTarget(doors []DoorCandidate, portals []PortalCluster, frameW int) 
 	return 0, 0, false
 }
 
-// StepRoomDoorTransition navigates smoothly to the chosen exit door using 3C calibrated in-place turns,
-// grapple shortcuts, golden portal centroid tracking, and optical-flow door-leaf escape.
+// StepRoomDoorTransition 结合 3C 标定原地转向、钩索捷径、金色门洞质心追踪与光流防门扇卡死，导航穿过目标房间门。
 func StepRoomDoorTransition(
 	sess *platform.Session,
 	eng *vision.Engine,
@@ -137,18 +136,24 @@ func StepRoomDoorTransition(
 	strategy string,
 	nav *NavState,
 ) bool {
+	var diag *platform.DiagStream
+	if sess != nil {
+		diag = sess.Diag()
+	}
+	span := platform.StartPerfSpan(diag, "hilbert.door_step")
 	frameW, frameH := sess.FrameSize()
 	if frameW <= 0 || frameH <= 0 {
 		frameW, frameH = 1280, 720
 	}
 
-	return act.WithLease(sess, func() error {
+	err := act.WithLease(sess, func() error {
 		// Fast grapple across large hall when [F] 钩索 appears toward the door wall.
 		if !nav.GrappleUsed && matchKW(eng, img, lay.ROIs["grapple_prompt"], lay.OCRKeywords["grapple"]) {
 			nav.GrappleUsed = true
 			nav.PrevFrame = nil
 			_ = act.TapInteract(sess)
-			_ = sess.SleepInterruptible(1100 * time.Millisecond)
+			_ = sess.SleepInterruptible(900 * time.Millisecond)
+			span.End("grapple")
 			return nil
 		}
 
@@ -162,23 +167,27 @@ func StepRoomDoorTransition(
 			// After a full 360-deg scan (every 4 turns) with no visible door/portal, back away from wall/pillar.
 			if nav.BlindTurns%4 == 0 {
 				_ = act.StepMove(sess, c3.MoveBackward, 950)
-				_ = sess.SleepInterruptible(160 * time.Millisecond)
+				_ = sess.SleepInterruptible(120 * time.Millisecond)
 			}
 			_ = servo.TurnByDeg(sess, 100.0)
-			_ = sess.SleepInterruptible(140 * time.Millisecond)
+			_ = sess.SleepInterruptible(100 * time.Millisecond)
+			span.End("blind_turn")
 			return nil
 		}
 		nav.BlindTurns = 0
 
-		// Detect wedging against an inward-swinging wooden door leaf or prolonged wall-rubbing
-		// using avatar-masked peripheral + floor FOE flow (never locked to static foreground avatar).
-		stuck := nav.WalkSteps >= 8
+		// 结合遮罩光流判断门扇/墙面卡死：>=8 步时若光流仍明确推进则放行至硬上限 12 步。
+		stuck := nav.WalkSteps >= 12
 		if !stuck && nav.PrevFrame != nil {
 			b := img.Bounds()
 			pf := vision.EstimatePeripheralFlow(nav.PrevFrame, img, vision.DefaultAvatarMask(b.Dx(), b.Dy()), 14)
 			if pf.Confidence >= 0.22 && max(pf.MeanShiftPx, pf.Divergence) < 2.0 {
 				stuck = true
+			} else if nav.WalkSteps >= 8 && (pf.Confidence < 0.20 || max(pf.MeanShiftPx, pf.Divergence) < 2.5) {
+				stuck = true
 			}
+		} else if nav.WalkSteps >= 8 {
+			stuck = true
 		}
 		if stuck {
 			nav.StuckStrikes++
@@ -192,7 +201,8 @@ func StepRoomDoorTransition(
 			}
 			_ = act.StepMove(sess, side, 650)
 			_ = servo.TurnByDeg(sess, yawShift)
-			_ = sess.SleepInterruptible(140 * time.Millisecond)
+			_ = sess.SleepInterruptible(100 * time.Millisecond)
+			span.End("unstuck")
 			return nil
 		}
 		nav.StuckStrikes = 0
@@ -212,7 +222,8 @@ func StepRoomDoorTransition(
 		if math.Abs(errDeg) > 4.8 && estDistM > 3.5 {
 			nav.PrevFrame = nil
 			_ = servo.TurnByDeg(sess, errDeg*0.92)
-			_ = sess.SleepInterruptible(110 * time.Millisecond)
+			_ = sess.SleepInterruptible(80 * time.Millisecond)
+			span.End("align_turn")
 			return nil
 		}
 
@@ -223,13 +234,14 @@ func StepRoomDoorTransition(
 			walkMs = 520
 		}
 		_ = act.StepMove(sess, c3.MoveForward, walkMs)
-		_ = sess.SleepInterruptible(150 * time.Millisecond)
+		_ = sess.SleepInterruptible(100 * time.Millisecond)
+		span.End("walk")
 		return nil
-	}) == nil
+	})
+	return err == nil
 }
 
-// StepRoomObjectApproach turns in place toward an in-room interactive label (战斗 hourglass / 随机事件 / 补给商店)
-// and walks up until the [F] interact prompt appears.
+// StepRoomObjectApproach 原地转向室内交互目标（战斗沙漏 / 随机事件 / 补给商店）并走近至出现 [F] 提示（80-100ms 等待待实机核验）。
 func StepRoomObjectApproach(
 	sess *platform.Session,
 	eng *vision.Engine,
@@ -240,19 +252,26 @@ func StepRoomObjectApproach(
 	targetTerms []string,
 	nav *NavState,
 ) bool {
+	var diag *platform.DiagStream
+	if sess != nil {
+		diag = sess.Diag()
+	}
+	span := platform.StartPerfSpan(diag, "hilbert.object_step")
 	if matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["interact_any"]) {
 		nav.Reset()
 		_ = act.TapInteract(sess)
-		_ = sess.SleepInterruptible(1000 * time.Millisecond)
+		_ = sess.SleepInterruptible(850 * time.Millisecond)
+		span.End("interact")
 		return true
 	}
-	frameW, _ := sess.FrameSize()
-	if frameW <= 0 {
-		frameW = 1280
+	frameW, frameH := sess.FrameSize()
+	if frameW <= 0 || frameH <= 0 {
+		frameW, frameH = 1280, 720
 	}
-	aimX := frameW * 590 / 1280
-	return act.WithLease(sess, func() error {
+	aimX := float64(frameW * 590 / 1280)
+	err := act.WithLease(sess, func() error {
 		roi := contract.RectFromArray(lay.ROIs["door_scan"])
+		span.AddOCR(1)
 		lines, _ := eng.OCR(img, roi, contract.AnchorCenter, false)
 		var pt contract.Point
 		found := false
@@ -264,19 +283,36 @@ func StepRoomObjectApproach(
 		}
 		if !found {
 			nav.BlindTurns++
+			if nav.BlindTurns%4 == 0 {
+				_ = act.StepMove(sess, c3.MoveBackward, 700)
+				_ = sess.SleepInterruptible(100 * time.Millisecond)
+			}
 			_ = servo.TurnByDeg(sess, 100.0)
-			_ = sess.SleepInterruptible(140 * time.Millisecond)
+			_ = sess.SleepInterruptible(100 * time.Millisecond)
+			span.End("blind_turn")
 			return nil
 		}
 		nav.BlindTurns = 0
-		errRefX := float64(pt.X-aimX) * (1280.0 / float64(frameW))
-		if math.Abs(errRefX) > 75.0 {
-			_ = servo.TurnByDeg(sess, errRefX*(90.0/1280.0)*0.95)
-			_ = sess.SleepInterruptible(110 * time.Millisecond)
+		errPx := float64(pt.X) - aimX
+		errDeg := math.Atan2(errPx, servo.FocalPx(frameH)) * 180.0 / math.Pi
+		if math.Abs(errDeg) > 5.5 {
+			_ = servo.TurnByDeg(sess, errDeg*0.92)
+			_ = sess.SleepInterruptible(80 * time.Millisecond)
+			span.End("align_turn")
 			return nil
 		}
+		nav.WalkSteps++
+		if nav.WalkSteps >= 5 {
+			side := c3.MoveRight
+			if nav.WalkSteps%2 == 0 {
+				side = c3.MoveLeft
+			}
+			_ = act.StepMove(sess, side, 350)
+		}
 		_ = act.StepMove(sess, c3.MoveForward, 460)
-		_ = sess.SleepInterruptible(160 * time.Millisecond)
+		_ = sess.SleepInterruptible(100 * time.Millisecond)
+		span.End("walk")
 		return nil
-	}) == nil
+	})
+	return err == nil
 }

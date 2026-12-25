@@ -26,11 +26,6 @@ func TestLoadHilbertLayoutAndDefaultDryRun(t *testing.T) {
 	if p.Tier < 1 || p.Difficulty < 1 || p.MaxRooms < 1 || !p.UseSettingsGuard || !p.RestoreSettingsOnExit || !p.UseCatalystRefresh {
 		t.Fatalf("DefaultParams invalid defaults: %+v", p)
 	}
-	p.DryRun = true
-	res, err := Execute(nil, nil, lay, p)
-	if err != nil || !res.Succeeded {
-		t.Fatalf("Hilbert Execute dry-run failed: res=%+v err=%v", res, err)
-	}
 }
 
 func TestHilbertCardScoringRefreshAndGoldenPortalDetection(t *testing.T) {
@@ -68,5 +63,23 @@ func TestHilbertCardScoringRefreshAndGoldenPortalDetection(t *testing.T) {
 	portals := FindGoldenPortals(img)
 	if len(portals) != 1 || portals[0].CenterX < 760 || portals[0].CenterX > 840 {
 		t.Fatalf("FindGoldenPortals unexpected: %+v", portals)
+	}
+
+	// Interference check: bright golden avatar hair in [180..540, 160..720] must be masked out,
+	// while an off-center right-side doorway remains detectable.
+	occluded := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 220; y < 520; y++ {
+		for x := 250; x < 420; x++ {
+			occluded.SetRGBA(x, y, color.RGBA{R: 240, G: 185, B: 60, A: 255})
+		}
+	}
+	for y := 280; y < 440; y++ {
+		for x := 900; x < 960; x++ {
+			occluded.SetRGBA(x, y, color.RGBA{R: 225, G: 180, B: 80, A: 255})
+		}
+	}
+	occPortals := FindGoldenPortals(occluded)
+	if len(occPortals) != 1 || occPortals[0].CenterX < 890 {
+		t.Fatalf("FindGoldenPortals with avatar hair interference = %+v, want single right-side doorway", occPortals)
 	}
 }

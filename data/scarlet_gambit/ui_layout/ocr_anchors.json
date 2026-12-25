@@ -27,7 +27,7 @@
         "level_select": [
           {
             "roi_ref": "state_bottom_bar",
-            "keywords": ["begin"],
+            "keywords": ["begin", "continue", "current progress", "unlock"],
             "match_mode": "any",
             "min_score": 0.45
           },
@@ -103,7 +103,7 @@
         "scarlet_finale_prompt": [
           {
             "roi_ref": "state_bottom_bar",
-            "keywords": ["tally", "scarlet finale", "finale"],
+            "keywords": ["scarlet finale", "finale"],
             "match_mode": "any",
             "min_score": 0.45
           }
@@ -278,7 +278,7 @@
         "level_select": [
           {
             "roi_ref": "state_bottom_bar",
-            "keywords": ["开始竞秘", "完成前置难度后解锁"],
+            "keywords": ["开始竞秘", "继续游戏", "当前进度", "完成前置难度后解锁"],
             "match_mode": "any",
             "min_score": 0.45
           },
@@ -354,7 +354,7 @@
         "scarlet_finale_prompt": [
           {
             "roi_ref": "state_bottom_bar",
-            "keywords": ["结算", "红藤尽头"],
+            "keywords": ["红藤尽头"],
             "match_mode": "any",
             "min_score": 0.45
           }

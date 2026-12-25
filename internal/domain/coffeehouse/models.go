@@ -52,14 +52,40 @@ type TileDecision struct {
 	Score     float64        `json:"score"`
 }
 
+type CachedTileTemplate struct {
+	Index    int
+	Center   contract.Point
+	RGB      []float32
+	Valid    bool
+	HSV      []float64
+	MeanSat  float64
+	IsLocked bool
+}
+
+type OrderContext struct {
+	BeanSlot       int
+	CupSlot        int
+	SkipSlots      []int
+	Step1Templates []CachedTileTemplate
+}
+
+type TileAnalysisResult struct {
+	Tiles          []TileObservation
+	OccupiedMask   []bool
+	OccupiedCount  int
+	CupSlot        int
+	Step1Templates []CachedTileTemplate
+}
+
 type SessionParams struct {
-	Mode                  Mode `json:"mode"`
-	StageIndex            int  `json:"stage_index"`
-	Runs                  int  `json:"runs"`
-	FastQuitCups          int  `json:"fast_quit_cups"`
-	ClaimRewards          bool `json:"claim_rewards"`
-	AllowExtraIngredients bool `json:"allow_extra_ingredients"`
-	DryRun                bool `json:"dry_run"`
+	Mode                  Mode   `json:"mode"`
+	StageIndex            int    `json:"stage_index"`
+	Runs                  int    `json:"runs"`
+	FastQuitCups          int    `json:"fast_quit_cups"`
+	ClaimRewards          bool   `json:"claim_rewards"`
+	FreeTimeRefill        string `json:"free_time_refill"`
+	AllowExtraIngredients bool   `json:"allow_extra_ingredients"`
+	DryRun                bool   `json:"dry_run"`
 }
 
 func DefaultSessionParams() SessionParams {
@@ -69,6 +95,7 @@ func DefaultSessionParams() SessionParams {
 		Runs:                  1,
 		FastQuitCups:          1,
 		ClaimRewards:          true,
+		FreeTimeRefill:        "none",
 		AllowExtraIngredients: true,
 	}
 }
@@ -149,7 +176,10 @@ type UILayout struct {
 		} `json:"guards"`
 		QTE struct {
 			Heat struct {
+				MarkSearchROI   [4]int  `json:"mark_search_roi"`
+				MarkGoalYOffset int     `json:"mark_goal_y_offset"`
 				BarXSlice       [2]int  `json:"bar_x_slice"`
+				ReleaseYOffsets []int   `json:"release_y_offsets"`
 				ReleaseRedMin   int     `json:"release_red_min"`
 				ReleaseRatioMin float64 `json:"release_ratio_min"`
 				HoldTimeoutS    float64 `json:"hold_timeout_s"`

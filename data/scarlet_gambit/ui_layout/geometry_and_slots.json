@@ -9,6 +9,8 @@
     "lobby_secret_trade": [85, 650],
     "rules_close": [902, 224],
     "level_select_begin": [1111, 661],
+    "level_select_settle": [1037, 661],
+    "level_select_continue": [1168, 661],
     "level_select_back": [1230, 42],
     "neutral_continue": [640, 360],
     "board_pause": [46, 36],

@@ -109,7 +109,7 @@
     "order_slot_hsv_box_xywh": [12, 14, 46, 50],
     "template_resize_wh": [51, 53],
     "template_trim_px": 3,
-    "self_template_scale": 0.25,
+    "self_template_scale": 0.5,
     "step_detector": {
       "row0_label_roi": [975, 222, 57, 12],
       "row0_mean_min": 120.0,
@@ -145,8 +145,8 @@
     },
     "thresholds": {
       "beans_primary": 0.69,
-      "beans_secondary": 0.71,
-      "mix_item": 0.71,
+      "beans_secondary": 0.68,
+      "mix_item": 0.62,
       "hsv_match": 0.72,
       "hsv_min_saturation_mean": 18.0
     },
@@ -163,11 +163,16 @@
       "pause_exit_run": [127, 656],
       "pause_confirm_end": [754, 427],
       "rating_continue": [640, 573],
-      "settlement_skip_exit": [413, 658],
+      "settlement_skip_exit": [322, 658],
+      "settlement_single_skip": [485, 658],
       "settlement_retry": [640, 658],
       "settlement_claim": [865, 658],
-      "settlement_single_claim": [803, 660],
-      "refill_cancel": [525, 509]
+      "settlement_single_claim": [803, 658],
+      "failed_exit": [468, 652],
+      "heat_hold_xy": [1116, 560],
+      "refill_cancel": [524, 503],
+      "refill_item_card": [592, 300],
+      "refill_confirm": [754, 503]
     },
     "guards": {
       "settlement_cost_red_roi": [825, 610, 82, 26],

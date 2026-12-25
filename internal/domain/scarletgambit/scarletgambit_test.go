@@ -1,6 +1,7 @@
 package scarletgambit
 
 import (
+	"encoding/json"
 	"image"
 	"image/color"
 	"path/filepath"
@@ -209,6 +210,37 @@ func TestStateClassifierRequiresAllRulesAndPrioritizesLevelSelect(t *testing.T) 
 		t.Fatalf("ClassifyFrameState(level_select) = %q, want %q", got, StateLevelSelect)
 	}
 
+	// 残局关卡选择页（「当前进度 5/12」+「结算」+「继续游戏」）必须归类为 StateLevelSelect，绝不能被「结算」误判成 StateScarletFinalePrompt。
+	ocrLevelSelectSuspended := func(_ *image.RGBA, roi contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		switch {
+		case roi.Y < 100 && roi.X < 100:
+			return []vision.OCRLine{{Text: "红藤秘弈 关卡选择"}}, nil
+		case roi.Y >= 600:
+			return []vision.OCRLine{{Text: "当前进度 5/12 结算 继续游戏"}}, nil
+		default:
+			return nil, nil
+		}
+	}
+	engSuspended := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, ocrLevelSelectSuspended)
+	if got := ClassifyFrameState(engSuspended, frame, cat); got != StateLevelSelect {
+		t.Fatalf("ClassifyFrameState(suspended level_select) = %q, want %q", got, StateLevelSelect)
+	}
+	if !hasSuspendedRunContinue("当前进度 5/12 结算 继续游戏") || hasSuspendedRunContinue("开始竞秘") {
+		t.Fatalf("hasSuspendedRunContinue mismatch")
+	}
+
+	// 真正通关常规回合后的红藤尽头弹窗（底栏同时含「结算」与「红藤尽头」，左上角非关卡选择）仍需命中 StateScarletFinalePrompt。
+	ocrFinalePrompt := func(_ *image.RGBA, roi contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		if roi.Y >= 600 {
+			return []vision.OCRLine{{Text: "结算 红藤尽头"}}, nil
+		}
+		return nil, nil
+	}
+	engFinale := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, ocrFinalePrompt)
+	if got := ClassifyFrameState(engFinale, frame, cat); got != StateScarletFinalePrompt {
+		t.Fatalf("ClassifyFrameState(scarlet_finale_prompt) = %q, want %q", got, StateScarletFinalePrompt)
+	}
+
 	// Only top-left title without bottom-bar anchor must NOT match lobby (AND semantics across rules).
 	ocrPartial := func(_ *image.RGBA, roi contract.Rect, _ bool) ([]vision.OCRLine, error) {
 		if roi.Y < 100 && roi.X < 100 {
@@ -338,5 +370,52 @@ func TestConditionalInformantsAndFullBoardUpgradeReplacement(t *testing.T) {
 	})
 	if st := ClassifyFrameState(engRefill, frame, cat); st != StateRefillModal {
 		t.Fatalf("expected StateRefillModal on 空闲行程补充 dialog, got %q", st)
+	}
+}
+
+func TestSGFreeTimeRefillConfigAndSafetyGate(t *testing.T) {
+	var cfgDefault SessionConfig
+	if IsScheduleItemRefillAllowed(cfgDefault) {
+		t.Fatal("empty FreeTimeRefill must default to disallowed")
+	}
+
+	var cfgItem SessionConfig
+	if err := json.Unmarshal([]byte(`{"free_time_refill":"schedule_item","runs":2}`), &cfgItem); err != nil {
+		t.Fatal(err)
+	}
+	rt := NewRuntimeTracker()
+	rt.Configure(cfgItem)
+	gotCfg, _, _ := rt.Snapshot()
+	if gotCfg.FreeTimeRefill != "schedule_item" || !IsScheduleItemRefillAllowed(gotCfg) {
+		t.Fatalf("expected tracker to retain FreeTimeRefill=schedule_item, got %+v", gotCfg)
+	}
+
+	var cfgNone SessionConfig
+	if err := json.Unmarshal([]byte(`{"free_time_refill":"none"}`), &cfgNone); err != nil {
+		t.Fatal(err)
+	}
+	if IsScheduleItemRefillAllowed(cfgNone) {
+		t.Fatal("none policy must block refill")
+	}
+
+	if allow, reason := evaluateRefillScheduleModal("消耗 1 行程计划表补充 60 空闲行程", "", "确认", "空闲行程补充"); !allow {
+		t.Fatalf("expected valid 行程计划表 dialog to be allowed, got reason=%q", reason)
+	}
+	for _, tc := range []struct {
+		name   string
+		desc   string
+		status string
+		btn    string
+		modal  string
+	}{
+		{"crystal", "消耗 1 反应釜晶体补充 60 空闲行程", "", "确认", "空闲行程补充"},
+		{"paid_stone", "消耗 哲人石 补充", "", "确认", "空闲行程补充"},
+		{"yen", "￥6", "", "确认", "空闲行程补充"},
+		{"full", "消耗 1 行程计划表补充 60 空闲行程", "已满", "确认", "空闲行程补充"},
+		{"missing_item", "消耗 未知道具 补充 60 空闲行程", "", "确认", "空闲行程补充"},
+	} {
+		if allow, reason := evaluateRefillScheduleModal(tc.desc, tc.status, tc.btn, tc.modal); allow {
+			t.Fatalf("case %s should have been blocked, got allow=true reason=%q", tc.name, reason)
+		}
 	}
 }

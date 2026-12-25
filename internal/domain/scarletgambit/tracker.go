@@ -3,6 +3,7 @@ package scarletgambit
 import (
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -12,8 +13,14 @@ type SessionConfig struct {
 	Runs              int    `json:"runs"`
 	FinaleMode        string `json:"finale_mode"`
 	ClaimRewards      bool   `json:"claim_rewards"`
+	FreeTimeRefill    string `json:"free_time_refill"`
 	ReorderInformants bool   `json:"reorder_informants"`
 	DryRun            bool   `json:"dry_run"`
+}
+
+// IsScheduleItemRefillAllowed 判断当前会话策略是否允许使用背包「行程计划表」补充空闲行程。
+func IsScheduleItemRefillAllowed(cfg SessionConfig) bool {
+	return strings.EqualFold(strings.TrimSpace(cfg.FreeTimeRefill), "schedule_item")
 }
 
 // RuntimeTracker persists run-scoped Scarlet Gambit state (informants, hand levels, wax seals,
@@ -55,11 +62,12 @@ type RuntimeTracker struct {
 func NewRuntimeTracker() *RuntimeTracker {
 	return &RuntimeTracker{
 		cfg: SessionConfig{
-			Difficulty:   1,
-			Character:    "auto",
-			Runs:         1,
-			FinaleMode:   "auto",
-			ClaimRewards: true,
+			Difficulty:     1,
+			Character:      "auto",
+			Runs:           1,
+			FinaleMode:     "auto",
+			ClaimRewards:   true,
+			FreeTimeRefill: "none",
 		},
 		lastShopSlot:    -1,
 		shopBlacklist:   map[int]bool{},
@@ -83,6 +91,9 @@ func (rt *RuntimeTracker) Configure(cfg SessionConfig) {
 	}
 	if cfg.FinaleMode == "" {
 		cfg.FinaleMode = "auto"
+	}
+	if strings.TrimSpace(cfg.FreeTimeRefill) == "" {
+		cfg.FreeTimeRefill = "none"
 	}
 	rt.cfg = cfg
 	rt.runsCompleted = 0

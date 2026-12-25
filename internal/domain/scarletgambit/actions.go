@@ -371,7 +371,7 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 	}
 
 	if cmdParam.Command == "init" {
-		scfg := SessionConfig{Difficulty: 1, Character: "auto", Runs: 1, FinaleMode: "auto", ClaimRewards: true}
+		scfg := SessionConfig{Difficulty: 1, Character: "auto", Runs: 1, FinaleMode: "auto", ClaimRewards: true, FreeTimeRefill: "none"}
 		if arg != nil {
 			_ = sess.DecodeActionParams(arg, &scfg)
 		}
@@ -412,6 +412,16 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 
 	case "level_select":
 		a.tracker.ResetRun(cat)
+		// 残局续局优先：若关卡选择底栏已显示「继续游戏」（当前进度 X/12 + 结算/继续游戏），直接点击「继续游戏」(1168,661) 续打当前未完成对局，避免切走难度或点击无效区域卡死。
+		if img, cErr := sess.Capture(); cErr == nil {
+			barTxt, _ := eng.OCRText(img, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]), contract.AnchorCenter, false)
+			if hasSuspendedRunContinue(barTxt) {
+				a.diag.Emit("scarletgambit", "level_select_resume", map[string]any{"source": "active_selection", "bar_text": barTxt})
+				clickBtn("level_select_continue", false)
+				_ = sess.SleepInterruptible(650 * time.Millisecond)
+				break
+			}
+		}
 		diff := clamp(scfg.Difficulty, 1, max(cat.UI.DifficultyButtons.Count, 8))
 		pt := difficultyButtonPoint(cat, diff)
 		if pt[0] > 0 {
@@ -424,6 +434,12 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 		}
 		if img, cErr := sess.Capture(); cErr == nil {
 			barTxt, _ := eng.OCRText(img, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]), contract.AnchorCenter, false)
+			if hasSuspendedRunContinue(barTxt) {
+				a.diag.Emit("scarletgambit", "level_select_resume", map[string]any{"source": "target_difficulty", "difficulty": diff, "bar_text": barTxt})
+				clickBtn("level_select_continue", false)
+				_ = sess.SleepInterruptible(650 * time.Millisecond)
+				break
+			}
 			if _, locked := vision.ContainsAnyNormalized(barTxt, []string{"完成前置难度后解锁", "unlock"}); locked {
 				_ = sess.OverridePipeline(map[string]any{
 					"SG_State_LevelSelect": map[string]any{"next": []string{"SG_Stop"}},
@@ -431,6 +447,7 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 				return true
 			}
 		}
+		a.diag.Emit("scarletgambit", "level_select_begin", map[string]any{"difficulty": diff})
 		clickBtn("level_select_begin", false)
 		_ = sess.SleepInterruptible(650 * time.Millisecond)
 
@@ -461,18 +478,12 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 		}
 		_ = sess.SleepInterruptible(600 * time.Millisecond)
 
+	case "refill_modal":
+		_ = a.handleRefillModal(sess, eng, cat, scfg, clickBtn)
+
 	case "dismiss_overlay":
 		a.handleDismissOverlay(sess, eng, cat, clickBtn)
 
-	case "loading", "round_success", "victory_summary", "defeat_summary", "unknown_recover":
-		if slices.Contains([]string{"round_success", "victory_summary", "defeat_summary"}, cmdParam.Command) {
-			clickBtn("neutral_continue", false)
-		}
-		wait := cmdParam.WaitS
-		if wait <= 0 {
-			wait = 0.25
-		}
-		_ = sess.SleepInterruptible(time.Duration(wait * float64(time.Second)))
 	default:
 		clickBtn("neutral_continue", false)
 	}
@@ -502,6 +513,12 @@ func (a *NavigationAction) detectAndRecordCharacter(eng *vision.Engine, img *ima
 }
 
 var romanNumerals = []string{"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"}
+
+// hasSuspendedRunContinue 判断关卡选择底栏是否呈现未完成残局的「继续游戏」按钮。
+func hasSuspendedRunContinue(barTxt string) bool {
+	_, ok := vision.ContainsAnyNormalized(barTxt, []string{"继续游戏", "continue"})
+	return ok
+}
 
 func difficultyButtonPoint(cat *Catalog, diff int) [2]int {
 	if diff >= 1 && diff <= len(cat.UI.DifficultyButtons.ExplicitPoints) {
@@ -538,11 +555,19 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 	case wantClaim:
 		clickBtn("reward_claim", false)
 		_ = sess.SleepInterruptible(750 * time.Millisecond)
-		// If Free Time is exhausted, the game pops "空闲行程补充"; cancel it and exit cleanly without spending items.
+		// 空闲行程耗尽弹出「空闲行程补充」时：按 SG_FreeTimeRefill 策略决定取消或安全使用背包「行程计划表」
 		if postImg, pErr := sess.Capture(); pErr == nil && ClassifyFrameState(eng, postImg, cat) == StateRefillModal {
-			a.tracker.MarkRefillBlocked()
-			clickBtn("refill_cancel", false)
-			_ = sess.SleepInterruptible(450 * time.Millisecond)
+			if a.handleRefillModal(sess, eng, cat, scfg, clickBtn) {
+				clickBtn("reward_claim", false)
+				_ = sess.SleepInterruptible(750 * time.Millisecond)
+				if againImg, aErr := sess.Capture(); aErr == nil && ClassifyFrameState(eng, againImg, cat) == StateRefillModal {
+					a.tracker.MarkRefillBlocked()
+					clickBtn("refill_cancel", false)
+					_ = sess.SleepInterruptible(450 * time.Millisecond)
+				} else {
+					break
+				}
+			}
 			if nowDone < scfg.Runs {
 				a.tracker.ResetRun(cat)
 				clickBtn("reward_try_again", false)
@@ -574,12 +599,11 @@ func (a *NavigationAction) handleDismissOverlay(sess *platform.Session, eng *vis
 		clickBtn("neutral_continue", false)
 		return
 	}
-	// Check StateRefillModal FIRST: NEVER click "确认" on a Free Time refill dialog!
+	// 优先检查是否弹出空闲行程补充弹窗，按策略决定取消或仅安全使用行程计划表
 	st := ClassifyFrameState(eng, img, cat)
 	if st == StateRefillModal {
-		a.tracker.MarkRefillBlocked()
-		clickBtn("refill_cancel", false)
-		_ = sess.SleepInterruptible(420 * time.Millisecond)
+		scfg, _, _ := a.tracker.Snapshot()
+		_ = a.handleRefillModal(sess, eng, cat, scfg, clickBtn)
 		return
 	}
 	modalTxt, _ := eng.OCRText(img, contract.Rect{X: 360, Y: 245, W: 560, H: 215}, contract.AnchorCenter, false)
@@ -588,20 +612,7 @@ func (a *NavigationAction) handleDismissOverlay(sess *platform.Session, eng *vis
 		_ = sess.SleepInterruptible(450 * time.Millisecond)
 		return
 	}
-	switch st {
-	case StateRulesModal:
-		clickBtn("rules_close", false)
-	case StateTutorialModal:
-		clickBtn("tutorial_confirm", false)
-	case StateHandTypesOverlay:
-		clickBtn("hand_types_dismiss", false)
-	case StatePausedModal:
-		clickBtn("paused_continue", false)
-	case StateWaxSealTarget:
-		clickBtn("wax_seal_cancel", false)
-	default:
-		clickBtn("neutral_continue", false)
-	}
+	clickBtn("neutral_continue", false)
 	_ = sess.SleepInterruptible(350 * time.Millisecond)
 }
 
@@ -633,4 +644,58 @@ func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vis
 		_ = a.bus.ClickRef(sess, nextXY[0], nextXY[1], contract.AnchorCenter, false)
 		_ = sess.SleepInterruptible(300 * time.Millisecond)
 	}
+}
+
+func evaluateRefillScheduleModal(descTxt, statusTxt, confirmTxt, modalTxt string) (bool, string) {
+	allTxt := descTxt + " " + statusTxt + " " + modalTxt
+	if kw, paid := vision.ContainsAnyNormalized(allTxt, []string{"反应釜晶体", "哲人石", "哲石炼取", "¥", "￥"}); paid {
+		return false, "paid_or_crystal:" + kw
+	}
+	if _, full := vision.ContainsAnyNormalized(statusTxt+" "+modalTxt, []string{"已满"}); full {
+		return false, "already_full"
+	}
+	if _, hasItem := vision.ContainsAnyNormalized(descTxt, []string{"行程计划表"}); !hasItem {
+		return false, "missing_schedule_item"
+	}
+	if _, hasConfirm := vision.ContainsAnyNormalized(confirmTxt, []string{"确认", "confirm"}); !hasConfirm {
+		return false, "missing_confirm_btn"
+	}
+	return true, "schedule_item_ok"
+}
+
+func (a *NavigationAction) handleRefillModal(sess *platform.Session, eng *vision.Engine, _ *Catalog, scfg SessionConfig, clickBtn func(string, bool)) bool {
+	if !IsScheduleItemRefillAllowed(scfg) || a.tracker.IsRefillBlocked() {
+		a.tracker.MarkRefillBlocked()
+		clickBtn("refill_cancel", false)
+		_ = sess.SleepInterruptible(450 * time.Millisecond)
+		a.diag.Emit("scarletgambit", "refill_blocked", map[string]any{"policy": scfg.FreeTimeRefill, "reason": "policy_none"})
+		return false
+	}
+	// 点击左卡「行程计划表」(592,300) 并核验说明行、状态行与确认按钮（实证自 14d_freetime_refill_modal.png）
+	_ = a.bus.ClickRef(sess, 592, 300, contract.AnchorCenter, false)
+	_ = sess.SleepInterruptible(260 * time.Millisecond)
+	img, err := sess.Capture()
+	if err != nil {
+		a.tracker.MarkRefillBlocked()
+		clickBtn("refill_cancel", false)
+		_ = sess.SleepInterruptible(450 * time.Millisecond)
+		return false
+	}
+	descTxt, _ := eng.OCRText(img, contract.Rect{X: 480, Y: 365, W: 320, H: 36}, contract.AnchorCenter, false)
+	statusTxt, _ := eng.OCRText(img, contract.Rect{X: 540, Y: 430, W: 200, H: 40}, contract.AnchorCenter, false)
+	confirmTxt, _ := eng.OCRText(img, contract.Rect{X: 648, Y: 483, W: 210, H: 40}, contract.AnchorCenter, false)
+	modalTxt, _ := eng.OCRText(img, contract.Rect{X: 310, Y: 180, W: 560, H: 290}, contract.AnchorCenter, false)
+
+	allow, reason := evaluateRefillScheduleModal(descTxt, statusTxt, confirmTxt, modalTxt)
+	if !allow {
+		a.tracker.MarkRefillBlocked()
+		clickBtn("refill_cancel", false)
+		_ = sess.SleepInterruptible(450 * time.Millisecond)
+		a.diag.Emit("scarletgambit", "refill_blocked", map[string]any{"policy": scfg.FreeTimeRefill, "reason": reason})
+		return false
+	}
+	_ = a.bus.ClickRef(sess, 754, 503, contract.AnchorCenter, false)
+	_ = sess.SleepInterruptible(600 * time.Millisecond)
+	a.diag.Emit("scarletgambit", "refill_schedule_item_confirmed", map[string]any{"policy": scfg.FreeTimeRefill})
+	return true
 }
