@@ -59,7 +59,7 @@ func (r *assist) interaction(img *image.RGBA, now time.Time) (time.Duration, err
 	}
 	label, err := r.ocr(img, labelROI)
 	if err != nil {
-		return milliseconds(r.tuning.IdlePollMS), nil
+		return milliseconds(r.tuning.IdlePollMS), err
 	}
 	world := r.layout.HUDROIs["world_wheel"]
 	_, _, worldOK := r.eng.MatchKeywords(img, world.Rect(), contract.AnchorRight, world.Terms)
@@ -82,7 +82,7 @@ func (r *assist) interaction(img *image.RGBA, now time.Time) (time.Duration, err
 	}
 	contextText, err := r.ocr(img, contract.RectFromArray(r.tuning.RefillModal))
 	if err != nil || hasPaidTerms(contextText) {
-		return milliseconds(r.tuning.IdlePollMS), nil
+		return milliseconds(r.tuning.IdlePollMS), err
 	}
 	kind := classifyPrompt(label, !frame.Empty())
 	if kind == noPrompt || kind == grapplePrompt && !r.opts.Grapple ||
@@ -116,7 +116,7 @@ func (r *assist) combat(img *image.RGBA, now time.Time) (bool, time.Duration, er
 	}
 	rd := r.radar.ReadMode(img, vp, false)
 	_, hp := r.hud.ReadHPPercent(img, vp)
-	if skill.Empty() && !(hp && rd.HasEnemy) {
+	if skill.Empty() && (!hp || !rd.HasEnemy) {
 		r.alerts.Observe(img, false, now)
 		return false, milliseconds(r.tuning.IdlePollMS), nil
 	}
@@ -134,6 +134,10 @@ func (r *assist) combat(img *image.RGBA, now time.Time) (bool, time.Duration, er
 		action = func() error { return r.act.TapDodge(r.sess) }
 	case c3.QTEExecute:
 		action = func() error { return r.act.TapExecute(r.sess) }
+	case c3.QTEParryPreAlert, c3.QTEDodgePreAlert:
+		// 与 C3 保持一致：预警帧不普攻，立即重采样确认。
+		return true, min(poll, 10*time.Millisecond), nil
+	case c3.QTENone:
 	}
 	if action == nil {
 		switch alert.Action {
@@ -143,6 +147,7 @@ func (r *assist) combat(img *image.RGBA, now time.Time) (bool, time.Duration, er
 			action = func() error { return r.act.TapParry(r.sess) }
 		case c3.AlertArmedWait:
 			return true, poll, nil
+		case c3.AlertNone:
 		}
 	}
 	if action == nil && rd.Cue == c3.RadarCueParryAlert && !now.Before(r.nextDodge) {
