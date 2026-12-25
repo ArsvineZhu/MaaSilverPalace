@@ -564,15 +564,17 @@ type StateClassifierRecognition struct {
 	cfg       config.Snapshot
 	paths     platform.Paths
 	diag      *platform.DiagStream
+	tracker   *RuntimeTracker
 	mu        sync.Mutex
 	hasCache  bool
+	lastEpoch uint64
 	lastFP    [576]uint8
 	lastState GameState
 	lastAt    time.Time
 }
 
-func NewStateClassifierRecognition(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream) *StateClassifierRecognition {
-	return &StateClassifierRecognition{cfg: cfg, paths: paths, diag: diag}
+func NewStateClassifierRecognition(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, tracker *RuntimeTracker) *StateClassifierRecognition {
+	return &StateClassifierRecognition{cfg: cfg, paths: paths, diag: diag, tracker: tracker}
 }
 
 var _ maa.CustomRecognitionRunner = (*StateClassifierRecognition)(nil)
@@ -589,10 +591,15 @@ func (r *StateClassifierRecognition) Run(ctx *maa.Context, arg *maa.CustomRecogn
 	frame := vision.ToRGBA(arg.Img)
 	fp := vision.Fingerprint32x18(frame)
 	now := time.Now()
+	var curEpoch uint64
+	if r.tracker != nil {
+		curEpoch = r.tracker.StateEpoch()
+	}
 	var st GameState
 	r.mu.Lock()
-	// 2500ms TTL + L1 <= 4.0 guarantees all 14 SG_Entry sibling nodes share a single OCR pass on the same frame.
-	if r.hasCache && now.Sub(r.lastAt) < 2500*time.Millisecond && vision.FingerprintL1(fp, r.lastFP) <= 4.0 {
+	// 同一动作纪元 + 1200ms TTL + L1<=1.5：保证 SG_Entry 同轮兄弟节点共享单次 OCR，
+	// 且一旦任何动作点击切屏（StateEpoch 递增），下轮识别立即强制重新分类，杜绝跨屏误命中旧状态。
+	if r.hasCache && r.lastEpoch == curEpoch && now.Sub(r.lastAt) < 1200*time.Millisecond && vision.FingerprintL1(fp, r.lastFP) <= 1.5 {
 		st = r.lastState
 		r.mu.Unlock()
 	} else {
@@ -601,6 +608,7 @@ func (r *StateClassifierRecognition) Run(ctx *maa.Context, arg *maa.CustomRecogn
 		st = ClassifyFrameState(eng, frame, cat)
 		r.mu.Lock()
 		r.hasCache = true
+		r.lastEpoch = curEpoch
 		r.lastFP = fp
 		r.lastState = st
 		// Timestamp AFTER classification completes so slow frames never expire the cache before sibling nodes run.

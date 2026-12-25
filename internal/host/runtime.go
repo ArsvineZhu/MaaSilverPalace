@@ -66,7 +66,7 @@ func NewRuntime(explicitInstallDir, explicitUserDir string) (*Runtime, error) {
 
 func (rt *Runtime) buildComponentRegistry() {
 	rt.recognitions = map[string]maa.CustomRecognitionRunner{
-		"SGStateClassifier":        scarletgambit.NewStateClassifierRecognition(rt.Cfg, rt.Paths, rt.Diag),
+		"SGStateClassifier":        scarletgambit.NewStateClassifierRecognition(rt.Cfg, rt.Paths, rt.Diag, rt.sgTracker),
 		"SGBoardReader":            scarletgambit.NewBoardReaderRecognition(rt.Cfg, rt.Paths, rt.Diag),
 		"SGShopReader":             scarletgambit.NewShopReaderRecognition(rt.Cfg, rt.Paths, rt.Diag),
 		"SP_WindowVisible":         &WindowVisibleRecognition{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},

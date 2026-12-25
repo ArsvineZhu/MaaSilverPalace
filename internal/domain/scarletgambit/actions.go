@@ -33,6 +33,7 @@ func NewCardAction(cfg config.Snapshot, paths platform.Paths, diag *platform.Dia
 var _ maa.CustomActionRunner = (*CardAction)(nil)
 
 func (a *CardAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
+	defer a.tracker.InvalidateStateCache()
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {
 		return false
@@ -385,8 +386,10 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 			_ = sess.DecodeActionParams(arg, &scfg)
 		}
 		a.tracker.Configure(scfg)
+		a.tracker.InvalidateStateCache()
 		return true
 	}
+	defer a.tracker.InvalidateStateCache()
 
 	scfg, completed, _ := a.tracker.Snapshot()
 	if scfg.DryRun {
@@ -496,6 +499,11 @@ func matchesDifficultyHeader(eng *vision.Engine, img *image.RGBA, cat *Catalog, 
 }
 
 func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, completed int, clickBtn func(string, bool)) {
+	// 二次核验当前确实仍在大厅（避免切入关卡选择页动画期间误入 lobby 逻辑、在关卡选择页右侧空点换人按钮）。
+	if preImg, preErr := sess.Capture(); preErr == nil && isLevelSelectTopLeft(eng, preImg, cat) {
+		a.diag.Emit("scarletgambit", "lobby_abort_already_level_select", nil)
+		return
+	}
 	if scfg.ProgressionMode == ProgressionSingle {
 		if completed >= scfg.Runs {
 			_ = sess.OverridePipeline(map[string]any{
@@ -504,12 +512,15 @@ func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engin
 			return
 		}
 		if scfg.Character != "" && scfg.Character != "auto" {
-			_ = a.selectLobbyCharacter(sess, eng, cat, scfg.Character)
+			_, stillLobby := a.selectLobbyCharacter(sess, eng, cat, scfg.Character)
+			if !stillLobby {
+				return
+			}
 		} else if img, cErr := sess.Capture(); cErr == nil {
 			a.detectAndRecordCharacter(eng, img, cat)
 		}
 		clickBtn("lobby_challenge", false)
-		_ = sess.SleepInterruptible(500 * time.Millisecond)
+		_ = sess.SleepInterruptible(750 * time.Millisecond)
 		return
 	}
 
@@ -523,7 +534,12 @@ func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engin
 		}
 		targetChar := a.tracker.CurrentTargetCharacter()
 		if targetChar != "" {
-			if !a.selectLobbyCharacter(sess, eng, cat, targetChar) {
+			found, stillLobby := a.selectLobbyCharacter(sess, eng, cat, targetChar)
+			if !stillLobby {
+				a.diag.Emit("scarletgambit", "lobby_left_during_char_switch", map[string]any{"character": targetChar})
+				return
+			}
+			if !found {
 				a.diag.Emit("scarletgambit", "character_not_found_skip", map[string]any{"character": targetChar})
 				if !a.tracker.FinishCurrentCharacter() {
 					_ = sess.OverridePipeline(map[string]any{"SG_State_Lobby": map[string]any{"next": []string{"SG_Stop"}}})
@@ -534,6 +550,9 @@ func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engin
 		}
 		img, cErr := sess.Capture()
 		if cErr == nil {
+			if isLevelSelectTopLeft(eng, img, cat) {
+				return
+			}
 			if targetChar == "" {
 				a.detectAndRecordCharacter(eng, img, cat)
 			}
@@ -558,7 +577,7 @@ func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engin
 			}
 		}
 		clickBtn("lobby_challenge", false)
-		_ = sess.SleepInterruptible(500 * time.Millisecond)
+		_ = sess.SleepInterruptible(750 * time.Millisecond)
 		return
 	}
 	_ = sess.OverridePipeline(map[string]any{"SG_State_Lobby": map[string]any{"next": []string{"SG_Stop"}}})
@@ -862,7 +881,24 @@ func (a *NavigationAction) handleDismissOverlay(sess *platform.Session, eng *vis
 	_ = sess.SleepInterruptible(350 * time.Millisecond)
 }
 
-func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vision.Engine, cat *Catalog, target string) bool {
+// isLevelSelectTopLeft 快速判定左上角是否已处于「关卡选择」界面，防止大厅选人动作误操作关卡选择页。
+func isLevelSelectTopLeft(eng *vision.Engine, img *image.RGBA, cat *Catalog) bool {
+	if eng == nil || img == nil || cat == nil {
+		return false
+	}
+	roi, ok := cat.UI.ROIs["state_top_left"]
+	if !ok {
+		return false
+	}
+	txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorLeft, false)
+	if err != nil {
+		return false
+	}
+	_, hit := vision.ContainsAnyNormalized(txt, []string{"关卡选择", "levelselect", "selectstage"})
+	return hit
+}
+
+func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vision.Engine, cat *Catalog, target string) (found bool, stillInLobby bool) {
 	spec, hasSpec := cat.Characters[target]
 	var kws []string
 	kws = append(kws, target)
@@ -877,20 +913,23 @@ func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vis
 	for range 6 {
 		img, err := sess.Capture()
 		if err != nil {
-			return false
+			return false, true
+		}
+		if isLevelSelectTopLeft(eng, img, cat) {
+			return false, false
 		}
 		txt, _ := eng.OCRText(img, roi, contract.AnchorLeft, false)
 		if _, hit := vision.ContainsAnyNormalized(txt, kws); hit {
 			a.tracker.SetDetectedCharacter(target)
-			return true
+			return true, true
 		}
 		if !hasNext {
-			return false
+			return false, true
 		}
 		_ = a.bus.ClickRef(sess, nextXY[0], nextXY[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(300 * time.Millisecond)
+		_ = sess.SleepInterruptible(320 * time.Millisecond)
 	}
-	return false
+	return false, true
 }
 
 func evaluateRefillScheduleModal(descTxt, statusTxt, confirmTxt, modalTxt string) (bool, string) {

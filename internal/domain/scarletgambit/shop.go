@@ -125,6 +125,7 @@ func NewShopAction(cfg config.Snapshot, paths platform.Paths, diag *platform.Dia
 var _ maa.CustomActionRunner = (*ShopAction)(nil)
 
 func (a *ShopAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
+	defer a.tracker.InvalidateStateCache()
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {
 		return false

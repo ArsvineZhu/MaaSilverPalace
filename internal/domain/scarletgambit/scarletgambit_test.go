@@ -487,4 +487,20 @@ func TestProgressionCursorsSkipClearedAndDefeatRetries(t *testing.T) {
 	if rtAll.CurrentTargetDifficulty() != 2 || rtAll.CurrentCharacterMaxDifficulty() != 3 {
 		t.Fatalf("expected replay mode to start 02_alf at diff 2 (max 3), got diff=%d max=%d", rtAll.CurrentTargetDifficulty(), rtAll.CurrentCharacterMaxDifficulty())
 	}
+
+	// 4. 动作点击切屏后必须递增 StateEpoch 使状态分类缓存失效，且关卡选择页左上角识别能拦住大厅选人误点击。
+	ep0 := rtAll.StateEpoch()
+	rtAll.InvalidateStateCache()
+	if rtAll.StateEpoch() != ep0+1 {
+		t.Fatalf("InvalidateStateCache did not increment epoch: before=%d after=%d", ep0, rtAll.StateEpoch())
+	}
+	engLS := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, roi contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		if roi.Y < 100 && roi.X < 100 {
+			return []vision.OCRLine{{Text: "红藤秘弈 关卡选择"}}, nil
+		}
+		return nil, nil
+	})
+	if !isLevelSelectTopLeft(engLS, frame, cat) {
+		t.Fatal("expected isLevelSelectTopLeft to detect 关卡选择 header")
+	}
 }

@@ -83,6 +83,7 @@ type RuntimeTracker struct {
 	needsCharSwitch    bool
 	progressionDone    bool
 	progressionCounted bool
+	stateEpoch         uint64
 
 	// Live run state carried across board & shop turns.
 	characterID     string
@@ -772,6 +773,20 @@ func (rt *RuntimeTracker) MarkRunActive() {
 	defer rt.mu.Unlock()
 	rt.runCounted = false
 	rt.progressionCounted = false
+}
+
+// StateEpoch 返回当前状态分类缓存纪元号，用于在任何 UI 点击后立即令识别缓存失效。
+func (rt *RuntimeTracker) StateEpoch() uint64 {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.stateEpoch
+}
+
+// InvalidateStateCache 递增状态纪元号，避免动作切屏后下一次 SG_Entry 命中动作前的旧界面缓存。
+func (rt *RuntimeTracker) InvalidateStateCache() {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.stateEpoch++
 }
 
 func (rt *RuntimeTracker) IncrementRunOnce() int {
