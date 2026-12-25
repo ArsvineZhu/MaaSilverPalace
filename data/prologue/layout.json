@@ -1,0 +1,139 @@
+{
+  "story_icon": {
+    "roi": [
+      1190,
+      28,
+      90,
+      50
+    ],
+    "threshold": 0.88
+  },
+  "story_confirm": {
+    "roi": [
+      600,
+      480,
+      450,
+      150
+    ],
+    "threshold": 0.85
+  },
+  "story_heading": [
+    285,
+    90,
+    710,
+    365
+  ],
+  "dialogue_controls": [
+    980,
+    15,
+    210,
+    60
+  ],
+  "dialogue_text": [
+    260,
+    490,
+    760,
+    152
+  ],
+  "refill_modal": [
+    310,
+    170,
+    660,
+    380
+  ],
+  "story_icon_stability_px": 3,
+  "dialogue_min_runes": 6,
+  "story_wait_ms": 2000,
+  "story_poll_ms": 500,
+  "story_confirm_delay_ms": 800,
+  "tutorial_next": {
+    "roi": [
+      960,
+      240,
+      160,
+      140
+    ],
+    "threshold": 0.8
+  },
+  "tutorial_confirm": {
+    "roi": [
+      500,
+      630,
+      280,
+      80
+    ],
+    "threshold": 0.85
+  },
+  "tutorial_dots": [
+    590,
+    622,
+    100,
+    22
+  ],
+  "tutorial_dots_min": 175,
+  "tutorial_dots_max": 235,
+  "tutorial_dots_pixels": 30,
+  "tutorial_page_delay_ms": 700,
+  "tutorial_end_delay_ms": 500,
+  "interaction_key": {
+    "roi": [
+      350,
+      80,
+      700,
+      460
+    ],
+    "threshold": 0.8
+  },
+  "interaction_label_width": 230,
+  "interaction_label_padding": 10,
+  "interaction_stability_px": 8,
+  "interaction_repeat_ms": 900,
+  "interaction_delay_ms": 160,
+  "early_skill_icon": {
+    "roi": [
+      700,
+      620,
+      180,
+      80
+    ],
+    "threshold": 0.79
+  },
+  "full_skill_icon": {
+    "roi": [
+      1154,
+      544,
+      92,
+      101
+    ],
+    "threshold": 0.79
+  },
+  "execute_threshold": 0.8,
+  "attack_repeat_ms": 300,
+  "dodge_repeat_ms": 1200,
+  "idle_poll_ms": 120,
+  "interaction_frame_offset": [
+    12,
+    -28,
+    95,
+    56
+  ],
+  "interaction_frame_threshold": 0.78,
+  "world_tab": {
+    "roi": [
+      1190,
+      665,
+      86,
+      54
+    ],
+    "threshold": 0.82
+  },
+  "world_alt": {
+    "roi": [
+      1180,
+      40,
+      96,
+      65
+    ],
+    "threshold": 0.82
+  }
+}

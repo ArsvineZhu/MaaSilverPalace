@@ -80,4 +80,5 @@ var BuiltinTasks = []TaskDescriptor{
 	{Name: "CloseGame", Group: "daily", Entry: "SP_CloseGame", DefaultCheck: false, Risk: "lifecycle", Options: []string{"CloseGameCloseLauncher"}},
 	{Name: "ClaimEvents", Group: "events", Entry: "SP_ClaimEvents", DefaultCheck: false, Risk: "safe_daily", Options: []string{"Event_Tabs"}},
 	{Name: "ReturnMainWorld", Group: "tools", Entry: "SP_EnsureMainWorld", DefaultCheck: false, Risk: "read_only", Options: nil},
+	{Name: "PrologueAssist", Group: "tools", Entry: "SP_PrologueAssist", DefaultCheck: false, Risk: "manual_assist", Options: []string{"Prologue_Features", "Prologue_StoryTutorial"}},
 }

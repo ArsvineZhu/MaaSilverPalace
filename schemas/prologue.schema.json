@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Prologue Assist recognition layout",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "story_icon",
+    "story_confirm",
+    "story_heading",
+    "dialogue_controls",
+    "dialogue_text",
+    "refill_modal",
+    "story_icon_stability_px",
+    "dialogue_min_runes",
+    "story_wait_ms",
+    "story_poll_ms",
+    "story_confirm_delay_ms",
+    "tutorial_next",
+    "tutorial_confirm",
+    "tutorial_dots",
+    "tutorial_dots_min",
+    "tutorial_dots_max",
+    "tutorial_dots_pixels",
+    "tutorial_page_delay_ms",
+    "tutorial_end_delay_ms",
+    "interaction_key",
+    "interaction_label_width",
+    "interaction_label_padding",
+    "interaction_stability_px",
+    "interaction_repeat_ms",
+    "interaction_delay_ms",
+    "early_skill_icon",
+    "full_skill_icon",
+    "execute_threshold",
+    "attack_repeat_ms",
+    "dodge_repeat_ms",
+    "idle_poll_ms",
+    "interaction_frame_offset",
+    "interaction_frame_threshold",
+    "world_tab",
+    "world_alt"
+  ],
+  "$defs": {
+    "roi": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "roi",
+        "threshold"
+      ],
+      "properties": {
+        "roi": {
+          "$ref": "#/$defs/roi"
+        },
+        "threshold": {
+          "$ref": "#/$defs/threshold"
+        }
+      }
+    },
+    "positiveInt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "colorByte": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "threshold": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    }
+  },
+  "properties": {
+    "story_icon": {
+      "$ref": "#/$defs/template"
+    },
+    "story_confirm": {
+      "$ref": "#/$defs/template"
+    },
+    "story_heading": {
+      "$ref": "#/$defs/roi"
+    },
+    "dialogue_controls": {
+      "$ref": "#/$defs/roi"
+    },
+    "dialogue_text": {
+      "$ref": "#/$defs/roi"
+    },
+    "refill_modal": {
+      "$ref": "#/$defs/roi"
+    },
+    "story_icon_stability_px": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "dialogue_min_runes": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "story_wait_ms": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "story_poll_ms": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "story_confirm_delay_ms": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "tutorial_next": {
+      "$ref": "#/$defs/template"
+    },
+    "tutorial_confirm": {
+      "$ref": "#/$defs/template"
+    },
+    "tutorial_dots": {
+      "$ref": "#/$defs/roi"
+    },
+    "tutorial_dots_min": {
+      "$ref": "#/$defs/colorByte"
+    },
+    "tutorial_dots_max": {
+      "$ref": "#/$defs/colorByte"
+    },
+    "tutorial_dots_pixels": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "tutorial_page_delay_ms": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "tutorial_end_delay_ms": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "interaction_key": {
+      "$ref": "#/$defs/template"
+    },
+    "interaction_label_width": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "interaction_label_padding": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "interaction_stability_px": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "interaction_repeat_ms": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "interaction_delay_ms": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "early_skill_icon": {
+      "$ref": "#/$defs/template"
+    },
+    "full_skill_icon": {
+      "$ref": "#/$defs/template"
+    },
+    "execute_threshold": {
+      "$ref": "#/$defs/threshold"
+    },
+    "attack_repeat_ms": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "dodge_repeat_ms": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "idle_poll_ms": {
+      "$ref": "#/$defs/positiveInt"
+    },
+    "interaction_frame_offset": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "integer"
+      }
+    },
+    "interaction_frame_threshold": {
+      "$ref": "#/$defs/threshold"
+    },
+    "world_tab": {
+      "$ref": "#/$defs/template"
+    },
+    "world_alt": {
+      "$ref": "#/$defs/template"
+    }
+  }
+}
