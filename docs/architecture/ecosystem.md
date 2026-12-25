@@ -81,112 +81,68 @@ Top projects (`M9A`, `MaaEnd`) structure this as a **base + overlay** stack:
 
 Platform-specific overrides (e.g., Android/emulator layout deltas) layer on top via `controller[].attach_resource_path: ["./resource/adb"]` without multiplying the resource matrix.
 
-### 2.3 Python `AgentServer` Integration (`maa.agent`)
+### 2.3 Go `AgentServer` Integration (`cmd/maasp` + `internal/host`)
 
-Generic UIs (**MXU**, **MFAAvalonia**, **MWU**, **MaaPiCli**) own the MaaFramework `Tasker` and `Controller` in the client process and launch custom Python code as an IPC subprocess via `interface.json`:
+Generic UIs (**MXU**, **MFAAvalonia**, **MWU**, **MaaPiCli**) own the MaaFramework `Tasker` and `Controller` in the client process and launch the Go Agent binary as an IPC subprocess via `interface.json`:
 
 ```json
 "agent": {
-  "child_exec": "python",
-  "child_args": ["agent/main.py"]
+  "child_exec": "{PROJECT_DIR}/../agent/maasp"
 }
 ```
 
-Best practices from `M9A` and `MaaPracticeBoilerplate`:
-1. **Thin IPC entrypoint (`agent/main.py`):** Accepts `socket_id = sys.argv[-1]`, registers custom recognizers and actions on `AgentServer`, and runs `AgentServer.start_up(socket_id)` -> `AgentServer.join()` -> `AgentServer.shut_down()`.
-2. **Consume `PI_*` environment variables (PI v2.5.0 & v2.11.0):**
+Key runtime invariants enforced in `internal/host/` and `internal/platform/`:
+1. **Unified IPC entrypoint (`cmd/maasp`)**: Accepts `<socket_id>`, registers all custom recognizers and actions on `AgentServer`, and manages `StartUp` / `Join` / `ShutDown` plus `parentwatch` orphan exit.
+2. **Consume `PI_*` environment variables (PI v2.5.0 & v2.11.0)**:
    - `PI_USER_DATA_DIR`: Write logs, caches, and user state here (never assume the install directory is writable).
    - `PI_RESOURCE`, `PI_CONTROLLER`, `PI_CLIENT_LANGUAGE`: Read the active server/language (`Global-EN` vs `CN`) and controller profile dynamically at startup.
-3. **Pass user options via `pipeline_override` -> `custom_action_param` / `custom_recognition_param`:** Avoid requiring CLI constructor arguments to configure task behavior. Every GUI toggle in `interface.json` (`difficulty`, `character`, `runs`, `finale_mode`, `claim_rewards`, `dry_run`, `reorder_informants`) should override node params so generic UIs control the solver natively.
-4. **Reset per-task state cleanly:** An `AgentServer` process stays alive across multiple task runs in a GUI session. Initialize or reset session state at task entry (e.g., via an `SG_Init` custom action or `AgentServer.add_tasker_sink` on task start).
-5. **Dual-mode shared registry:** Keep core logic in `src/` and expose a single `register_components(target)` helper that works with both `maa.resource.Resource` (for headless CLI and `StaticImageController` offline pytest suites) and `maa.agent.agent_server.AgentServer` (for MXU / MFAAvalonia / MaaPiCli).
-6. **Avoid hardcoded `.venv` paths in committed `interface.json`:** Use a portable `"python"` default in source and let the release packager/installer rewrite or bundle an embedded Python runtime for end users.
+3. **Pass user options via `pipeline_override` -> `attach` / `custom_action_param`**: Every GUI toggle in `interface.json` (`difficulty`, `character`, `runs`, `finale_mode`, `claim_rewards`, etc.) overrides node params so generic UIs control the runtime natively.
+4. **Reset per-task state cleanly**: An `AgentServer` process stays alive across multiple task runs in a GUI session; state is bound per task/callback via `platform.NewSession` and `TaskerSink` hooks.
+5. **Dual-mode shared registry (`internal/host/runtime.go`)**: `Runtime.buildComponentRegistry()` exposes the same recognitions and actions to both local `Resource` (headless CLI and `CustomController` C++ engine tests) and `AgentServer` (MXU / MFAAvalonia / MaaPiCli).
 
 ### 2.4 Generic UI Clients and Dev Tooling
 
-- **[MXU](https://github.com/MistEO/MXU)** (Tauri 2 + React): Primary modern desktop UI in the MaaFramework 6.x ecosystem (used by `MaaEnd` and `YXHXianYu/MaaSP`); tracks latest PI v2.x features (`group`, `preset`, `pretask`, `Win32ChildSession`) fastest.
-- **[MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia)** (C# / Avalonia): Mature cross-platform GUI widely used by `MaaGF2Exilium` and earlier PI v2 projects.
+- **[MXU](https://github.com/MistEO/MXU)** (Tauri 2 + React): Primary modern desktop UI in the MaaFramework 6.x ecosystem; tracks PI v2.x features (`group`, `preset`, `pretask`, multi-controller) fastest.
+- **[MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia)** (C# / Avalonia): Mature cross-platform GUI.
 - **MaaPiCli**: Official headless PI runner for scripted/CI execution against `interface.json`.
-- **Authoring & CI validation**: `@nekosu/maa-tools` (`maatools.config.mts`) + `tools/interface.schema.json` / `pipeline.schema.json` for schema checks; `maa-support-extension` (VS Code) and `MaaPipelineEditor` / `MaaDebugger` for visual pipeline editing; `MaaCommonAssets` submodule for standard PaddleOCR models. See [tooling.md](tooling.md) for local toolchain details.
+- **Authoring & CI validation**: `schemas/*.schema.json` + `scripts/verify_repo.py`, `maa-support-extension` (VS Code), `MaaPipelineEditor` / `MaaDebugger`, and `ppocr_v6/small` OCR models under `assets/resource/base/model/ocr/`. See [tooling.md](tooling.md) for details.
 
 ---
 
-## 3. Recommended MaaSP Modular Architecture
+## 3. MaaSP Modular Architecture
 
 ```text
 MaaSP/
 ├── assets/
-│   ├── interface.json                    # PI v2 manifest (controllers, resources, agent, groups, import[])
-│   ├── locales/
-│   │   └── interface/
-│   │       ├── en_us.json                # UI display strings (EN)
-│   │       └── zh_cn.json                # UI display strings (CN)
-│   ├── tasks/                            # Modular PI fragments loaded via "import"
-│   │   ├── scarlet_gambit.json           # Scarlet Gambit task, options, controller filter
-│   │   ├── daily_claim.json              # Future: mail, events, estate, roaming, pass
-│   │   ├── daily_stamina.json            # Future: stamina/training domains
-│   │   ├── coffeehouse.json              # Future: Coffeehouse minigame
-│   │   └── presets.json                  # One-click presets (Full Daily, Scarlet Gambit Only)
+│   ├── interface.json                    # PI v2 manifest (controllers, resources, agent, groups, tasks, options)
+│   ├── locales/interface/                # UI display strings (zh_cn, en_us)
 │   └── resource/
-│       ├── base/                         # Language-agnostic pipelines, icons, data, structural templates
-│       │   ├── data/                     # Declarative bilingual JSON catalogs & ui_layout.json
-│       │   ├── image/
-│       │   │   ├── common/
-│       │   │   └── scarlet_gambit/
-│       │   ├── model/ocr/                # Base OCR models (or MaaCommonAssets submodule)
-│       │   └── pipeline/
-│       │       ├── common.json           # Shared navigation (EnsureMainWorld, DismissOverlay)
-│       │       └── scarlet_gambit.json   # Core Scarlet Gambit state machine
-│       ├── en_us/                        # EN text OCR rules & EN-only image templates
-│       │   ├── image/
-│       │   └── pipeline/
-│       │       └── scarlet_gambit.json   # Sets locale/expected EN text overrides
-│       └── zh_cn/                        # CN text OCR rules & CN-only image templates
-│           ├── image/
-│           └── pipeline/
-│               └── scarlet_gambit.json   # Sets locale/expected CN text overrides
-├── agent/
-│   └── main.py                           # Thin AgentServer IPC entrypoint (reads PI_* env)
-├── src/
-│   └── maasp/                            # Unified 4-layer Python package (AST-verified downward-only imports; see TOPOLOGY.md)
-│       ├── composition.py                # Layer 3: Shared Resource & AgentServer registration + runtime factory
-│       ├── cli/                          # Layer 3: maasp layered CLI (daily, game, task, probe, capture, bench, agent)
-│       ├── platform/                     # Layer 0: Win32/Static controllers, config, MaaSPRuntime, telemetry
-│       ├── game/                         # Layer 1: HSM navigation constants, CloseGamePCAction, planned camera/3C
-│       └── domains/                      # Layer 2: Strictly isolated gameplay domains
-│           ├── dailies/                  # Daily task registry & safety metadata
-│           └── minigames/
-│               ├── scarlet_gambit/       # Recognizers, actions, solver, catalog, models, session, analysis
-│               └── coffeehouse/          # Planned minigame solver/recognizers
-├── tests/                                # Offline unit + StaticImageController replay tests + schema tests
-└── tools/                                # Schema validator, MXU dev sync, portable release packager
+│       ├── base/                         # Language-agnostic pipelines, images, OCR models
+│       │   ├── model/ocr/                # ppocr_v6/small
+│       │   └── pipeline/                 # lifecycle/, navigation/, domains/
+│       ├── en_us/                        # Optional EN OCR rules & templates
+│       └── zh_cn/                        # Optional CN OCR rules & templates
+├── data/                                 # Externalized layout & rule catalogs (validated by schemas/)
+├── cmd/
+│   ├── maasp/                            # Go AgentServer + CLI entrypoint
+│   └── launcher/                         # Portable MXU GUI launcher
+├── internal/                             # Unified 5-layer Go runtime (AG-01..04, AG-06)
+│   ├── contract/                         # L0: Errors, exit codes, geometry, channels
+│   ├── config/                           # L0: Generated strongly-typed config snapshot
+│   ├── platform/                         # L0: Win32/InputBus, Session, DiagStream, Launcher
+│   ├── vision/                           # L1: VisionEngine, NCC/HSV, OCR normalization
+│   ├── c3/                               # L1: Radar, QTE, CombatKernel, CameraServo
+│   ├── ariadne/                          # L2: AriadneRouter, StateURI, SettingsGuard, WorldMap
+│   ├── domain/                           # L3: Strictly isolated gameplay domain kernels
+│   ├── catalog/                          # L4: Builtin tasks/options & interface.json compiler
+│   ├── host/                             # L4: Shared Resource & AgentServer registration
+│   └── cli/                              # L4: maasp layered CLI
+├── tests/                                # Go integration & MaaFramework 6.0 C++ pipeline tests
+└── tools/                                # configgen, ifgen, archgate
 ```
 
-### Design Rules for Future Modules
+### Design Rules for Modules
 
-1. **JSON Pipeline First, Python Agent Second:** Implement linear UI menus (mail, events, estate, roaming, pass, lobby navigation) as declarative JSON pipelines under `assets/resource/base/pipeline/` with thin `en_us` / `zh_cn` text overlays. Reserve Python `CustomRecognition` / `CustomAction` for stateful or algorithmic features (Scarlet Gambit solver, Coffeehouse order matching, combat/stamina loops).
-2. **Namespace All Nodes and Custom Symbols:** Prefix every node and custom component by module (`SG_*` for Scarlet Gambit, `SP_Common_*` for shared navigation, `SP_Daily_*` for dailies, `SP_Coffee_*` for Coffeehouse) to prevent collisions when all `pipeline/*.json` files are loaded into a single MaaFramework `Resource`.
-3. **Hard Safety Guardrails by Default:** Keep stamina-spending reward claims, currency purchases, and paid pass interactions **off by default** and guarded both in JSON options and Python action logic.
-
----
-
-## 4. Concrete Refactor Roadmap
-
-### Phase 1: Foundation & PI v2 Integration *(Completed)*
-
-1. **Target-agnostic registration (`src/maasp/composition.py`):** `register_components(target, session=...)` serves both local `Resource` and IPC `AgentServer`.
-2. **`custom_action_param`-driven & session-safe Scarlet Gambit:** `SG_Init` resets `RunSession` per task entry and reads options via `pipeline_override` so CLI and `interface.json` share one configuration path.
-3. **`agent/main.py` & `assets/interface.json`:** `AgentServer` IPC entrypoint reading `PI_USER_DATA_DIR`, `PI_RESOURCE`, and `sys.argv[-1]`, with `Win32-Background` (`FramePool` + `SendMessageWithCursorPos`) and `Win32-Front` (`FramePool` + `Seize`).
-4. **JSON Schema CI:** Continuous validation of `assets/interface.json`, `data/**/*.json`, and `assets/resource/**/pipeline/**/*.json` via `uv run python scripts/verify_repo.py schemas pipelines resgate`.
-
-### Phase 2: Layered `maasp` Package, Dailies, 3C Camera, and Additional Domains *(In Progress)*
-
-1. **Completed:** Four-layer `src/maasp/` package restructure with AST-verified downward-only imports, `maasp` layered CLI (`daily`, `game`, `task`, `probe`, `capture`, `bench`, `agent`), shared `common.json` navigation + HSM mount/unmount (`SP_Goto_ScarletGambit` <-> `SP_Exit_ScarletGambit`), `SP_CloseGamePC`, and live-verified CN zero-stamina dailies (`mail`, `events`, `estate`, `todo`, `pass`).
-2. **Next up:** Layer 1 `/world/camera_calibrated` + 3C combat controls -> Opt-in `SP_StaminaDailyPrep` (`stamina.json`), `Coffeehouse` (`SP_Coffee_*`) minigame domain, `pretask` (`LaunchGamePC`), and `Win32-ChildSession` controller profile.
-3. **Resource & i18n consolidation:** Relocate remaining `resource/` files into `assets/resource/{base,en_us,zh_cn}/` and complete `en_us` daily overlays (see [upstream-assets.md](upstream-assets.md) for MIT alignment with `YXHXianYu/MaaSP`).
-
-### Phase 3: Packaging and Ecosystem Distribution
-
-1. **Decouple OCR model binaries:** Replace committed `.onnx` files under `model/ocr/` with `MaaCommonAssets` (`OCR/ppocr_v6/small` via git submodule or `tools/configure.py`) to keep git history lightweight.
-2. **Portable Windows release workflow:** Package `assets/`, `agent/`, `src/`, and an embedded Python environment (`maafw` + `opencv-python-headless` + `numpy` + `pillow`) compatible with MXU, MFAAvalonia, and optional MirrorChyan distribution.
-3. **Optional mobile/emulator overlay:** Add `Adb` / `PlayCover` controllers with `attach_resource_path: ["./resource/adb"]` if Android/iOS client support is added later.
+1. **Pipeline First, Native Kernel Second:** Implement 2D UI menus, popups, and loading flows as declarative JSON pipelines under `assets/resource/base/pipeline/` with optional `en_us` / `zh_cn` overlays. Reserve Go / native kernels (`internal/`) for 3C spatial navigation, real-time combat, Coffeehouse ingredient/QTE matching, and Scarlet Gambit solving.
+2. **Namespace All Nodes and Custom Symbols:** Prefix every node and custom component by module (`RG-02` in `scripts/resgate.py`) to prevent collisions when `pipeline/**/*.json` files are loaded into a single MaaFramework `Resource`.
+3. **Hard Safety Guardrails by Default:** Keep stamina-spending claims, Free Time claims, currency purchases, and paid/gacha interactions **off by default** and guarded in `interface.json`, pipelines, and `Session` redlines.

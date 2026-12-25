@@ -27,12 +27,12 @@ description: MaaSilverPalace Pipeline JSON 编写指南。基于 MaaFramework 6.
 - OCR `expected` 写完整文本，仅在引擎对特殊符号识别不稳定时截断并在 `doc` 中留存原文。
 - 英文条目统一写忽略大小写的宽松正则：以 `(?i)` 开头、空格替换为 `\\s*`、标点用 `.?`（例如 `"(?i)Bounty\\s*Records"`、`"(?i)Beginner.?s\\s*Guide"`）。
 - 多语言文本更长时用 `roi_offset: [dx, dy, dw, dh]` 扩宽（第三项 `dw` 是宽度增量，不是右边界）。
-- `assets/resource/{zh_cn,en_us}/pipeline/` 覆盖层仅允许 `recognition`、`focus`、`$comment`，且必须与 `base` 的 `roi` 一致。
+- `assets/resource/{zh_cn,en_us}/pipeline/` 按需可选覆盖，保持与 `base` 一致的 `roi`，不强制多语系镜像空壳。
 
 ## 复用与校验
 
-- 优先复用 `navigation/world.json` 中的 `SP_EnsureMainWorld`、`SP_MainWorld_Reached`、`SP_Overlay_Dismiss`、`SP_EscMenu_FromMainWorld`、`SP_EscMenu_Page2_Back` 及 `lifecycle/boot.json` 中的 `SP_StartGame_WaitLoading`。
-- 资源子目录禁止以 `_` 开头；单份管线 JSON 保持 `<= 350` LOC 且 `<= 20` 节点；不得在 `next` 与 `on_error` 中出现重复路由。
+- 优先复用 `navigation/world.json` 与 `navigation/scene/scene.json` 中的 `SP_EnsureMainWorld`、`SP_MainWorld_Reached`、`SP_Overlay_Dismiss`、`SP_EscMenu_FromMainWorld`、`SP_EscMenu_Page2_Back`、`SP_Scene_*` 及 `lifecycle/boot.json` 中的 `SP_StartGame_WaitLoading`。
+- 资源子目录禁止以 `_` 开头；不得在 `next` 与 `on_error` 中出现重复路由。
 - 改动后优先在 **MSE / MaaDebugger** 逐节点调试，并运行：
   ```bash
   uv run python scripts/verify_repo.py resgate schemas pipelines

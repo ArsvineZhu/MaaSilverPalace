@@ -34,12 +34,12 @@ description: MaaSilverPalace Go Agent / Custom 组件编写指南。规范 Custo
 - **单次获取向下传递（`AG-03`）**：`GetController()` 与 `GetResource()` 全仓仅限 `internal/platform/session.go` 创建 `Session` 时各调用一次并判空；重复调用会销毁上一次返回的对象，引发释放后使用（UAF）随机崩溃。
 - **禁止裸起 `go func()`（`AG-04`）**：`vision`/`c3`/`ariadne`/`domain/*` 内禁止跨协程并发调用 MaaFramework Agent IPC。
 - **识别未命中返回 `nil, false`**：不要在未命中时返回非空的 `CustomRecognitionResult` 污染识别详情（仅明确需要诊断数据时例外）。
-- **零 CGO（`AG-05`）**：全仓禁止 `import "C"`，强制 `CGO_ENABLED=0`。
+- **按需技术选型**：默认构建可使用 `CGO_ENABLED=0` 简化跨平台产物，但不设教条——涉及原生 C++/ONNX 视觉推理时按问题本质选用。
 
 ## 可观测性与验证
 
 - 核心 `CustomAction` 主循环必须在启动、状态切换、关键识别分值、执行决策与退出原因处输出 `diag.Emit(domain, event, fields)`，保证 `dist/gui/debug/diag.jsonl` 可独立复盘。
-- 严格遵守五层单向 DAG（`L0 contract/config/platform ← L1 vision/c3 ← L2 ariadne ← L3 domain/* ← L4 catalog/host/cli ← L5 cmd/* + tools/*`）、`L3` 兄弟域零耦合与单文件 `<= 700` LOC。
+- 严格遵守五层单向 DAG（`L0 contract/config/platform ← L1 vision/c3 ← L2 ariadne ← L3 domain/* ← L4 catalog/host/cli ← L5 cmd/* + tools/*`）与 `L3` 兄弟域零耦合（`AG-01`）。
 - 改动 Go 代码后用 `uv run setup-workspace` 增量重编本地热工作区，并执行：
   ```bash
   uv run python scripts/verify_repo.py archgate lint tests

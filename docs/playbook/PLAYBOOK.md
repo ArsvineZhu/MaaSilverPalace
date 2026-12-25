@@ -93,8 +93,8 @@
 2. **Ariadne 跨场景路由 + 管线领域内状态机分工**：
    - 跨场景进退（大世界 ↔ 邮件/产业/待办/通行证/活动/历练/悬赏/希尔伯特/咖啡工坊/红藤秘弈）一律以 `SP_AriadneGoto`（`max_hit: 1`, `fallback_on_failure: true`）为首选快速路由，同时在 `assets/resource/base/pipeline/` 中保留声明式节点链作为兜底。
    - `pre_wait_freezes` / `post_wait_freezes` 必须显式指定稳定 `target` ROI，禁止依赖上一跳易变的 `reco.box`；禁止在管线中使用无状态锚点的固定长 `sleep` 替代画面确认。
-3. **语系覆盖层纯度（`RG-03`）**：
-   - `assets/resource/{zh_cn,en_us}/pipeline/` 仅允许覆写 `recognition`、`focus`、`$comment`，严禁复制或分叉 `next`、`on_error`、`action`、`attach`；若 `base` 节点含 `roi`，语系覆盖层必须原样保留 `roi`。
+3. **语系覆盖层配置（可选按需）**：
+   - `assets/resource/{zh_cn,en_us}/pipeline/` 按需提供语系差异化覆盖，保持与 `base` 一致的 `roi`；节点前缀与 `assets/interface.json` 完整性由 `scripts/resgate.py`（`RG-01..04`）校验。
 
 ### 1.6 回调内 `Tasker.PostStop()` 非阻塞铁律与外部停止屏障排空
 - **根因**（实机 C++ `AsyncRunner` 验证）：`MaaTaskerPostStop` 除了原子置位 `need_to_stop_ = true` 外，还会向**同一个单线程 `Tasker` 队列**投递一条停止清理任务。若在 `CustomAction.Run` / `CustomRecognition.Run` 回调内部对 `tasker.PostStop()` 返回的 `*TaskJob` 同步调用 `.Wait()`，工作线程会等待自己先退出当前回调才能执行停止任务，引发 **100% 必现的自死锁**。同时，在停止清理任务于队列上真正执行完之前，紧接着从外部投递的下一个 `PostTask` 可能撞上尚未复位的停止标志。

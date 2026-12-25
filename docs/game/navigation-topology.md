@@ -249,7 +249,7 @@ flowchart TD
 - 右块 Row 1：`雀鸟邮件` `[730, 313]`、`教程百科` `[805, 313]`、`记忆宫殿` `[877, 313]`、`成就` `[964, 312]`、`资讯` `[1036, 312]`
 - 左块 Row 2：`发报` `[210, 391]`
 - 左缘翻页 `<`：中心 **`(160, 344)`**（点击返回 Page 1）
-- **已修复勘误**：随着账号进度解锁 `合成` 与 `悬赏缉录`，`侦探联盟` 会右移至第 3 槽（`x=344..398`），导致旧版 `SP_EscMenu_Page2_Back` 的窄 ROI `[170, 290, 120, 50]` 失效。现已在 `common.json` 中修复为宽 ROI `[170, 290, 920, 130]` 匹配 `合成|悬赏缉录|侦探联盟|教程百科|成就`。
+- **节点适配说明**：随着账号进度解锁 `合成` 与 `悬赏缉录`，`侦探联盟` 会右移至第 3 槽（`x=344..398`），`navigation/world.json`（`SP_EscMenu_Page2_Back`）与 `navigation/scene/scene.json`（`__ScenePrivate_ESC第二页上一页`）统一使用宽 ROI `[170, 290, 920, 130]` 匹配 `合成|悬赏缉录|侦探联盟|教程百科|成就`。
 
 ### 4.5 大世界直达热键矩阵（实机 `SendMessageWithCursorPos` 逐项验证）
 
@@ -276,7 +276,7 @@ flowchart TD
 实机验证确认，`城中动向 -> 万能事务` 是全部休闲/小游戏（消耗 `空闲行程` 领取奖励）的统一全局入口：
 
 1. **从大世界任意位置进入红藤秘弈（`SP_Goto_ScarletGambit`，实机验收 `28.48s`）**：
-   - 命令行触发：`uv run maasp game goto scarlet-gambit`（或 `uv run maasp task SP_Goto_ScarletGambit`）。
+   - 命令行触发：`go run ./cmd/maasp game goto scarlet-gambit --dry-run`（路线规划）或 `go run ./cmd/maasp dev run-task --entry SP_Goto_ScarletGambit`（实机单任务）。
    - `/world/idle` -> `ESC`（`post_delay: 2000ms` 避开菜单淡入竞态）-> `/menu/root/page1`
    - Click `城中动向` `(300, 399)`（等待 `~2.2s`）-> `/menu/city_trends`（显示 `空闲行程 144/300` 及 `地产` / `万能事务` / `内幕交换` / `UP 知名度`）
    - Click `万能事务` `(639, 267)`（等待 `~1.6s`）-> `/menu/city_trends/universal_affairs`（4 个竖版横幅：`咖啡工坊 (121, 400)`、`皇家骑术竞技赛 (324, 400)`、`红藤秘弈 (525, 400)`、`侦破高危人员 (727, 400)`）
@@ -284,7 +284,7 @@ flowchart TD
    - Click **`快速移动`** `[1046, 648, 63, 20]` 中心 `(1077, 658)` -> `/world/loading` -> 传送落地于牌桌后方 2–3 步（位于 `[F]` 范围外）-> `SP_SG_WalkToTable` 识别 3D 悬浮标识 `红藤秘弈` `[480, 90, 300, 190]` 并以非侵入 `SendMessageWithCursorPos` 发送 `LongPressKey W (vk=87, 1200ms)` 走近牌桌 -> 出现 `[F] 红藤秘弈` -> 按 `F (vk=70)`（实测 `3.9s`）-> **`/minigames/scarlet-gambit/lobby`**（衔接 [scarlet-gambit/rules.md](../domains/minigames/scarlet-gambit/rules.md) 中的 18 状态机）。
 2. **原地往返与子树卸载（`SP_Exit_ScarletGambit`，实机验收 `7.24s`）**：
    - 进入（已停靠红藤牌桌前）：`/world/idle`（可见 `[F] 红藤秘弈` `[693, 366, 69, 19]`）-> `Key F (vk=70)` -> `3.9s` 进入 `/minigames/scarlet-gambit/lobby`。
-   - 退出（`uv run maasp game exit scarlet-gambit`）：`/minigames/scarlet-gambit/lobby` -> Click 右上 `X (1230, 42)`（**无确认弹窗**）-> `/world/loading`（`重归白银城`）-> 实机 `7.24s` 返回牌桌前 `/world/idle`。
+   - 退出（`go run ./cmd/maasp dev run-task --entry SP_Exit_ScarletGambit`）：`/minigames/scarlet-gambit/lobby` -> Click 右上 `X (1230, 42)`（**无确认弹窗**）-> `/world/loading`（`重归白银城`）-> 实机 `7.24s` 返回牌桌前 `/world/idle`。
    - 注意：客户端重启重登后，角色可能出生在牌室外街道（见 `00d_world_after_login.png`），直接运行 `maasp game goto scarlet-gambit` 即可经 `万能事务 -> 红藤秘弈 -> 快速移动 -> WalkToTable` 确定性对齐位置。
 3. **咖啡工坊（`SP_Coffee_*` 预留接入点）**：
    - 同路径进入 `/menu/city_trends/universal_affairs` -> Click **`咖啡工坊`** `(121, 400)` -> `/menu/map_pin`（`爵区莫戈街临河区`，见 `07e_coffeehouse_from_affairs.png`）-> Click `快速移动 (1077, 658)`。

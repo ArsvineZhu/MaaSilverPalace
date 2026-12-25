@@ -77,8 +77,10 @@
 
 - **更新日志**：[CHANGELOG.md](./CHANGELOG.md)
 - **参与贡献与门禁说明**：[CONTRIBUTING.md](./CONTRIBUTING.md)
+- **架构与工程决策解析（Why）**：[docs/architecture/design-decisions.md](./docs/architecture/design-decisions.md)
+- **开发者工具链与联调手册**：[docs/architecture/tooling.md](./docs/architecture/tooling.md)
+- **`maasp` CLI 与无头调试指南**：[docs/cli-and-agent.md](./docs/cli-and-agent.md)
 - **工程实战与避坑手册（Playbook）**：[docs/playbook/PLAYBOOK.md](./docs/playbook/PLAYBOOK.md)
-- **CLI 与 Agent 接入指南**：[docs/cli-and-agent.md](./docs/cli-and-agent.md)
 - **文档总索引与架构图谱**：[docs/INDEX.md](./docs/INDEX.md) / [ARCHITECTURE_MAP.md](./ARCHITECTURE_MAP.md)
 - **协作者与 Agent 规范**：[AGENTS.md](./AGENTS.md)
 - **第三方许可声明**：[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)

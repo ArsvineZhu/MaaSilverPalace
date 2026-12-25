@@ -1,6 +1,6 @@
 # Upstream Open-Source Asset & Catalog Audit
 
-Audit snapshot as of **2026-12-20** covering existing Silver Palace (`《白银之城》`) automation repositories and `MaaXYZ/MaaCommonAssets` OCR models, focused on **license-safe reuse**, **Scarlet Gambit bilingual catalog population**, and **future collaboration/merger with `YXHXianYu/MaaSP`**.
+Reference audit of upstream Silver Palace (`《白银之城》`) automation repositories and `MaaXYZ/MaaCommonAssets` OCR models, focused on **license-safe reuse**, **Scarlet Gambit bilingual catalog mapping**, and **OCR model selection**.
 
 ---
 
@@ -28,8 +28,8 @@ Audit snapshot as of **2026-12-20** covering existing Silver Palace (`《白银�
 
 ### 2.2 `YXHXianYu/MaaSP` (MIT, v0.3.1, pushed 2026-12-18)
 
-#### Repository Tree & Architecture
-Built on `MaaPracticeBoilerplate` with `@nekosu/maa-tools` (`1.0.23`), MXU sync tooling, and official MaaFramework JSON schemas under `deps/tools/`:
+#### Repository Tree & Architecture *(External MIT Upstream Snapshot — Not MaaSilverPalace's Layout)*
+Built on `MaaPracticeBoilerplate` with `@nekosu/maa-tools` (`1.0.23`), MXU sync tooling, and official MaaFramework JSON schemas under `deps/tools/` (external `YXHXianYu/MaaSP` snapshot; MaaSilverPalace organizes pipelines by domain subdirs under `assets/resource/base/pipeline/`):
 
 ```text
 YXHXianYu/MaaSP/
@@ -75,12 +75,8 @@ YXHXianYu/MaaSP/
   - Every pipeline node and custom action uses the `SP_*` prefix (`SP_ClaimMail`, `SP_Mail_EnterFromMenu`, `SP_StaminaDailyPrep`, `SP_CloseGamePC`).
   - Linear UI tasks (`mail`, `events`, `estate`, `pass`, `todo`) are 100% declarative `OCR` + `DirectHit` JSON pipelines with zero Python code; only complex loops (`SP_StaminaDailyPrep`, `SP_CloseGamePC`) use Python `AgentServer`.
 
-#### Alignment Checklist for Future Merger / Collaboration
-1. **Keep Top-Level Layout Identical**: Use `assets/interface.json`, `assets/resource/`, `agent/main.py`, `deps/tools/`, `tools/configure.py`, and `assets/MaaCommonAssets` submodule so modules drop directly into a unified `MaaSP` repo.
-2. **Adopt Non-Colliding Namespaces**: Keep all Scarlet Gambit pipeline nodes and custom symbols strictly prefixed with `SG_*` (e.g., `SG_Entry`, `SG_Init`, `SG_Read_Board`, `SG_Read_Shop`) so they coexist cleanly alongside `YXHXianYu/MaaSP`'s `SP_*` daily nodes inside one shared MaaFramework `Resource`.
-3. **Use Layered Resource Overlays (`base` + `zh_cn` + `en_us`)**: Structure `assets/resource/` as `base/` + `zh_cn/` + `en_us/` (`CN` -> `["./resource/base", "./resource/zh_cn"]`, `Global-EN` -> `["./resource/base", "./resource/en_us"]`).
-4. **Match Controller Profile Names & 720p Coordinate Scale**: Keep `Win32-Front` and `Win32-Background` with `display_short_side: 720`, `permission_required: true`, `class_regex: "^UnrealWindow$"`, and `window_regex: "^SilverPalace\\s*$"` (using `SendMessageWithCursorPos` for `Win32-Background`).
-5. **Standardize on `ppocr_v6/small` + Portable `agent` Entrypoint**: Align on `MaaCommonAssets/OCR/ppocr_v6/small` in `resource/base/model/ocr/`, avoid committing hardcoded `.venv` paths in `interface.json`, and split tasks via PI v2 `import` (`assets/tasks/scarlet_gambit.json`) + `languages` (`assets/locales/interface/{zh_cn,en_us}.json`).
+#### Alignment Notes
+- Keep `Win32-Background` on `SendMessageWithCursorPos` (`PostMessageWithCursorPos` clicks do not reliably register in `UnrealWindow`), and standardize on `ppocr_v6/small` in `assets/resource/base/model/ocr/` with optional `zh_cn` / `en_us` resource overlays.
 
 ---
 
@@ -146,9 +142,9 @@ YXHXianYu/MaaSP/
 
 ---
 
-## 4. `MaaCommonAssets` Bilingual OCR Model Audit
+## 4. `MaaCommonAssets` Bilingual OCR Model Comparison
 
-Direct check of [MaaXYZ/MaaCommonAssets/OCR](https://github.com/MaaXYZ/MaaCommonAssets/tree/main/OCR) (`MIT License`, `Copyright (c) 2023 MAA`) and our current local `resource/model/ocr/` (`ppocr_v4/zh_cn/det.onnx` + `ppocr_v4/en_us/rec.onnx` + `ppocr_v4/en_us/keys.txt`).
+Direct check of [MaaXYZ/MaaCommonAssets/OCR](https://github.com/MaaXYZ/MaaCommonAssets/tree/main/OCR) (`MIT License`, `Copyright (c) 2023 MAA`), backing our selection of `ppocr_v6/small` in `assets/resource/base/model/ocr/`.
 
 ### 4.1 Model Comparison (`keys.txt` & File Sizes Verified Directly)
 
@@ -160,13 +156,8 @@ Direct check of [MaaXYZ/MaaCommonAssets/OCR](https://github.com/MaaXYZ/MaaCommon
 | **`OCR/ppocr_v6/small`** *(Ecosystem Standard)* | **9.89 MB** | **21.15 MB** | **18,708** | **26U / 26L / 10D / 20P** | **No** | **Official 50-language model** (CN/TW/EN/JP + 46 Latin languages); PaddleOCR benchmark: **90.5% Printed CN / 93.3% Printed EN**. Default in `MaaPracticeBoilerplate`, `MAA1999/M9A`, and `YXHXianYu/MaaSP`. |
 | `OCR/ppocr_v6/tiny` | 1.79 MB | 4.45 MB | 27,156 | — | — | Ultra-lightweight fallback (86.7% Printed CN / 88.4% Printed EN; 49 languages, no JP). |
 
-### 4.2 Recommendation for Bilingual CN + EN Automation
-1. **Avoid `ppocr_v4/zh_cn` for new work**: Although it includes ASCII letters/digits, it lacks an ASCII space token and trails `ppocr_v6/small` in both CN and EN accuracy.
-2. **Primary Recommendation — Unified `ppocr_v6/small` in `assets/resource/base/model/ocr/`**:
-   - Adopt `MaaCommonAssets/OCR/ppocr_v6/small` via `git submodule` + `tools/configure.py` to keep `.onnx` binaries out of git history.
-   - Normalize whitespace (`re.sub(r"\s+", "", text).lower()` / NFKC) in all OCR anchor & catalog matchers so missing ASCII spaces never break matching.
-   - Gate the switch on the full offline screenshot replay suite (`uv run python scripts/verify_repo.py --final`).
-3. **Zero-Cost Fallback Overlay**: If any EN screen requires strict space-separated tokens, keep `ppocr_v6/small` in `assets/resource/base/model/ocr/` and override only `rec.onnx` + `keys.txt` with `ppocr_v4/en_us` inside `assets/resource/en_us/model/ocr/`.
+### 4.2 Summary for Bilingual CN + EN Automation
+- **`ppocr_v6/small` in `assets/resource/base/model/ocr/`** handles Simplified/Traditional CN, EN, and JP with highest accuracy. Because `keys.txt` omits ASCII spaces, normalize whitespace in Go OCR matchers (`vision.NormalizeText`) and use `\s*` in English Pipeline OCR regexes.
 
 ---
 

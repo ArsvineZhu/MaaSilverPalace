@@ -33,7 +33,7 @@ Windows UAC/UIPI、`UnrealWindow` 标题空格、150% DPI、Win32 输入模式�
 
 - **现象**：常规角色 5 个知情者槽位垂直步进为 `44px`（牌桌 `y=126..302`，商店 `y=185..358`）。若对 `02 阿芙 / Alf`（上限 6 槽）直接向下外推第 6 槽至 `y=346` / `401`，拖拽重排与点击查看会全部落空。
 - **根因**：实机 6 槽截图（`docs/captures/zh_cn/14_alf_6_informants_board.png` 与 `15_alf_6_informants_shop.png`）证实左侧知情者面板是固定 `220px` 高容器（`x ∈ [190, 263]`，`click_x = 226`，牌桌 `y ∈ [106, 325]`，商店 `y ∈ [166, 385]`）；满 6 槽时垂直步进自动压缩至 **`36.1px`**。
-- **解法**：根据当前槽位数动态计算纵坐标 `y(i) = y_first + i * min(44, (y_last - y_first) / max(1, N - 1))`，6 槽精确中心为牌桌 `y=[125, 161, 197, 234, 270, 306]`、商店 `y=[185, 221, 257, 294, 330, 366]`（已外置在 `resource/data/ui_layout.json`）。
+- **解法**：根据当前槽位数动态计算纵坐标 `y(i) = y_first + i * min(44, (y_last - y_first) / max(1, N - 1))`，6 槽精确中心为牌桌 `y=[125, 161, 197, 234, 270, 306]`、商店 `y=[185, 221, 257, 294, 330, 366]`（已外置在 `data/scarlet_gambit/ui_layout/`）。
 
 ---
 
@@ -50,7 +50,7 @@ Windows UAC/UIPI、`UnrealWindow` 标题空格、150% DPI、Win32 输入模式�
   - 大厅左侧大号艺术衬线体角色名 OCR 极易丢字或变形（实测 `02 Alf` 易漏检、`03 Lorin` 读作 `Orin`、`04 Bentham` 读作 `N Bentham`、`05 Argos` 读作 `Argo`、`06 Gratia` 读作 `DGratia`）。
   - `PAUSED_MODAL` 不响应 `ESC` 按键（与可按 `ESC` 关闭的 `RULES_MODAL` 不同）。
 - **解法**：
-  - 大厅角色识别将角色名与下方清晰印刷体被动技能描述文本（ROI `[85, 200, 315, 185]`）联合校验，并配合 `resource/data/characters.json` 中的容错 `patterns`。
+  - 大厅角色识别将角色名与下方清晰印刷体被动技能描述文本（ROI `[85, 200, 315, 185]`）联合校验，并配合 `data/scarlet_gambit/characters.json` 中的容错 `patterns`。
   - 关闭 `PAUSED_MODAL` 显式点击 `Continue` / `继续` `(120, 540)` 或右上角 `X` `(1225, 44)`，不要发送 `ESC`。
 
 ---
@@ -70,7 +70,14 @@ Windows UAC/UIPI、`UnrealWindow` 标题空格、150% DPI、Win32 输入模式�
 
 - **现象**：
   - `REWARD_CLAIM` 未领奖时底部有 3 个按钮（`Skip and Exit (414, 659)`、`Try Again (640, 659)`、`Claim Rewards (866, 659)`）；已领奖或无奖励可领时收缩为 2 个按钮（`Exit (471, 659)` 与 `Try Again (808, 659)`）。若仍沿用三按钮坐标可能误点空白或误触发重开。
-  - 开启 `--reorder-informants` 垂直拖拽排序左侧知情者槽位时，默认后台 `SendMessageWithCursorPos` 无法触发 Unreal 拖拽状态机。
+  - 开启 GUI 选项 `SG_ReorderInformants`（`reorder_informants: true`）垂直拖拽排序左侧知情者槽位时，默认后台 `SendMessageWithCursorPos` 无法触发 Unreal 拖拽状态机。
 - **解法**：
   - 结算页动作按当前按钮集合区分未领奖与已领奖退出坐标（`post_claim_exit: (471, 659)`），默认全程保持零体力消耗不点击 `Claim Rewards`。
-  - 知情者垂直拖拽排序仅在显式开启 `--reorder-informants` 时临时切换 `Seize` 执行 `post_swipe`，完成后立即调用 `post_inactive()` 释放前台焦点（底层机制见 [docs/playbook/PLAYBOOK.md](../../../playbook/PLAYBOOK.md)）。
+  - 知情者垂直拖拽排序仅在显式开启 `SG_ReorderInformants`（`reorder_informants: true`）时临时切换 `Seize` 执行 `post_swipe`，完成后立即调用 `post_inactive()` 释放前台焦点（底层机制见 [docs/playbook/PLAYBOOK.md](../../../playbook/PLAYBOOK.md)）。
+
+---
+
+## 9. 未完成残局进入「关卡选择」页时包含「结算」按钮，易与红藤尽头弹窗混淆
+
+- **现象**：玩家此前保留过未结束牌局（残局）再次进入红藤秘弈时，「关卡选择」页右下角会显示 `当前进度 X/12` 及双按钮 `结算 (1037, 661)` / `继续游戏 (1168, 661)`。若 `SCARLET_FINALE_PROMPT` 仅凭独立关键字 `"结算"` 匹配且排在 `LEVEL_SELECT` 之前，会把残局关卡页误判为红藤尽头弹窗导致卡死。
+- **解法**：`scarlet_finale_prompt` 锚点严格要求同时包含 `"红藤尽头"` / `"scarlet finale"`，同时在状态分类器中将 `StateLevelSelect` 置于 `StateScarletFinalePrompt` 之前；进入 `level_select` 时优先检测 `继续游戏` / `当前进度` 并直接点击 `level_select_continue (1168, 661)` 续打残局。

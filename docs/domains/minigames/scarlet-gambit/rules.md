@@ -2,7 +2,7 @@
 
 Complete verified technical and gameplay specification for the **Scarlet Gambit (红藤秘弈)** minigame subtree (`/minigames/scarlet-gambit/*`, namespace `SG_*`) inside 《白银之城》 (`SilverPalace`), derived from live playthroughs on `maafw==6.0.0`.
 
-All coordinates and ROIs below are in the **1280×720** (`[x1, y1, x2, y2]` bounds or MaaFramework `[x, y, w, h]` ROI) coordinate space produced by `Win32Controller` with `set_screenshot_target_short_side(720)`. Machine-readable catalogs and ROIs live in `resource/data/*.json` (validated by `schemas/*.schema.json`).
+All coordinates and ROIs below are in the **1280×720** (`[x1, y1, x2, y2]` bounds or MaaFramework `[x, y, w, h]` ROI) coordinate space produced by `Win32Controller` with `display_short_side: 720`. Machine-readable catalogs and ROIs live in `data/scarlet_gambit/*.json` (validated by `schemas/*.schema.json`).
 
 - Platform Win32 / `UnrealWindow` / MaaFramework 6.0 invariants: [docs/playbook/PLAYBOOK.md](../../../playbook/PLAYBOOK.md)
 - Global navigation & entry path from `/world/idle` into `/minigames/scarlet-gambit/lobby`: [docs/game/navigation-topology.md](../../../game/navigation-topology.md)

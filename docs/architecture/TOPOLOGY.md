@@ -1,48 +1,48 @@
 # MaaSilverPalace 分层架构与文档拓扑
 
-本文定义 **MaaSilverPalace (MaaSP)** 面向《白银之城》(`SilverPalace`) 的全项目分层架构、目录树式分层状态机（HSM）建模标准、模块依赖规则、代码演进路径与文档目录拓扑。
+本文定义 **MaaSilverPalace (MaaSP)** 面向《白银之城》（`SilverPalace`）的五层单向 DAG 架构、目录树式分层状态机（HSM）建模标准、模块依赖规则与文档目录拓扑。
 
-核心原则：**按职责严格分层、按玩法域彻底隔离、以目录树方式挂载子状态机、禁止跨层渗透**。红藤秘弈（Scarlet Gambit）仅是 Layer 2 下的一个小游戏挂载子树；任何单一玩法的规则、道具、界面细节不得污染平台层与全局导航层。
+核心原则：**按职责严格分层、按玩法域彻底隔离、以目录树方式挂载子状态机、禁止跨层渗透**。全仓遵循 `L0 contract/config/platform <- L1 vision/c3 <- L2 ariadne <- L3 domain/* <- L4 catalog/host/cli <- L5 cmd/* + tools/*` 单向依赖（门禁见 [AGENTS.md](../../AGENTS.md) 与 [ARCHITECTURE_MAP.md](../../ARCHITECTURE_MAP.md)）。
 
 ---
 
-> **注**：当前代码已演进至 **5 层严格单向 DAG**（`L0 platform <- L1 vision/c3 <- L2 ariadne <- L3 domains <- L4 catalog/host/cli`），权威统计与门禁以 [AGENTS.md](../../AGENTS.md) 与 [ARCHITECTURE_MAP.md](../../ARCHITECTURE_MAP.md) 为准。
-
-## 1. 架构总览（早期 4 层草图与现行 5 层映射）
+## 1. 五层单向 DAG 与职责边界
 
 ```mermaid
 flowchart TB
-    subgraph L3["Layer 3 - 用户界面与分发打包"]
+    subgraph L45["L4–L5 入口、目录编译与工具链"]
         UI_GUI["通用 MaaFW GUI 宿主\n(MXU / MFAAvalonia / MaaPiCli)"]
-        UI_PI["assets/interface.json\nassets/tasks/*.json & locales/"]
-        UI_CLI["开发者 CLI\n(maasp daily / game / minigame / combat / dev)"]
-        UI_RES["分层资源包\nassets/resource/{base,zh_cn,en_us}"]
+        UI_PI["assets/interface.json & assets/locales/"]
+        UI_CLI["maasp CLI & Launcher\n(cmd/maasp, cmd/launcher, internal/{catalog,host,cli})"]
+        UI_RES["Pipeline & 资产\nassets/resource/{base,zh_cn,en_us}"]
     end
 
-    subgraph L2["Layer 2 - 领域玩法模块 (domains/)"]
-        D_DAILY["domains/dailies/\n声明式 Pipeline v2 + DailyProfile\n邮件 / 活动 / 产业 / 待办 / 通行证"]
-        D_MINI["domains/minigames/\n有状态算法插件 + JSON 目录\nscarlet_gambit/ · coffeehouse/"]
-        D_COMBAT["domains/combat/\n有界竞技场 3D 简化战斗 / 历练精力"]
-        D_WORLD["domains/world/ (规划)\n大世界探索 / 跑图 / 采集"]
+    subgraph L3["L3 隔离业务域 (internal/domain/*)"]
+        D_DAILY["dailies / gifting / tradeport\nPipeline 主导 + 极薄识别原语"]
+        D_MINI["scarletgambit / coffeehouse\n求解器与高速视觉算法核"]
+        D_COMBAT["combat / bounties / hilbert\n有界竞技场 3D 战斗与室内导航"]
     end
 
-    subgraph L1["Layer 1 - 游戏外壳与全局导航 (game/)"]
-        G_BOOT["启动子树 /boot/*\nlauncher / login / monthly_card 中断"]
-        G_WORLD["大世界子树 /world/*\nidle 根锚点 / camera_calibrated / moving"]
-        G_MENU["菜单枢纽 /menu/*\nESC 中心锚点 /menu/root 与日常子入口"]
-        G_INT["全局中断与复位契约\nJumpBack 弹窗 / 断线 / 日切 / 逐级回退"]
+    subgraph L2["L2 全局路由与设置保护 (internal/ariadne)"]
+        A_NAV["Ariadne Router / WorldMap\n2D/3D 状态图路由与大地图传送"]
+        A_GUARD["SettingsGuard\n设置快照、接管与退出还原"]
     end
 
-    subgraph L0["Layer 0 - 平台与运行时基础设施 (platform/)"]
-        P_CTRL["Win32 / UnrealWindow 控制器\nFramePool + SendMessageWithCursorPos / 临时 Seize\n720p 坐标归一化 / 未来 ChildSession & Adb"]
-        P_MAA["MaaFramework 6.0 运行时\nTasker / Resource / AgentServer 共享注册"]
-        P_OCR["双语 OCR 基础设施\nppocr_v6/small + NFKD/空白归一化"]
-        P_QA["Schema & 离线回放工具链\nDraft 2020-12 / verify_repo.py / StaticImageController"]
-        P_OBS["可观测与防卡死框架\nRunTelemetry / StuckStateTracker / 零体力护栏"]
+    subgraph L1["L1 视觉与 3C 运动内核 (internal/vision, internal/c3)"]
+        V_CORE["Vision Engine\n积分图 NCC / HSV / 连通域 / 光流 / 多时装头像"]
+        C3_CORE["3C & CombatKernel\n小地图视锥伺服 / QTE / 雷达 / 前台键鼠输入"]
     end
 
+    subgraph L0["L0 契约、配置与平台会话 (internal/{contract,config,platform})"]
+        P_SESS["Session / InputBus\n单次借用句柄、ipcMu 串行、红线禁点拦截"]
+        P_ENV["Paths / DiagStream / Launcher\nPI_USER_DATA_DIR 读写分离与结构化遥测"]
+    end
+
+    L45 --> L3
+    L45 --> L2
     L3 --> L2
     L3 --> L1
+    L3 --> L0
     L2 --> L1
     L2 --> L0
     L1 --> L0
@@ -50,12 +50,13 @@ flowchart TB
 
 ### 各层职责边界
 
-| 层级 | 目录标识 | 核心职责 | 禁止包含的内容 |
+| 层级 | 包 / 目录 | 核心职责 | 禁止包含的内容 |
 | :--- | :--- | :--- | :--- |
-| **Layer 0：平台与运行时** | `platform/` | Win32/`UnrealWindow` 截屏与输入策略、MaaFramework 6.0 `Tasker`/`Resource`/`AgentServer` 集成、双语 OCR 与文本归一化、Draft 2020-12 Schema 与低噪校验（`scripts/verify_repo.py`）、`StaticImageController` 离线回放、`RunTelemetry` 与 `StuckStateTracker` 通用恢复框架、默认零体力护栏基线 | 任何特定游戏页面坐标、任何日常任务步骤、任何小游戏规则/卡牌/商店/求解器细节 |
-| **Layer 1：游戏外壳与全局导航** | `game/` | 《白银之城》目录树式全局 HSM 骨架（`/boot/*`、`/world/*`、`/menu/root`）、标准复位锚定点、3D 镜头预校准状态（`/world/camera_calibrated`）、全局 `[JumpBack]` 中断处理器、各域子树的挂载与回退契约 | 单一日常任务的内部领奖逻辑、小游戏内部状态机与数值目录 |
-| **Layer 2：领域玩法模块** | `domains/` | 按玩法范式横向隔离的挂载子树：`dailies/`（线性菜单，纯声明式 JSON 优先）、`minigames/`（有状态界面，外置 JSON 目录 + Python 求解器）、`combat/` 与 `world/`（规划扩展层） | 跨域直接耦合（例如日常模块引用小游戏状态机，或两个小游戏共享私有模型） |
-| **Layer 3：用户界面与分发** | `assets/`、`agent/` | MaaFramework Project Interface v2 清单（`assets/interface.json`）、按域拆分的任务片段（`assets/tasks/*.json`）、界面多语言文案（`assets/locales/`）、`base + zh_cn + en_us` 分层资源叠层、薄 IPC 入口（`agent/main.py`）与开发者 CLI | 业务逻辑、规则计算或未外置的界面像素坐标 |
+| **L0 契约与平台** | `internal/{contract,config,platform}` | 错误码与 720p 几何契约、`config/registry.toml` 生成配置、Win32/跨平台截屏与 `InputBus`、`Session` 单次句柄与 `ipcMu`、预检与 `DiagStream` 遥测、零消耗安全红线 | 任何特定游戏页面坐标、日常步骤或单一玩法规则 |
+| **L1 视觉与 3C** | `internal/{vision,c3}` | 积分图模板匹配、HSV 直方图、光流、双语 OCR 归一化；小地图罗盘与雷达、镜头伺服、3C 寻路与战斗内核 | 跨业务域编排或特定界面菜单跳转 |
+| **L2 全局路由** | `internal/ariadne` | `sp://` 全局拓扑图（`/boot/*`、`/world/*`、`/menu/root`）、`SettingsGuard`、`M` 键世界大地图控制 | 单一日常领奖逻辑或小游戏求解器 |
+| **L3 业务域** | `internal/domain/*` | 严格零横向导入的玩法内核：`bounties`、`coffeehouse`、`combat`、`dailies`、`gifting`、`hilbert`、`scarletgambit`、`tradeport` | 导入兄弟域代码或 L4/L5 包；复写纯 Pipeline 可表达的 2D 菜单点击 |
+| **L4–L5 表面层与资产** | `internal/{catalog,host,cli}`、`cmd/*`、`tools/*`、`assets/` | `interface.json` 编译、双端组件注册、`maasp` CLI、`MaaSilverPalace` 启动器、Pipeline JSON 与多语系覆盖层 | 绕过 `Session` 直接操作控制器句柄 |
 
 ---
 
@@ -140,18 +141,17 @@ flowchart LR
     L1 --> L0
 ```
 
-1. **严格单向向下依赖**：高层可调用低层能力（`Layer 3 -> Layer 2 -> Layer 1 -> Layer 0`），低层禁止引用、感知或特化任何高层域模块。
-2. **兄弟域零耦合**：`domains/dailies/`、`domains/minigames/scarlet-gambit/` 与未来 `domains/minigames/coffeehouse/`、`domains/combat/` 之间不得互相导入代码、共用私有状态或交叉跳转节点。跨模块流转统一通过 Layer 1 标准复位锚点（`/menu/root` 或 `/world/idle`）中转。
-3. **命名空间硬隔离**：MaaFramework 将多个 `pipeline/*.json` 合并加载进同一 `Resource`，所有节点名与自定义识别/动作名必须携带层级或域前缀：
-   - Layer 1 全局外壳与导航：`SP_Common_*`（含 `/boot/*`、`/world/*`、`/menu/root` 与全局 `[JumpBack]`）
-   - Layer 2 日常例程：`SP_Daily_*`（现有导入节点兼容 `SP_Claim*` / `SP_Mail_*` 等 `SP_*` 前缀）
-   - Layer 2 红藤秘弈小游戏：`SG_*`
-   - Layer 2 咖啡工坊（规划）：`SP_Coffee_*`
-   - Layer 2 战斗与大世界（规划）：`SP_Combat_*`、`SP_World_*`
-4. **零体力默认契约**：凡涉及体力（`Free Time` / `空闲行程`）或付费货币的动作，在 Layer 3（`assets/interface.json` 选项默认关闭）与 Layer 2（执行分支默认关闭）双层设防。
+1. **严格单向向下依赖**：高层调用低层能力（`L5 -> L4 -> L3 -> L2 -> L1 -> L0`），低层禁止引用、感知或特化任何高层域模块。
+2. **兄弟域零耦合**：L3 各业务域（`dailies`、`combat`、`bounties`、`hilbert`、`gifting`、`tradeport`、`coffeehouse`、`scarletgambit`）之间不得互相导入代码或共用私有状态。跨模块流转统一通过公共场景入口（`/menu/root` 或 `/world/idle`）中转。
+3. **命名空间硬隔离**：MaaFramework 将多个 `pipeline/*.json` 合并加载进同一 `Resource`，所有节点名与自定义识别/动作名必须携带域前缀（归属由 `scripts/resgate.py` `RG-02` 校验）：
+   - 生命周期与全局导航：`SP_Launch*`、`SP_StartGame*`、`SP_EnsureMainWorld`、`SP_Scene_*`、`SP_Ariadne*`
+   - 日常例程：`SP_ClaimMail` / `SP_Mail_*`、`SP_ClaimEstate` / `SP_Estate_*`、`SP_ClaimTodo` / `SP_Todo_*`、`SP_ClaimPass` / `SP_Pass_*`、`SP_ClaimEvents` / `SP_Events_*`
+   - 专项域：`SP_ClaimStamina` / `SP_Arena_*`、`SP_RunBounties` / `SP_Bounty_*`、`SP_RunHilbert` / `SP_Hilbert_*`、`SP_PublishNewspaper` / `SP_Newspaper_*`、`SP_GiftAccomplices` / `SP_Gifting_*`、`SP_ClaimMilestones` / `SP_Milestones_*`、`SP_TradePortBuy` / `SP_TradePort_*`
+   - 小游戏：`SG_*`、`SP_Coffee_*`
+4. **零体力默认契约**：凡涉及精力（`Stamina`）、空闲行程（`Free Time`）或货币/礼物的动作，在 `assets/interface.json`（`default_check: false` / `"none"`）与执行层双层设防。
 5. **文档反渗透规则**：
-   - `docs/platform/` 只记录跨全平台通用的 MaaFramework 6.0、Win32/Unreal、OCR、Schema/CI、AgentServer、HSM 工程方法与通用性能/容错模式，**严禁出现任何单一玩法的专属界面、道具、规则或基准数据**。
-   - 任何玩法的专属配方、避坑点与基准画像，必须留在其自身域目录 `docs/domains/<category>/<domain>/` 内。
+   - `docs/playbook/` 只记录跨全平台通用的 MaaFramework 6.0、Win32/Unreal、OCR、Schema/CI、AgentServer 与通用性能/容错模式，**不掺杂单一玩法专属数值或规则**。
+   - 任何玩法的专属配方、避坑点与基准画像，留在各自 `docs/domains/` 子目录内。
 
 ---
 
@@ -160,61 +160,39 @@ flowchart LR
 ```text
 docs/
 ├── INDEX.md                              # 全仓库统一文档入口（按架构层与任务索引）
+├── coding-standards.md                   # Pipeline 编写规范与 Agent 句柄生命周期规范
+├── cli-and-agent.md                      # maasp CLI、AgentServer 与发布打包指南
 ├── architecture/                         # 顶层架构、生态定位与工具链规格
-│   ├── TOPOLOGY.md                       # 本文件：分层架构、HSM 目录树标准与演进蓝图
-│   ├── ecosystem.md                      # 《白银之城》自动化生态与 MaaFW 6.x PI v2 路线
-│   ├── tooling.md                        # Schema / check.py / MaaDebugger / MaaSupport 工具链
-│   └── upstream-assets.md                # MIT 开源许可合规矩阵与上游资产盘点
-├── platform/                             # Layer 0：纯平台工程文档（零单玩法渗透）
-│   ├── PLAYBOOK.md                       # 新增任意域模块的端到端工程流程（含 HSM 建模规范）
-│   ├── COOKBOOK.md                       # 平台级实战配方（双语叠加 / AgentServer / Pipeline v2 / 离线调试）
-│   ├── GOTCHAS.md                        # Windows / UnrealWindow / MaaFW 6.0 / OCR 平台级坑点
-│   └── performance.md                    # 平台 OCR 后端基准、瓶颈分类与通用容错框架
-├── game/                                 # Layer 1：《白银之城》游戏外壳与全局导航
+│   ├── TOPOLOGY.md                       # 本文件：五层单向 DAG、HSM 目录树标准与文档拓扑
+│   ├── principles.md                     # 五层架构不变量、特权收口与门禁规范
+│   ├── ecosystem.md                      # 《白银之城》自动化生态与 MaaFW 6.x PI v2 对标
+│   ├── tooling.md                        # Schema / verify_repo.py / resgate / archgate 工具链
+│   └── upstream-assets.md                # MIT 开源许可对照与 OCR 模型选型参考
+├── playbook/                             # L0 通用工程实战手册与性能容错沉淀
+│   ├── PLAYBOOK.md                       # 核心必读手册（FFI 生命周期、IPC、Win32/UE5 陷阱）
+│   ├── cookbook.md                       # 新增域、语系覆盖层与 C++ 引擎集成测试配方
+│   └── performance.md                    # OCR 后端基准、零拷贝帧复用与 DiagStream 遥测
+├── game/                                 # 《白银之城》游戏外壳与全局导航
 │   ├── navigation-topology.md            # 全游戏目录树式 HSM、复位锚点、后置跃迁表与 720p 坐标
-│   └── 3c-and-camera.md                  # SettingsGuard、小地图视锥闭环标定与 Controls3C 简化战斗原语
-├── domains/                              # Layer 2：按玩法范式隔离的域模块文档
-│   ├── dailies/                          # 声明式 JSON 优先日常模块
-│   │   ├── README.md                     # 日常流清单、SP_* Pipeline 实机审计矩阵与待办
-│   │   └── stamina-and-freetime.md       # 24 座历练精力副本、咖啡工坊与城市活动实机目录
+│   └── 3c-and-camera.md                  # SettingsGuard、小地图视锥闭环标定与 3C 简化战斗原语
+├── domains/                              # L3 按玩法域隔离的模块文档
+│   ├── dailies/                          # 声明式日常、双体力体系与活动目录
 │   ├── combat/                           # 有界竞技场 3D 战斗与历练精力域
-│   │   └── README.md                     # SettingsGuard + Controls3C 集成、24 副本目录与希尔伯特旅馆挂钩
-│   ├── minigames/                        # 有状态算法小游戏模块
-│   │   ├── scarlet-gambit/               # 红藤秘弈（独立完备子集）
-│   │   │   ├── rules.md                  # 规则、计分、难度、角色、18 状态机与 720p ROI
-│   │   │   ├── usage.md                  # CLI 子命令、参数与 GUI 选项/预设
-│   │   │   ├── cookbook.md               # 商店词条零代码增补、analyze 排查与目录扩展配方
-│   │   │   ├── gotchas.md                # 红藤秘弈专属 UI 动画、重叠手牌与 6 槽容器坑点
-│   │   │   └── performance.md            # 红藤秘弈求解器与 58 帧离线基准及专属护栏矩阵
-│   │   └── coffeehouse/                  # 咖啡工坊（零 OCR 高速配料匹配）
-│   │       └── rules.md                  # 规则、720p 实机校准布局与 <5ms OpenCV 匹配流水线
-│   └── world/                            # (规划) 大世界探索与跑图采集域
-└── captures/                             # 离线回放测试 1280×720 参考截图基线（路径保持稳定）
-    ├── *.png                             # 红藤秘弈 en_us 基线截图
-    ├── zh_cn/*.png                       # 红藤秘弈 zh_cn 基线截图
-    ├── world/*.png                       # 全游戏大世界与日常界面实机探索截图
-    ├── coffeehouse/*.png                 # 咖啡工坊大厅、实机局内与结算校准截图
-    └── stamina/*.png                     # 历练 24 副本、设置 9 页签与小地图镜头标定截图
+│   ├── bounties/                         # 悬赏缉录域
+│   ├── hilbert/                          # 希尔伯特旅馆域
+│   └── minigames/                        # 小游戏域（scarlet-gambit/、coffeehouse/）
+├── research/                             # 3C/3D 空间导航与输入可行性研究档案
+└── captures/                             # 离线回归与实机参考 1280×720 截图基线
 ```
 
 ---
 
-## 5. 代码与资源的分层映射及演进路径
+## 5. 代码与资源的分层映射
 
-仓库已完成按 5 层严格单向 DAG 向 `src/maasp/` 的正式分包重构（零遗留兼容垫片，并通过 `scripts/archgate.py` 锁定严格单向向下依赖），同步落地了 `gh` 风格分层 CLI（`maasp daily/game/minigame/combat/dev`）与 MXU 桌面 GUI 便携分发。
-
-### 当前仓库映射
-
-| 架构层 | 当前已落地路径 | 对应文档层 |
+| 架构层 | 仓库路径 | 对应文档层 |
 | :--- | :--- | :--- |
-| **L0 平台运行时** | `src/maasp/platform/`、`scripts/verify_repo.py`、`assets/resource/base/model/ocr/` | [docs/platform/](../playbook/PLAYBOOK.md) |
-| **L1 视觉与 3C 原语** | `src/maasp/vision/`、`src/maasp/c3/`（含 `minimap`、`qte`、`homing`、`combat_kernel`） | [3c-and-camera.md](../game/3c-and-camera.md) |
-| **L2 路由与导航** | `src/maasp/ariadne/`（`AriadneRouter`、`StateURI`、`SettingsGuard`） | [navigation-topology.md](../game/navigation-topology.md) |
-| **L3 隔离领域插件** | `src/maasp/domains/{dailies,combat,bounties,hilbert,minigames/coffeehouse,minigames/scarlet_gambit}/`、`data/{combat,bounties,hilbert,scarlet_gambit}/` | [docs/domains/](../domains/dailies/README.md) |
-| **L4 表面层与分发** | `src/maasp/{catalog,host,cli}/`、`assets/interface.json`、`assets/locales/`、`agent/`、`scripts/launch_gui.py` | [docs/cli-and-agent.md](../cli-and-agent.md) |
-
-### 演进阶段路线
-
-1. **已完成（5 层 `src/maasp/` DAG、零体力日常与双小游戏验收）**：完成 `AG-01..05` / `RG-01..04` 门禁、12 份 Draft 2020-12 Schema、5 项零体力简中日常、红藤秘弈与咖啡工坊实机闭环。
-2. **已完成（统一 L1 3C/高速 `CombatKernel`、历练/悬赏/希尔伯特与 MXU 便携版发布）**：完成小地图雷达、零 OCR QTE、防跑偏寻路、`SettingsGuard`、24 座历练副本、零体力悬赏缉录、希尔伯特旅馆隔离插件、纯单语 `zh_cn`/`en_us` PI v2 国际化与 Windows 便携 GUI 发布。
-3. **后续方向**：补齐国际服 `en_us` 日常与战斗叠加层、持续完善悬赏对话与高阶肉鸽房间事件覆盖。
+| **L0 契约、配置与平台** | `internal/{contract,config,platform}/`、`scripts/verify_repo.py`、`assets/resource/base/model/ocr/` | [docs/playbook/](../playbook/PLAYBOOK.md) |
+| **L1 视觉与 3C 原语** | `internal/{vision,c3}/`（雷达、QTE、寻路与 `CombatKernel`） | [3c-and-camera.md](../game/3c-and-camera.md) |
+| **L2 路由与导航** | `internal/ariadne/`（`Router`、`StateURI`、`SettingsGuard`、`WorldMap`） | [navigation-topology.md](../game/navigation-topology.md) |
+| **L3 隔离领域插件** | `internal/domain/{bounties,coffeehouse,combat,dailies,gifting,hilbert,scarletgambit,tradeport}/`、`data/*/` | [docs/domains/](../domains/dailies/README.md) |
+| **L4–L5 表面层与分发** | `internal/{catalog,host,cli}/`、`cmd/{maasp,launcher}/`、`tools/{archgate,configgen,ifgen}/`、`assets/interface.json`、`assets/locales/` | [docs/cli-and-agent.md](../cli-and-agent.md) |

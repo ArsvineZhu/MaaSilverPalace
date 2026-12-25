@@ -2,11 +2,11 @@
 
 本文档记录 MaaSilverPalace (MaaSP) 面向 3D 战斗与有限场景移动的底层基础设施（已按 5 层 DAG 拆分落地）：
 
-- **设置保护（Settings Guard）**：`src/maasp/ariadne/settings_guard.py`（L2）— `snapshot -> apply -> restore` 临时接管与确定性还原。
-- **镜头闭环标定（`/world/camera_calibrated`）**：`src/maasp/c3/minimap.py` 与 `src/maasp/c3/servo.py`（L1）— 北向固定小地图视锥角提取、抗人工鼠标干扰的对称灵敏度标定与闭环转向。
-- **3C 基础操作与战斗原语**：`src/maasp/c3/`（`actuators.py`、`sensors.py`、`qte.py`、`homing.py`、`combat_kernel.py`、`skills.py`）— 基于 `键鼠` 默认键位与 `简化模式` 的安全移动/技能/战斗原语。
+- **设置保护（Settings Guard）**：`internal/ariadne/settings_guard.go`（L2）— `snapshot -> apply -> restore` 临时接管与确定性还原。
+- **镜头闭环标定（`/world/camera_calibrated`）**：`internal/c3/minimap.go` 与 `internal/c3/servo.go`（L1）— 北向固定小地图视锥角提取、抗人工鼠标干扰的对称灵敏度标定与闭环转向。
+- **3C 基础操作与战斗原语**：`internal/c3/`（`actuators.go`、`sensors.go`、`skills.go`、`alerts.go`、`battle_state.go`、`combat.go`、`hud_sensor.go`）— 基于 `键鼠` 默认键位、`简化模式` 与实机标定音画预警的安全移动/技能/战斗原语。
 
-所有模块严格遵守 `scripts/archgate.py` 边界：L1 `c3` 仅依赖 `maasp.platform` 与 `maasp.vision`；L2 `ariadne` 仅依赖 L0/L1；严禁导入 `maasp.domains` 或 `maasp.cli`。
+所有模块严格遵守 `tools/archgate` 边界：L1 `c3` 仅依赖 L0 与 `internal/vision`；L2 `ariadne` 仅依赖 L0/L1；严禁导入 `internal/domain/*` 或 `internal/cli`。
 
 ---
 
@@ -14,11 +14,11 @@
 
 结合游戏内 `简化模式`、`索敌偏好 = 智能推荐` 与 `屏幕内无敌人时相机自动转向屏幕外敌人 = 开`，Layer 1 3C 与镜头标定服务于**有界竞技场 3D 战斗**：
 
-| 玩法模块 | 场景特征 | 规划状态 |
+| 玩法模块 | 场景特征 | 当前状态 |
 | :--- | :--- | :--- |
-| **`历练` 精力副本**（日常筹备 / 潜质探索 / 手法积累 / 行装整顿 / 重案回顾） | 传送直达、有界战斗场地、自动锁敌与简化连招全覆盖 | **核心目标** |
-| **希尔伯特旅馆（`希尔伯特旅馆`）** | 封闭房间波次战斗 | **已实现隔离插件**（`maasp.domains.hilbert`） |
-| **悬赏缉录（`悬赏缉录`，2 小 1 大）** | 小范围目标追踪与有界清剿 | **已实现隔离插件**（`maasp.domains.bounties`） |
+| **`历练` 精力副本**（日常筹备 / 潜质探索 / 手法积累 / 行装整顿 / 重案回顾） | 传送直达、有界战斗场地、自动锁敌与简化连招全覆盖 | **已实现**（`internal/domain/combat`） |
+| **希尔伯特旅馆（`希尔伯特旅馆`）** | 封闭房间波次战斗 | **已实现**（`internal/domain/hilbert`） |
+| **悬赏缉录（`悬赏缉录`，2 小 1 大）** | 小范围目标追踪与有界清剿 | **已实现**（`internal/domain/bounties`） |
 | **皇家骑术竞技赛（`赛马`）及大世界长距跑图** | 开放世界高速寻路、障碍规避与赛道竞速 | **明确排除** |
 
 ---
@@ -91,39 +91,39 @@ back_in_world_idle     = True
 
 > 该模式的伤害只有经典模式的 92.0%，但短按或长按普通攻击可让角色按预设手法顺序进行攻击，且敌方攻击即将命中时将会触发时间缓速效果，并显示本次攻击的应对提示。操作模式可在后续游戏中随时切换。
 
-配合 Tab 7 下半区默认开启的 `自动释放切人 = 开`、`索敌偏好 = 智能推荐`、`受击时镜头转向攻击目标 = 开`、`屏幕内无敌人时相机自动转向屏幕外敌人 = 开` 与 `辅助瞄准 = 开`，`Controls3C.simplified_combat_cycle()` 以长按/连点 `LMB` 为主驱动，穿插低成本 `E`/`Q` 兜底，并支持外部 `stop_check()` 回调在战斗结算出现时立刻终止；所有按住键位的操作均在 `finally` 中保证 `post_key_up`，防止卡键。
+配合 Tab 7 下半区默认开启的 `自动释放切人 = 开`、`自动释放大招 = 开`、`索敌偏好 = 智能推荐`、`受击时镜头转向攻击目标 = 开`、`屏幕内无敌人时相机自动转向屏幕外敌人 = 开` 与 `辅助瞄准 = 开`，Go 战斗内核 `CombatKernel`（`internal/c3/combat.go` + `alerts.go` + `battle_state.go`）在简化模式下持续长按 `LMB` 维持连贯预设手法，通过音画融合早期预警（全屏正交十字金/红光 + 48kHz 进程音频 `7.8–10.2kHz` 金属预警声）与紧致 `(632,458)` QTE 检测按 `P0 → P3` 优先级即时化解/闪避/处决，大招完全交由游戏内置「自动释放大招」托管（避免厄什栗等两段大招角色提前引爆强化态），并在退出租约或停止时确定性释放所有键鼠按住态。
 
 ---
 
-## 4. 小地图镜头朝向算法（`read_minimap_yaw_deg`）
+## 4. 小地图镜头朝向算法（`internal/c3/minimap.go` & `sensors.go`）
 
-在 `1280×720` 归一化画面中，北向固定小地图的视锥中心位于 **`(128, 95)`**，裁剪半径 `crop_radius = 28`（`57×57` BGR 区域）。镜头视锥表现为叠加在底图上的半透明白色 90° 平顶等腰三角形（半角 `45°`，内径 `6 px`，前向投影深度 `20 px`），中心叠加金色玩家朝向箭头（`r <= 13.5 px`，按颜色阈值掩膜剔除）。
+在 `1280×720` 归一化画面中，北向固定小地图的视锥中心位于 **`(128, 95)`**（大世界标定圆心 `(134, 103)`，战斗/希尔伯特圆心 `(127, 95)`），裁剪半径 `crop_radius = 28`（`57×57` 区域）。镜头视锥表现为叠加在底图上的半透明白色 90° 平顶等腰三角形（半角 `45°`，内径 `6 px`，前向投影深度 `20 px`），中心叠加金色玩家朝向箭头（按颜色阈值掩膜剔除）。
 
 罗盘约定：`0° = 正北（上）`，`90° = 正东（右）`，`180° = 正南（下）`，`270° = 正西（左）`。
 
-算法提供三种读取模式（预计算 360 个 1° 模板，峰值处使用抛物线亚度插值，纯 NumPy/OpenCV 实现）：
+算法提供三种读取模式（预计算 360 个 1° 模板，峰值处使用抛物线亚度插值，纯 Go 图像算子实现）：
 
-1. **差分底图模式（`reference_bg != None`，首选）**：
-   - 利用白色视锥严格增亮底图的性质，对 2 帧及以上视锥不重叠的小地图裁剪取像素最小值 `estimate_minimap_background(frames)`，完全消除视锥得到静态底图。
-   - 对 `(frame - bg)` 正残差做余弦模板匹配；在 `docs/captures/stamina/cam_yaw_0..3.png` 实测耗时 **3.4–9.2 ms/帧**，置信度 **`0.77–0.84`**，准确还原 4 个正交方向（`1.5° -> 83.7° -> 171.8° -> 277.3°`）。
-2. **双帧相对差分模式（`read_pair_yaw_delta_deg(before, after)`）**：
+1. **差分底图模式（首选）**：
+   - 利用白色视锥严格增亮底图的性质，对 2 帧及以上视锥不重叠的小地图裁剪取像素最小值得到静态底图。
+   - 对正残差做余弦模板匹配；在 `docs/captures/stamina/cam_yaw_0..3.png` 实测置信度 **`0.77–0.84`**，准确还原 4 个正交方向（`1.5° -> 83.7° -> 171.8° -> 277.3°`）。
+2. **双帧相对差分模式**：
    - 直接对旋转前后两帧作差（正残差对应新视锥、负残差对应旧视锥），无需预先缓存底图即可抵消街道、建筑和图标干扰；在 `cam_yaw_0..3.png` 实测连续转角 `+92.9°`、`+93.9°`、`+101.5°`。
 3. **单帧环带对比模式（回退）**：
-   - 在无静态底图时用内锥与外环亮度/饱和度差估算；但在街道/广场高亮区域较密集的点位易被静态亮地标拉偏（例如 `cam_yaw_0/2/3.png` 在约 `51°` 处受亮街道影响）。因此 `CameraController` 在标定与闭环转向中优先采用双帧差分与缓存底图模式。
+   - 在无静态底图时用内锥与外环亮度/饱和度差估算；但在街道/广场高亮区域较密集的点位易被静态亮地标拉偏。因此 `CameraServo` 在标定与闭环转向中优先采用双帧差分与缓存底图模式。
 
 ---
 
-## 5. 镜头灵敏度闭环标定与抗干扰机制（`CameraController`）
+## 5. 镜头灵敏度闭环标定与抗干扰机制（`CameraServo` & `MotionCalibrator`）
 
-不同主机的鼠标 DPI、Windows 指针速度与游戏内灵敏度档位各不相同，`CameraController` 通过实时测量 `deg_per_px = Δyaw / dx` 屏蔽环境差异，并针对**用户同时在同一台电脑上办公/操作鼠标**的场景做了专项加固：
+不同主机的鼠标 DPI、Windows 指针速度与游戏内灵敏度档位各不相同，`MotionCalibrator` / `CameraServo`（`internal/c3/calibration.go`、`servo.go`）通过实时测量 `deg_per_px = Δyaw / dx` 屏蔽环境差异，并针对**用户同时在同一台电脑上操作鼠标**的场景做了专项加固：
 
-1. **成对对称脉冲探针**：每组校准执行 `(+dx, -dx)`（多组之间交替 `(-dx, +dx)`，默认 `probe_dx = 1800`，`pairs = 2`），既能覆盖多个不重叠方向以提取无视锥底图，又能在标定结束时大致回到初始朝向。
-2. **最小化前台侵入**：每次仅在单个短暂相对鼠标脉冲期间通过 `Seize` + `SendInput(MOUSEEVENTF_MOVE)` 获取前台，脉冲结束立即调用 `post_inactive()` 并通过 `SetForegroundWindow` 恢复用户原前台窗口；结算后的小地图截图全程由后台 `FramePool` 完成。
+1. **成对对称脉冲探针**：每组校准执行 `(+dx, -dx)`（多组之间交替 `(-dx, +dx)`，默认 `probe_dx = 1800`），既能覆盖多个不重叠方向以提取无视锥底图，又能在标定结束时大致回到初始朝向。
+2. **最小化前台侵入**：每次仅在短暂相对鼠标脉冲期间通过 `InputBus.WithForegroundLease` 获取前台（`SendInput(MOUSEEVENTF_MOVE)`），脉冲结束立即调用 `PostInactive()` 并通过 `SetForegroundWindow` 恢复用户原前台窗口；结算后的小地图截图全程由后台 `FramePool` 完成。
 3. **前台所有权与不对称度剔除**：
    - 脉冲前后均检查 `GetForegroundWindow() == hwnd`；若期间焦点丢失，立即丢弃该组样本。
-   - 计算正向与反向增益 `r1 = Δyaw1 / (+dx)`、`r2 = Δyaw2 / (-dx)`；若符号不一致或相对偏差 `|r1 - r2| / max(|r1|, |r2|) > 25%`，判定存在人工鼠标碰撞干扰，整组丢弃并重试（最多 `max_retries` 次），**绝不写入损坏的 `deg_per_px`**。
-   - 多组通过样本取中位数 `median(rates)`，进一步免疫边界小扰动。
-4. **可选本地持久化缓存**：支持 `save_calibration` / `load_calibration` 读写 `config/camera_calibration.json`（含 `camera_h_sensitivity` 字段，若用户调改游戏灵敏度则自动失效重标），后续运行传入 `use_cache=True` 可跳过前台抢占标定。
+   - 计算正向与反向增益 `r1 = Δyaw1 / (+dx)`、`r2 = Δyaw2 / (-dx)`；若符号不一致或相对偏差超过阈值，判定存在人工鼠标碰撞干扰，整组丢弃并重试，**绝不写入损坏的 `deg_per_px`**。
+   - 多组通过样本取中位数，进一步免疫边界小扰动。
+4. **本地持久化缓存**：读写 `<UserDataDir>/config/c3_calibration.json`（含灵敏度与角色移速校准表，若用户调改游戏灵敏度则自动失效重标）。
 
 ### 实机闭环验证记录（`SilverPalace` zh_cn，水平灵敏度 `10`）
 
@@ -152,6 +152,6 @@ back_in_world_idle     = True
 所有 L3 `domains/` 的 3D 战斗与有限移动子树进入前须满足以下前置契约：
 
 1. 当前处于 `/world/idle`（锚点 `功能轮盘` 可见）。
-2. 通过 `with SettingsGuard(...)` 确保 `操作模式 = 简化模式` 且 `小地图锁定 = 锁定方向`，退出作用域时自动还原用户原设置。
-3. 通过 `CameraController` 完成 `deg_per_px` 加载或对称标定（`is_calibrated == True`），并对准目标朝向（`rotate_to_yaw(...).converged == True`）。
-4. 角色发生位移或传送后调用 `CameraController.invalidate_background()` 清除旧静态小地图底图缓存。
+2. 通过 `ariadne.SettingsGuard` 确保 `操作模式 = 简化模式` 且 `小地图锁定 = 锁定方向`，退出作用域时自动还原用户原设置。
+3. 通过 `MotionCalibrator` / `CameraServo` 完成 `deg_per_px` 加载或在线标定并收敛至目标朝向。
+4. 角色发生位移或传送后使旧静态小地图底图缓存失效。

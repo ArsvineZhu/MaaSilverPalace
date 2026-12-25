@@ -1,6 +1,6 @@
 # 参与贡献
 
-欢迎任何形式的参与——无论你是提反馈的普通玩家、修坐标/写 Pipeline 的资源协作者，还是攻克 3C/算法难点的 Go 开发者。动手前请先通读 [docs/coding-standards.md](docs/coding-standards.md)。
+欢迎任何形式的参与——无论你是提反馈的普通玩家、修坐标/写 Pipeline 的资源协作者，还是攻克 3C/算法难点的 Go 开发者。动手前请先通读 [docs/coding-standards.md](docs/coding-standards.md)、[架构与工程决策解析（Why）](docs/architecture/design-decisions.md) 与 [开发者工具链与联调手册](docs/architecture/tooling.md)。
 
 ## 你必须理解你的代码
 
@@ -10,6 +10,7 @@
 - **负责维护**：游戏每次更新都可能变动 UI 与交互，看不懂的代码没人敢接手维护。
 - **在调试工具里逐节点验收**：Pipeline 改动请在 [Maa Pipeline Support (MSE)](https://github.com/neko-para/maa-support-extension) 或 [MaaDebugger](https://github.com/MaaXYZ/MaaDebugger) 中逐节点跑通并核对识别框，不要只在 MXU 里盲跑一次就提交。
 - **保持简单**：能解决 90% 问题的清晰 Pipeline，永远优于解决 100% 问题的上千行黑盒代码。
+- **仓库反映当前与未来，历史由 `git` 记录**：代码库只保留当前真实架构与未来演进规划，不保留历史兼容壳、废弃过渡参数、旧计划或旧文案残留，过往历史统一由 `git` 查询。
 
 ### 我们喜欢的 PR
 
@@ -52,10 +53,15 @@ uv run setup-workspace            # 首次自动缓存 MXU 与 MaaFramework 到 
 uv run setup-workspace --launch   # 装配完成后直接启动 MaaSilverPalace
 uv run setup-workspace --update   # 刷新 MXU 与 MaaFramework 组件（--no-mirror 可直连 GitHub）
 
-# 3. 按改动范围执行本地校验
-uv run python scripts/verify_repo.py resgate schemas pipelines       # 仅改 Pipeline / 数据表
-uv run python scripts/verify_repo.py contracts archgate lint tests   # 改 Go 代码或 interface.json
-uv run python scripts/verify_repo.py --final                         # 全仓完整验收
+# 3. 按改动面三档分层执行本地校验（详见 docs/architecture/tooling.md）
+# 极速检查（<5s，改 Pipeline / interface.json / 配置 / 资源后）
+uv run python scripts/verify_repo.py --fast
+
+# 开发期全检（~15-25s，日常改 Go / Python 代码：静态门禁 + lint + go test -short）
+uv run python scripts/verify_repo.py --dev
+
+# 发版与合入前全仓终态验收（含三平台交叉编译与完整 C++ MaaFW/ONNX 集成测试）
+uv run python scripts/verify_repo.py --final
 ```
 
-> **关于结构与行数门禁**：`tools/archgate` 与 `tools/loc-budget.toml` 用于防止无意义兼容层、跨模块硬耦合和低价值测试膨胀；若新玩法确实需要更多容量，按实际情况调整 `tools/loc-budget.toml` 并在 PR 说明即可。增删包、管线或 Schema 后运行 `uv run python scripts/gen_architecture_map.py` 刷新 `ARCHITECTURE_MAP.md`。
+> **关于结构与资源门禁**：`tools/archgate`（`AG-01..04, AG-06`）与 `scripts/resgate.py`（`RG-01..04`）用于保障五层单向依赖、特权收口、句柄/IPC 安全与资源引用完整，防止跨模块硬耦合与越权调用。增删包、管线或 Schema 后运行 `uv run python scripts/gen_architecture_map.py` 刷新 `ARCHITECTURE_MAP.md`；需要查看全部工具参数或无头联调命令，见 [docs/architecture/tooling.md](docs/architecture/tooling.md) 与 [docs/cli-and-agent.md](docs/cli-and-agent.md)。

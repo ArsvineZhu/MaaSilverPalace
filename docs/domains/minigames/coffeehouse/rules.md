@@ -1,18 +1,11 @@
 # 咖啡工坊（Coffeehouse）规则、HSM 状态机与 720p 视觉规格
 
-本文档属于 MaaSilverPalace (MaaSP) **Layer 2（领域玩法模块 · 小游戏域 `coffeehouse/`）**，定义《白银之城》**咖啡工坊**的目录树挂载契约、720p 界面坐标与 ROI、零 OCR 高速（`< 5ms`）配料识别管线、火候/奶泡 QTE 控制逻辑、零体力默认护栏及实机标定清单。
-
-> [!IMPORTANT]
-> **零体力默认护栏**：咖啡工坊领奖消耗与红藤秘弈共享的 **`空闲行程`（上限 `300`）**。`CoffeehouseSession.claim_rewards` 默认必须为 `False`（结算仅点击 `跳过并退出`）。即使用户显式开启 `claim_rewards=True`，也必须同时启用「红字消耗检测」与「`空闲行程补充` 弹窗只点 `取消` 立即停止」双重护栏，严禁使用行程计划表或付费货币补体。
-
----
-
 ## 1. HSM 挂载拓扑与进出路径
 
 咖啡工坊挂载为独立子树 `/minigames/coffeehouse/*`，与 `scarlet_gambit/` 及 `dailies/` 彻底隔离，统一通过 Layer 1 锚点 `/world/idle` 与 `/menu/root/page1` 进出。
 
 - **子树根锚点**：`/minigames/coffeehouse/lobby`（左上标题 `咖啡工坊` `[45, 15, 140, 50]` + 顶栏页签 `日常营业|峰值营业` `[50, 55, 290, 50]`）
-- **Pipeline 文件**：[coffeehouse.json](../../../../assets/resource/base/pipeline/domains/minigames/coffeehouse/runner.json)（节点前缀 `SP_Goto_Coffeehouse` / `SP_Exit_Coffeehouse` / `SP_Coffee_*`）
+- **Pipeline 文件**：[runner.json](../../../../assets/resource/base/pipeline/domains/minigames/coffeehouse/runner.json) 与 [stage_select.json](../../../../assets/resource/base/pipeline/domains/minigames/coffeehouse/stage_select.json)（节点前缀 `SP_Coffee_*`）
 
 ### 1.1 标准进入链路（`SP_Goto_Coffeehouse`）
 
@@ -127,7 +120,7 @@ stateDiagram-v2
 
 ## 4. 局内高速零 OCR 识别与执行管线（`< 5ms`）
 
-咖啡工坊局内为强时间压力玩法，**严禁在对局内循环调用 PaddleOCR**。Layer 2 `src/maasp/domains/minigames/coffeehouse/vision.py` 采用纯 OpenCV/NumPy 架构：
+咖啡工坊局内为强时间压力玩法，**严禁在对局内循环调用 PaddleOCR**。L3 `internal/domain/coffeehouse/vision.go` 采用纯视觉核架构：
 
 ### 4.1 局内两步点单结构 + QTE 节奏
 
@@ -151,20 +144,20 @@ stateDiagram-v2
 
 游戏左侧订单栏的配料图标与右侧按钮图标本质上是**同源素材的不同缩放尺寸**。基于此特性：
 
-1. **主引擎 `match_order_self_template`（零预设图标、跨语言通用）**：
-   - 从当前帧裁剪右侧 `6` 或 `7` 个配料格（`68×70px`），以 `cv2.INTER_AREA` 缩放到订单图标尺寸 `(51, 53)` 并裁去 `3px` 外框得到 `45×47` 自模板。
-   - 对左侧 `281×80` 订单带执行 `cv2.matchTemplate(..., cv2.TM_CCOEFF_NORMED)`，在 4 个槽位水平搜索窗内取极大值构建 `(4, N)` 得分矩阵。
+1. **主引擎（Go 积分图自模板匹配，零预设图标、跨语言通用）**：
+   - 从当前帧裁剪右侧 `6` 或 `7` 个配料格（`68×70px`），缩放到订单图标尺寸并裁去外框得到自模板。
+   - 对左侧 `281×80` 订单带调用 `internal/vision` 的归一化互相关（`TM_CCOEFF_NORMED`），在 4 个槽位水平搜索窗内取极大值构建 `(4, N)` 得分矩阵。
    - **优势**：无需为每一关新解锁配料预录静态模板，自动适配 `zh_cn` 与 `en_us`，实测耗时 **`< 2.0ms`**。
-2. **副引擎 `match_order_hsv`（颜色直方图回退/融合）**：
-   - 提取每个订单槽与右侧按钮的 HSV 2D（H×S）归一化直方图，用相关性 `cv2.HISTCMP_CORREL` 匹配，耗时 **`< 1.0ms`**。
-3. **可选模板库引擎 `match_order_template_bank`**：
+2. **副引擎（HSV 直方图相关性回退/融合）**：
+   - 提取每个订单槽与右侧按钮的 HSV 2D（H×S）归一化直方图，用直方图相关性匹配，耗时 **`< 1.0ms`**。
+3. **可选模板库引擎**：
    - 支持后续实机抓拍固定配料模板后从外部目录注入，进一步增强低对比度或特效遮挡场景稳定性。
 
 ---
 
 ## 5. 1280×720 坐标与实机标定状态表
 
-所有像素坐标均外置于 [ui_layout.json](../../../../data/coffeehouse/ui_layout.json)，Python 代码零硬编码。
+所有像素坐标均外置于 [ui_layout.json](../../../../data/coffeehouse/ui_layout.json)，Go 代码零硬编码。
 
 ### 5.1 已实机 720p 验证坐标（`docs/captures/coffeehouse/09c..13c` & `live_match_01..07`）
 
@@ -200,8 +193,8 @@ stateDiagram-v2
 ### 5.3 实机闭环验收记录（Stage 1，零空闲行程消耗）
 
 - **`SP_Goto_Coffeehouse`**：从 `/world/idle` 一跳直达大厅（`ESC -> 城中动向 -> 万能事务 -> 咖啡工坊 -> 快速移动 -> WalkToCounter -> [F] -> SP_Coffee_LobbyReached`），耗时 `26.18s`，零重试。
-- **`SP_Coffee_MatchLoop`（`maasp daily minigame coffeehouse run --stage 1 --runs 1`）**：全自动选关、完成全部 **8 杯**点单（含豆/杯型与牛奶/冰块加料，自模板置信度 `0.91–0.98`，实机 40 帧 `p50=3.77ms`），获 3 星满分 `营业完成`，在结算页触发零体力护栏点击 `跳过并退出 (413, 658)` 返回大厅（`149/300 -> 149/300`，消耗 `0` 空闲行程，耗时 `39.79s`）。
-- **`SP_Exit_Coffeehouse`（`maasp game exit coffeehouse`）**：识别 `结束经营 -> 退出 (752, 425)` 确认退出并稳定回归 `/world/idle`。
+- **`SP_Coffee_MatchLoop`（`maasp minigame coffeehouse --stage 1 --runs 1`）**：全自动选关、完成全部 **8 杯**点单（含豆/杯型与牛奶/冰块加料，自模板置信度 `0.91–0.98`，实机 40 帧 `p50=3.77ms`），获 3 星满分 `营业完成`，在结算页触发零体力护栏点击 `跳过并退出 (413, 658)` 返回大厅（`149/300 -> 149/300`，消耗 `0` 空闲行程，耗时 `39.79s`）。
+- **`SP_Exit_Coffeehouse`（`go run ./cmd/maasp dev run-task --entry SP_Exit_Coffeehouse`）**：识别 `结束经营 -> 退出 (752, 425)` 确认退出并稳定回归 `/world/idle`。
 
 ---
 
