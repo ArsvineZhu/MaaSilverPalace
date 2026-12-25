@@ -3,6 +3,7 @@ package vision
 import (
 	"image"
 	"image/color"
+	"math"
 	"testing"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
@@ -204,5 +205,51 @@ func TestOCRCache_KeyedByROI(t *testing.T) {
 	}
 	if calls != 2 {
 		t.Fatalf("expected ROI mutation to trigger fresh OCR call, got calls=%d", calls)
+	}
+}
+
+func TestDetectMobiusRewardBillboard(t *testing.T) {
+	// 1. 合成暗色竞技场画布 + 发光「∞」莫比乌斯环（模拟战后无 HUD 指示器的悬浮领奖信标）
+	canvas := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			canvas.SetRGBA(x, y, color.RGBA{R: 52, G: 38, B: 32, A: 255})
+		}
+	}
+	drawMobius := func(cx, cy, rx, ry float64) {
+		for i := range 360 {
+			th := float64(i) * 2 * math.Pi / 360.0
+			px := cx + rx*math.Sin(th)
+			py := cy + ry*math.Sin(2*th)
+			for dy := -5; dy <= 5; dy++ {
+				for dx := -5; dx <= 5; dx++ {
+					if dx*dx+dy*dy <= 25 {
+						x, y := int(math.Round(px))+dx, int(math.Round(py))+dy
+						if x >= 0 && x < 1280 && y >= 0 && y < 720 {
+							canvas.SetRGBA(x, y, color.RGBA{R: 226, G: 234, B: 246, A: 255})
+						}
+					}
+				}
+			}
+		}
+	}
+	drawMobius(760, 290, 120, 28)
+	got := DetectMobiusRewardBillboard(canvas, nil)
+	if !got.Hit {
+		t.Fatalf("expected DetectMobiusRewardBillboard hit on lemniscate ribbon, got %+v", got)
+	}
+	if math.Abs(float64(got.Center.X-760)) > 20 || math.Abs(float64(got.Center.Y-290)) > 16 {
+		t.Fatalf("Mobius center = %+v, want near (760,290)", got.Center)
+	}
+
+	// 2. 实心白色横条不能误检为「∞」
+	solid := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 240; y < 300; y++ {
+		for x := 500; x < 760; x++ {
+			solid.SetRGBA(x, y, color.RGBA{R: 235, G: 240, B: 248, A: 255})
+		}
+	}
+	if bad := DetectMobiusRewardBillboard(solid, nil); bad.Hit {
+		t.Fatalf("solid white bar must NOT match Mobius billboard, got %+v", bad)
 	}
 }

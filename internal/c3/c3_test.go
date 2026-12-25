@@ -49,6 +49,22 @@ func TestCompassAndRadarMinimapSensors(t *testing.T) {
 		t.Fatalf("interior red enemy dot should return attacking RadarCueTarget: %+v", rdInner)
 	}
 
+	// Interior orange enemy/boss dot (H in [8..21]) must ALSO yield HasEnemy=true + BearingDeg.
+	innerOrange := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			innerOrange.SetRGBA(x, y, color.RGBA{R: 28, G: 32, B: 38, A: 255})
+		}
+	}
+	for dy := -3; dy <= 3; dy++ {
+		for dx := -3; dx <= 3; dx++ {
+			innerOrange.SetRGBA(cx+dx, cy+24+dy, color.RGBA{R: 245, G: 115, B: 18, A: 255})
+		}
+	}
+	if rdOrange := radar.Read(innerOrange, vp); rdOrange.Cue != RadarCueTarget || !rdOrange.HasEnemy || math.Abs(ShortestAngleDiff(rdOrange.BearingDeg, 180.0)) > 15.0 {
+		t.Fatalf("interior orange boss dot must produce RadarCueTarget + HasEnemy=true + ~180deg bearing, got %+v", rdOrange)
+	}
+
 	// Outer-rim RED arc (South 180 deg) = real incoming attack warning (RadarCueAttackAlert).
 	rimRed := image.NewRGBA(image.Rect(0, 0, 1280, 720))
 	rimYellow := image.NewRGBA(image.Rect(0, 0, 1280, 720))

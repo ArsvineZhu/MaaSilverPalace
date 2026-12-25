@@ -231,6 +231,7 @@ func (rs *RadarSensor) ReadMode(img *image.RGBA, vp interface {
 	rimRedMask, rimOrangeMask := make([]uint8, side*side), make([]uint8, side*side)
 	innerRedMask, innerYellowMask, rimYellowMask := make([]uint8, side*side), make([]uint8, side*side), make([]uint8, side*side)
 
+	chromaticMinDist := min(spec.InnerExcludeRadiusPx, 4.5)
 	for y := range side {
 		sy := center.Y - rad + y
 		if sy < 0 || sy >= b.Dy() {
@@ -243,7 +244,7 @@ func (rs *RadarSensor) ReadMode(img *image.RGBA, vp interface {
 				continue
 			}
 			dist := math.Hypot(float64(x-rad), float64(y-rad))
-			if dist < spec.InnerExcludeRadiusPx || dist > spec.RimOuterRadiusPx {
+			if dist < chromaticMinDist || dist > spec.RimOuterRadiusPx {
 				continue
 			}
 			p := off + sx*4
@@ -261,7 +262,7 @@ func (rs *RadarSensor) ReadMode(img *image.RGBA, vp interface {
 				rimYellowMask[idx] = 1
 			case isRed:
 				innerRedMask[idx] = 1
-			case isYellow:
+			case isOrange || isYellow:
 				innerYellowMask[idx] = 1
 			}
 		}
@@ -326,28 +327,24 @@ const (
 	QTEDodgePreAlert QTEKind = "dodge_pre"
 )
 
-// QTESensor matches center-screen parry/dodge/execute QTE icons at 25-60Hz with
-// local contrast ratio gating (>=0.35), 2-frame debounce, and cooldown protection.
+// QTESensor 在 25-60Hz 频率下匹配屏幕中央纯键鼠化解/闪避/处决 QTE 图标，
+// 结合局部对比度门控（>=0.35）、2 帧去抖与冷却保护。
 type QTESensor struct {
-	layout          Layout
-	eng             *vision.Engine
-	parryTpl        *vision.GrayTemplate
-	parryGamepadTpl *vision.GrayTemplate
-	dodgeTpl        *vision.GrayTemplate
-	executeTpl      *vision.GrayTemplate
-	lastFire        time.Time
-	pendingCue      QTEKind
-	pendingHits     int
-	pendingAt       time.Time
+	layout      Layout
+	eng         *vision.Engine
+	parryTpl    *vision.GrayTemplate
+	dodgeTpl    *vision.GrayTemplate
+	executeTpl  *vision.GrayTemplate
+	lastFire    time.Time
+	pendingCue  QTEKind
+	pendingHits int
+	pendingAt   time.Time
 }
 
 func NewQTESensor(eng *vision.Engine, layout Layout) *QTESensor {
 	qs := &QTESensor{layout: layout, eng: eng}
 	if eng != nil {
 		qs.parryTpl, _ = eng.LoadTemplate(layout.QTEIcons.ParryTemplate, 0)
-		if layout.QTEIcons.ParryGamepadTemplate != "" {
-			qs.parryGamepadTpl, _ = eng.LoadTemplate(layout.QTEIcons.ParryGamepadTemplate, 0)
-		}
 		qs.dodgeTpl, _ = eng.LoadTemplate(layout.QTEIcons.DodgeTemplate, 0)
 		if layout.QTEIcons.ExecuteTemplate != "" {
 			qs.executeTpl, _ = eng.LoadTemplate(layout.QTEIcons.ExecuteTemplate, 0)
@@ -364,30 +361,60 @@ func (qs *QTESensor) Detect(img *image.RGBA) QTEKind {
 	inCooldown := !qs.lastFire.IsZero() && time.Since(qs.lastFire) < cooldown
 
 	roi := contract.RectFromArray(qs.layout.QTEIcons.ROIBox)
+	// 实机测得中央 [RMB] 化解/[Shift] 闪避固定落在 (632,458) 附近，优先对核心窗做 stride=1 精确匹配（约 3 倍提速）。
+	tightROI := contract.Rect{X: 590, Y: 415, W: 110, H: 100}
 	if qs.eng != nil && qs.eng.Session() != nil {
 		b := img.Bounds()
 		roi = qs.eng.Session().Viewport().MapRect(roi, b.Dx(), b.Dy(), qs.layout.QTEIcons.Anchor)
+		tightROI = qs.eng.Session().Viewport().MapRect(tightROI, b.Dx(), b.Dy(), qs.layout.QTEIcons.Anchor)
 	}
 
 	match := func(tpl *vision.GrayTemplate, th float64) float64 {
 		if tpl == nil || !tpl.Valid {
 			return 0
 		}
-		return vision.MatchTemplateNCC(img, roi, tpl, th, nil, 1).Score
+		if res := vision.MatchTemplateNCC(img, tightROI, tpl, th, nil, 1); res.Score >= th {
+			return res.Score
+		}
+		// 外圈大框先用 stride=2 粗扫（<4ms），命中候选后再对 ±2px 邻域做 stride=1 精配，兼顾速度与像素精度。
+		coarseTh := max(th-0.18, 0.35)
+		coarse := vision.MatchTemplateNCC(img, roi, tpl, coarseTh, nil, 2)
+		if coarse.Score < coarseTh || coarse.Box.W <= 0 || coarse.Box.H <= 0 {
+			return coarse.Score
+		}
+		refineROI := contract.Rect{
+			X: max(roi.X, coarse.Box.X-2),
+			Y: max(roi.Y, coarse.Box.Y-2),
+			W: coarse.Box.W + 4,
+			H: coarse.Box.H + 4,
+		}
+		return max(coarse.Score, vision.MatchTemplateNCC(img, refineROI, tpl, th, nil, 1).Score)
 	}
 	q := qs.layout.QTEIcons
 	minContrast := q.MinContrastRatio
 	if minContrast <= 0 {
 		minContrast = 0.35
 	}
-	if roiContrastRatio(img, roi) < minContrast {
+	contrast := roiContrastRatio(img, roi)
+	if contrast < minContrast {
 		qs.pendingCue, qs.pendingHits = QTENone, 0
 		return QTENone
 	}
-	parryScore := max(match(qs.parryTpl, q.ParryPreAlertThreshold), match(qs.parryGamepadTpl, q.ParryPreAlertThreshold))
+	parryScore := match(qs.parryTpl, q.ParryPreAlertThreshold)
 	dodgeScore, execScore := match(qs.dodgeTpl, q.DodgePreAlertThreshold), match(qs.executeTpl, q.ExecuteThreshold)
 
 	if !inCooldown {
+		// 高置信度单帧直接触发化解/闪避（实机正样本 parry=0.90..0.95 vs 负样本 <=0.634，零 2 帧去抖延迟）。
+		if parryScore >= 0.78 && parryScore >= dodgeScore && contrast >= 0.35 {
+			qs.pendingCue, qs.pendingHits = QTENone, 0
+			qs.lastFire = time.Now()
+			return QTEParry
+		}
+		if dodgeScore >= 0.74 && dodgeScore > parryScore && contrast >= 0.35 {
+			qs.pendingCue, qs.pendingHits = QTENone, 0
+			qs.lastFire = time.Now()
+			return QTEDodge
+		}
 		rawCue := QTENone
 		switch {
 		case parryScore >= q.ParryThreshold && parryScore >= dodgeScore:
@@ -411,10 +438,9 @@ func (qs *QTESensor) Detect(img *image.RGBA) QTEKind {
 			}
 			return QTENone
 		}
-		qs.pendingCue, qs.pendingHits = QTENone, 0
-		if cue := qs.detectGamepadCueOCR(img, roi); cue != QTENone {
-			qs.lastFire = time.Now()
-			return cue
+		// 仅当低于预警阈值时才清空去抖缓冲，避免单帧光效抖动把 pendingHits 归零导致漏判。
+		if parryScore < q.ParryPreAlertThreshold && dodgeScore < q.DodgePreAlertThreshold {
+			qs.pendingCue, qs.pendingHits = QTENone, 0
 		}
 	}
 	if parryScore >= q.ParryPreAlertThreshold {
@@ -434,7 +460,7 @@ func (qs *QTESensor) confirmCue(cue QTEKind) bool {
 	}
 	winMs := qs.layout.QTEIcons.ConfirmWindowMs
 	if winMs <= 0 {
-		winMs = 120
+		winMs = 180
 	}
 	now := time.Now()
 	if qs.pendingCue == cue && now.Sub(qs.pendingAt) <= time.Duration(winMs)*time.Millisecond {
@@ -475,46 +501,6 @@ func roiContrastRatio(img *image.RGBA, roi contract.Rect) float64 {
 		return 0
 	}
 	return (maxL - minL) / 255.0
-}
-
-// detectGamepadCueOCR runs a cheap (<0.1ms) bright-glyph gate in the center QTE badge area before
-// invoking targeted OCR for 闪避/化解/处决, catching Xbox (A)/(B)/[LB] and custom keybind QTE prompts.
-func (qs *QTESensor) detectGamepadCueOCR(img *image.RGBA, roi contract.Rect) QTEKind {
-	if qs.eng == nil || img == nil {
-		return QTENone
-	}
-	b := img.Bounds()
-	cx0 := max(roi.X+roi.W/3, 0)
-	cy0 := max(roi.Y+roi.H/3, 0)
-	cx1 := min(roi.X+roi.W*2/3, b.Dx())
-	cy1 := min(roi.Y+roi.H*5/6, b.Dy())
-	bright := 0
-	for y := cy0; y < cy1; y += 2 {
-		off := y * img.Stride
-		for x := cx0; x < cx1; x += 2 {
-			p := off + x*4
-			if img.Pix[p] >= 215 && img.Pix[p+1] >= 210 && img.Pix[p+2] >= 195 {
-				bright++
-			}
-		}
-	}
-	if bright < 18 || bright > 260 {
-		return QTENone
-	}
-	txt, err := qs.eng.OCRText(img, roi, qs.layout.QTEIcons.Anchor, false)
-	if err != nil || txt == "" {
-		return QTENone
-	}
-	if _, ok := vision.ContainsAnyNormalized(txt, []string{"处决", "execute", "finisher"}); ok {
-		return QTEExecute
-	}
-	if _, ok := vision.ContainsAnyNormalized(txt, []string{"闪避", "dodge", "evade"}); ok {
-		return QTEDodge
-	}
-	if _, ok := vision.ContainsAnyNormalized(txt, []string{"化解", "parry", "counter"}); ok {
-		return QTEParry
-	}
-	return QTENone
 }
 
 func clampFloat(v, lo, hi float64) float64 { return min(max(v, lo), hi) }

@@ -58,6 +58,9 @@ func EstimateShift2D(prev, curr *image.RGBA, roi contract.Rect, maxShiftPx int) 
 	if prev == nil || curr == nil {
 		return 0, 0, 0
 	}
+	if prev == curr {
+		return 0, 0, 1
+	}
 	pb, cb := prev.Bounds(), curr.Bounds()
 	w := min(pb.Dx(), cb.Dx())
 	h := min(pb.Dy(), cb.Dy())

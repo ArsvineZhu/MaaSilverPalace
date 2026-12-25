@@ -110,18 +110,19 @@ func (u *UnstuckSkill) TriggerRecovery(sess *platform.Session, noVault bool) (Un
 }
 
 type HomingOptions struct {
-	MarkerTemplateRel    string
-	InteractROI          contract.Rect
-	InteractAnchor       contract.AnchorMode
-	InteractTerms        map[string][]string
-	FloatingROI          contract.Rect
-	StepHoldMs, MaxSteps int
-	MaxConsecutiveMisses int
-	RequireGoldRing      bool
-	SearchYawOnMiss      bool
-	EngageAttackClose    bool
-	DisableVault         bool
-	AllowMount           bool
+	MarkerTemplateRel       string
+	InteractROI             contract.Rect
+	InteractAnchor          contract.AnchorMode
+	InteractTerms           map[string][]string
+	FloatingROI             contract.Rect
+	StepHoldMs, MaxSteps    int
+	MaxConsecutiveMisses    int
+	RequireGoldRing         bool
+	SearchYawOnMiss         bool
+	EngageAttackClose       bool
+	DisableVault            bool
+	AllowMount              bool
+	FallbackMobiusBillboard bool
 }
 
 // WorldMarkerHomingSkill steers toward an on-screen floating marker using calibrated speeds & optical-flow stuck detection.
@@ -330,13 +331,20 @@ func (h *WorldMarkerHomingSkill) rotateAndObserveYaw(sess *platform.Session, dx,
 
 func (h *WorldMarkerHomingSkill) handleMissSearch(sess *platform.Session, opts HomingOptions, misses, maxMisses int, blindPitchReset *bool) bool {
 	if opts.SearchYawOnMiss && h.servo != nil && misses < maxMisses {
+		// 针对无 HUD 指示器且超距剔除「∞」信标的封闭竞技场：每完整扫完一圈（3×120°）仍未见目标时，
+		// 先向视野内侧直走 1100ms 靠近场地中心以触发信标渲染，再继续环扫。
+		if opts.FallbackMobiusBillboard && misses > 0 && misses%3 == 0 {
+			_ = h.act.StepMove(sess, MoveForward, 1100)
+			_ = sess.SleepInterruptible(120 * time.Millisecond)
+			return false
+		}
 		dy := 0
 		if !*blindPitchReset && misses == 2 {
 			*blindPitchReset, dy = true, -240
-		} else if misses == 4 {
+		} else if misses == 5 {
 			dy = 260
 		}
-		_ = h.rotateAndObserveYaw(sess, h.turnPx(110), dy)
+		_ = h.rotateAndObserveYaw(sess, h.turnPx(120), dy)
 		_ = sess.SleepInterruptible(90 * time.Millisecond)
 		return false
 	}
@@ -476,6 +484,12 @@ func (h *WorldMarkerHomingSkill) locateHomingTarget(sess *platform.Session, img 
 			_ = h.act.TapAttack(sess, h.cfg.Combat.BurstClickHoldMs)
 		}
 		return pt, distM, true, false
+	}
+	// 部分副本战后无 HUD 指示器，仅在 3D 场景悬浮发光「∞」莫比乌斯环领奖信标，启用几何兜底寻路。
+	if opts.FallbackMobiusBillboard {
+		if mb := vision.DetectMobiusRewardBillboard(img, exclude); mb.Hit {
+			return mb.Center, -1, true, false
+		}
 	}
 	if len(opts.InteractTerms) > 0 {
 		if ln, _, ok := h.eng.MatchKeywords(img, searchROI, contract.AnchorCenter, opts.InteractTerms); ok {

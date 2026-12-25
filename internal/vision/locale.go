@@ -1,28 +1,31 @@
 package vision
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"unicode"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 )
 
-// LocaleChain resolves localized UI keywords in deterministic priority order (active locale -> fallback locales).
+// LocaleChain 按确定性优先级解析多语系界面关键词（当前语系 -> 回退语系）。
 type LocaleChain struct {
 	Active contract.LocaleCode
 	Order  []contract.LocaleCode
 }
 
 func NewLocaleChain(active contract.LocaleCode) LocaleChain {
-	if active == contract.LocaleENUS {
-		return LocaleChain{
-			Active: contract.LocaleENUS,
-			Order:  []contract.LocaleCode{contract.LocaleENUS, contract.LocaleZHCN},
+	norm := contract.NormalizeLocale(string(active))
+	order := []contract.LocaleCode{norm}
+	for _, fallback := range []contract.LocaleCode{contract.LocaleZHCN, contract.LocaleENUS} {
+		if fallback != norm {
+			order = append(order, fallback)
 		}
 	}
 	return LocaleChain{
-		Active: contract.LocaleZHCN,
-		Order:  []contract.LocaleCode{contract.LocaleZHCN, contract.LocaleENUS},
+		Active: norm,
+		Order:  order,
 	}
 }
 
@@ -40,8 +43,8 @@ func (lc LocaleChain) Terms(byLocale map[string][]string) []string {
 			}
 		}
 	}
-	for _, list := range byLocale {
-		for _, term := range list {
+	for _, localeKey := range slices.Sorted(maps.Keys(byLocale)) {
+		for _, term := range byLocale[localeKey] {
 			if term != "" && !seen[term] {
 				seen[term] = true
 				merged = append(merged, term)
@@ -51,7 +54,7 @@ func (lc LocaleChain) Terms(byLocale map[string][]string) []string {
 	return merged
 }
 
-// NormalizeText strips whitespace and punctuation and lowercases ASCII characters for resilient OCR matching.
+// NormalizeText 去除空白与标点并将 ASCII 字符转为小写，以增强 OCR 匹配容错率。
 func NormalizeText(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))

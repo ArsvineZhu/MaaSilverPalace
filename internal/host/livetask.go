@@ -1,8 +1,10 @@
 package host
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
+	"image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -19,6 +21,18 @@ type LiveSnapResult struct {
 	Width  int    `json:"width"`
 	Height int    `json:"height"`
 	Path   string `json:"path"`
+}
+
+type LiveAVCaptureResult struct {
+	HWND         uint64  `json:"hwnd"`
+	PID          uint32  `json:"pid"`
+	OutDir       string  `json:"out_dir"`
+	AudioWAV     string  `json:"audio_wav"`
+	IndexJSONL   string  `json:"index_jsonl"`
+	Frames       int     `json:"frames"`
+	AudioSamples int     `json:"audio_samples"`
+	SampleRate   int     `json:"sample_rate"`
+	DurationS    float64 `json:"duration_s"`
 }
 
 type LiveTaskRequest struct {
@@ -63,6 +77,115 @@ func (rt *Runtime) SnapLiveWindow(ch contract.ChannelID, outPath string) (LiveSn
 		Width:  w,
 		Height: h,
 		Path:   outPath,
+	}, nil
+}
+
+// CaptureLiveAV 同步录制《白银之城》游戏窗口 720p 连续帧与 WASAPI 进程回环 48kHz 单声道 WAV，
+// 用于实机标定战斗红/黄光视觉特征与化解/闪避提示音频谱。
+func (rt *Runtime) CaptureLiveAV(ch contract.ChannelID, outDir string, duration time.Duration, fps int) (LiveAVCaptureResult, error) {
+	if duration <= 0 {
+		duration = 20 * time.Second
+	}
+	if fps <= 0 {
+		fps = 20
+	}
+	if err := rt.InitMaa(); err != nil {
+		return LiveAVCaptureResult{}, err
+	}
+	spec, _ := rt.Cfg.ChannelByID(string(ch))
+	win, ok := platform.FindMatchingWindow(spec.WindowClassRegex, spec.WindowTitleRegex)
+	if !ok || win.HWND == 0 {
+		return LiveAVCaptureResult{}, contract.NewFault(contract.ErrControllerFailed, fmt.Sprintf("game window not found for channel %s", ch))
+	}
+	pid, hasPID := platform.FindWindowPID(spec.WindowClassRegex, spec.WindowTitleRegex)
+	if !hasPID {
+		return LiveAVCaptureResult{}, contract.NewFault(contract.ErrControllerFailed, "failed to resolve game process PID for WASAPI loopback")
+	}
+	ctrl, err := platform.NewWin32GameController(win.HWND, int32(rt.Cfg.Viewport.ReferenceHeight))
+	if err != nil {
+		return LiveAVCaptureResult{}, err
+	}
+	defer func() { _ = ctrl.Destroy() }()
+
+	framesDir := filepath.Join(outDir, "frames")
+	if err := os.MkdirAll(framesDir, 0o755); err != nil {
+		return LiveAVCaptureResult{}, err
+	}
+	idxPath := filepath.Join(outDir, "index.jsonl")
+	idxFile, err := os.Create(idxPath)
+	if err != nil {
+		return LiveAVCaptureResult{}, err
+	}
+	defer func() { _ = idxFile.Close() }()
+	idxW := bufio.NewWriter(idxFile)
+	defer func() { _ = idxW.Flush() }()
+
+	tap, err := platform.StartProcessAudioTap(pid)
+	if err != nil {
+		return LiveAVCaptureResult{}, contract.WrapFault(contract.ErrControllerFailed, "start WASAPI process loopback", err)
+	}
+	defer tap.Close()
+	tap.BeginRecording()
+
+	interval := time.Second / time.Duration(fps)
+	start := time.Now()
+	deadline := start.Add(duration)
+	frameCount := 0
+	for time.Now().Before(deadline) {
+		tickStart := time.Now()
+		job, capErr := ctrl.PostScreencap()
+		if capErr != nil || !job.Wait().Success() {
+			time.Sleep(15 * time.Millisecond)
+			continue
+		}
+		img, imgErr := ctrl.CacheImage()
+		if imgErr != nil || img == nil {
+			continue
+		}
+		frameCount++
+		tMs := time.Since(start).Milliseconds()
+		sampleOff := tap.TotalSamples()
+		relName := fmt.Sprintf("frames/f_%04d.jpg", frameCount)
+		fullName := filepath.Join(outDir, relName)
+		if f, fErr := os.Create(fullName); fErr == nil {
+			_ = jpeg.Encode(f, img, &jpeg.Options{Quality: 88})
+			_ = f.Close()
+		}
+		type avIndexEntry struct {
+			Frame        int    `json:"frame"`
+			TMs          int64  `json:"t_ms"`
+			SampleOffset int64  `json:"sample_offset"`
+			File         string `json:"file"`
+		}
+		if rec, mErr := json.Marshal(avIndexEntry{
+			Frame:        frameCount,
+			TMs:          tMs,
+			SampleOffset: sampleOff,
+			File:         relName,
+		}); mErr == nil {
+			_, _ = idxW.Write(rec)
+			_, _ = idxW.WriteString("\n")
+		}
+		if rem := interval - time.Since(tickStart); rem > 0 {
+			time.Sleep(rem)
+		}
+	}
+	_ = idxW.Flush()
+	wavPath := filepath.Join(outDir, "audio.wav")
+	wavSamples, wErr := tap.SaveWAV(wavPath)
+	if wErr != nil {
+		return LiveAVCaptureResult{}, wErr
+	}
+	return LiveAVCaptureResult{
+		HWND:         uint64(win.HWND),
+		PID:          pid,
+		OutDir:       outDir,
+		AudioWAV:     wavPath,
+		IndexJSONL:   idxPath,
+		Frames:       frameCount,
+		AudioSamples: wavSamples,
+		SampleRate:   tap.SampleRate(),
+		DurationS:    time.Since(start).Seconds(),
 	}, nil
 }
 

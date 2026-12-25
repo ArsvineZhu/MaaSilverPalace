@@ -51,6 +51,10 @@ func RestoreAndMoveToPrimary(_ uintptr) {}
 
 func acquireOSForeground(_, _ string, _ time.Duration) func() { return func() {} }
 
+func sendOSScancodeDown(_ int) bool { return false }
+
+func sendOSScancodeUp(_ int) bool { return false }
+
 func sendOSScancodeTap(_ int, _ time.Duration) bool { return false }
 
 func sendOSScancodeHold(_ int, _ time.Duration) bool { return false }
@@ -58,6 +62,12 @@ func sendOSScancodeHold(_ int, _ time.Duration) bool { return false }
 func sendOSScancodeHoldChord(_, _ int, _ time.Duration) bool { return false }
 
 func sendOSMouseButton(_ MouseButton, _ time.Duration) bool { return false }
+
+func sendOSMouseDown(_ MouseButton) bool { return false }
+
+func sendOSMouseDownAt(_, _ string, _, _ float64, _ MouseButton) bool { return false }
+
+func sendOSMouseUp(_ MouseButton) bool { return false }
 
 func sendOSMouseWheel(_ int) bool { return false }
 

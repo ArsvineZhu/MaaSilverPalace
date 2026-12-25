@@ -46,10 +46,8 @@ type OffscreenEllipseSpec struct {
 }
 
 type GamepadKeymapSpec struct {
-	Party            [4]string            `json:"party"`
-	Overworld        GamepadOverworldSpec `json:"overworld"`
-	SimplifiedCombat GamepadCombatSpec    `json:"simplified_combat"`
-	ClassicCombat    GamepadCombatSpec    `json:"classic_combat"`
+	Party     [4]string            `json:"party"`
+	Overworld GamepadOverworldSpec `json:"overworld"`
 }
 
 type GamepadOverworldSpec struct {
@@ -59,16 +57,6 @@ type GamepadOverworldSpec struct {
 	Mount    string `json:"mount"`
 	Observe  string `json:"observe"`
 	Grapple  string `json:"grapple"`
-}
-
-type GamepadCombatSpec struct {
-	Attack  string `json:"attack"`
-	Parry   string `json:"parry"`
-	Dodge   string `json:"dodge"`
-	Skill   string `json:"skill"`
-	Ult     string `json:"ult"`
-	Execute string `json:"execute"`
-	LockOn  string `json:"lock_on"`
 }
 
 type KeymapSpec struct {
@@ -148,7 +136,6 @@ type QTESpec struct {
 	ROIBox                 [4]int              `json:"roi_box"`
 	Anchor                 contract.AnchorMode `json:"anchor"`
 	ParryTemplate          string              `json:"parry_template"`
-	ParryGamepadTemplate   string              `json:"parry_gamepad_template"`
 	DodgeTemplate          string              `json:"dodge_template"`
 	ExecuteTemplate        string              `json:"execute_template"`
 	ParryThreshold         float64             `json:"parry_threshold"`

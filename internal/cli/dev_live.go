@@ -33,6 +33,34 @@ func runDevSnap(args []string, stdout, stderr io.Writer) int {
 	return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "dev.snap", res, snapErr)
 }
 
+func runDevCaptureAV(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("dev capture-av", flag.ContinueOnError)
+	outDir := fs.String("out-dir", "", "output directory for frames/, index.jsonl, and audio.wav")
+	durationStr := fs.String("duration", "20s", "capture duration (e.g. 20s)")
+	fps := fs.Int("fps", 20, "target video capture FPS")
+	channel := fs.String("channel", "official_cn", "channel ID")
+	userDir := fs.String("user-dir", "", "optional PI_USER_DATA_DIR override")
+	asJSON := fs.Bool("json", false, "output JSON envelope")
+	if err := fs.Parse(args); err != nil {
+		return contract.ExitUsage
+	}
+	if *outDir == "" {
+		return emitResult(stderr, *asJSON, "dev.capture-av", nil, contract.NewFault(contract.ErrConfigInvalid, "missing --out-dir <dir>"))
+	}
+	dur, err := time.ParseDuration(*durationStr)
+	if err != nil || dur <= 0 {
+		return emitResult(stderr, *asJSON, "dev.capture-av", nil, contract.NewFault(contract.ErrConfigInvalid, fmt.Sprintf("invalid --duration %q", *durationStr)))
+	}
+	rt, err := host.NewRuntime("", *userDir)
+	if err != nil {
+		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "dev.capture-av", nil, err)
+	}
+	defer rt.Close()
+
+	res, capErr := rt.CaptureLiveAV(contract.ParseChannelID(*channel), *outDir, dur, *fps)
+	return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "dev.capture-av", res, capErr)
+}
+
 func runDevRunTask(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("dev run-task", flag.ContinueOnError)
 	entry := fs.String("entry", "", "pipeline entry node name")

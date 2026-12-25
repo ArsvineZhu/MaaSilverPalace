@@ -8,6 +8,8 @@ import (
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/c3"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
 func TestLoadCombatCatalogAll24StagesAndCategories(t *testing.T) {
@@ -109,5 +111,47 @@ func TestBuildTargetPlanSelection(t *testing.T) {
 	res, err := RunBoundedArena(nil, nil, cat, params)
 	if err != nil || !res.Succeeded {
 		t.Fatalf("RunBoundedArena(build_target dry-run) failed: res=%+v err=%v", res, err)
+	}
+}
+
+func TestArenaCheckTerminalAlignment(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	cat, err := LoadCatalog(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	arenaUI := cat.UILayout.ArenaUI
+	blank := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+
+	defeatEng := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, r contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		if r == contract.RectFromArray(arenaUI.ROIs["banner"]) {
+			return []vision.OCRLine{{Text: "挑战失败", Score: 0.99, Box: r}}, nil
+		}
+		return nil, nil
+	})
+	if out, done := arenaCheckTerminal(defeatEng, blank, arenaUI); !done || out != c3.CombatDefeat {
+		t.Fatalf("expected defeat terminal, got (%q, %v)", out, done)
+	}
+
+	beaconEng := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, r contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		if r == contract.RectFromArray(arenaUI.ROIs["interact_prompt"]) {
+			return []vision.OCRLine{{Text: "领取奖励", Score: 0.99, Box: r}}, nil
+		}
+		return nil, nil
+	})
+	if out, done := arenaCheckTerminal(beaconEng, blank, arenaUI); !done || out != c3.CombatVictory {
+		t.Fatalf("expected victory on reward beacon prompt, got (%q, %v)", out, done)
+	}
+
+	// Weekly boss post-kill state (16h_combat_weekly_boss_fixed.png): HP bar remains on screen,
+	// top-left objective [20, 155, 220, 50] changes to "历练完成".
+	weeklyObjectiveEng := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, r contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		if r == contract.RectFromArray(arenaUI.ROIs["combat_objective"]) {
+			return []vision.OCRLine{{Text: "历练完成", Score: 0.99, Box: r}}, nil
+		}
+		return nil, nil
+	})
+	if out, done := arenaCheckTerminal(weeklyObjectiveEng, blank, arenaUI); !done || out != c3.CombatVictory {
+		t.Fatalf("expected victory on weekly boss combat_objective 历练完成, got (%q, %v)", out, done)
 	}
 }

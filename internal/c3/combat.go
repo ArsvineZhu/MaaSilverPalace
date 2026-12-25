@@ -2,6 +2,7 @@ package c3
 
 import (
 	"image"
+	"math"
 	"time"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
@@ -63,32 +64,41 @@ type CombatKernelConfig struct {
 	AttackBursts       int
 	IncludeSkill       bool
 	IncludeUltimate    bool
+	AudioTap           AudioTapReader
+	FlashClassifier    FlashClassifier
+	Diag               *platform.DiagStream
 	CheckTerminal      func(img *image.RGBA, tick int) (CombatOutcome, bool)
 }
 
-// CombatKernel runs a non-blocking 25Hz atomic-action loop cooperating with Simplified Mode
-// (or optional classic_rotation) using QTESensor, RadarSensor, and zero-OCR CombatHUDSensor.
+// CombatKernel 运行非阻塞高频事件驱动战斗状态树，协同简化模式（或经典轮切），
+// 融合 QTESensor、BattleAlertSensor（正交十字闪光 + 进程音频预警）、RadarSensor 与 CombatHUDSensor。
 type CombatKernel struct {
-	act          *Actuators
-	qte          *QTESensor
-	radar        *RadarSensor
-	servo        *CameraServo
-	hud          *CombatHUDSensor
-	cfg          config.C3CombatConfig
-	captureFn    func() (*image.RGBA, error)
-	qteFn        func(*image.RGBA) QTEKind
-	parryFn      func() error
-	dodgeFn      func() error
-	executeFn    func() error
-	attackFn     func(int) error
-	skillFn      func() error
-	ultFn        func() error
-	swapFn       func(int) error
-	gapCloseFn   func(float64) error
-	sleepFn      func(time.Duration) error
-	nowFn        func() time.Time
-	activeCharFn func(*image.RGBA) string
-	activeSlotFn func(*image.RGBA) int
+	act                       *Actuators
+	qte                       *QTESensor
+	radar                     *RadarSensor
+	servo                     *CameraServo
+	hud                       *CombatHUDSensor
+	alerts                    *BattleAlertSensor
+	cfg                       config.C3CombatConfig
+	captureFn                 func() (*image.RGBA, error)
+	qteFn                     func(*image.RGBA) QTEKind
+	parryFn                   func() error
+	dodgeFn                   func() error
+	executeFn                 func() error
+	attackFn                  func(int) error
+	skillFn                   func() error
+	ultFn                     func() error
+	swapFn                    func(int) error
+	gapCloseFn                func(float64) error
+	lockOnFn                  func() error
+	lockedOnFn                func(*image.RGBA) bool
+	beginForwardFn            func() error
+	endForwardFn              func() error
+	sleepFn                   func(time.Duration) error
+	nowFn                     func() time.Time
+	activeCharFn              func(*image.RGBA) string
+	activeSlotFn              func(*image.RGBA) int
+	skipCaptureTerminalBypass bool
 }
 
 func NewCombatKernel(act *Actuators, qte *QTESensor, radar *RadarSensor, servo *CameraServo, cfg config.C3CombatConfig) *CombatKernel {
@@ -103,6 +113,12 @@ type combatTickState struct {
 	lastGapClose        time.Time
 	lastRadarDef        time.Time
 	lastSurvivalSwap    time.Time
+	lowHPProtectedUntil time.Time
+	lastDamageDodgeAt   time.Time
+	lastReviveEscAt     time.Time
+	lastSwapTryAt       time.Time
+	lastSwapTarget      int
+	inSurvivalSwap      bool
 	lastBuffSwap        time.Time
 	offMainSince        time.Time
 	lastMainReturn      time.Time
@@ -114,10 +130,18 @@ type combatTickState struct {
 	pendingSlotHits     int
 	mainReturnFails     int
 	mainSlotUnavailable bool
+	downedSlots         [5]bool
 	activeCharID        string
-	lockedOnce          bool
+	lastLockAttempt     time.Time
+	holdingForward      bool
+	holdForwardUntil    time.Time
+	holdingAttack       bool
 	pendingCounter      bool
 	hudMissStreak       int
+	lastEnemySeenAt     time.Time
+	lastSlowTermCheck   time.Time
+	lastHP              float64
+	hasLastHP           bool
 	roleIdx             int
 }
 
@@ -139,23 +163,41 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 		poll = 40 * time.Millisecond
 	}
 	deadline := time.Now().Add(timeout)
+	diag := kcfg.Diag
+	if diag == nil && sess != nil {
+		diag = sess.Diag()
+	}
 
 	outcome := CombatTimeout
 	body := func() error {
-		ck.act.SetCombatMode(mode)
+		if ck.act != nil {
+			ck.act.SetCombatMode(mode)
+		}
+		ck.alerts = NewBattleAlertSensor(kcfg.AudioTap)
+		if kcfg.FlashClassifier != nil {
+			ck.alerts.SetFlashClassifier(kcfg.FlashClassifier)
+		}
 		if kcfg.MainDPSSlot >= 1 && kcfg.MainDPSSlot <= 4 && ck.swapFn == nil {
 			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
 		}
 		var st combatTickState
+		defer ck.stopAttackHold(sess, &st)
+		defer ck.stopMoveHold(sess, &st)
 		st.activeCharID = kcfg.MainDPSCharID
 		st.lastMainReturn = ck.now()
+		st.lastEnemySeenAt = ck.now()
 		for tick := 0; time.Now().Before(deadline); tick++ {
 			if sess != nil && sess.Stopping() {
 				outcome = CombatStopped
 				return nil
 			}
+			tickSpan := platform.StartPerfSpan(diag, "combat.tick")
+			capStart := time.Now()
 			img, err := ck.execCapture(sess)
+			capDur := time.Since(capStart)
+			tickSpan.AddCapture(capDur)
 			if err != nil {
+				tickSpan.End("capture_error")
 				outcome = CombatStopped
 				return err
 			}
@@ -164,142 +206,235 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 				vp = sess.Viewport()
 			}
 			ck.refreshActiveChar(img, vp, tick, kcfg, &st)
-			if ck.hud.InCombatHUD(img, vp) {
-				st.hudMissStreak = 0
-			} else {
-				st.hudMissStreak++
+			ck.observeHUDAndReviveEsc(sess, img, vp, &st)
+			if out, done := ck.checkTerminalDue(img, tick, kcfg, diag, &st); done {
+				tickSpan.End(string(out))
+				outcome = out
+				return nil
 			}
-			if kcfg.CheckTerminal != nil && (ck.captureFn != nil || st.hudMissStreak >= 4 || tick%45 == 44) {
-				if out, done := kcfg.CheckTerminal(img, tick); done {
-					outcome = out
-					return nil
-				}
-			}
-			if ck.stepDefensiveAndPosition(sess, img, vp, kcfg, holdMs, poll, &st) {
-				continue
-			}
-			if ck.stepModeAction(sess, img, vp, kcfg, mode, &st) {
-				continue
-			}
-			ck.execAttackCombo(sess, holdMs)
-			_ = ck.execSleep(sess, poll)
+			fc := ck.observeBattleFrame(img, vp, kcfg, capDur, holdMs, poll, &st)
+			label := ck.dispatchBattleState(sess, fc, kcfg, mode, diag, &st)
+			tickSpan.End(label)
 		}
 		return nil
 	}
-	if sess != nil {
-		return outcome, ck.act.WithLease(sess, body)
+	if ck.act != nil {
+		ck.act.SetForceKBM(true)
+		defer ck.act.SetForceKBM(false)
+	}
+	if sess != nil && ck.act != nil {
+		return outcome, ck.act.WithKBMLease(sess, body)
 	}
 	return outcome, body()
 }
 
-func (ck *CombatKernel) stepDefensiveAndPosition(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, holdMs int, poll time.Duration, st *combatTickState) bool {
-	cue := QTENone
-	if ck.qteFn != nil {
-		cue = ck.qteFn(img)
-	} else if ck.qte != nil {
-		cue = ck.qte.Detect(img)
+// observeHUDAndReviveEsc 监测战斗 HUD 存活态；切人后若连续 2 帧 HUD 消失则视为触发复苏弹窗并立即按 ESC 脱困。
+func (ck *CombatKernel) observeHUDAndReviveEsc(sess *platform.Session, img *image.RGBA, vp viewportMapper, st *combatTickState) {
+	if ck.hud.InCombatHUD(img, vp) {
+		st.hudMissStreak = 0
+		return
 	}
-	switch cue {
-	case QTEParry:
-		_ = ck.callOr(ck.parryFn, func() error { return ck.act.TapParry(sess) })
-		st.pendingCounter = true
-		return true
-	case QTEDodge:
-		_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
-		st.pendingCounter = true
-		return true
-	case QTEExecute:
-		st.pendingCounter = false
-		// Swap to MainDPSSlot before [F] Execution so the main carry lands the burst & gains energy.
-		if kcfg.MainDPSSlot >= 1 && kcfg.MainDPSSlot <= 4 && st.activeSlot != 0 && st.activeSlot != kcfg.MainDPSSlot {
-			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
-			_ = ck.execSleep(sess, 80*time.Millisecond)
+	st.hudMissStreak++
+	now := ck.now()
+	if st.hudMissStreak == 2 && !st.lastSwapTryAt.IsZero() &&
+		now.Sub(st.lastSwapTryAt) < 2*time.Second &&
+		(st.lastReviveEscAt.IsZero() || now.Sub(st.lastReviveEscAt) > 1500*time.Millisecond) {
+		if st.lastSwapTarget >= 1 && st.lastSwapTarget <= 4 {
+			st.downedSlots[st.lastSwapTarget] = true
 		}
-		_ = ck.callOr(ck.executeFn, func() error { return ck.act.TapExecute(sess) })
-		return true
-	case QTEParryPreAlert, QTEDodgePreAlert:
-		_ = ck.execAttack(sess, min(max(holdMs, 35), 45))
-		_ = ck.execSleep(sess, poll)
-		return true
-	case QTENone:
-	}
-	if st.pendingCounter {
-		st.pendingCounter = false
-		_ = ck.execAttack(sess, holdMs)
-		return true
-	}
-	rd := ck.radar.ReadMode(img, vp, kcfg.ArenaMinimap)
-	// High-confidence outer-rim crimson attack arc (>=42px) triggers reactive dodge;
-	// outer-rim orange parry arc (>=14px) triggers reactive parry (1200ms cooldown).
-	if rd.Cue == RadarCueParryAlert && time.Since(st.lastRadarDef) > 1200*time.Millisecond {
-		st.lastRadarDef, st.pendingCounter = time.Now(), true
-		_ = ck.callOr(ck.parryFn, func() error { return ck.act.TapParry(sess) })
-		return true
-	}
-	if rd.Cue == RadarCueAttackAlert && time.Since(st.lastRadarDef) > 1200*time.Millisecond {
-		st.lastRadarDef, st.pendingCounter = time.Now(), true
-		_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
-		return true
-	}
-	if kcfg.LowHPSwapSlot >= 1 && kcfg.LowHPSwapSlot <= 4 && ck.now().Sub(st.lastSurvivalSwap) > 8*time.Second {
-		if hp, ok := ck.hud.ReadHPPercent(img, vp); ok && hp < ck.hud.LowHPThreshold() {
-			st.lastSurvivalSwap = ck.now()
-			st.offMainSince = ck.now()
-			st.ultStage = 0
-			_ = ck.execSwap(sess, kcfg.LowHPSwapSlot)
-			return true
+		st.lastReviveEscAt = now
+		if sess != nil {
+			_ = ck.act.WithKBMLease(sess, func() error {
+				return sess.ClickKey(platform.VKEscape)
+			})
 		}
 	}
-	return ck.stepGapCloseAndLockOn(sess, img, vp, kcfg, rd, st)
 }
 
-func (ck *CombatKernel) stepGapCloseAndLockOn(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, rd RadarReading, st *combatTickState) bool {
-	// Gap-close with W ONLY (never SHIFT sprint, which triggers dodge in Silver Palace!) and one-shot calibrated turn.
-	if rd.HasEnemy && !rd.InMelee && time.Since(st.lastGapClose) > 1100*time.Millisecond {
-		if ck.gapCloseFn != nil {
-			_ = ck.gapCloseFn(rd.BearingDeg)
-			st.lastGapClose = time.Now()
-			return true
+// checkTerminalDue 在 HUD 消失、无敌人超过 1.5s 或单测直通时触发终态 OCR 检查。
+func (ck *CombatKernel) checkTerminalDue(img *image.RGBA, tick int, kcfg CombatKernelConfig, diag *platform.DiagStream, st *combatTickState) (CombatOutcome, bool) {
+	if kcfg.CheckTerminal == nil {
+		return "", false
+	}
+	now := ck.now()
+	slowTermDue := !st.lastEnemySeenAt.IsZero() &&
+		now.Sub(st.lastEnemySeenAt) >= 2500*time.Millisecond &&
+		(st.lastSlowTermCheck.IsZero() || now.Sub(st.lastSlowTermCheck) >= 2500*time.Millisecond)
+	allowBypass := ck.captureFn != nil && !ck.skipCaptureTerminalBypass
+	if !allowBypass && st.hudMissStreak < 3 && !slowTermDue {
+		return "", false
+	}
+	if slowTermDue {
+		st.lastSlowTermCheck = now
+	}
+	ocrSpan := platform.StartPerfSpan(diag, "combat.ocr_terminal")
+	ocrSpan.AddOCR(1)
+	if out, done := kcfg.CheckTerminal(img, tick); done {
+		ocrSpan.End(string(out))
+		return out, true
+	}
+	ocrSpan.End("continue")
+	return "", false
+}
+
+func (ck *CombatKernel) pickSurvivalSwapSlot(kcfg CombatKernelConfig, st *combatTickState) int {
+	isValid := func(slot int) bool {
+		return slot >= 1 && slot <= 4 && slot != st.activeSlot && !st.downedSlots[slot]
+	}
+	if isValid(kcfg.LowHPSwapSlot) {
+		return kcfg.LowHPSwapSlot
+	}
+	for _, r := range kcfg.SquadRoles {
+		if (r.Archetype == "sustain" || r.Archetype == "support") && isValid(r.Slot) {
+			return r.Slot
 		}
-		if sess != nil {
-			bigTurn, relDeg, hasRel := false, 0.0, false
-			if ck.servo != nil && ck.servo.compass != nil {
-				if yaw, _, ok := ck.servo.compass.ReadYawMode(img, vp, kcfg.ArenaMinimap); ok {
-					relDeg, hasRel = ShortestAngleDiff(yaw, rd.BearingDeg), true
-					turnThresh := 18.0
-					if ck.act.UsingGamepad() {
-						turnThresh = 45.0
-					}
-					if relDeg > turnThresh || relDeg < -turnThresh {
-						_ = ck.servo.TurnByDeg(sess, relDeg*0.85)
-						bigTurn = relDeg > 60 || relDeg < -60
-						relDeg *= 0.15
-					}
-				}
-			}
-			if ck.act.UsingGamepad() && hasRel {
-				_ = ck.act.MoveAngle(sess, relDeg, 1.0, 220)
-			} else {
-				_ = ck.act.StepMove(sess, MoveForward, 160)
-			}
-			// Only tap lock-on when dual-arc reticle confirms we are NOT already locked (avoids toggling lock-on off!).
-			if (!st.lockedOnce || bigTurn) && !ck.hud.IsLockedOn(img, vp) {
-				_ = ck.act.TapLockOn(sess)
-				st.lockedOnce = true
-			} else if ck.hud.IsLockedOn(img, vp) {
-				st.lockedOnce = true
-			}
-			st.lastGapClose = time.Now()
+	}
+	for _, r := range kcfg.SquadRoles {
+		if isValid(r.Slot) {
+			return r.Slot
+		}
+	}
+	for slot := 1; slot <= 4; slot++ {
+		if slot != kcfg.MainDPSSlot && isValid(slot) {
+			return slot
+		}
+	}
+	return 0
+}
+
+// checkSurvivalAndEmergencyDodge 监测血量骤降与低血阈值：优先切出存活辅助/备用槽位保命，
+// 若切人处于冷却或无可用替补则主动 Shift 闪避脱离连续受击，防止站桩挨打致死。
+func (ck *CombatKernel) checkSurvivalAndEmergencyDodge(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, st *combatTickState) bool {
+	hp, ok := ck.hud.ReadHPPercent(img, vp)
+	if !ok {
+		return false
+	}
+	now := ck.now()
+	sharpDrop := st.hasLastHP && (st.lastHP-hp >= 0.08)
+	lowHP := hp < ck.hud.LowHPThreshold()
+	st.lastHP = hp
+	st.hasLastHP = true
+
+	if lowHP {
+		if target := ck.pickSurvivalSwapSlot(kcfg, st); target > 0 &&
+			(st.lastSurvivalSwap.IsZero() || now.Sub(st.lastSurvivalSwap) > 8*time.Second) {
+			ck.stopAttackHold(sess, st)
+			ck.stopMoveHold(sess, st)
+			st.lastSurvivalSwap = now
+			st.lowHPProtectedUntil = now.Add(12 * time.Second)
+			st.offMainSince = now
+			st.inSurvivalSwap = true
+			st.ultStage = 0
+			st.hasLastHP = false
+			_ = ck.execSwapWithTrack(sess, target, st)
 			return true
 		}
 	}
-	// If combat just started and dual-arc reticle is still absent while an enemy is on radar, acquire lock-on once.
-	if sess != nil && !st.lockedOnce && rd.HasEnemy && !ck.hud.IsLockedOn(img, vp) {
-		_ = ck.act.TapLockOn(sess)
-		st.lockedOnce = true
+	if (sharpDrop || lowHP) && (st.lastDamageDodgeAt.IsZero() || now.Sub(st.lastDamageDodgeAt) > 900*time.Millisecond) {
+		ck.stopAttackHold(sess, st)
+		ck.stopMoveHold(sess, st)
+		st.lastDamageDodgeAt = now
+		_ = ck.callOr(ck.dodgeFn, func() error { return ck.act.TapDodge(sess) })
 		return true
 	}
 	return false
+}
+
+func (ck *CombatKernel) stepGapCloseAndLockOn(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, rd RadarReading, st *combatTickState) bool {
+	now := ck.now()
+	// 仅用 W 键纯键鼠非阻塞贴近（禁止按 Shift 冲刺，白银之城中 Shift 会直接触发闪避）。
+	if rd.HasEnemy && !rd.InMelee && now.Sub(st.lastGapClose) > 1100*time.Millisecond {
+		if ck.gapCloseFn != nil {
+			_ = ck.gapCloseFn(rd.BearingDeg)
+			st.lastGapClose = now
+			return true
+		}
+		if sess != nil || ck.beginForwardFn != nil {
+			bigTurn := false
+			if sess != nil && ck.servo != nil && ck.servo.compass != nil {
+				if yaw, _, ok := ck.servo.compass.ReadYawMode(img, vp, kcfg.ArenaMinimap); ok {
+					relDeg := ShortestAngleDiff(yaw, rd.BearingDeg)
+					if relDeg > 18.0 || relDeg < -18.0 {
+						_ = ck.servo.TurnByDeg(sess, relDeg*0.85)
+						bigTurn = relDeg > 60 || relDeg < -60
+					}
+				}
+			}
+			ck.beginMoveHold(sess, st, 160*time.Millisecond)
+			// 闭环锁敌校验：准星缺失且冷却结束（或大角度转向后）补按中键锁定。
+			if !ck.isLockedOn(img, vp) && (bigTurn || now.Sub(st.lastLockAttempt) >= 900*time.Millisecond) {
+				ck.execLockOn(sess, st)
+			}
+			st.lastGapClose = now
+			return true
+		}
+	}
+	// 闭环重锁：雷达有敌人每 900ms 补锁，雷达瞬时遮挡但仍处于战斗 HUD 时每 1400ms 兜底重锁。
+	needRetry := (rd.HasEnemy && now.Sub(st.lastLockAttempt) >= 900*time.Millisecond) ||
+		(!rd.HasEnemy && ck.hud.InCombatHUD(img, vp) && now.Sub(st.lastLockAttempt) >= 1400*time.Millisecond)
+	if (sess != nil || ck.lockOnFn != nil) && needRetry && !ck.isLockedOn(img, vp) {
+		if rd.HasEnemy && sess != nil && ck.servo != nil && ck.servo.compass != nil {
+			if yaw, _, ok := ck.servo.compass.ReadYawMode(img, vp, kcfg.ArenaMinimap); ok {
+				if relDeg := ShortestAngleDiff(yaw, rd.BearingDeg); math.Abs(relDeg) > 45.0 {
+					_ = ck.servo.TurnByDeg(sess, relDeg*0.85)
+					_ = ck.execSleep(sess, 40*time.Millisecond)
+				}
+			}
+		}
+		ck.execLockOn(sess, st)
+		return true
+	}
+	return false
+}
+
+func (ck *CombatKernel) isLockedOn(img *image.RGBA, vp viewportMapper) bool {
+	if ck.lockedOnFn != nil {
+		return ck.lockedOnFn(img)
+	}
+	return ck.hud.IsLockedOn(img, vp)
+}
+
+func (ck *CombatKernel) execLockOn(sess *platform.Session, st *combatTickState) {
+	st.lastLockAttempt = ck.now()
+	if ck.lockOnFn != nil {
+		_ = ck.lockOnFn()
+		return
+	}
+	if ck.act != nil {
+		_ = ck.act.TapLockOn(sess)
+	}
+}
+
+func (ck *CombatKernel) beginMoveHold(sess *platform.Session, st *combatTickState, dur time.Duration) {
+	if st.holdingForward {
+		st.holdForwardUntil = ck.now().Add(dur)
+		return
+	}
+	var err error
+	if ck.beginForwardFn != nil {
+		err = ck.beginForwardFn()
+	} else if ck.act != nil {
+		err = ck.act.BeginMoveHold(sess, MoveForward)
+	}
+	if err == nil {
+		st.holdingForward = true
+		st.holdForwardUntil = ck.now().Add(dur)
+	}
+}
+
+func (ck *CombatKernel) stopMoveHold(sess *platform.Session, st *combatTickState) {
+	if !st.holdingForward {
+		return
+	}
+	st.holdingForward = false
+	st.holdForwardUntil = time.Time{}
+	if ck.endForwardFn != nil {
+		_ = ck.endForwardFn()
+		return
+	}
+	if ck.act != nil {
+		_ = ck.act.EndMoveHold(sess, MoveForward)
+	}
 }
 
 func (ck *CombatKernel) stepModeAction(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, mode CombatMode, st *combatTickState) bool {
@@ -322,14 +457,18 @@ func (ck *CombatKernel) stepModeAction(sess *platform.Session, img *image.RGBA, 
 	if ck.maybeReturnToMainDPS(sess, img, vp, kcfg, st) {
 		return true
 	}
-	if kcfg.IncludeUltimate && ck.tryCastUltimate(sess, img, vp, kcfg, st) {
+	if st.inSurvivalSwap && st.activeSlot != 0 && st.activeSlot != kcfg.MainDPSSlot && kcfg.IncludeSkill && ck.hud.SkillReady(img, vp) {
+		ck.stopAttackHold(sess, st)
+		_ = ck.callOr(ck.skillFn, func() error { return ck.act.TapSkill(sess) })
 		return true
 	}
+	// 简化模式自带游戏内「自动释放大招 = 开」，此处绝不额外手动按 Q，避免在游戏自动进态后立即误按二段大招（如厄什栗提前结算强化态）。
 	if kcfg.AllowBuffSwap && len(kcfg.SquadRoles) > 1 {
 		interval := time.Duration(nonZeroOr(kcfg.BuffSwapIntervalS, 30.0) * float64(time.Second))
 		if st.lastBuffSwap.IsZero() {
 			st.lastBuffSwap = ck.now()
 		} else if ck.now().Sub(st.lastBuffSwap) >= interval {
+			ck.stopAttackHold(sess, st)
 			st.roleIdx = (st.roleIdx + 1) % len(kcfg.SquadRoles)
 			st.lastBuffSwap = ck.now()
 			_ = ck.execSwap(sess, kcfg.SquadRoles[st.roleIdx].Slot)
@@ -463,22 +602,25 @@ func (ck *CombatKernel) tryCastUltimate(sess *platform.Session, img *image.RGBA,
 	return true
 }
 
-// maybeReturnToMainDPS swaps back to MainDPSSlot after game auto-swap or low-HP survival swap leaves
-// a support/sustain stranded on-field beyond ReturnToMainAfterS (default 3.5s).
+// maybeReturnToMainDPS 在触发切人保命或被动切人后稳态切回主 C（保命保护期内与主 C 已阵亡时禁止切回送死）。
 func (ck *CombatKernel) maybeReturnToMainDPS(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, st *combatTickState) bool {
-	if kcfg.MainDPSSlot < 1 || kcfg.MainDPSSlot > 4 || kcfg.AllowBuffSwap || st.mainSlotUnavailable {
+	if kcfg.MainDPSSlot < 1 || kcfg.MainDPSSlot > 4 || kcfg.AllowBuffSwap || st.mainSlotUnavailable || st.downedSlots[kcfg.MainDPSSlot] {
 		return false
 	}
 	now := ck.now()
 	returnAfter := time.Duration(nonZeroOr(kcfg.ReturnToMainAfterS, 3.5) * float64(time.Second))
-	if !st.lastSurvivalSwap.IsZero() && now.Sub(st.lastSurvivalSwap) < 5*time.Second {
+	if !st.lastSurvivalSwap.IsZero() && now.Sub(st.lastSurvivalSwap) < 12*time.Second {
 		return false
 	}
-	// Primary check: fixed-position radial wheel active slot (1..4), works for every character & skin.
+	if !st.lowHPProtectedUntil.IsZero() && now.Before(st.lowHPProtectedUntil) {
+		return false
+	}
+	// 主判定：左下角轮盘当前出战槽位（1..4）。
 	if st.activeSlot >= 1 && st.activeSlot <= 4 {
 		if st.activeSlot == kcfg.MainDPSSlot {
 			st.offMainSince = time.Time{}
 			st.mainReturnFails = 0
+			st.inSurvivalSwap = false
 			return false
 		}
 		if st.offMainSince.IsZero() {
@@ -488,11 +630,12 @@ func (ck *CombatKernel) maybeReturnToMainDPS(sess *platform.Session, img *image.
 		if now.Sub(st.offMainSince) >= returnAfter && now.Sub(st.lastMainReturn) >= 2500*time.Millisecond {
 			st.lastMainReturn = now
 			st.mainReturnFails++
-			if st.mainReturnFails >= 3 {
+			if st.mainReturnFails >= 2 {
+				st.downedSlots[kcfg.MainDPSSlot] = true
 				st.mainSlotUnavailable = true
 				return false
 			}
-			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
+			_ = ck.execSwapWithTrack(sess, kcfg.MainDPSSlot, st)
 			return true
 		}
 		return false
@@ -508,7 +651,7 @@ func (ck *CombatKernel) maybeReturnToMainDPS(sess *platform.Session, img *image.
 		}
 		if now.Sub(st.offMainSince) >= returnAfter && now.Sub(st.lastMainReturn) >= 2500*time.Millisecond {
 			st.lastMainReturn = now
-			_ = ck.execSwap(sess, kcfg.MainDPSSlot)
+			_ = ck.execSwapWithTrack(sess, kcfg.MainDPSSlot, st)
 			return true
 		}
 		return false
@@ -521,24 +664,45 @@ func (ck *CombatKernel) maybeReturnToMainDPS(sess *platform.Session, img *image.
 	}
 	if now.Sub(st.lastMainReturn) >= max(returnAfter+2500*time.Millisecond, 6*time.Second) {
 		st.lastMainReturn = now
-		_ = ck.execSwap(sess, kcfg.MainDPSSlot)
+		_ = ck.execSwapWithTrack(sess, kcfg.MainDPSSlot, st)
 		return true
 	}
 	return false
 }
 
-func (ck *CombatKernel) execAttackCombo(sess *platform.Session, holdMs int) {
+// ensureAttackAction 在简化模式下维持不间断长按左键（由游戏内置预设手法自动连招），
+// 仅在经典模式或单测注入 attackFn 时回退为原子点按。
+func (ck *CombatKernel) ensureAttackAction(sess *platform.Session, mode CombatMode, holdMs int, st *combatTickState) {
 	if ck.attackFn != nil {
 		_ = ck.attackFn(holdMs)
 		return
 	}
-	if ck.act.UsingGamepad() {
-		// UE5 XInput requires >=65ms button hold to register reliably across 60Hz frames.
-		_ = ck.act.TapAttack(sess, 75)
+	if mode == CombatModeSimplifiedAssist && ck.act != nil {
+		if !st.holdingAttack && ck.act.BeginAttackHold(sess) == nil {
+			st.holdingAttack = true
+		}
 		return
 	}
-	// Single atomic click per tick keeps QTE sampling at ~15-20Hz so 400-600ms parry/dodge windows are never missed.
-	_ = ck.act.TapAttack(sess, min(max(holdMs, 32), 45))
+	_ = ck.act.TapAttack(sess, min(max(holdMs, 38), 50))
+}
+
+func (ck *CombatKernel) stopAttackHold(sess *platform.Session, st *combatTickState) {
+	if !st.holdingAttack {
+		return
+	}
+	st.holdingAttack = false
+	if ck.act != nil {
+		_ = ck.act.EndAttackHold(sess)
+	}
+}
+
+func (ck *CombatKernel) execSwapWithTrack(sess *platform.Session, slot int, st *combatTickState) error {
+	if st != nil {
+		ck.stopAttackHold(sess, st)
+		st.lastSwapTryAt = ck.now()
+		st.lastSwapTarget = slot
+	}
+	return ck.execSwap(sess, slot)
 }
 
 func (ck *CombatKernel) callOr(hook, fallback func() error) error {

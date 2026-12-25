@@ -375,11 +375,7 @@ func acquireOSForeground(classRe, titleRe string, settle time.Duration) func() {
 	}
 }
 
-func sendOSScancodeTap(vk int, hold time.Duration) bool {
-	return sendOSScancodeHold(vk, hold)
-}
-
-func sendOSScancodeHold(vk int, hold time.Duration) bool {
+func sendOSScancodeDown(vk int) bool {
 	if vk == VKShift {
 		vk = VKLShift
 	}
@@ -387,48 +383,101 @@ func sendOSScancodeHold(vk int, hold time.Duration) bool {
 	if scan == 0 {
 		return false
 	}
-	var down, up keyboardInput
+	var down keyboardInput
 	down.Type = inputKeyboard
 	down.Ki.WScan = uint16(scan)
 	down.Ki.DwFlags = keyeventfScancode
 	r1, _, _ := procSendInput.Call(1, uintptr(unsafe.Pointer(&down)), unsafe.Sizeof(down))
-	if r1 == 0 {
+	return r1 != 0
+}
+
+func sendOSScancodeUp(vk int) bool {
+	if vk == VKShift {
+		vk = VKLShift
+	}
+	scan, _, _ := procMapVirtualKeyW.Call(uintptr(vk), 0)
+	if scan == 0 {
+		return false
+	}
+	var up keyboardInput
+	up.Type = inputKeyboard
+	up.Ki.WScan = uint16(scan)
+	up.Ki.DwFlags = keyeventfScancode | keyeventfKeyUp
+	r1, _, _ := procSendInput.Call(1, uintptr(unsafe.Pointer(&up)), unsafe.Sizeof(up))
+	return r1 != 0
+}
+
+func sendOSScancodeTap(vk int, hold time.Duration) bool {
+	return sendOSScancodeHold(vk, hold)
+}
+
+func sendOSScancodeHold(vk int, hold time.Duration) bool {
+	if !sendOSScancodeDown(vk) {
 		return false
 	}
 	if hold > 0 {
 		time.Sleep(hold)
 	}
-	up.Type = inputKeyboard
-	up.Ki.WScan = uint16(scan)
-	up.Ki.DwFlags = keyeventfScancode | keyeventfKeyUp
-	_, _, _ = procSendInput.Call(1, uintptr(unsafe.Pointer(&up)), unsafe.Sizeof(up))
+	_ = sendOSScancodeUp(vk)
 	return true
 }
 
 func sendOSMouseButton(btn MouseButton, hold time.Duration) bool {
-	var dnFlag, upFlag uint32
-	switch btn {
-	case MouseRight:
-		dnFlag, upFlag = mouseeventfRightDn, mouseeventfRightUp
-	case MouseMiddle:
-		dnFlag, upFlag = mouseeventfMiddleDn, mouseeventfMiddleUp
-	default:
-		dnFlag, upFlag = mouseeventfLeftDn, mouseeventfLeftUp
-	}
-	var dn, up mouseInput
-	dn.Type = inputMouse
-	dn.Mi.DwFlags = dnFlag
-	r1, _, _ := procSendInput.Call(1, uintptr(unsafe.Pointer(&dn)), unsafe.Sizeof(dn))
-	if r1 == 0 {
+	if !sendOSMouseDown(btn) {
 		return false
 	}
 	if hold > 0 {
 		time.Sleep(hold)
 	}
+	return sendOSMouseUp(btn)
+}
+
+func mouseButtonFlags(btn MouseButton) (dnFlag, upFlag uint32) {
+	switch btn {
+	case MouseRight:
+		return mouseeventfRightDn, mouseeventfRightUp
+	case MouseMiddle:
+		return mouseeventfMiddleDn, mouseeventfMiddleUp
+	default:
+		return mouseeventfLeftDn, mouseeventfLeftUp
+	}
+}
+
+func sendOSMouseDown(btn MouseButton) bool {
+	dnFlag, _ := mouseButtonFlags(btn)
+	var dn mouseInput
+	dn.Type = inputMouse
+	dn.Mi.DwFlags = dnFlag
+	r1, _, _ := procSendInput.Call(1, uintptr(unsafe.Pointer(&dn)), unsafe.Sizeof(dn))
+	return r1 != 0
+}
+
+func sendOSMouseUp(btn MouseButton) bool {
+	_, upFlag := mouseButtonFlags(btn)
+	var up mouseInput
 	up.Type = inputMouse
 	up.Mi.DwFlags = upFlag
-	_, _, _ = procSendInput.Call(1, uintptr(unsafe.Pointer(&up)), unsafe.Sizeof(up))
-	return true
+	r1, _, _ := procSendInput.Call(1, uintptr(unsafe.Pointer(&up)), unsafe.Sizeof(up))
+	return r1 != 0
+}
+
+func sendOSMouseDownAt(classRe, titleRe string, rx, ry float64, btn MouseButton) bool {
+	win, ok := FindMatchingWindow(classRe, titleRe)
+	if !ok || win.HWND == 0 {
+		return false
+	}
+	var rc winRect
+	if r, _, _ := procGetClientRect.Call(win.HWND, uintptr(unsafe.Pointer(&rc))); r == 0 {
+		return false
+	}
+	w, h := int(rc.Right-rc.Left), int(rc.Bottom-rc.Top)
+	if w <= 0 || h <= 0 {
+		return false
+	}
+	pt := winPoint{X: int32(float64(w) * rx), Y: int32(float64(h) * ry)}
+	_, _, _ = procClientToScreen.Call(win.HWND, uintptr(unsafe.Pointer(&pt)))
+	_, _, _ = procSetCursorPos.Call(uintptr(pt.X), uintptr(pt.Y))
+	return sendOSMouseDown(btn)
 }
 
 func sendOSScancodeHoldChord(primaryVK, modVK int, hold time.Duration) bool {

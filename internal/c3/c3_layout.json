@@ -28,24 +28,6 @@
       "mount": "Y",
       "observe": "LT",
       "grapple": "RT"
-    },
-    "simplified_combat": {
-      "attack": "X",
-      "parry": "LB",
-      "dodge": "A",
-      "skill": "Y",
-      "ult": "RB",
-      "execute": "B",
-      "lock_on": "RS"
-    },
-    "classic_combat": {
-      "attack": "X",
-      "parry": "RT",
-      "dodge": "RB",
-      "skill": "LT",
-      "ult": "RB",
-      "execute": "B",
-      "lock_on": "RS"
     }
   },
   "camera_rig": {
@@ -117,29 +99,28 @@
     }
   },
   "qte_icons": {
-    "roi_box": [540, 425, 200, 95],
+    "roi_box": [520, 395, 240, 145],
     "anchor": "center",
     "parry_template": "c3/qte_parry_rmb.png",
-    "parry_gamepad_template": "c3/qte_parry_lb.png",
     "dodge_template": "c3/qte_dodge_shift.png",
     "execute_template": "c3/qte_execute_f.png",
-    "parry_threshold": 0.66,
-    "dodge_threshold": 0.63,
-    "execute_threshold": 0.60,
-    "parry_pre_alert_threshold": 0.56,
-    "dodge_pre_alert_threshold": 0.54,
+    "parry_threshold": 0.74,
+    "dodge_threshold": 0.68,
+    "execute_threshold": 0.64,
+    "parry_pre_alert_threshold": 0.68,
+    "dodge_pre_alert_threshold": 0.62,
     "min_contrast_ratio": 0.35,
     "confirm_frames": 2,
-    "confirm_window_ms": 120,
+    "confirm_window_ms": 180,
     "cooldown_ms": 110
   },
   "combat_hud": {
     "hp_bar_roi": [524, 668, 232, 6],
     "hp_center_ignore_x": [615, 665],
-    "hp_filled_s_max": 24,
-    "hp_filled_v_min": 185,
+    "hp_filled_s_max": 62,
+    "hp_filled_v_min": 175,
     "hp_empty_v_max": 95,
-    "low_hp_threshold": 0.30,
+    "low_hp_threshold": 0.38,
     "ult_roi": [1100, 610, 56, 56],
     "ult_glow": {
       "h_min": 0,
@@ -219,12 +200,12 @@
   },
   "timing": {
     "interact_hold_ms": 50,
-    "party_switch_hold_ms": 50,
-    "skill_hold_ms": 45,
-    "ult_hold_ms": 50,
-    "parry_hold_ms": 50,
-    "dodge_hold_ms": 45,
-    "lock_on_hold_ms": 35,
+    "party_switch_hold_ms": 55,
+    "skill_hold_ms": 50,
+    "ult_hold_ms": 55,
+    "parry_hold_ms": 60,
+    "dodge_hold_ms": 55,
+    "lock_on_hold_ms": 60,
     "vault_jump_delay_ms": 80,
     "vault_jump_hold_ms": 80,
     "unstuck_back_ms": 350,

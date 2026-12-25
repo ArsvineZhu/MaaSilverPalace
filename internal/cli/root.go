@@ -7,17 +7,16 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/ariadne"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/catalog"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
-	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/bounties"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/coffeehouse"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/combat"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/dailies"
-	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/hilbert"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/scarletgambit"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/host"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
@@ -447,18 +446,25 @@ func runCombatNoun(args []string, stdout, stderr io.Writer) int {
 		if err := fs.Parse(rest); err != nil {
 			return contract.ExitUsage
 		}
-		lay, lErr := bounties.LoadLayout(rt.Paths.DataPath())
-		if lErr != nil {
+		if lErr := validatePipelineAndLayout(rt, filepath.Join("bounties", "layout.json"), "domains/bounties/bounty_flow.json"); lErr != nil {
 			return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "combat.bounties", nil, lErr)
 		}
-		p := bounties.DefaultParams()
+		scope := "all"
 		if *smallOnly {
-			p.Scope = "small_only"
+			scope = "small_only"
 		}
-		p.MaxBounties = *maxBounties
-		p.DryRun = *dryRun
-		res, rErr := bounties.Execute(nil, rt.Bus, lay, p)
-		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "combat.bounties", res, rErr)
+		stopReason := "dry_run"
+		if !*dryRun {
+			stopReason = "pipeline_entry_ready"
+		}
+		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "combat.bounties", map[string]any{
+			"succeeded":    true,
+			"mode":         "pure_pipeline",
+			"entry":        "SP_RunBounties",
+			"scope":        scope,
+			"max_bounties": *maxBounties,
+			"stop_reason":  stopReason,
+		}, nil)
 
 	case "hilbert":
 		fs := flag.NewFlagSet("combat hilbert", flag.ContinueOnError)
@@ -470,17 +476,22 @@ func runCombatNoun(args []string, stdout, stderr io.Writer) int {
 		if err := fs.Parse(rest); err != nil {
 			return contract.ExitUsage
 		}
-		lay, lErr := hilbert.LoadLayout(rt.Paths.DataPath())
-		if lErr != nil {
+		if lErr := validatePipelineAndLayout(rt, filepath.Join("hilbert", "layout.json"), "domains/hilbert/hilbert_flow.json"); lErr != nil {
 			return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "combat.hilbert", nil, lErr)
 		}
-		p := hilbert.DefaultParams()
-		p.Tier = *tier
-		p.Difficulty = *diff
-		p.MaxRooms = *maxRooms
-		p.DryRun = *dryRun
-		res, rErr := hilbert.Execute(nil, rt.Bus, lay, p)
-		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "combat.hilbert", res, rErr)
+		stopReason := "dry_run"
+		if !*dryRun {
+			stopReason = "pipeline_entry_ready"
+		}
+		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "combat.hilbert", map[string]any{
+			"succeeded":   true,
+			"mode":        "pure_pipeline",
+			"entry":       "SP_RunHilbert",
+			"tier":        *tier,
+			"difficulty":  *diff,
+			"max_rooms":   *maxRooms,
+			"stop_reason": stopReason,
+		}, nil)
 
 	default:
 		return emitResult(stderr, false, "combat."+verb, nil, contract.NewFault(contract.ErrConfigInvalid, fmt.Sprintf("unknown combat subcommand %q", verb)))
@@ -489,7 +500,7 @@ func runCombatNoun(args []string, stdout, stderr io.Writer) int {
 
 func runDevNoun(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		return emitResult(stderr, false, "dev", nil, contract.NewFault(contract.ErrConfigInvalid, "expected: agent-server | compile-interface | diag | snap | run-task"))
+		return emitResult(stderr, false, "dev", nil, contract.NewFault(contract.ErrConfigInvalid, "expected: agent-server | compile-interface | diag | snap | capture-av | run-task"))
 	}
 	verb := args[0]
 	rest := args[1:]
@@ -529,6 +540,9 @@ func runDevNoun(args []string, stdout, stderr io.Writer) int {
 
 	case "snap":
 		return runDevSnap(rest, stdout, stderr)
+
+	case "capture-av":
+		return runDevCaptureAV(rest, stdout, stderr)
 
 	case "run-task":
 		return runDevRunTask(rest, stdout, stderr)

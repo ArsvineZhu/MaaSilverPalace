@@ -118,6 +118,8 @@ type InputBus struct {
 	leaseDepth     int
 	gpLeaseDepth   int
 	gamepadTouched bool
+	heldOSKeys     map[int]bool
+	heldOSMouse    map[MouseButton]bool
 	restoreFocus   func()
 	gameClassRe    string
 	gameTitleRe    string
@@ -131,15 +133,18 @@ func (b *InputBus) GamepadAvailable() bool {
 	if !b.osInputAllowed() || os.Getenv("MAASP_DISABLE_GAMEPAD") == "1" {
 		return false
 	}
-	if strings.EqualFold(b.cfg.Gamepad3DMode, "off") && os.Getenv("MAASP_ENABLE_GAMEPAD") != "1" {
+	if b.cfg.Gamepad3DMode == "" || strings.EqualFold(b.cfg.Gamepad3DMode, "off") {
 		return false
 	}
 	return b.gp.ensureConnected()
 }
 
-// With3DLease runs 3D locomotion/camera/combat via the headless virtual Xbox 360 gamepad when available
-// (acquiring window focus once so UE5 polls XInput reliably, while NEVER touching or hijacking the OS mouse cursor).
-// Falls back seamlessly to WithForegroundLease when ViGEmBus is absent or disabled.
+// WithKBMLease 为 3D 战斗路径显式申请纯键鼠（KBM）前台租约，绝不经过虚拟手柄路径。
+func (b *InputBus) WithKBMLease(sess *Session, fn func() error) error {
+	return b.WithForegroundLease(sess, fn)
+}
+
+// With3DLease 为非战斗 3D 移动/视角申请输入租约；默认关闭手柄时直接复用纯键鼠前台租约。
 func (b *InputBus) With3DLease(sess *Session, fn func() error) error {
 	if !b.GamepadAvailable() {
 		return b.WithForegroundLease(sess, fn)
@@ -160,8 +165,11 @@ func (b *InputBus) With3DLease(sess *Session, fn func() error) error {
 			b.restoreFocus = nil
 		}
 		b.mu.Unlock()
-		if releaseNow && restore != nil {
-			restore()
+		if releaseNow {
+			b.wakeKBMFor2D(sess)
+			if restore != nil {
+				restore()
+			}
 		}
 	}()
 	return fn()
@@ -215,6 +223,8 @@ func NewInputBus(cfg config.InputConfig, gameClassRe, gameTitleRe string) *Input
 		cfg:         cfg,
 		gameClassRe: gameClassRe,
 		gameTitleRe: gameTitleRe,
+		heldOSKeys:  make(map[int]bool),
+		heldOSMouse: make(map[MouseButton]bool),
 	}
 }
 
@@ -240,11 +250,31 @@ func (b *InputBus) WithForegroundLease(sess *Session, fn func() error) error {
 		b.leaseDepth--
 		releaseNow := b.leaseDepth == 0
 		restore := b.restoreFocus
+		var stuckOS []int
+		var stuckBtns []MouseButton
 		if releaseNow {
 			b.restoreFocus = nil
+			for vk, held := range b.heldOSKeys {
+				if held {
+					stuckOS = append(stuckOS, vk)
+					delete(b.heldOSKeys, vk)
+				}
+			}
+			for btn, held := range b.heldOSMouse {
+				if held {
+					stuckBtns = append(stuckBtns, btn)
+					delete(b.heldOSMouse, btn)
+				}
+			}
 		}
 		b.mu.Unlock()
 		if releaseNow {
+			for _, vk := range stuckOS {
+				_ = sendOSScancodeUp(vk)
+			}
+			for _, btn := range stuckBtns {
+				_ = sendOSMouseUp(btn)
+			}
 			if sess != nil {
 				sess.Inactive()
 			}
@@ -271,6 +301,44 @@ func (b *InputBus) TapKey(sess *Session, vk int, holdMs int) error {
 	return sess.ClickKey(vk)
 }
 
+func (b *InputBus) BeginHoldKey(sess *Session, vk int) error {
+	b.mu.Lock()
+	inForeground := b.leaseDepth > 0
+	b.mu.Unlock()
+
+	if inForeground && b.osInputAllowed() && sendOSScancodeDown(vk) {
+		b.mu.Lock()
+		if b.heldOSKeys == nil {
+			b.heldOSKeys = make(map[int]bool)
+		}
+		b.heldOSKeys[vk] = true
+		b.mu.Unlock()
+		return nil
+	}
+	if sess == nil {
+		return nil
+	}
+	return sess.KeyDown(vk)
+}
+
+func (b *InputBus) EndHoldKey(sess *Session, vk int) error {
+	b.mu.Lock()
+	inForeground := b.leaseDepth > 0
+	wasHeldOS := b.heldOSKeys[vk]
+	if wasHeldOS {
+		delete(b.heldOSKeys, vk)
+	}
+	b.mu.Unlock()
+
+	if (inForeground || wasHeldOS) && b.osInputAllowed() && sendOSScancodeUp(vk) {
+		return nil
+	}
+	if sess == nil {
+		return nil
+	}
+	return sess.KeyUp(vk)
+}
+
 func (b *InputBus) HoldKey(sess *Session, vk int, hold time.Duration) error {
 	b.mu.Lock()
 	inForeground := b.leaseDepth > 0
@@ -284,6 +352,74 @@ func (b *InputBus) HoldKey(sess *Session, vk int, hold time.Duration) error {
 	}
 	defer func() { _ = sess.KeyUp(vk) }()
 	return sess.SleepInterruptible(hold)
+}
+
+// BeginHoldMouseRef 在前台租约下对指定参考坐标发起非阻塞鼠标长按（需配合 EndHoldMouseRef 成对释放）。
+func (b *InputBus) BeginHoldMouseRef(sess *Session, refX, refY int, anchor contract.AnchorMode, btn MouseButton) error {
+	if sess == nil {
+		return nil
+	}
+	w, h := sess.FrameSize()
+	if w <= 0 || h <= 0 {
+		return nil
+	}
+	p := sess.Viewport().MapPoint(contract.Point{X: refX, Y: refY}, w, h, anchor)
+	if err := sess.Viewport().AssertClickSafe(p.X, p.Y, w, h, false); err != nil {
+		return err
+	}
+	b.mu.Lock()
+	inForeground := b.leaseDepth > 0
+	b.mu.Unlock()
+	if inForeground && b.osInputAllowed() && sendOSMouseDownAt(b.gameClassRe, b.gameTitleRe, float64(p.X)/float64(w), float64(p.Y)/float64(h), btn) {
+		b.mu.Lock()
+		if b.heldOSMouse == nil {
+			b.heldOSMouse = make(map[MouseButton]bool)
+		}
+		b.heldOSMouse[btn] = true
+		b.mu.Unlock()
+		return nil
+	}
+	return nil
+}
+
+// EndHoldMouseRef 释放 BeginHoldMouseRef 按下的鼠标按键。
+func (b *InputBus) EndHoldMouseRef(_ *Session, btn MouseButton) error {
+	b.mu.Lock()
+	inForeground := b.leaseDepth > 0
+	wasHeld := b.heldOSMouse[btn]
+	if wasHeld {
+		delete(b.heldOSMouse, btn)
+	}
+	b.mu.Unlock()
+	if (inForeground || wasHeld) && b.osInputAllowed() {
+		_ = sendOSMouseUp(btn)
+	}
+	return nil
+}
+
+// BeginHoldMouseButton 在前台 3D 锁定光标下发起不移动光标的非阻塞鼠标长按（用于简化模式持续连招）。
+func (b *InputBus) BeginHoldMouseButton(_ *Session, btn MouseButton) error {
+	b.mu.Lock()
+	inForeground := b.leaseDepth > 0
+	already := b.heldOSMouse[btn]
+	b.mu.Unlock()
+	if already {
+		return nil
+	}
+	if inForeground && b.osInputAllowed() && sendOSMouseDown(btn) {
+		b.mu.Lock()
+		if b.heldOSMouse == nil {
+			b.heldOSMouse = make(map[MouseButton]bool)
+		}
+		b.heldOSMouse[btn] = true
+		b.mu.Unlock()
+	}
+	return nil
+}
+
+// EndHoldMouseButton 释放 BeginHoldMouseButton 按下的鼠标按键。
+func (b *InputBus) EndHoldMouseButton(sess *Session, btn MouseButton) error {
+	return b.EndHoldMouseRef(sess, btn)
 }
 
 func (b *InputBus) ClickMouseButton(sess *Session, btn MouseButton, holdMs int) error {
@@ -330,8 +466,8 @@ func (b *InputBus) ClickRef(sess *Session, refX, refY int, anchor contract.Ancho
 	return sess.ClickRef(refX, refY, anchor, allowRedline)
 }
 
-// wakeKBMFor2D flips the game HUD cleanly back from Xbox glyphs to KBM layout ONLY right before a 2D UI click
-// (never during 3D movement/combat transitions, avoiding mouse-mode flickering).
+// wakeKBMFor2D 仅在 2D UI 输入前或退出 3D 手柄租约时，将游戏 HUD 从手柄键位切回键鼠布局
+// （切勿在 3D 移动/战斗中途触发，避免鼠标模式反复闪烁；100ms 稳定等待待实机确认）。
 func (b *InputBus) wakeKBMFor2D(sess *Session) {
 	b.mu.Lock()
 	touched := b.gamepadTouched && b.gpLeaseDepth == 0
@@ -341,13 +477,17 @@ func (b *InputBus) wakeKBMFor2D(sess *Session) {
 	b.mu.Unlock()
 	if touched && sess != nil {
 		_ = sess.ClickKey(VKShift)
-		_ = sess.SleepInterruptible(80 * time.Millisecond)
+		_ = sess.SleepInterruptible(100 * time.Millisecond)
 	}
 }
 
 // MouseWheel parks the cursor inside the game window center and dispatches a vertical wheel scroll delta.
 func (b *InputBus) MouseWheel(sess *Session, delta int) error {
-	if delta == 0 || sess == nil || !b.osInputAllowed() {
+	if delta == 0 || sess == nil {
+		return nil
+	}
+	b.wakeKBMFor2D(sess)
+	if !b.osInputAllowed() {
 		return nil
 	}
 	b.mu.Lock()
@@ -373,6 +513,7 @@ func (b *InputBus) DragRef(sess *Session, x1, y1, x2, y2 int, anchor contract.An
 	if sess == nil {
 		return nil
 	}
+	b.wakeKBMFor2D(sess)
 	w, h := sess.FrameSize()
 	vp := sess.Viewport()
 	p1 := vp.MapPoint(contract.Point{X: x1, Y: y1}, w, h, anchor)

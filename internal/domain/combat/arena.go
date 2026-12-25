@@ -109,6 +109,7 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 	}
 
 	eng := vision.NewEngine(sess, sess.Paths().ActiveLocale())
+	arenaSpan := platform.StartPerfSpan(sess.Diag(), "combat.arena_run")
 	arenaUI := cat.UILayout.ArenaUI
 	var sg *ariadne.SettingsGuard
 	var snap ariadne.SettingsSnapshot
@@ -170,22 +171,28 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 		if sess.Stopping() {
 			res.StopReason = "stopped"
 			res.Succeeded = true
+			arenaSpan.End("stopped", map[string]any{"runs": res.RunsCompleted})
 			return res, nil
 		}
+		capStart := time.Now()
 		img, capErr := sess.Capture()
+		arenaSpan.AddCapture(time.Since(capStart))
 		if capErr != nil {
+			arenaSpan.End("capture_error", map[string]any{"runs": res.RunsCompleted})
 			return res, capErr
 		}
 		if hasAnyTerm(eng, img, arenaUI.ROIs["refill_modal"], arenaUI.OCRKeywords["refill_guard"]) {
 			dismissRefillAndExitVictory(sess, bus, eng, arenaUI)
 			res.StopReason = "stamina_refill_cancelled"
 			res.Succeeded = true
+			arenaSpan.End(res.StopReason, map[string]any{"runs": res.RunsCompleted})
 			return res, nil
 		}
 		if curStam, okStam := readStaminaCounter(eng, img, arenaUI.ROIs["stamina_counter"]); okStam {
 			if !combated && curStam-costPerRun < p.MinStaminaReserve {
 				res.StopReason = "stamina_reserve_guard"
 				res.Succeeded = true
+				arenaSpan.End(res.StopReason, map[string]any{"runs": res.RunsCompleted})
 				return res, nil
 			}
 		}
@@ -194,9 +201,11 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 
 		done, kErr := arenaStep(sess, bus, eng, act, homing, engage, kernel, avatarMatcher, squadRoles, mainDPSCharID, cat, stage, arenaUI, img, p, mult, maxRuns, applyGuardOnWorld, &res, &combated, &rewardClaimed, &approachSteps, &homingAttempts, &unknownStreak, &exiting)
 		if kErr != nil {
+			arenaSpan.End("error", map[string]any{"runs": res.RunsCompleted})
 			return res, kErr
 		}
 		if done {
+			arenaSpan.End(res.StopReason, map[string]any{"runs": res.RunsCompleted})
 			return res, nil
 		}
 	}
@@ -204,6 +213,7 @@ func RunBoundedArena(sess *platform.Session, bus *platform.InputBus, cat *Catalo
 	if res.StopReason == "" {
 		res.StopReason = "arena_timeout"
 	}
+	arenaSpan.End(res.StopReason, map[string]any{"runs": res.RunsCompleted})
 	return res, nil
 }
 
@@ -241,7 +251,8 @@ func arenaStep(
 		*unknownStreak = 0
 		return handleArenaDefeat(sess, bus, arenaUI, p.MaxDefeats, res), nil
 	case hasAnyTerm(eng, img, arenaUI.ROIs["banner"], arenaUI.OCRKeywords["victory"]) ||
-		hasAnyTerm(eng, img, arenaUI.ROIs["settlement_actions"], arenaUI.OCRKeywords["retry"]):
+		hasAnyTerm(eng, img, arenaUI.ROIs["settlement_actions"], arenaUI.OCRKeywords["retry"]) ||
+		hasAnyTermAt(eng, img, arenaUI.ROIs["combat_objective"], contract.AnchorLeft, arenaUI.OCRKeywords["victory"]):
 		*unknownStreak = 0
 		return handleArenaVictory(sess, bus, eng, img, arenaUI, maxRuns, *exiting, res, combated, rewardClaimed, approachSteps), nil
 	case hasAnyTermAt(eng, img, cat.UILayout.ROIs["weekly_enter_trial"], contract.AnchorRight, arenaUI.OCRKeywords["tier_enter"]):
@@ -429,6 +440,45 @@ func exitVictoryScreen(sess *platform.Session, bus *platform.InputBus, eng *visi
 	}
 }
 
+func arenaCheckTerminal(eng *vision.Engine, frame *image.RGBA, arenaUI arenaUISpec) (c3.CombatOutcome, bool) {
+	if frame == nil || eng == nil {
+		return "", false
+	}
+	if hasAnyTerm(eng, frame, arenaUI.ROIs["banner"], arenaUI.OCRKeywords["defeat"]) {
+		return c3.CombatDefeat, true
+	}
+	if isClaimRewardsModal(eng, frame, arenaUI) ||
+		hasAnyTerm(eng, frame, arenaUI.ROIs["banner"], arenaUI.OCRKeywords["victory"]) ||
+		hasAnyTerm(eng, frame, arenaUI.ROIs["settlement_actions"], arenaUI.OCRKeywords["retry"]) ||
+		hasAnyTerm(eng, frame, arenaUI.ROIs["interact_prompt"], arenaUI.OCRKeywords["reward_beacon_interact"]) ||
+		hasAnyTermAt(eng, frame, arenaUI.ROIs["combat_objective"], contract.AnchorLeft, arenaUI.OCRKeywords["victory"]) {
+		return c3.CombatVictory, true
+	}
+	if hasAnyTermAt(eng, frame, arenaUI.ROIs["world_hud"], contract.AnchorRight, arenaUI.OCRKeywords["world_idle"]) &&
+		!hasAnyTermAt(eng, frame, arenaUI.ROIs["combat_objective"], contract.AnchorLeft, arenaUI.OCRKeywords["combat_active"]) {
+		return c3.CombatVictory, true
+	}
+	return "", false
+}
+
+func startGameAudioTap(sess *platform.Session) *platform.ProcessAudioTap {
+	if sess == nil {
+		return nil
+	}
+	ch, _ := sess.Config().ChannelByID("")
+	pid, ok := platform.FindWindowPID(ch.WindowClassRegex, ch.WindowTitleRegex)
+	if !ok {
+		return nil
+	}
+	tap, err := platform.StartProcessAudioTap(pid)
+	if err != nil {
+		sess.Diag().Emit("combat", "audio_tap_unavailable", map[string]any{"pid": pid, "err": err.Error()})
+		return nil
+	}
+	sess.Diag().Emit("combat", "audio_tap_started", map[string]any{"pid": pid, "sample_rate": tap.SampleRate()})
+	return tap
+}
+
 func runArenaCombatKernel(sess *platform.Session, eng *vision.Engine, kernel *c3.CombatKernel, avatarMatcher *vision.AvatarMatcher, squadRoles []c3.SquadSlotRole, mainDPSCharID string, arenaUI arenaUISpec, p RunParams) (c3.CombatOutcome, error) {
 	mode := c3.CombatMode(p.CombatMode)
 	if mode == "" {
@@ -438,7 +488,17 @@ func runArenaCombatKernel(sess *platform.Session, eng *vision.Engine, kernel *c3
 			mode = c3.CombatModeClassicRotation
 		}
 	}
-	return kernel.Run(sess, c3.CombatKernelConfig{
+	var diag *platform.DiagStream
+	if sess != nil {
+		diag = sess.Diag()
+	}
+	var audioTap c3.AudioTapReader
+	if tap := startGameAudioTap(sess); tap != nil {
+		defer tap.Close()
+		audioTap = tap
+	}
+	span := platform.StartPerfSpan(diag, "combat.arena_kernel")
+	out, err := kernel.Run(sess, c3.CombatKernelConfig{
 		Timeout:         time.Duration(max(p.CombatTimeoutS, 20.0) * float64(time.Second)),
 		Mode:            mode,
 		ArenaMinimap:    true,
@@ -451,22 +511,18 @@ func runArenaCombatKernel(sess *platform.Session, eng *vision.Engine, kernel *c3
 		AttackBursts:    p.AttackBursts,
 		IncludeSkill:    p.IncludeSkill,
 		IncludeUltimate: p.IncludeUltimate,
+		AudioTap:        audioTap,
+		Diag:            diag,
 		CheckTerminal: func(frame *image.RGBA, _ int) (c3.CombatOutcome, bool) {
-			if isClaimRewardsModal(eng, frame, arenaUI) ||
-				hasAnyTerm(eng, frame, arenaUI.ROIs["banner"], arenaUI.OCRKeywords["victory"]) ||
-				hasAnyTerm(eng, frame, arenaUI.ROIs["interact_prompt"], arenaUI.OCRKeywords["reward_beacon_interact"]) {
-				return c3.CombatVictory, true
-			}
-			if hasAnyTerm(eng, frame, arenaUI.ROIs["banner"], arenaUI.OCRKeywords["defeat"]) {
-				return c3.CombatDefeat, true
-			}
-			if hasAnyTermAt(eng, frame, arenaUI.ROIs["world_hud"], contract.AnchorRight, arenaUI.OCRKeywords["world_idle"]) &&
-				!hasAnyTermAt(eng, frame, arenaUI.ROIs["combat_objective"], contract.AnchorLeft, arenaUI.OCRKeywords["combat_active"]) {
-				return c3.CombatVictory, true
-			}
-			return "", false
+			return arenaCheckTerminal(eng, frame, arenaUI)
 		},
 	})
+	resLabel := string(out)
+	if err != nil {
+		resLabel = "error"
+	}
+	span.End(resLabel)
+	return out, err
 }
 
 func handleArenaWorldIdle(
@@ -493,19 +549,7 @@ func handleArenaWorldIdle(
 		return true, *res
 	}
 	if *combated && p.ClaimRewards && !rewardClaimed {
-		homed, _ := homing.Run(sess, c3.HomingOptions{
-			MarkerTemplateRel:    rewardBookMarkerRel,
-			InteractROI:          contract.RectFromArray(arenaUI.ROIs["interact_prompt"]),
-			InteractAnchor:       contract.AnchorCenter,
-			InteractTerms:        map[string][]string{"zh_cn": arenaUI.OCRKeywords["reward_beacon_interact"], "en_us": arenaUI.OCRKeywords["reward_beacon_interact"]},
-			FloatingROI:          contract.Rect{},
-			StepHoldMs:           360,
-			MaxSteps:             36,
-			MaxConsecutiveMisses: 8,
-			RequireGoldRing:      false,
-			SearchYawOnMiss:      true,
-			DisableVault:         true,
-		})
+		homed, _ := runRewardBookHomingOnce(sess, eng, homing, arenaUI)
 		if homed {
 			*homingAttempts = 0
 			_ = sess.SleepInterruptible(1000 * time.Millisecond)
@@ -650,37 +694,184 @@ func hasAnyTermAt(eng *vision.Engine, img *image.RGBA, roi [4]int, anchor contra
 	return ok
 }
 
-// StaminaCombatAction implements SP_StaminaCombatRun CustomAction.
-type StaminaCombatAction struct {
+func runRewardBookHomingOnce(sess *platform.Session, _ *vision.Engine, homing *c3.WorldMarkerHomingSkill, arenaUI arenaUISpec) (bool, error) {
+	return homing.Run(sess, c3.HomingOptions{
+		MarkerTemplateRel:       rewardBookMarkerRel,
+		InteractROI:             contract.RectFromArray(arenaUI.ROIs["interact_prompt"]),
+		InteractAnchor:          contract.AnchorCenter,
+		InteractTerms:           map[string][]string{"zh_cn": arenaUI.OCRKeywords["reward_beacon_interact"], "en_us": arenaUI.OCRKeywords["reward_beacon_interact"]},
+		FloatingROI:             contract.Rect{},
+		StepHoldMs:              360,
+		MaxSteps:                42,
+		MaxConsecutiveMisses:    12,
+		RequireGoldRing:         false,
+		SearchYawOnMiss:         true,
+		DisableVault:            true,
+		FallbackMobiusBillboard: true,
+	})
+}
+
+// ArenaCombatKernelAction 为纯 Pipeline 历练流程提供 SP_Arena_CombatKernel 自定义动作入口。
+type ArenaCombatKernelAction struct {
 	cfg   config.Snapshot
 	paths platform.Paths
 	diag  *platform.DiagStream
 	bus   *platform.InputBus
 }
 
-func NewStaminaCombatAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus) *StaminaCombatAction {
-	return &StaminaCombatAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
+func NewArenaCombatKernelAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus) *ArenaCombatKernelAction {
+	return &ArenaCombatKernelAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
 }
 
-var _ maa.CustomActionRunner = (*StaminaCombatAction)(nil)
+var _ maa.CustomActionRunner = (*ArenaCombatKernelAction)(nil)
 
-func (a *StaminaCombatAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
+func (a *ArenaCombatKernelAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
 	if err != nil {
 		return false
 	}
 	params := DefaultRunParams(a.cfg.Safety)
 	_ = sess.DecodeActionParams(arg, &params)
+	if params.DryRun {
+		return true
+	}
 	cat, err := LoadCatalog(a.paths.DataPath())
 	if err != nil {
 		a.diag.Emit("combat", "catalog_error", map[string]any{"err": err.Error()})
 		return false
 	}
-	res, runErr := RunBoundedArena(sess, a.bus, cat, params)
-	if runErr != nil {
-		a.diag.Emit("combat", "arena_error", map[string]any{"err": runErr.Error()})
+	eng := vision.NewEngine(sess, a.paths.ActiveLocale())
+	arenaUI := cat.UILayout.ArenaUI
+
+	var sg *ariadne.SettingsGuard
+	var snap ariadne.SettingsSnapshot
+	sgApplied := false
+	if params.UseSettingsGuard {
+		if frame, capErr := sess.Capture(); capErr == nil {
+			if hasAnyTermAt(eng, frame, arenaUI.ROIs["world_hud"], contract.AnchorRight, arenaUI.OCRKeywords["world_idle"]) {
+				sg, _ = ariadne.NewSettingsGuard()
+				if sg != nil {
+					snap, _ = sg.Apply(eng, a.bus, params.MinimapLockNorth, params.SimplifiedCombat)
+					sgApplied = true
+				}
+			}
+		}
+	}
+	defer func() {
+		if sgApplied && params.RestoreSettingsOnExit && sg != nil {
+			sg.Restore(eng, a.bus, snap, params.MinimapLockNorth, params.SimplifiedCombat)
+		}
+	}()
+
+	lay := c3.DefaultLayout()
+	act := c3.NewActuators(a.bus, sess.Config().C3, lay)
+	compass := c3.NewCompassSensor(lay)
+	radar := c3.NewRadarSensor(lay)
+	servo := c3.NewCameraServo(act, compass, sess.Config().C3.Camera, sess.Paths().UserDataDir)
+	homing := c3.NewWorldMarkerHomingSkill(eng, act, servo, sess.Config().C3)
+	kernel := c3.NewCombatKernel(act, c3.NewQTESensor(eng, lay), radar, servo, sess.Config().C3.Combat)
+
+	var squadRoles []c3.SquadSlotRole
+	reg, _ := LoadProfiles(a.paths.DataPath())
+	if reg != nil && len(params.SquadCharacters) > 0 {
+		squadRoles = reg.BuildSquadRoles(params.SquadCharacters)
+		if params.LowHPSwapSlot <= 0 {
+			params.LowHPSwapSlot = FirstSustainSlot(squadRoles)
+		}
+	}
+	avatarMatcher, _ := vision.LoadAvatarMatcher(filepath.Join(a.paths.ResourceRoot(), "base", "image", "avatars"))
+	mainDPSCharID := ""
+	if frame, capErr := sess.Capture(); capErr == nil {
+		scanned := false
+		maybeDetectSquad(&scanned, eng, frame, avatarMatcher, reg, lay, arenaUI, homing, &params, &squadRoles, &mainDPSCharID)
+	}
+
+	outcome, kErr := runArenaCombatKernel(sess, eng, kernel, avatarMatcher, squadRoles, mainDPSCharID, arenaUI, params)
+	a.diag.Emit("combat", "arena_kernel_finished", map[string]any{
+		"stage":   params.StageID,
+		"outcome": outcome,
+		"err":     errMsg(kErr),
+	})
+	return kErr == nil && outcome == c3.CombatVictory
+}
+
+// ArenaRewardHomingAction 为战后 3D 奖励书寻路交互提供 SP_Arena_RewardHoming 自定义动作入口。
+type ArenaRewardHomingAction struct {
+	cfg   config.Snapshot
+	paths platform.Paths
+	diag  *platform.DiagStream
+	bus   *platform.InputBus
+}
+
+func NewArenaRewardHomingAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus) *ArenaRewardHomingAction {
+	return &ArenaRewardHomingAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
+}
+
+var _ maa.CustomActionRunner = (*ArenaRewardHomingAction)(nil)
+
+func (a *ArenaRewardHomingAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
+	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
+	if err != nil {
 		return false
 	}
-	a.diag.Emit("combat", "arena_finished", map[string]any{"stage": res.StageID, "runs": res.RunsCompleted, "reason": res.StopReason})
-	return res.Succeeded
+	params := DefaultRunParams(a.cfg.Safety)
+	_ = sess.DecodeActionParams(arg, &params)
+	if params.DryRun {
+		return true
+	}
+	cat, err := LoadCatalog(a.paths.DataPath())
+	if err != nil {
+		a.diag.Emit("combat", "catalog_error", map[string]any{"err": err.Error()})
+		return false
+	}
+	eng := vision.NewEngine(sess, a.paths.ActiveLocale())
+	arenaUI := cat.UILayout.ArenaUI
+	span := platform.StartPerfSpan(a.diag, "combat.reward_homing")
+
+	lay := c3.DefaultLayout()
+	act := c3.NewActuators(a.bus, sess.Config().C3, lay)
+	servo := c3.NewCameraServo(act, c3.NewCompassSensor(lay), sess.Config().C3.Camera, sess.Paths().UserDataDir)
+	homing := c3.NewWorldMarkerHomingSkill(eng, act, servo, sess.Config().C3)
+
+	for attempt := range 3 {
+		if sess.Stopping() {
+			span.End("stopped")
+			return false
+		}
+		if img, cErr := sess.Capture(); cErr == nil {
+			if isClaimRewardsModal(eng, img, arenaUI) {
+				span.End("claim_modal_open", map[string]any{"attempt": attempt})
+				return true
+			}
+			if hasAnyTerm(eng, img, arenaUI.ROIs["interact_prompt"], arenaUI.OCRKeywords["reward_beacon_interact"]) {
+				_ = act.TapInteract(sess)
+				_ = sess.SleepInterruptible(900 * time.Millisecond)
+				span.End("interacted_direct", map[string]any{"attempt": attempt})
+				return true
+			}
+		}
+		homed, hErr := runRewardBookHomingOnce(sess, eng, homing, arenaUI)
+		if hErr != nil {
+			span.End("error", map[string]any{"attempt": attempt})
+			return false
+		}
+		if homed {
+			_ = sess.SleepInterruptible(900 * time.Millisecond)
+			span.End("homed", map[string]any{"attempt": attempt})
+			a.diag.Emit("combat", "reward_homing_finished", map[string]any{"homed": true, "attempts": attempt + 1})
+			return true
+		}
+		_ = act.TapInteract(sess)
+		_ = sess.SleepInterruptible(500 * time.Millisecond)
+	}
+	span.End("exhausted")
+	a.diag.Emit("combat", "reward_homing_finished", map[string]any{"homed": false})
+	return false
+}
+
+func errMsg(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }

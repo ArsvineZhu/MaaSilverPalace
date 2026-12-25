@@ -1,10 +1,13 @@
 package platform
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
@@ -269,5 +272,215 @@ func TestDragRef_BlocksTopRightRedline(t *testing.T) {
 	}
 	if err := bus.HoldChord(sess, VKW, VKShift, 0); err != nil {
 		t.Fatalf("expected HoldChord with nil ctrl safe no-op, got %v", err)
+	}
+	if err := bus.BeginHoldKey(sess, VKW); err != nil {
+		t.Fatalf("BeginHoldKey with nil ctrl failed: %v", err)
+	}
+	if err := bus.EndHoldKey(sess, VKW); err != nil {
+		t.Fatalf("EndHoldKey with nil ctrl failed: %v", err)
+	}
+}
+
+func TestPerfSpanEmitsLayerPerfAndWakeKBMSettles100ms(t *testing.T) {
+	userDir := t.TempDir()
+	ds, err := NewDiagStream(userDir, config.DiagConfig{MaxStreamBytes: 65536, BackupCount: 1})
+	if err != nil {
+		t.Fatalf("NewDiagStream failed: %v", err)
+	}
+	defer func() { _ = ds.Close() }()
+
+	sp := ds.StartPerfSpan("combat.tick")
+	sp.AddCapture(3500 * time.Microsecond)
+	sp.AddOCR(2)
+	sp.End("ok", map[string]any{"tick": 7})
+	ds.Sync()
+
+	raw, err := os.ReadFile(ds.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rec DiagRecord
+	if err := json.Unmarshal([]byte(strings.TrimSpace(string(raw))), &rec); err != nil {
+		t.Fatalf("invalid jsonl: %v (%s)", err, string(raw))
+	}
+	if rec.Layer != "perf" || rec.Event != "combat.tick" {
+		t.Fatalf("unexpected record layer/event: %+v", rec)
+	}
+	if rec.Fields["phase"] != "combat.tick" || rec.Fields["result"] != "ok" || rec.Fields["ocr_calls"] != float64(2) {
+		t.Fatalf("unexpected perf fields: %+v", rec.Fields)
+	}
+
+	cfg := config.Default()
+	bus := NewInputBus(cfg.Input, "", "")
+	sess := &Session{frameW: 1280, frameH: 720, cfg: cfg, viewport: NewViewport(cfg.Viewport)}
+	bus.markGamepadTouched()
+	start := time.Now()
+	_ = bus.MouseWheel(sess, -120)
+	if elapsed := time.Since(start); elapsed < 90*time.Millisecond {
+		t.Fatalf("MouseWheel wakeKBMFor2D settled in %v, want >= 90ms (100ms target)", elapsed)
+	}
+	bus.mu.Lock()
+	stillTouched := bus.gamepadTouched
+	bus.mu.Unlock()
+	if stillTouched {
+		t.Fatal("expected wakeKBMFor2D to clear gamepadTouched flag")
+	}
+	t.Setenv("MAASP_ENABLE_GAMEPAD", "1")
+	if bus.GamepadAvailable() {
+		t.Fatal("GamepadAvailable must remain false when gamepad_3d_mode is off")
+	}
+}
+
+func TestConsolidatedPaymentAndGachaRedlineTextGuard(t *testing.T) {
+	// 依据实机截图（04_shop_main / 04c / 04d / 05_gacha_pomo）验证付费与抽卡红线拦截。
+	for _, blocked := range []string{
+		"哲人石 x 60", "哲石炼取", "礼包中心", "当期特选", "引路的月辉", "真理的信标", "思绪兑换",
+		"思维碎片", "思维砂砾", "晶体兑取", "请适度娱乐，理性消费", "¥648", "￥6.00", "$9.99",
+		"破幕", "破幕1次", "破幕10次", "审视弹", "解谜弹", "演绎弹",
+	} {
+		if err := AssertTextSafe(blocked, false); !contract.IsRedline(err) {
+			t.Fatalf("实机红线文本 %q 未被拦截: %v", blocked, err)
+		}
+	}
+
+	// 月卡/新月的特许：非每日领奖上下文必须拦截；显式允许每日月卡领奖时放行，但叠加付费币/￥仍拦截。
+	for _, mc := range []string{"月卡", "新月的特许"} {
+		if err := AssertTextSafe(mc, false); !contract.IsRedline(err) {
+			t.Fatalf("非领奖上下文下的 %q 未被拦截: %v", mc, err)
+		}
+	}
+	if err := AssertTextSafe("新月的特许 月卡 剩余天数:25 点击领取", true); err != nil {
+		t.Fatalf("每日月卡领奖文本在放行模式下不应被拦截: %v", err)
+	}
+	if err := AssertTextSafe("新月的特许 ￥30.00", true); !contract.IsRedline(err) {
+		t.Fatalf("含 ￥ 符号的文本即使允许月卡领奖也必须拦截: %v", err)
+	}
+
+	// 常规银币兑换、常规道具与背包稳定剂/行程计划表补体文案绝不能误判为付费红线。
+	for _, safeText := range []string{
+		"银河商港 内幕交换",
+		"反应釜晶体",
+		"消耗 1 稳定剂补充 60 精力",
+		"消耗 1 行程计划表补充 60 空闲行程",
+		"消耗精力领取奖励",
+		"空闲行程",
+	} {
+		if err := AssertTextSafe(safeText, false); err != nil {
+			t.Fatalf("常规文本 %q 被误判为红线: %v", safeText, err)
+		}
+	}
+}
+
+func TestGlobalLauncherTitleAndVersionSubdirMatching(t *testing.T) {
+	// 验证国际服中文系统启动器标题「白银之城Global」能被兜底正则命中。
+	titleRe := regexp.MustCompile(`^(白银之城.*|Silver\s*Palace.*)$`)
+	for _, title := range []string{"白银之城", "白银之城Global", "Silver Palace", "SilverPalace Launcher"} {
+		if !titleRe.MatchString(title) {
+			t.Fatalf("启动器标题正则未匹配 %q", title)
+		}
+	}
+
+	// 验证位于版本子目录 E:\SilverPalaceLauncherGlobal\1.2.8.2345\ 下的国际服启动器能正确匹配父目录渠道。
+	cfg := config.Default()
+	globalSpec, _ := cfg.ChannelByID(string(contract.ChannelGlobal))
+	offSpec, _ := cfg.ChannelByID(string(contract.ChannelOfficialCN))
+	biliSpec, _ := cfg.ChannelByID(string(contract.ChannelBilibiliCN))
+
+	versionSubdir := filepath.Join(`E:\SilverPalaceLauncherGlobal`, `1.2.8.2345`)
+	if !matchesChannelIdentity(globalSpec, "", versionSubdir) {
+		t.Fatalf("国际服版本子目录 %q 未被 global 渠道识别", versionSubdir)
+	}
+	if matchesChannelIdentity(offSpec, "", versionSubdir) {
+		t.Fatalf("官服错误识别了国际服版本子目录 %q", versionSubdir)
+	}
+	if matchesChannelIdentity(biliSpec, "", versionSubdir) {
+		t.Fatalf("B服错误识别了国际服版本子目录 %q", versionSubdir)
+	}
+	if !matchesChannelIdentity(globalSpec, "SilverPalaceLauncherGlobal.exe", filepath.Join(`E:\Other`, `1.2.8.2345`)) {
+		t.Fatal("国际服启动器可执行文件名未被 global 渠道识别")
+	}
+	// 验证 "Silver Palace Global" 文件夹名与标题正则匹配（含多级版本子目录）。
+	globalSpaceDir := filepath.Join(`E:\Games\Silver Palace Global`, `1.2.8.2345`)
+	if !matchesChannelIdentity(globalSpec, "", globalSpaceDir) ||
+		matchesChannelIdentity(offSpec, "", globalSpaceDir) ||
+		matchesChannelIdentity(biliSpec, "", globalSpaceDir) {
+		t.Fatalf("Silver Palace Global 目录渠道判别异常: %q", globalSpaceDir)
+	}
+
+	// 验证 6 层深 UE5 Shipping 路径能被 hasGlobalMarkers 与 detectChannelBySDKFiles 识别为国际服。
+	deepUE5Dir := filepath.Join(`E:\SilverPalaceLauncherGlobal`, `Game`, `Silver Palace`, `SilverPalace`, `Binaries`, `Win64`)
+	if !hasGlobalMarkers(deepUE5Dir) {
+		t.Fatalf("多层 UE5 路径 %q 未命中 hasGlobalMarkers", deepUE5Dir)
+	}
+	if ch, ok := detectChannelBySDKFiles(cfg, deepUE5Dir); !ok || ch != contract.ChannelGlobal {
+		t.Fatalf("detectChannelBySDKFiles(%q) = (%q, %v), 期望 (%q, true)", deepUE5Dir, ch, ok, contract.ChannelGlobal)
+	}
+
+	// 验证 selectChannelLauncherMatch 在 ExePath 已知且已被渠道规则否决时，绝不走单窗口兜底绑定。
+	globalWin := WindowMatch{
+		Title:   "白银之城Global",
+		ExePath: `E:\SilverPalaceLauncherGlobal\1.2.8.2345\SilverPalaceLauncherGlobal.exe`,
+	}
+	if _, ok := selectChannelLauncherMatch(offSpec, []WindowMatch{globalWin}); ok {
+		t.Fatal("官服绝不能绑定已知 ExePath 为国际服的启动器窗口")
+	}
+	if _, ok := selectChannelLauncherMatch(biliSpec, []WindowMatch{globalWin}); ok {
+		t.Fatal("B服绝不能绑定已知 ExePath 为国际服的启动器窗口")
+	}
+	if matched, ok := selectChannelLauncherMatch(globalSpec, []WindowMatch{globalWin}); !ok || matched.Title != globalWin.Title {
+		t.Fatalf("国际服未能绑定 %+v, ok=%v", matched, ok)
+	}
+	unknownExeWin := WindowMatch{Title: "白银之城Global", ExePath: ""}
+	if matched, ok := selectChannelLauncherMatch(offSpec, []WindowMatch{unknownExeWin}); !ok || matched.Title != unknownExeWin.Title {
+		t.Fatalf("未知 ExePath 的单窗口兜底应保留，got matched=%+v ok=%v", matched, ok)
+	}
+}
+
+func TestSafetyRedlineBoundariesAndObfuscation(t *testing.T) {
+	vp := NewViewport(config.Default().Viewport)
+
+	// 1280x720 右上角红线精确边界：x>=1000 && y<=65 拦截，相邻像素放行。
+	if err := vp.AssertClickSafe(1000, 65, 1280, 720, false); !contract.IsRedline(err) {
+		t.Fatalf("boundary (1000,65) must be blocked by top-right redline, got %v", err)
+	}
+	if err := vp.AssertClickSafe(999, 65, 1280, 720, false); err != nil {
+		t.Fatalf("adjacent (999,65) outside redline should pass, got %v", err)
+	}
+	if err := vp.AssertClickSafe(1000, 66, 1280, 720, false); err != nil {
+		t.Fatalf("adjacent (1000,66) below redline should pass, got %v", err)
+	}
+	if err := vp.AssertClickSafe(1100, 30, 0, 0, false); !contract.IsRedline(err) {
+		t.Fatalf("zero-dimension fallback should still block top-right redline, got %v", err)
+	}
+
+	// OCR 空格/标点插入混淆仍须命中付费与抽卡红线。
+	for _, obfuscated := range []string{"哲 人 石", "哲·石·炼·取", "破 幕 1 次", "￥ 6.00", "¥ 648"} {
+		if err := AssertTextSafe(obfuscated, false); !contract.IsRedline(err) {
+			t.Fatalf("obfuscated redline text %q bypassed AssertTextSafe: %v", obfuscated, err)
+		}
+	}
+}
+
+func TestInputBus_HeldKeyCleanupOnPanic(t *testing.T) {
+	cfg := config.Default()
+	bus := NewInputBus(cfg.Input, "", "")
+	sess := &Session{frameW: 1280, frameH: 720, cfg: cfg, viewport: NewViewport(cfg.Viewport)}
+
+	func() {
+		defer func() { _ = recover() }()
+		_ = bus.WithKBMLease(sess, func() error {
+			bus.mu.Lock()
+			bus.heldOSKeys[VKW] = true
+			bus.mu.Unlock()
+			panic("simulated combat abort")
+		})
+	}()
+
+	bus.mu.Lock()
+	leaked := bus.heldOSKeys[VKW]
+	depth := bus.leaseDepth
+	bus.mu.Unlock()
+	if leaked || depth != 0 {
+		t.Fatalf("expected WithKBMLease panic cleanup to clear heldOSKeys and leaseDepth, got leaked=%v depth=%d", leaked, depth)
 	}
 }
