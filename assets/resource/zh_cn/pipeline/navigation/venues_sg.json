@@ -33,7 +33,7 @@
       "type": "OCR",
       "param": {
         "expected": "红藤秘弈",
-        "roi": [660, 345, 140, 55 ]
+        "roi": [580, 320, 260, 90]
       }
     }
   },
@@ -42,7 +42,25 @@
       "type": "OCR",
       "param": {
         "expected": "红藤秘弈",
-        "roi": [480, 90, 300, 190 ]
+        "roi": [360, 70, 560, 260]
+      }
+    }
+  },
+  "SP_SG_PostTeleportWaitWorld": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
+      }
+    }
+  },
+  "SP_SG_PostTeleportWalk": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
       }
     }
   },

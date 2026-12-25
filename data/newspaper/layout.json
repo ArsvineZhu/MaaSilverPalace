@@ -10,28 +10,24 @@
     "reward_estimate": [20, 90, 120, 95],
     "issue_number": [755, 50, 75, 55],
     "candidate_header": [945, 32, 160, 40],
-    "publish_cta": [945, 642, 315, 50],
-    "complete_work_cta": [1030, 635, 220, 48],
-    "leave_modal": [540, 260, 200, 45],
+    "publish_cta": [945, 642, 325, 48],
+    "complete_work_cta": [945, 620, 325, 80],
+    "leave_modal": [440, 220, 400, 140],
     "overlay_dismiss": [360, 220, 560, 460]
   },
   "drop_slots": [
     [580, 222],
-    [459, 501],
-    [709, 413],
-    [709, 597]
+    [462, 502],
+    [710, 416],
+    [710, 598]
   ],
   "candidate_cards": [
-    [1090, 145],
-    [1090, 255],
-    [1090, 368],
-    [1090, 480],
-    [1090, 590]
+    [1110, 145]
   ],
   "click_points": {
     "publish_btn": [1080, 668],
     "complete_work_btn": [1140, 658],
-    "close_x": [1230, 42],
+    "close_x": [1231, 40],
     "leave_confirm": [754, 428],
     "leave_cancel": [524, 428],
     "overlay_dismiss": [640, 660]
@@ -48,10 +44,10 @@
   "ocr_keywords": {
     "page_title": ["发报", "newspaper", "telegraph"],
     "candidate_header": ["待选讯息", "candidates", "news"],
-    "incomplete_cta": ["未完成", "未完成版面选稿", "incomplete"],
-    "publish_ready": ["交付印版", "印版", "发报", "发布", "印刷", "publish", "print"],
-    "complete_work": ["完成工作", "顺利发行", "complete work", "complete", "published"],
-    "leave_modal": ["离开印版", "确认离开", "leave"],
-    "reward_overlay": ["已获得", "获得奖励", "获得以下", "点击空白", "点击任意处", "rewards", "tap to continue"]
+    "incomplete_cta": ["未完成版面选稿", "incomplete"],
+    "publish_ready": ["交付印版", "publish", "deliver"],
+    "complete_work": ["完成工作", "complete work"],
+    "leave_modal": ["离开", "leave"],
+    "reward_overlay": ["获得奖励", "获得以下", "点击空白", "点击任意处", "rewards", "tap to continue"]
   }
 }

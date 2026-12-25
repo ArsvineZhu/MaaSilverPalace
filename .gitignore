@@ -13,6 +13,8 @@ build/
 .venv/
 venv/
 .cache/
+.toolchains/
+.codegraph/
 local.toml
 
 # MaaFramework runtime logs, config, and raw/local captures (sanitized fixtures live in GitHub Releases)
@@ -25,4 +27,5 @@ local.toml
 /logs/
 
 # Editor
+.agents/
 .winc/

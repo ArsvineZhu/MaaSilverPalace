@@ -4,11 +4,6 @@
       "Node.Action.Starting": "开始执行「每日发报」"
     }
   },
-  "SP_Newspaper_Run": {
-    "focus": {
-      "Node.Action.Starting": "移交 SP_NewspaperPublish 执行每日发报"
-    }
-  },
   "SP_Newspaper_ReturnWorld": {
     "focus": {
       "Node.Action.Starting": "发报流程结束，正在返回大世界"

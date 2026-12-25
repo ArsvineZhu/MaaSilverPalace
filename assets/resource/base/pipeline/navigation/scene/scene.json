@@ -1,0 +1,446 @@
+{
+  "SP_Scene_大世界主界面": {
+    "doc": "双层场景门面：确保位于大世界主界面 (/world/idle)，优先经 Ariadne 2D 最短路，未达时由私有子树逐级复位",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 30000,
+    "next": [
+      "SP_MainWorld_Reached",
+      "[JumpBack]SP_Scene_RedlineGuard",
+      "[JumpBack]SP_Ariadne_EnsureWorld",
+      "[JumpBack]__ScenePrivate_等待加载",
+      "[JumpBack]__ScenePrivate_月卡每日领取",
+      "[JumpBack]__ScenePrivate_点击空白关弹窗",
+      "[JumpBack]SP_Coffee_ConfirmExit",
+      "[JumpBack]__ScenePrivate_ESC退回大世界",
+      "[JumpBack]__ScenePrivate_点主页图标回大世界",
+      "[JumpBack]__ScenePrivate_按ESC兜底"
+    ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已复位至大世界主界面"
+    }
+  },
+  "SP_Scene_ESC菜单第一页": {
+    "doc": "双层场景门面：确保位于 ESC 主菜单第 1 页（可见「城中大事」）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 20000,
+    "next": [
+      "SP_EscMenu_Page1_Ready",
+      "[JumpBack]SP_Scene_RedlineGuard",
+      "[JumpBack]SP_Ariadne_OpenEscMenu",
+      "[JumpBack]__ScenePrivate_ESC第二页上一页",
+      "[JumpBack]__ScenePrivate_大世界按ESC",
+      "[JumpBack]__ScenePrivate_点击空白关弹窗",
+      "[JumpBack]__ScenePrivate_等待加载",
+      "[JumpBack]__ScenePrivate_按ESC兜底"
+    ]
+  },
+  "SP_Scene_ESC菜单第二页": {
+    "doc": "双层场景门面：确保位于 ESC 主菜单第 2 页（已由 02_esc_p2.png 实证「合成/悬赏缉录/侦探联盟/教程百科/成就/发报」）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 20000,
+    "next": [
+      "__ScenePrivate_ESC第二页就绪",
+      "[JumpBack]SP_Scene_RedlineGuard",
+      "[JumpBack]__ScenePrivate_ESC第一页下一页",
+      "[JumpBack]__ScenePrivate_大世界按ESC",
+      "[JumpBack]__ScenePrivate_点击空白关弹窗",
+      "[JumpBack]__ScenePrivate_等待加载",
+      "[JumpBack]__ScenePrivate_按ESC兜底"
+    ]
+  },
+  "SP_Scene_待办事项": {
+    "doc": "双层场景门面：确保进入「待办事项」界面（支持大世界 F2 直达与 ESC 第 1 页入口）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 20000,
+    "next": [
+      "__ScenePrivate_待办就绪",
+      "[JumpBack]SP_Scene_RedlineGuard",
+      "[JumpBack]__ScenePrivate_ESC进待办",
+      "[JumpBack]__ScenePrivate_大世界按F2",
+      "[JumpBack]__ScenePrivate_ESC第二页上一页",
+      "[JumpBack]__ScenePrivate_点击空白关弹窗",
+      "[JumpBack]__ScenePrivate_等待加载"
+    ]
+  },
+  "__ScenePrivate_ESC第二页就绪": {
+    "doc": "私有判定：确认当前处于 ESC 第 2 页（实证自 02_esc_p2.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "合成|悬赏缉录|侦探联盟|教程百科|成就|发报",
+        "roi": [170, 290, 920, 220]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    }
+  },
+  "__ScenePrivate_ESC第一页下一页": {
+    "doc": "私有翻页：位于 ESC 第 1 页时点击右侧箭头 (1125,348) 前往第 2 页（实证自 01_esc_p1.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 350,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城中大事",
+        "roi": [240, 295, 110, 45]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1115, 338, 22, 22]
+      }
+    }
+  },
+  "__ScenePrivate_ESC第二页上一页": {
+    "doc": "私有翻页：位于 ESC 第 2 页时点击左侧箭头 (155,348) 返回第 1 页（实证自 02_esc_p2.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 350,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "合成|悬赏缉录|侦探联盟|教程百科|成就",
+        "roi": [170, 290, 920, 130]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [145, 338, 22, 22]
+      }
+    }
+  },
+  "__ScenePrivate_大世界按ESC": {
+    "doc": "私有按键：处于大世界时按 ESC 打开主菜单（实证自 world/02_main_world.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 27
+      }
+    }
+  },
+  "__ScenePrivate_大世界按F2": {
+    "doc": "私有按键：处于大世界时按 F2 打开待办事项（实证自 world/02_main_world.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 113
+      }
+    }
+  },
+  "__ScenePrivate_ESC进待办": {
+    "doc": "私有菜单点击：在 ESC 第 1 页点击「待办事项」（实证自 01_esc_p1.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "待办事项",
+        "roi": [320, 280, 120, 60]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [371, 304, 20, 20]
+      }
+    }
+  },
+  "__ScenePrivate_待办就绪": {
+    "doc": "私有判定：确认已进入「待办事项」界面（实证自 world/08b_todo_roam.png、hilbert/01_todo.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "待办事项|城中漫游|希尔伯特旅馆",
+        "roi": [40, 15, 1100, 175]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    }
+  },
+  "__ScenePrivate_ESC退回大世界": {
+    "doc": "私有复位：位于 ESC 菜单时按 ESC 直返大世界（实证自 01_esc_p1.png「脱离卡死」）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "脱离卡死",
+        "roi": [980, 420, 130, 50]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 27
+      }
+    }
+  },
+  "__ScenePrivate_点主页图标回大世界": {
+    "doc": "私有复位：仅在已实证存在右上主页图标 (1180,42) 的界面点击直返大世界（发报与城区探索内页无主页图标，不在此列）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 800,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "邮件|城中大事|城中动向|万能事务|待办事项|城中漫游|历练|侦探行令|城市地产|阶段计划|委托|成就|设置|银河商港|内幕交换|悬赏缉录|侧写|赠送礼物|商城|破幕",
+        "roi": [20, 15, 220, 65]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1169, 32, 20, 20]
+      }
+    },
+    "max_hit": 2
+  },
+  "__ScenePrivate_月卡每日领取": {
+    "doc": "私有中断处理：已购月卡每日弹窗（00_world_ready.png 实证「剩余天数」与「点击领取」(640,566)），领取后由下一节点关闭奖励遮罩",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 450,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "monthly_days_remaining",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "剩余天数",
+                "roi": [520, 180, 240, 60]
+              }
+            }
+          },
+          {
+            "sub_name": "monthly_tap_claim",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "点击领取",
+                "roi": [540, 520, 200, 80]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [620, 555, 40, 25]
+      }
+    }
+  },
+  "__ScenePrivate_点击空白关弹窗": {
+    "doc": "私有中断处理：关闭实证领奖/提示遮罩（00b_monthly_reward_overlay.png 实证「点击空白区域关闭」[582,560,116,13]）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 450,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "点击空白区域关闭",
+        "roi": [520, 520, 240, 90]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [620, 620, 40, 20]
+      }
+    }
+  },
+  "__ScenePrivate_等待加载": {
+    "doc": "私有中断处理：组合等待已实证的连接中、重归白银城加载文案与右下百分比进度条（00b_entering.png / 04_loading.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1000,
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "connecting_banner",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "连接中",
+                "roi": [540, 70, 200, 70]
+              }
+            }
+          },
+          {
+            "sub_name": "return_silver_palace_lore",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "重归白银城",
+                "roi": [0, 560, 260, 140]
+              }
+            }
+          },
+          {
+            "sub_name": "progress_pct",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "\\d+%",
+                "roi": [1195, 630, 75, 55]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    }
+  },
+  "__ScenePrivate_按ESC兜底": {
+    "doc": "私有兜底复位：发送 ESC 逐层退出未知界面",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 27
+      }
+    },
+    "max_hit": 6
+  },
+  "SP_Scene_RedlineGuard": {
+    "doc": "全局唯一安全红线守卫（不付费、不抽卡）：仅使用实机截图（04_shop_main / 04c / 04d / 05_gacha_pomo）实证词条，覆盖商城页签/哲人石/￥与破幕抽卡页（避开 ESC 第 1 页瓷砖），命中立即按 ESC 撤离",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 300,
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "payment_nav_or_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "哲人石|哲石炼取|礼包中心|当期特选|思绪兑换|¥|￥",
+                "roi": [20, 15, 220, 340]
+              }
+            }
+          },
+          {
+            "sub_name": "payment_cards_or_modal",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "哲人石|哲石炼取|礼包中心|引路的月辉|真理的信标|思维碎片|思维砂砾|晶体兑取|审视弹|解谜弹|演绎弹|请适度娱乐|¥|￥",
+                "roi": [200, 120, 1060, 570]
+              }
+            }
+          },
+          {
+            "sub_name": "gacha_top_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "破幕",
+                "roi": [20, 15, 140, 55]
+              }
+            }
+          },
+          {
+            "sub_name": "gacha_pull_buttons",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "破幕1次|破幕10次",
+                "roi": [740, 620, 520, 85]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 27
+      }
+    },
+    "max_hit": 3,
+    "focus": {
+      "Node.Action.Succeeded": "安全红线守卫拦截：检测到实机付费或破幕抽卡界面，已按 ESC 撤离"
+    }
+  }
+}

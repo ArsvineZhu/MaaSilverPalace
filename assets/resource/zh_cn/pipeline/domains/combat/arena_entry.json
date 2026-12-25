@@ -1,19 +1,10 @@
 {
-  "SP_Stamina_RefillGuard": {
-    "recognition": {
-      "type": "OCR",
-      "param": {
-        "expected": "空闲行程补充|选择空闲行程补充方式|行程计划表|补充精力|精力不足|恢复精力",
-        "roi": [310, 170, 660, 380 ]
-      }
-    }
-  },
   "SP_Stamina_MapPin_FastTravel": {
     "recognition": {
       "type": "OCR",
       "param": {
         "expected": "快速移动",
-        "roi": [1000, 635, 160, 42 ]
+        "roi": [1000, 635, 160, 42]
       }
     }
   },
@@ -22,7 +13,7 @@
       "type": "OCR",
       "param": {
         "expected": "进入历练",
-        "roi": [1020, 635, 180, 42 ]
+        "roi": [1020, 635, 180, 42]
       }
     }
   }

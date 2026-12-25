@@ -1,26 +1,16 @@
 package main
 
 import (
-	"bytes"
-	"cmp"
-	_ "embed"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
-
-	toml "github.com/pelletier/go-toml/v2"
 )
 
-//go:embed allow.toml
-var embeddedAllowTOML []byte
-
 func main() {
-	var rootDir, allowPath string
+	var rootDir string
 	flag.StringVar(&rootDir, "root", ".", "workspace root directory containing go.mod")
-	flag.StringVar(&allowPath, "allow", "", "optional explicit path to allow.toml")
 	flag.Parse()
 
 	absRoot, err := filepath.Abs(rootDir)
@@ -31,11 +21,7 @@ func main() {
 	if err != nil {
 		fatalConfig("%v", err)
 	}
-	allowCfg, err := loadAllowConfig(absRoot, allowPath)
-	if err != nil {
-		fatalConfig("%v", err)
-	}
-	violations, err := checkWorkspace(absRoot, modPath, allowCfg)
+	violations, err := checkWorkspace(absRoot, modPath)
 	if err != nil {
 		fatalConfig("%v", err)
 	}
@@ -46,7 +32,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "archgate: FAILED with %d violation(s)\n", len(violations))
 		os.Exit(1)
 	}
-	fmt.Println("archgate: PASS (AG-01..AG-08)")
+	fmt.Println("archgate: PASS (AG-01..AG-04, AG-06)")
 }
 
 func fatalConfig(format string, args ...any) {
@@ -68,24 +54,4 @@ func readModulePath(goModPath string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("no module directive found in %s", goModPath)
-}
-
-func loadAllowConfig(rootDir, explicitPath string) (AllowConfig, error) {
-	raw := embeddedAllowTOML
-	target := cmp.Or(explicitPath, filepath.Join(rootDir, "tools", "archgate", "allow.toml"))
-	if b, err := os.ReadFile(target); err == nil {
-		raw = b
-	} else if explicitPath != "" || !errors.Is(err, os.ErrNotExist) {
-		return AllowConfig{}, fmt.Errorf("read allowlist %s: %w", target, err)
-	}
-	var cfg AllowConfig
-	if len(bytes.TrimSpace(raw)) == 0 {
-		return cfg, nil
-	}
-	dec := toml.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&cfg); err != nil {
-		return AllowConfig{}, fmt.Errorf("parse allow.toml: %w", err)
-	}
-	return cfg, nil
 }

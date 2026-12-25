@@ -325,5 +325,17 @@
   "option.Stamina_CombatMode.label": "Combat Control Mode",
   "option.Stamina_CombatMode.description": "Simplified Assist (recommended, cooperates with in-game assists & parries) or Classic Rotation.",
   "case.Stamina_CombatMode.simplified_assist.label": "Simplified Assist (Recommended)",
-  "case.Stamina_CombatMode.classic_rotation.label": "Classic Rotation (Profile swaps)"
+  "case.Stamina_CombatMode.classic_rotation.label": "Classic Rotation (Profile swaps)",
+  "option.Stamina_RefillPolicy.label": "Stamina Refill Policy",
+  "option.Stamina_RefillPolicy.description": "Never consume items by default; item_only uses owned Stabilizer items only and blocks Reactor Crystals or paid currency.",
+  "case.Stamina_RefillPolicy.none.label": "None (Cancel & Exit, Default)",
+  "case.Stamina_RefillPolicy.item_only.label": "Stabilizer Item Only (No Crystals / Paid)",
+  "option.SG_FreeTimeRefill.label": "Free Time Refill Policy",
+  "option.SG_FreeTimeRefill.description": "Cancel refill prompts by default; schedule_item uses owned Schedule Planner items only and blocks Reactor Crystals or paid currency.",
+  "case.SG_FreeTimeRefill.none.label": "None (Cancel & Skip, Default)",
+  "case.SG_FreeTimeRefill.schedule_item.label": "Schedule Planner Only (No Crystals / Paid)",
+  "option.Coffee_FreeTimeRefill.label": "Free Time Refill Policy",
+  "option.Coffee_FreeTimeRefill.description": "Cancel refill prompts by default; schedule_item uses owned Schedule Planner items only and blocks Reactor Crystals or paid currency.",
+  "case.Coffee_FreeTimeRefill.none.label": "None (Cancel & Skip, Default)",
+  "case.Coffee_FreeTimeRefill.schedule_item.label": "Schedule Planner Only (No Crystals / Paid)"
 }

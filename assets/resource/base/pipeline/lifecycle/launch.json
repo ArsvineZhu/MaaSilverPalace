@@ -61,7 +61,7 @@
         "win32": {
           "method": "Window",
           "class_regex": "^Qt.*QWindow.*$",
-          "window_regex": "^白银之城$"
+          "window_regex": "^(白银之城.*|Silver\\s*Palace.*)$"
         },
         "bind_timeout": 1500
       }
@@ -96,7 +96,7 @@
         "win32": {
           "method": "Window",
           "class_regex": "^Qt.*QWindow.*$",
-          "window_regex": "^白银之城$"
+          "window_regex": "^(白银之城.*|Silver\\s*Palace.*)$"
         },
         "bind_timeout": 20000
       }

@@ -3,6 +3,8 @@ package platform
 import (
 	"fmt"
 	"math"
+	"strings"
+	"unicode"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
@@ -128,4 +130,103 @@ func clampInt(v, lo, hi int) int {
 		return hi
 	}
 	return v
+}
+
+// SafetyRedlineCategory 表示「不付费，不抽卡」唯一安全红线的拦截类别。
+type SafetyRedlineCategory string
+
+const (
+	RedlineTopRightPlus SafetyRedlineCategory = "top_right_plus"
+	RedlinePayment      SafetyRedlineCategory = "payment"
+	RedlineGacha        SafetyRedlineCategory = "gacha"
+)
+
+type SafetyRedlineMatch struct {
+	Category SafetyRedlineCategory
+	Keyword  string
+}
+
+// ForbiddenPaymentKeywords 依据实机截图（04_shop_main / 04c / 04d）汇总真实付费商城页签、充值货币与消费提示词。
+// 严禁把常规银币兑换（「银河商港」「内幕交换」）或常规材料（「反应釜晶体」）列入付费禁词。
+var ForbiddenPaymentKeywords = []string{
+	"哲人石",
+	"哲石炼取",
+	"礼包中心",
+	"当期特选",
+	"引路的月辉",
+	"真理的信标",
+	"思绪兑换",
+	"思维碎片",
+	"思维砂砾",
+	"晶体兑取",
+	"请适度娱乐，理性消费",
+	"¥",
+	"￥",
+	"$",
+}
+
+// MonthlyCardKeywords 月卡相关实机词条在非每日已购领奖上下文下禁止触发。
+var MonthlyCardKeywords = []string{
+	"月卡",
+	"新月的特许",
+}
+
+// ForbiddenGachaKeywords 依据实机截图（01_esc_p1 / 04c / 05_gacha_pomo）汇总真实抽卡系统词条。
+var ForbiddenGachaKeywords = []string{
+	"破幕",
+	"破幕1次",
+	"破幕10次",
+	"审视弹",
+	"解谜弹",
+	"演绎弹",
+}
+
+func normalizeRedlineText(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		if unicode.IsSpace(r) || unicode.IsPunct(r) {
+			continue
+		}
+		b.WriteRune(unicode.ToLower(r))
+	}
+	return b.String()
+}
+
+// DetectSafetyRedlineText 检查界面 OCR 文本是否命中已核实的付费或抽卡红线词。
+// 常规银币兑换与背包道具补充不会误判为付费红线。
+func DetectSafetyRedlineText(text string, allowMonthlyCardClaim bool) (SafetyRedlineMatch, bool) {
+	norm := normalizeRedlineText(text)
+	if norm == "" {
+		return SafetyRedlineMatch{}, false
+	}
+	for _, kw := range ForbiddenGachaKeywords {
+		if nk := normalizeRedlineText(kw); nk != "" && strings.Contains(norm, nk) {
+			return SafetyRedlineMatch{Category: RedlineGacha, Keyword: kw}, true
+		}
+	}
+	for _, kw := range ForbiddenPaymentKeywords {
+		if nk := normalizeRedlineText(kw); nk != "" && strings.Contains(norm, nk) {
+			return SafetyRedlineMatch{Category: RedlinePayment, Keyword: kw}, true
+		}
+	}
+	if !allowMonthlyCardClaim {
+		for _, kw := range MonthlyCardKeywords {
+			if nk := normalizeRedlineText(kw); nk != "" && strings.Contains(norm, nk) {
+				return SafetyRedlineMatch{Category: RedlinePayment, Keyword: kw}, true
+			}
+		}
+	}
+	return SafetyRedlineMatch{}, false
+}
+
+// AssertTextSafe 若文本命中付费或抽卡红线，立即返回 ErrSafetyRedlineBlocked（退出码 4）。
+func AssertTextSafe(text string, allowMonthlyCardClaim bool) error {
+	if match, hit := DetectSafetyRedlineText(text, allowMonthlyCardClaim); hit {
+		return contract.NewFault(
+			contract.ErrSafetyRedlineBlocked,
+			fmt.Sprintf("文本命中%s安全红线关键词 %q", match.Category, match.Keyword),
+		)
+	}
+	return nil
 }

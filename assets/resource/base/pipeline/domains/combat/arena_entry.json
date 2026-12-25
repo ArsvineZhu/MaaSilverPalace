@@ -1,6 +1,6 @@
 {
   "SP_Stamina_EnterTargetStage": {
-    "doc": "点击目标副本的「前往」按钮（默认资金筹集 [1066, 293, 40, 25]，可由 pipeline_override 覆写为任意 24 座副本坐标）",
+    "doc": "点击目标副本的「前往」按钮（默认资金筹集，坐标可由 interface.json 覆写为任意 24 座副本）",
     "recognition": {
       "type": "DirectHit"
     },
@@ -16,7 +16,10 @@
     ]
   },
   "SP_Stamina_RouteToArena": {
-    "doc": "根据副本类型处理世界地图「快速移动」、周本「进入历练」或补体弹窗护栏",
+    "doc": "根据副本类型处理世界地图「快速移动」、周本「进入历练」或补体弹窗策略",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
     "recognition": {
       "type": "DirectHit"
     },
@@ -25,7 +28,9 @@
     },
     "timeout": 20000,
     "next": [
+      "[JumpBack]SP_Scene_RedlineGuard",
       "SP_Stamina_RefillGuard",
+      "SP_Stamina_RefillUseItem",
       "SP_Stamina_MapPin_FastTravel",
       "SP_Stamina_Weekly_EnterTrial",
       "[JumpBack]SP_StartGame_WaitLoading",
@@ -36,30 +41,221 @@
     ]
   },
   "SP_Stamina_RefillGuard": {
-    "doc": "零补体安全护栏：检测到空闲行程补充或精力不足弹窗时点击取消关闭并终止，严禁消耗行程计划表或付费货币",
+    "doc": "默认零补体护栏（Stamina_RefillPolicy=none，实证自 12c_stamina_refill_modal.png）：识别「精力补充 / 选择精力补充方式」后点击「取消」(524,503) 安全退出",
+    "enabled": true,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "空闲行程补充|选择空闲行程补充方式|行程计划表|补充精力|精力不足|恢复精力",
-        "roi": [310, 170, 660, 380]
+        "box_index": 2,
+        "all_of": [
+          {
+            "sub_name": "refill_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "精力补充",
+                "roi": [310, 180, 160, 42]
+              }
+            }
+          },
+          {
+            "sub_name": "refill_subtitle",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "选择精力补充方式",
+                "roi": [365, 220, 180, 30]
+              }
+            }
+          },
+          {
+            "sub_name": "refill_cancel_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "取消",
+                "roi": [419, 483, 210, 40]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Stamina_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "检测到「精力补充」弹窗（策略 none），已点击取消并安全退出"
+    }
+  },
+  "SP_Stamina_RefillUseItem": {
+    "doc": "背包稳定剂补体（Stamina_RefillPolicy=item_only，实证自 12c_stamina_refill_modal.png）：点击左卡 (592,300) 后校验说明行命中「稳定剂」，严禁消耗反应釜晶体或哲人石",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 300,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "refill_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "精力补充",
+                "roi": [310, 180, 160, 42]
+              }
+            }
+          },
+          {
+            "sub_name": "refill_subtitle",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "选择精力补充方式",
+                "roi": [365, 220, 180, 30]
+              }
+            }
+          }
+        ]
       }
     },
     "action": {
       "type": "Click",
       "param": {
-        "target": [460, 495, 125, 28]
+        "target": [572, 280, 40, 40]
       }
     },
-    "post_delay": 1000,
+    "next": [
+      "SP_Stamina_RefillCancelIfFull",
+      "SP_Stamina_RefillCrystalOrPaidAbort",
+      "SP_Stamina_RefillItemConfirm",
+      "SP_Stamina_RefillCancelExit"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已选中「精力补充」左卡「稳定剂」，正在校验说明文案"
+    }
+  },
+  "SP_Stamina_RefillCancelIfFull": {
+    "doc": "实证自 12c_stamina_refill_modal.png：若弹窗提示「精力已满」，取消并跳过补充",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "精力已满",
+        "roi": [540, 430, 200, 40]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [514, 493, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Stamina_ReturnWorld"
+    ]
+  },
+  "SP_Stamina_RefillCrystalOrPaidAbort": {
+    "doc": "安全护栏：若说明行出现反应釜晶体/哲人石/￥而非稳定剂，立即点击取消 (524,503) 并撤离",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "反应釜晶体|哲人石|哲石炼取|¥|￥",
+        "roi": [500, 365, 280, 36]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [514, 493, 20, 20]
+      }
+    },
     "next": [
       "SP_Stamina_ReturnWorld"
     ],
     "focus": {
-      "Node.Action.Succeeded": "检测到空闲行程补充弹窗，已点击取消并安全中止"
+      "Node.Action.Succeeded": "安全拦截：精力补充说明命中晶体/付费词条，已取消并撤离"
     }
   },
+  "SP_Stamina_RefillItemConfirm": {
+    "doc": "校验说明行包含「稳定剂」且出现「确认」按钮 (754,503) 后点击确认补充",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 700,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 1,
+        "all_of": [
+          {
+            "sub_name": "desc_stabilizer",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "稳定剂",
+                "roi": [500, 365, 280, 36]
+              }
+            }
+          },
+          {
+            "sub_name": "refill_confirm_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "确认",
+                "roi": [648, 483, 210, 40]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Arena_Loop",
+      "SP_Stamina_RouteToArena"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已使用背包「稳定剂」补充精力，继续历练流程"
+    }
+  },
+  "SP_Stamina_RefillCancelExit": {
+    "doc": "未满足稳定剂确认条件时点击取消 (524,503) 并安全撤离",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [514, 493, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Stamina_ReturnWorld"
+    ]
+  },
   "SP_Stamina_MapPin_FastTravel": {
-    "doc": "常规 22 座历练副本：在世界地图右侧详情栏点击「快速移动」传送至副本入口",
+    "doc": "常规 22 座历练副本：在世界地图右侧详情栏点击「快速移动」传送至副本入口（已在实机截图核实）",
     "recognition": {
       "type": "OCR",
       "param": {
@@ -82,7 +278,7 @@
     }
   },
   "SP_Stamina_Weekly_EnterTrial": {
-    "doc": "重案回顾 2 座周本：在阶数选择页点击右下「进入历练」直入战斗场地",
+    "doc": "重案回顾 2 座周本：在阶数选择页点击右下「进入历练」进入搭档编队或战斗场地（已在实机截图核实）",
     "recognition": {
       "type": "OCR",
       "param": {
@@ -105,7 +301,59 @@
     }
   },
   "SP_Stamina_WaitArenaEntry": {
-    "doc": "等待传送或副本加载结束后移交 Layer 2 有界竞技场战斗控制器",
+    "doc": "等待传送或副本加载结束后进入纯 Pipeline 历练状态机 SP_Arena_Loop",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 25000,
+    "next": [
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_Scene_RedlineGuard",
+      "SP_Stamina_RefillGuard",
+      "SP_Stamina_RefillUseItem",
+      "SP_Arena_PartyStartCombat",
+      "SP_Arena_WorldReady",
+      "SP_Arena_CombatNode",
+      "SP_Arena_StartInteract",
+      "SP_Arena_RewardInteract",
+      "SP_Arena_ClaimModal",
+      "SP_Arena_VictoryScreen"
+    ],
+    "on_error": [
+      "SP_Stamina_ReturnWorld"
+    ]
+  },
+  "SP_Arena_WorldReady": {
+    "doc": "确认已落地副本场地自由视角（右下角「功能轮盘」已在实机截图核实），转入纯 Pipeline 历练循环",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Arena_Loop"
+    ]
+  },
+  "SP_Arena_Loop": {
+    "doc": "纯 Pipeline 历练闭环状态机：开战逼近 -> SP_Arena_CombatKernel -> SP_Arena_RewardHoming -> 领奖弹窗 (x1/x2) -> 结算重开或退出",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "timeout": 300000,
     "recognition": {
       "type": "DirectHit"
     },
@@ -113,40 +361,615 @@
       "type": "DoNothing"
     },
     "next": [
+      "[JumpBack]SP_Scene_RedlineGuard",
+      "SP_Stamina_RefillGuard",
+      "SP_Stamina_RefillUseItem",
+      "SP_Arena_VictoryScreen",
+      "SP_Arena_ClaimModal",
+      "SP_Arena_RewardInteract",
+      "SP_Arena_CombatNode",
+      "SP_Arena_RewardHomingNode",
+      "SP_Arena_WeeklyCompletedFallbackEsc",
+      "SP_Arena_PartyStartCombat",
+      "SP_Arena_EnterTrial",
+      "SP_Arena_StartInteract",
+      "SP_Arena_ApproachBeacon",
       "[JumpBack]SP_StartGame_WaitLoading",
-      "SP_Stamina_CombatRun"
+      "[JumpBack]SP_Overlay_Dismiss"
+    ],
+    "on_error": [
+      "SP_Stamina_ReturnWorld"
     ]
   },
-  "SP_Stamina_CombatRun": {
-    "doc": "Layer 2 有界竞技场 3D 简化战斗 CustomAction",
+  "SP_Arena_ApproachBeacon": {
+    "doc": "站立于副本开启信标外围时按 W 走近交互区",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 200,
+    "max_hit": 6,
     "recognition": {
-      "type": "DirectHit"
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
+      }
+    },
+    "action": {
+      "type": "LongPressKey",
+      "param": {
+        "key": 87,
+        "duration": 450
+      }
+    },
+    "next": [
+      "SP_Arena_StartInteract",
+      "SP_Arena_CombatNode",
+      "SP_Arena_Loop"
+    ]
+  },
+  "SP_Arena_StartInteract": {
+    "doc": "识别 [F] 开启历练提示（已在实机截图 live_cal_10a_f_ready.png 核实），按 F 启动战斗",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 900,
+    "max_hit": 3,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "开启历练",
+        "roi": [560, 320, 340, 100]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 70
+      }
+    },
+    "next": [
+      "SP_Arena_EnterTrial",
+      "SP_Arena_CombatNode",
+      "SP_Arena_Loop"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已按 [F] 开启历练，准备进入阶数确认或战斗"
+    }
+  },
+  "SP_Arena_EnterTrial": {
+    "doc": "实证自 16b_combat_run1.png：常规与周本信标按 [F] 开启历练后均会弹出阶数选择页，点击右下「进入历练」(1081,648) 进入战斗",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 2500,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "进入历练",
+        "roi": [1020, 635, 180, 42]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1081, 648, 63, 19]
+      }
+    },
+    "next": [
+      "SP_Stamina_RefillGuard",
+      "SP_Stamina_RefillUseItem",
+      "SP_Arena_PartyStartCombat",
+      "SP_Arena_CombatNode",
+      "SP_Arena_Loop"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击阶数选择页右下「进入历练」，正在加载战斗场地"
+    }
+  },
+  "SP_Arena_PartyStartCombat": {
+    "doc": "实证自 2026.12.25-05.10.06.110_SP_Stamina_WaitArenaEntry.png：周本「重案回顾」点击进入历练后会进入「搭档」编队页，点击右下金色「开始战斗」(1132,656) 进入战斗",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 2500,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "开始战斗",
+        "roi": [1010, 632, 210, 48]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1095, 646, 75, 20]
+      }
+    },
+    "next": [
+      "SP_Stamina_RefillGuard",
+      "SP_Stamina_RefillUseItem",
+      "SP_Arena_CombatNode",
+      "SP_Arena_Loop"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已在「搭档」编队页点击「开始战斗」，正在进入周本战斗"
+    }
+  },
+  "SP_Arena_CombatNode": {
+    "doc": "识别战斗界面特征（已在实机截图核实）后调用实时战斗内核 SP_Arena_CombatKernel",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 400,
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "combat_objective",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "击败所有敌人",
+                "roi": [20, 155, 220, 50]
+              }
+            }
+          },
+          {
+            "sub_name": "combat_hud_controls",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "简化模式|化解|锁定|闪避",
+                "roi": [1120, 310, 155, 145]
+              }
+            }
+          }
+        ]
+      }
     },
     "action": {
       "type": "Custom",
       "param": {
-        "custom_action": "SP_StaminaCombatRun"
+        "custom_action": "SP_Arena_CombatKernel"
       }
     },
     "attach": {
       "enabled": true,
       "category": "daily_prep",
       "stage_id": "fund_raising",
-      "max_runs": 1,
-      "min_stamina_reserve": 0,
+      "combat_mode": "simplified_assist",
+      "main_dps_slot": 1,
       "use_settings_guard": true,
       "restore_settings_on_exit": true,
       "simplified_combat": true,
+      "minimap_lock_north": true,
       "dry_run": false
+    },
+    "next": [
+      "SP_Arena_ClaimModal",
+      "SP_Arena_VictoryScreen",
+      "SP_Arena_RewardHomingNode",
+      "SP_Arena_Loop"
+    ],
+    "on_error": [
+      "SP_Arena_Loop"
+    ],
+    "focus": {
+      "Node.Action.Starting": "进入 SP_Arena_CombatKernel 执行实时战斗"
+    }
+  },
+  "SP_Arena_RewardHomingNode": {
+    "doc": "战后处于自由视角（「功能轮盘」）或周本击杀终态（「历练完成」，实证自 16h_combat_weekly_boss_fixed.png）时调用 SP_Arena_RewardHoming 3D 寻路至领奖点",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "max_hit": 3,
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "world_hud",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "功能轮盘",
+                "roi": [1120, 665, 155, 45]
+              }
+            }
+          },
+          {
+            "sub_name": "weekly_trial_completed",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "历练完成",
+                "roi": [20, 155, 220, 50]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_Arena_RewardHoming"
+      }
+    },
+    "next": [
+      "SP_Arena_ClaimModal",
+      "SP_Arena_RewardInteract",
+      "SP_Arena_VictoryScreen",
+      "SP_Arena_Loop"
+    ],
+    "on_error": [
+      "SP_Arena_Loop"
+    ],
+    "focus": {
+      "Node.Action.Starting": "战后寻路领奖点 SP_Arena_RewardHoming"
+    }
+  },
+  "SP_Arena_RewardInteract": {
+    "doc": "大世界或周本战后视角下识别 [F] 领取奖励提示（兼容「功能轮盘」与「历练完成」，已在实机截图核实），按 F 打开领奖弹窗",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 800,
+    "max_hit": 3,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "in_world_hud",
+            "recognition": {
+              "type": "Or",
+              "param": {
+                "any_of": [
+                  {
+                    "sub_name": "world_hud_tab",
+                    "recognition": {
+                      "type": "OCR",
+                      "param": {
+                        "expected": "功能轮盘",
+                        "roi": [1120, 665, 155, 45]
+                      }
+                    }
+                  },
+                  {
+                    "sub_name": "weekly_completed_hud",
+                    "recognition": {
+                      "type": "OCR",
+                      "param": {
+                        "expected": "历练完成",
+                        "roi": [20, 155, 220, 50]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "sub_name": "reward_f_prompt",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "领取奖励",
+                "roi": [560, 320, 340, 100]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 70
+      }
+    },
+    "next": [
+      "SP_Arena_ClaimModal",
+      "SP_Arena_VictoryScreen",
+      "SP_Arena_Loop"
+    ]
+  },
+  "SP_Arena_WeeklyCompletedFallbackEsc": {
+    "doc": "周本「历练完成」后经 3 次寻路仍无领奖弹窗时（实证自 16h_combat_weekly_boss_fixed.png），按 Esc 唤起暂停退出确认",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1000,
+    "max_hit": 2,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "历练完成",
+        "roi": [20, 155, 220, 50]
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 27
+      }
+    },
+    "next": [
+      "SP_Arena_PauseConfirmExit",
+      "SP_Arena_Loop"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "周本已处于「历练完成」终态，按 Esc 准备退出战斗"
+    }
+  },
+  "SP_Arena_PauseConfirmExit": {
+    "doc": "实证自 16n_confirm_exit.png：识别「战斗暂停中 / 退出战斗」，点击右下「退出战斗」(754,428) 离开副本返回大世界",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1500,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 1,
+        "all_of": [
+          {
+            "sub_name": "pause_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "战斗暂停中",
+                "roi": [540, 255, 200, 50]
+              }
+            }
+          },
+          {
+            "sub_name": "pause_exit_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "退出战斗",
+                "roi": [650, 402, 210, 52]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [744, 418, 20, 20]
+      }
     },
     "next": [
       "SP_Stamina_ReturnWorld"
     ],
-    "on_error": [
-      "SP_EnsureMainWorld"
+    "focus": {
+      "Node.Action.Succeeded": "已在「战斗暂停中」点击「退出战斗」，正在返回大世界"
+    }
+  },
+  "SP_Arena_ClaimModal": {
+    "doc": "纯 Pipeline 领奖倍率弹窗（已在实机截图 10_reward_modal.png 核实）：校验「领取奖励」与「放弃奖励」后按配置选 x1/x2 并确认",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "claim_modal_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "领取奖励|可消耗精力领取",
+                "roi": [280, 175, 450, 85]
+              }
+            }
+          },
+          {
+            "sub_name": "claim_abandon_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "放弃奖励",
+                "roi": [430, 480, 200, 60]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Arena_Claim_2x",
+      "SP_Arena_Claim_1x"
+    ]
+  },
+  "SP_Arena_Claim_2x": {
+    "doc": "选中双倍 (x2, 60 精力) 单选框 (875,407)（已在实机截图 11_reward_x2_selected.png 核实，由 Stamina_RewardMultiplier=x2_60 开启）",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 250,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [865, 397, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Arena_ClaimConfirm"
+    ]
+  },
+  "SP_Arena_Claim_1x": {
+    "doc": "选中单倍 (x1, 30 精力) 单选框 (875,317)（已在实机截图 10_reward_modal.png 核实，默认开启）",
+    "enabled": true,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 250,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [865, 307, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Arena_ClaimConfirm"
+    ]
+  },
+  "SP_Arena_ClaimConfirm": {
+    "doc": "点击领奖弹窗右下「领取奖励」(754,508)（已在实机截图 10_reward_modal.png 核实）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 800,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "领取奖励",
+        "roi": [675, 485, 160, 48]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [744, 498, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Stamina_RefillGuard",
+      "SP_Stamina_RefillUseItem",
+      "SP_Arena_VictoryScreen",
+      "SP_Arena_Loop"
     ],
     "focus": {
-      "Node.Action.Starting": "移交 SP_StaminaCombatRun 执行有界竞技场简化战斗"
+      "Node.Action.Succeeded": "已点击「领取奖励」结算历练收益"
+    }
+  },
+  "SP_Arena_VictoryScreen": {
+    "doc": "纯 Pipeline 历练成功结算屏（已在实机截图 12_wolf_victory.png 核实）：优先检查标红消耗与最大次数，决定「再来一次」或「退出历练」",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "victory_banner",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "历练成功",
+                "roi": [310, 120, 660, 140]
+              }
+            }
+          },
+          {
+            "sub_name": "retry_button",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "再来一次",
+                "roi": [700, 635, 220, 48]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Arena_Victory_InsufficientExit",
+      "SP_Arena_Retry",
+      "SP_Arena_Exit"
+    ]
+  },
+  "SP_Arena_Victory_InsufficientExit": {
+    "doc": "检测到「再来一次」上方精力消耗数字标红且不补充精力时，直接退出历练避免触发补体弹窗",
+    "enabled": true,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "ColorMatch",
+      "param": {
+        "lower": [150, 0, 0],
+        "upper": [255, 95, 95],
+        "roi": [760, 608, 160, 42],
+        "method": 4,
+        "count": 10
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Arena_Exit"
+    ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "剩余精力不足以继续挑战（消耗标红），准备安全退出历练"
+    }
+  },
+  "SP_Arena_Retry": {
+    "doc": "点击「再来一次」(808,658) 开启下一轮（已在实机截图 12_wolf_victory.png 核实，默认 max_runs=1 禁用，由 Stamina_MaxRuns 覆写）",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1000,
+    "max_hit": 1,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "再来一次",
+        "roi": [700, 635, 220, 48]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [798, 648, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Stamina_RefillGuard",
+      "SP_Stamina_RefillUseItem",
+      "SP_Arena_Loop"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击「再来一次」，开启下一轮历练"
+    }
+  },
+  "SP_Arena_Exit": {
+    "doc": "点击「退出历练」(470,658) 返回大世界（已在实机截图 12_wolf_victory.png 核实）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1200,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "退出历练",
+        "roi": [360, 635, 220, 48]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [460, 648, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Stamina_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击「退出历练」，正在返回大世界"
     }
   }
 }

@@ -70,9 +70,45 @@ func TestLoadBountiesLayoutAndClueReticleMasking(t *testing.T) {
 	}
 
 	p := DefaultParams()
-	p.DryRun = true
-	res, err := Execute(nil, nil, lay, p)
-	if err != nil || !res.Succeeded || res.StopReason != "dry_run" {
-		t.Fatalf("bounties Execute dry-run unexpected: %+v err=%v", res, err)
+	if p.MaxBounties < 1 || !p.UseSettingsGuard || !p.RestoreSettingsOnExit {
+		t.Fatalf("DefaultParams invalid: %+v", p)
+	}
+}
+
+func TestBountyScopeFilteringAndLimits(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	lay, err := LoadLayout(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cands := []detailNodeCandidate{
+		{Index: 0, Pos: [2]int{640, 580}, HasMarker: true, Completed: false},
+		{Index: 2, Pos: [2]int{392, 412}, HasMarker: true, Completed: true},
+		{Index: 4, Pos: [2]int{888, 412}, HasMarker: true, Completed: false},
+	}
+
+	// small_only must select uncompleted small nodes up to max_small and NEVER select big_bounty_node.
+	pSmall := RunParams{Scope: "small_only", MaxBounties: 1, MaxSmall: 1}
+	kind, idx, pt, ok := chooseDetailTarget(pSmall, lay, cands, 0, 0, map[int]bool{})
+	if !ok || kind != "small" || idx != 0 || pt != [2]int{640, 580} {
+		t.Fatalf("expected small node 0, got kind=%s idx=%d pt=%v ok=%v", kind, idx, pt, ok)
+	}
+	kind, _, _, ok = chooseDetailTarget(pSmall, lay, cands, 1, 0, map[int]bool{0: true})
+	if ok || kind == "big" {
+		t.Fatalf("small_only must stop once max_small reached and never choose big boss: kind=%s ok=%v", kind, ok)
+	}
+
+	// all scope picks remaining small nodes first, then big boss up to max_bounties.
+	pAll := RunParams{Scope: "all", MaxBounties: 1, MaxSmall: 2}
+	kind, idx, _, ok = chooseDetailTarget(pAll, lay, cands, 1, 0, map[int]bool{0: true})
+	if !ok || kind != "small" || idx != 4 {
+		t.Fatalf("all scope expected small node 4, got kind=%s idx=%d ok=%v", kind, idx, ok)
+	}
+	kind, _, pt, ok = chooseDetailTarget(pAll, lay, cands, 2, 0, map[int]bool{0: true, 4: true})
+	if !ok || kind != "big" || pt != lay.ClickPoints["big_bounty_node"] {
+		t.Fatalf("all scope expected big boss after smalls, got kind=%s pt=%v ok=%v", kind, pt, ok)
+	}
+	if _, _, _, ok = chooseDetailTarget(pAll, lay, cands, 2, 1, map[int]bool{0: true, 4: true}); ok {
+		t.Fatal("all scope must stop once max_bounties reached")
 	}
 }

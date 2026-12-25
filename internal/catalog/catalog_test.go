@@ -27,10 +27,8 @@ func TestCompileOrCheckZeroDriftAndFlattenedReleaseMode(t *testing.T) {
 	if strings.Contains(rawStr, "{PROJECT_DIR}") {
 		t.Fatalf("flattened release interface.json must not contain {PROJECT_DIR}: %s", rawStr[:min(len(rawStr), 400)])
 	}
-	for _, wantPath := range []string{`"./resource/base"`, `"./resource/zh_cn"`, `"./resource/en_us"`} {
-		if !strings.Contains(rawStr, wantPath) {
-			t.Fatalf("flattened release interface.json missing %s", wantPath)
-		}
+	if !strings.Contains(rawStr, `"./resource/base"`) {
+		t.Fatalf("flattened release interface.json missing \"./resource/base\"")
 	}
 
 	var doc struct {
@@ -39,6 +37,10 @@ func TestCompileOrCheckZeroDriftAndFlattenedReleaseMode(t *testing.T) {
 			Name string `json:"name"`
 			Type string `json:"type"`
 		} `json:"controller"`
+		Resource []struct {
+			Name string   `json:"name"`
+			Path []string `json:"path"`
+		} `json:"resource"`
 		Agent struct {
 			ChildExec string `json:"child_exec"`
 		} `json:"agent"`
@@ -57,6 +59,14 @@ func TestCompileOrCheckZeroDriftAndFlattenedReleaseMode(t *testing.T) {
 	if doc.Agent.ChildExec != "agent/maasp" {
 		t.Fatalf("release Agent.ChildExec = %q, want agent/maasp", doc.Agent.ChildExec)
 	}
+	if len(doc.Resource) == 0 {
+		t.Fatal("expected >= 1 resource profile in interface.json")
+	}
+	for _, res := range doc.Resource {
+		if len(res.Path) == 0 || res.Path[0] != "./resource/base" {
+			t.Fatalf("resource %q path = %v, want prefix ./resource/base", res.Name, res.Path)
+		}
+	}
 	if len(doc.Controller) < 6 {
 		t.Fatalf("expected multi-OS controllers (Win32, Linux, MacOS, Adb, PlayCover), got %d", len(doc.Controller))
 	}
@@ -72,7 +82,12 @@ func TestCompileOrCheckZeroDriftAndFlattenedReleaseMode(t *testing.T) {
 	if len(doc.Task) < len(BuiltinTasks) {
 		t.Fatalf("expected >= %d tasks in interface.json, got %d", len(BuiltinTasks), len(doc.Task))
 	}
-	for _, opt := range []string{"Coffee_Mode", "Stamina_CombatMode", "Newspaper_Strategy", "Gifting_Count", "Milestones_Scopes", "TradePort_Items"} {
+	for _, opt := range []string{
+		"Coffee_Mode", "Coffee_FreeTimeRefill",
+		"SG_FreeTimeRefill",
+		"Stamina_CombatMode", "Stamina_RefillPolicy",
+		"Newspaper_Strategy", "Gifting_Count", "Milestones_Scopes", "TradePort_Items",
+	} {
 		if _, has := doc.Option[opt]; !has {
 			t.Fatalf("expected option %q in interface.json", opt)
 		}
@@ -105,6 +120,26 @@ func TestValidateSafeDefaultsBlocksResourceSpendDefaultCheck(t *testing.T) {
 	}
 }
 
+func TestValidateSafeDefaultsEnforcesRefillPolicyNone(t *testing.T) {
+	doc := OrderedDoc{
+		Group: []map[string]any{{"name": "daily"}, {"name": "events"}, {"name": "tools"}},
+		Option: map[string]any{
+			"SG_ClaimRewards":       map[string]any{"default_case": "claim"},
+			"Coffee_ClaimRewards":   map[string]any{"default_case": "claim"},
+			"Stamina_RefillPolicy":  map[string]any{"default_case": "item_only"},
+			"SG_FreeTimeRefill":     map[string]any{"default_case": "schedule_item"},
+			"Coffee_FreeTimeRefill": map[string]any{"default_case": "schedule_item"},
+		},
+	}
+	errs := ValidateSafeDefaults(doc)
+	joined := strings.Join(errs, "\n")
+	for _, want := range []string{"Stamina_RefillPolicy", "SG_FreeTimeRefill", "Coffee_FreeTimeRefill"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("expected ValidateSafeDefaults to reject non-none default for %s; errs=%v", want, errs)
+		}
+	}
+}
+
 func TestBuiltinControllersAndChannelOptions(t *testing.T) {
 	ctrls := BuildControllers()
 	if len(ctrls) != len(AllControllerNames) {
@@ -114,5 +149,19 @@ func TestBuiltinControllersAndChannelOptions(t *testing.T) {
 	casesRaw, ok := chOpt["cases"].([]map[string]any)
 	if !ok || len(casesRaw) < 3 {
 		t.Fatalf("BuildChannelOption() expected >= 3 channel cases, got %T %+v", chOpt["cases"], chOpt)
+	}
+
+	langs := OrderedLanguages{
+		"ko_kr": "locales/interface/ko_kr.json",
+		"ja_jp": "locales/interface/ja_jp.json",
+		"zh_cn": "locales/interface/zh_cn.json",
+	}
+	raw, err := json.Marshal(langs)
+	if err != nil {
+		t.Fatalf("OrderedLanguages.MarshalJSON() failed: %v", err)
+	}
+	want := `{"zh_cn":"locales/interface/zh_cn.json","ja_jp":"locales/interface/ja_jp.json","ko_kr":"locales/interface/ko_kr.json"}`
+	if string(raw) != want {
+		t.Fatalf("OrderedLanguages.MarshalJSON() = %s, want %s", raw, want)
 	}
 }

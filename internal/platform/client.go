@@ -262,18 +262,23 @@ func findChannelLauncherWindow(spec config.ChannelSpec) (WindowMatch, bool) {
 	}
 	titleRe := spec.LauncherTitleRegex
 	if titleRe == "" {
-		titleRe = `^(白银之城|Silver\s*Palace.*)$`
+		titleRe = `^(白银之城.*|Silver\s*Palace.*)$`
 	}
 	matches := FindAllMatchingWindows(clsRe, titleRe)
+	return selectChannelLauncherMatch(spec, matches)
+}
+
+// selectChannelLauncherMatch 按渠道身份筛选启动器窗口；当唯一候选的 ExePath 已知且已被明确否决为其他渠道时，禁止兜底绑定。
+func selectChannelLauncherMatch(spec config.ChannelSpec, matches []WindowMatch) (WindowMatch, bool) {
 	if len(matches) == 0 {
 		return WindowMatch{}, false
 	}
 	for _, m := range matches {
-		if m.ExePath != "" && matchesChannelIdentity(spec, "", filepath.Dir(m.ExePath)) {
+		if m.ExePath != "" && matchesChannelIdentity(spec, filepath.Base(m.ExePath), filepath.Dir(m.ExePath)) {
 			return m, true
 		}
 	}
-	if len(matches) == 1 {
+	if len(matches) == 1 && matches[0].ExePath == "" {
 		return matches[0], true
 	}
 	return WindowMatch{}, false
@@ -312,10 +317,19 @@ func hasBilibiliMarkers(dir string) bool {
 	if dir == "" || dir == "." {
 		return false
 	}
-	base := filepath.Base(dir)
-	parent := filepath.Base(filepath.Dir(dir))
-	if isBilibiliFolderName(base) || isBilibiliFolderName(parent) {
-		return true
+	cur := filepath.Clean(dir)
+	for range 16 {
+		if cur == "" || cur == "." {
+			break
+		}
+		if isBilibiliFolderName(filepath.Base(cur)) {
+			return true
+		}
+		next := filepath.Dir(cur)
+		if next == cur {
+			break
+		}
+		cur = next
 	}
 	probes := []string{
 		dir,
@@ -336,11 +350,40 @@ func hasBilibiliMarkers(dir string) bool {
 	return false
 }
 
+func isGlobalFolderName(name string) bool {
+	low := strings.ToLower(strings.TrimSpace(name))
+	if !strings.Contains(low, "global") {
+		return false
+	}
+	return strings.Contains(low, "silver") || strings.Contains(low, "白银")
+}
+
+// hasGlobalMarkers 向上遍历父目录至根目录，兼容版本子目录及多层 UE5 Shipping 路径。
+func hasGlobalMarkers(dir string) bool {
+	if dir == "" || dir == "." {
+		return false
+	}
+	cur := filepath.Clean(dir)
+	for range 16 {
+		if cur == "" || cur == "." {
+			break
+		}
+		if isGlobalFolderName(filepath.Base(cur)) {
+			return true
+		}
+		next := filepath.Dir(cur)
+		if next == cur {
+			break
+		}
+		cur = next
+	}
+	return false
+}
+
 func matchesChannelIdentity(spec config.ChannelSpec, keyAndName, baseDir string) bool { //nolint:unparam // keyAndName is populated on Windows by client_windows.go registry discovery.
 	lowKey := strings.ToLower(keyAndName)
-	lowBase := strings.ToLower(filepath.Base(baseDir))
 	isBili := strings.Contains(lowKey, "bili") || hasBilibiliMarkers(baseDir)
-	isGlobal := strings.Contains(lowKey, "global") || (strings.Contains(lowBase, "global") && (strings.Contains(lowBase, "silver") || strings.Contains(lowBase, "白银")))
+	isGlobal := strings.Contains(lowKey, "global") || hasGlobalMarkers(baseDir)
 	switch contract.ChannelID(spec.ID) {
 	case contract.ChannelBilibiliCN:
 		return isBili
@@ -360,6 +403,9 @@ func detectChannelBySDKFiles(cfg config.Snapshot, dirs ...string) (contract.Chan
 		}
 		if hasBilibiliMarkers(dir) {
 			return contract.ChannelBilibiliCN, true
+		}
+		if hasGlobalMarkers(dir) {
+			return contract.ChannelGlobal, true
 		}
 		for _, d := range []string{dir, filepath.Dir(dir)} {
 			for _, ch := range cfg.Channels {

@@ -1,6 +1,6 @@
 {
   "SP_Goto_Coffeehouse": {
-    "doc": "HSM 子树挂载边：首选 SP_AriadneGoto 导航至 sp://minigame/coffeehouse，保留规则弹窗关闭与城中动向 -> 万能事务 -> 快速移动 -> 柜台交互声明式节点链作兜底",
+    "doc": "HSM 子树挂载边：近处可交互优先（已在大厅 / 规则弹窗 / 柜台前 [F] / 近距走近），远端再走 SP_AriadneGoto 导航至 sp://minigame/coffeehouse 与城中动向兜底链",
     "recognition": {
       "type": "DirectHit"
     },
@@ -10,10 +10,10 @@
     "timeout": 45000,
     "next": [
       "SP_Coffee_LobbyReached",
-      "[JumpBack]SP_Ariadne_GotoCoffee",
       "[JumpBack]SP_Coffee_DismissRulesModal",
       "SP_Coffee_InteractPrompt",
       "SP_Coffee_WalkToCounter",
+      "[JumpBack]SP_Ariadne_GotoCoffee",
       "SP_Coffee_MapPin_FastTravel",
       "SP_Coffee_Affairs_ClickCoffeehouse",
       "SP_Coffee_Trends_ClickAffairs",

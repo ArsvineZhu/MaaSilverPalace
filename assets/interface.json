@@ -350,12 +350,14 @@
         "Milestones_Scopes"
       ],
       "pipeline_override": {
-        "SP_Milestones_Run": {
-          "attach": {
-            "achievements": false,
-            "exploration": false,
-            "stage_plan": false
-          }
+        "SP_Milestones_Achievements_Entry": {
+          "enabled": false
+        },
+        "SP_Milestones_Exploration_Entry": {
+          "enabled": false
+        },
+        "SP_Milestones_StagePlan_Entry": {
+          "enabled": false
         }
       },
       "resource": [
@@ -417,6 +419,7 @@
         "SG_Runs",
         "SG_FinaleMode",
         "SG_ClaimRewards",
+        "SG_FreeTimeRefill",
         "SG_ReorderInformants"
       ],
       "resource": [
@@ -448,7 +451,8 @@
         "Coffee_Mode",
         "Coffee_Stage",
         "Coffee_Runs",
-        "Coffee_ClaimRewards"
+        "Coffee_ClaimRewards",
+        "Coffee_FreeTimeRefill"
       ],
       "resource": [
         "CN",
@@ -481,10 +485,17 @@
         "Stamina_MaxRuns",
         "Stamina_MinReserve",
         "Stamina_RewardMultiplier",
+        "Stamina_RefillPolicy",
         "Stamina_MainDpsSlot",
         "Stamina_SettingsGuard"
       ],
       "pipeline_override": {
+        "SP_Arena_CombatNode": {
+          "attach": {
+            "dry_run": false,
+            "enabled": true
+          }
+        },
         "SP_Stamina_BuildTarget_Entry": {
           "enabled": false
         },
@@ -502,12 +513,6 @@
         },
         "SP_Stamina_Cat_SkillAccum": {
           "enabled": false
-        },
-        "SP_Stamina_CombatRun": {
-          "attach": {
-            "dry_run": false,
-            "enabled": true
-          }
         }
       },
       "resource": [
@@ -872,6 +877,48 @@
       "label": "$option.Coffee_ClaimRewards.label",
       "type": "select"
     },
+    "Coffee_FreeTimeRefill": {
+      "cases": [
+        {
+          "label": "$case.Coffee_FreeTimeRefill.none.label",
+          "name": "none",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "free_time_refill": "none"
+              }
+            },
+            "SP_Coffee_RefillGuard": {
+              "enabled": true
+            },
+            "SP_Coffee_RefillUseItem": {
+              "enabled": false
+            }
+          }
+        },
+        {
+          "label": "$case.Coffee_FreeTimeRefill.schedule_item.label",
+          "name": "schedule_item",
+          "pipeline_override": {
+            "SP_Coffee_PlayMatch": {
+              "attach": {
+                "free_time_refill": "schedule_item"
+              }
+            },
+            "SP_Coffee_RefillGuard": {
+              "enabled": false
+            },
+            "SP_Coffee_RefillUseItem": {
+              "enabled": true
+            }
+          }
+        }
+      ],
+      "default_case": "none",
+      "description": "$option.Coffee_FreeTimeRefill.description",
+      "label": "$option.Coffee_FreeTimeRefill.label",
+      "type": "select"
+    },
     "Coffee_Mode": {
       "cases": [
         {
@@ -1156,6 +1203,9 @@
           "label": "$case.Gifting_Count.1.label",
           "name": "1",
           "pipeline_override": {
+            "SP_Gifting_AnotherGift": {
+              "enabled": false
+            },
             "SP_Gifting_Run": {
               "attach": {
                 "count": 1
@@ -1167,6 +1217,10 @@
           "label": "$case.Gifting_Count.3.label",
           "name": "3",
           "pipeline_override": {
+            "SP_Gifting_AnotherGift": {
+              "enabled": true,
+              "max_hit": 2
+            },
             "SP_Gifting_Run": {
               "attach": {
                 "count": 3
@@ -1178,6 +1232,10 @@
           "label": "$case.Gifting_Count.5.label",
           "name": "5",
           "pipeline_override": {
+            "SP_Gifting_AnotherGift": {
+              "enabled": true,
+              "max_hit": 4
+            },
             "SP_Gifting_Run": {
               "attach": {
                 "count": 5
@@ -1459,6 +1517,18 @@
               "attach": {
                 "difficulty": 1
               }
+            },
+            "SP_Hilbert_SelectDifficulty": {
+              "action": {
+                "param": {
+                  "target": [
+                    105,
+                    640,
+                    20,
+                    20
+                  ]
+                }
+              }
             }
           }
         },
@@ -1469,6 +1539,18 @@
             "SP_Hilbert_Run": {
               "attach": {
                 "difficulty": 2
+              }
+            },
+            "SP_Hilbert_SelectDifficulty": {
+              "action": {
+                "param": {
+                  "target": [
+                    295,
+                    640,
+                    20,
+                    20
+                  ]
+                }
               }
             }
           }
@@ -1481,6 +1563,18 @@
               "attach": {
                 "difficulty": 3
               }
+            },
+            "SP_Hilbert_SelectDifficulty": {
+              "action": {
+                "param": {
+                  "target": [
+                    485,
+                    640,
+                    20,
+                    20
+                  ]
+                }
+              }
             }
           }
         },
@@ -1491,6 +1585,18 @@
             "SP_Hilbert_Run": {
               "attach": {
                 "difficulty": 4
+              }
+            },
+            "SP_Hilbert_SelectDifficulty": {
+              "action": {
+                "param": {
+                  "target": [
+                    670,
+                    640,
+                    20,
+                    20
+                  ]
+                }
               }
             }
           }
@@ -1507,6 +1613,9 @@
           "label": "$case.Hilbert_MaxRooms.1.label",
           "name": "1",
           "pipeline_override": {
+            "SP_Hilbert_CombatNode": {
+              "max_hit": 1
+            },
             "SP_Hilbert_Run": {
               "attach": {
                 "max_rooms": 1
@@ -1518,6 +1627,9 @@
           "label": "$case.Hilbert_MaxRooms.3.label",
           "name": "3",
           "pipeline_override": {
+            "SP_Hilbert_CombatNode": {
+              "max_hit": 3
+            },
             "SP_Hilbert_Run": {
               "attach": {
                 "max_rooms": 3
@@ -1529,6 +1641,9 @@
           "label": "$case.Hilbert_MaxRooms.6.label",
           "name": "6",
           "pipeline_override": {
+            "SP_Hilbert_CombatNode": {
+              "max_hit": 6
+            },
             "SP_Hilbert_Run": {
               "attach": {
                 "max_rooms": 6
@@ -1540,6 +1655,9 @@
           "label": "$case.Hilbert_MaxRooms.12.label",
           "name": "12",
           "pipeline_override": {
+            "SP_Hilbert_CombatNode": {
+              "max_hit": 12
+            },
             "SP_Hilbert_Run": {
               "attach": {
                 "max_rooms": 12
@@ -1563,6 +1681,18 @@
               "attach": {
                 "tier": 1
               }
+            },
+            "SP_Hilbert_ZoneLobby": {
+              "action": {
+                "param": {
+                  "target": [
+                    785,
+                    640,
+                    20,
+                    20
+                  ]
+                }
+              }
             }
           }
         },
@@ -1574,6 +1704,18 @@
               "attach": {
                 "tier": 2
               }
+            },
+            "SP_Hilbert_ZoneLobby": {
+              "action": {
+                "param": {
+                  "target": [
+                    985,
+                    585,
+                    20,
+                    20
+                  ]
+                }
+              }
             }
           }
         },
@@ -1584,6 +1726,18 @@
             "SP_Hilbert_Run": {
               "attach": {
                 "tier": 3
+              }
+            },
+            "SP_Hilbert_ZoneLobby": {
+              "action": {
+                "param": {
+                  "target": [
+                    1140,
+                    525,
+                    20,
+                    20
+                  ]
+                }
               }
             }
           }
@@ -1619,10 +1773,8 @@
           "label": "$case.Milestones_Scopes.exploration.label",
           "name": "exploration",
           "pipeline_override": {
-            "SP_Milestones_Run": {
-              "attach": {
-                "exploration": true
-              }
+            "SP_Milestones_Exploration_Entry": {
+              "enabled": true
             }
           }
         },
@@ -1630,10 +1782,8 @@
           "label": "$case.Milestones_Scopes.stage_plan.label",
           "name": "stage_plan",
           "pipeline_override": {
-            "SP_Milestones_Run": {
-              "attach": {
-                "stage_plan": true
-              }
+            "SP_Milestones_StagePlan_Entry": {
+              "enabled": true
             }
           }
         },
@@ -1641,10 +1791,8 @@
           "label": "$case.Milestones_Scopes.achievements.label",
           "name": "achievements",
           "pipeline_override": {
-            "SP_Milestones_Run": {
-              "attach": {
-                "achievements": true
-              }
+            "SP_Milestones_Achievements_Entry": {
+              "enabled": true
             }
           }
         }
@@ -2062,6 +2210,48 @@
       "label": "$option.SG_FinaleMode.label",
       "type": "select"
     },
+    "SG_FreeTimeRefill": {
+      "cases": [
+        {
+          "label": "$case.SG_FreeTimeRefill.none.label",
+          "name": "none",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "free_time_refill": "none"
+              }
+            },
+            "SG_State_RefillModal": {
+              "enabled": true
+            },
+            "SG_State_RefillUseItem": {
+              "enabled": false
+            }
+          }
+        },
+        {
+          "label": "$case.SG_FreeTimeRefill.schedule_item.label",
+          "name": "schedule_item",
+          "pipeline_override": {
+            "SG_Init": {
+              "attach": {
+                "free_time_refill": "schedule_item"
+              }
+            },
+            "SG_State_RefillModal": {
+              "enabled": false
+            },
+            "SG_State_RefillUseItem": {
+              "enabled": true
+            }
+          }
+        }
+      ],
+      "default_case": "none",
+      "description": "$option.SG_FreeTimeRefill.description",
+      "label": "$option.SG_FreeTimeRefill.label",
+      "type": "select"
+    },
     "SG_ReorderInformants": {
       "cases": [
         {
@@ -2161,13 +2351,13 @@
           "label": "$case.Stamina_Category.build_target.label",
           "name": "build_target",
           "pipeline_override": {
-            "SP_Stamina_BuildTarget_Entry": {
-              "enabled": true
-            },
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "category": "build_target"
               }
+            },
+            "SP_Stamina_BuildTarget_Entry": {
+              "enabled": true
             }
           }
         },
@@ -2175,13 +2365,13 @@
           "label": "$case.Stamina_Category.daily_prep.label",
           "name": "daily_prep",
           "pipeline_override": {
-            "SP_Stamina_Cat_DailyPrep": {
-              "enabled": true
-            },
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "category": "daily_prep"
               }
+            },
+            "SP_Stamina_Cat_DailyPrep": {
+              "enabled": true
             }
           }
         },
@@ -2189,13 +2379,13 @@
           "label": "$case.Stamina_Category.potential_explore.label",
           "name": "potential_explore",
           "pipeline_override": {
-            "SP_Stamina_Cat_PotentialExplore": {
-              "enabled": true
-            },
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "category": "potential_explore"
               }
+            },
+            "SP_Stamina_Cat_PotentialExplore": {
+              "enabled": true
             }
           }
         },
@@ -2203,13 +2393,13 @@
           "label": "$case.Stamina_Category.equipment_prep.label",
           "name": "equipment_prep",
           "pipeline_override": {
-            "SP_Stamina_Cat_EquipmentPrep": {
-              "enabled": true
-            },
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "category": "equipment_prep"
               }
+            },
+            "SP_Stamina_Cat_EquipmentPrep": {
+              "enabled": true
             }
           }
         },
@@ -2217,13 +2407,13 @@
           "label": "$case.Stamina_Category.skill_accum.label",
           "name": "skill_accum",
           "pipeline_override": {
-            "SP_Stamina_Cat_SkillAccum": {
-              "enabled": true
-            },
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "category": "skill_accum"
               }
+            },
+            "SP_Stamina_Cat_SkillAccum": {
+              "enabled": true
             }
           }
         },
@@ -2231,13 +2421,13 @@
           "label": "$case.Stamina_Category.major_case_review.label",
           "name": "major_case_review",
           "pipeline_override": {
-            "SP_Stamina_Cat_MajorCaseReview": {
-              "enabled": true
-            },
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "category": "major_case_review"
               }
+            },
+            "SP_Stamina_Cat_MajorCaseReview": {
+              "enabled": true
             }
           }
         }
@@ -2253,7 +2443,7 @@
           "label": "$case.Stamina_CombatMode.simplified_assist.label",
           "name": "simplified_assist",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "combat_mode": "simplified_assist"
               }
@@ -2264,7 +2454,7 @@
           "label": "$case.Stamina_CombatMode.classic_rotation.label",
           "name": "classic_rotation",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "combat_mode": "classic_rotation"
               }
@@ -2283,7 +2473,7 @@
           "label": "$case.Stamina_MainDpsSlot.auto.label",
           "name": "auto",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "main_dps_slot": 0
               }
@@ -2294,7 +2484,7 @@
           "label": "$case.Stamina_MainDpsSlot.slot_1.label",
           "name": "slot_1",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "main_dps_slot": 1
               }
@@ -2305,7 +2495,7 @@
           "label": "$case.Stamina_MainDpsSlot.slot_2.label",
           "name": "slot_2",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "main_dps_slot": 2
               }
@@ -2316,7 +2506,7 @@
           "label": "$case.Stamina_MainDpsSlot.slot_3.label",
           "name": "slot_3",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "main_dps_slot": 3
               }
@@ -2327,7 +2517,7 @@
           "label": "$case.Stamina_MainDpsSlot.slot_4.label",
           "name": "slot_4",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "main_dps_slot": 4
               }
@@ -2346,10 +2536,13 @@
           "label": "$case.Stamina_MaxRuns.1.label",
           "name": "1",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "max_runs": 1
               }
+            },
+            "SP_Arena_Retry": {
+              "enabled": false
             }
           }
         },
@@ -2357,10 +2550,14 @@
           "label": "$case.Stamina_MaxRuns.2.label",
           "name": "2",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "max_runs": 2
               }
+            },
+            "SP_Arena_Retry": {
+              "enabled": true,
+              "max_hit": 1
             }
           }
         },
@@ -2368,10 +2565,14 @@
           "label": "$case.Stamina_MaxRuns.3.label",
           "name": "3",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "max_runs": 3
               }
+            },
+            "SP_Arena_Retry": {
+              "enabled": true,
+              "max_hit": 2
             }
           }
         },
@@ -2379,10 +2580,14 @@
           "label": "$case.Stamina_MaxRuns.5.label",
           "name": "5",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "max_runs": 5
               }
+            },
+            "SP_Arena_Retry": {
+              "enabled": true,
+              "max_hit": 4
             }
           }
         },
@@ -2390,10 +2595,14 @@
           "label": "$case.Stamina_MaxRuns.all.label",
           "name": "all",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "max_runs": 8
               }
+            },
+            "SP_Arena_Retry": {
+              "enabled": true,
+              "max_hit": 7
             }
           }
         }
@@ -2409,7 +2618,7 @@
           "label": "$case.Stamina_MinReserve.0.label",
           "name": "0",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "min_stamina_reserve": 0
               }
@@ -2420,7 +2629,7 @@
           "label": "$case.Stamina_MinReserve.30.label",
           "name": "30",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "min_stamina_reserve": 30
               }
@@ -2431,7 +2640,7 @@
           "label": "$case.Stamina_MinReserve.60.label",
           "name": "60",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "min_stamina_reserve": 60
               }
@@ -2442,7 +2651,7 @@
           "label": "$case.Stamina_MinReserve.120.label",
           "name": "120",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "min_stamina_reserve": 120
               }
@@ -2455,13 +2664,67 @@
       "label": "$option.Stamina_MinReserve.label",
       "type": "select"
     },
+    "Stamina_RefillPolicy": {
+      "cases": [
+        {
+          "label": "$case.Stamina_RefillPolicy.none.label",
+          "name": "none",
+          "pipeline_override": {
+            "SP_Arena_CombatNode": {
+              "attach": {
+                "refill_policy": "none"
+              }
+            },
+            "SP_Arena_Victory_InsufficientExit": {
+              "enabled": true
+            },
+            "SP_Stamina_RefillGuard": {
+              "enabled": true
+            },
+            "SP_Stamina_RefillUseItem": {
+              "enabled": false
+            }
+          }
+        },
+        {
+          "label": "$case.Stamina_RefillPolicy.item_only.label",
+          "name": "item_only",
+          "pipeline_override": {
+            "SP_Arena_CombatNode": {
+              "attach": {
+                "refill_policy": "item_only"
+              }
+            },
+            "SP_Arena_Victory_InsufficientExit": {
+              "enabled": false
+            },
+            "SP_Stamina_RefillGuard": {
+              "enabled": false
+            },
+            "SP_Stamina_RefillUseItem": {
+              "enabled": true
+            }
+          }
+        }
+      ],
+      "default_case": "none",
+      "description": "$option.Stamina_RefillPolicy.description",
+      "label": "$option.Stamina_RefillPolicy.label",
+      "type": "select"
+    },
     "Stamina_RewardMultiplier": {
       "cases": [
         {
           "label": "$case.Stamina_RewardMultiplier.x1_30.label",
           "name": "x1_30",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_Claim_1x": {
+              "enabled": true
+            },
+            "SP_Arena_Claim_2x": {
+              "enabled": false
+            },
+            "SP_Arena_CombatNode": {
               "attach": {
                 "reward_multiplier": 1
               }
@@ -2472,7 +2735,13 @@
           "label": "$case.Stamina_RewardMultiplier.x2_60.label",
           "name": "x2_60",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_Claim_1x": {
+              "enabled": false
+            },
+            "SP_Arena_Claim_2x": {
+              "enabled": true
+            },
+            "SP_Arena_CombatNode": {
               "attach": {
                 "reward_multiplier": 2
               }
@@ -2491,7 +2760,7 @@
           "label": "$case.Stamina_SettingsGuard.auto_restore.label",
           "name": "auto_restore",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "restore_settings_on_exit": true,
                 "use_settings_guard": true
@@ -2503,7 +2772,7 @@
           "label": "$case.Stamina_SettingsGuard.apply_only.label",
           "name": "apply_only",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "restore_settings_on_exit": false,
                 "use_settings_guard": true
@@ -2515,7 +2784,7 @@
           "label": "$case.Stamina_SettingsGuard.off.label",
           "name": "off",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "restore_settings_on_exit": false,
                 "use_settings_guard": false
@@ -2535,7 +2804,7 @@
           "label": "$case.Stamina_Stage.auto.label",
           "name": "auto",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "auto"
               }
@@ -2546,7 +2815,7 @@
           "label": "$case.Stamina_Stage.combat_training.label",
           "name": "combat_training",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "combat_training"
               }
@@ -2570,7 +2839,7 @@
           "label": "$case.Stamina_Stage.motive_analysis.label",
           "name": "motive_analysis",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "motive_analysis"
               }
@@ -2594,7 +2863,7 @@
           "label": "$case.Stamina_Stage.fund_raising.label",
           "name": "fund_raising",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "fund_raising"
               }
@@ -2618,7 +2887,7 @@
           "label": "$case.Stamina_Stage.burn_experiment.label",
           "name": "burn_experiment",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "burn_experiment"
               }
@@ -2642,7 +2911,7 @@
           "label": "$case.Stamina_Stage.condense_experiment.label",
           "name": "condense_experiment",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "condense_experiment"
               }
@@ -2666,7 +2935,7 @@
           "label": "$case.Stamina_Stage.shock_experiment.label",
           "name": "shock_experiment",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "shock_experiment"
               }
@@ -2690,7 +2959,7 @@
           "label": "$case.Stamina_Stage.gravity_experiment.label",
           "name": "gravity_experiment",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "gravity_experiment"
               }
@@ -2714,7 +2983,7 @@
           "label": "$case.Stamina_Stage.radiation_experiment.label",
           "name": "radiation_experiment",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "radiation_experiment"
               }
@@ -2738,7 +3007,7 @@
           "label": "$case.Stamina_Stage.purify_experiment.label",
           "name": "purify_experiment",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "purify_experiment"
               }
@@ -2762,7 +3031,7 @@
           "label": "$case.Stamina_Stage.corrupt_experiment.label",
           "name": "corrupt_experiment",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "corrupt_experiment"
               }
@@ -2786,7 +3055,7 @@
           "label": "$case.Stamina_Stage.wolf_king_hunt.label",
           "name": "wolf_king_hunt",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "wolf_king_hunt"
               }
@@ -2810,7 +3079,7 @@
           "label": "$case.Stamina_Stage.inspector_control.label",
           "name": "inspector_control",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "inspector_control"
               }
@@ -2834,7 +3103,7 @@
           "label": "$case.Stamina_Stage.rebel_unrest.label",
           "name": "rebel_unrest",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "rebel_unrest"
               }
@@ -2858,7 +3127,7 @@
           "label": "$case.Stamina_Stage.rolling_stone_barrage.label",
           "name": "rolling_stone_barrage",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "rolling_stone_barrage"
               }
@@ -2882,7 +3151,7 @@
           "label": "$case.Stamina_Stage.foreign_challenge.label",
           "name": "foreign_challenge",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "foreign_challenge"
               }
@@ -2906,7 +3175,7 @@
           "label": "$case.Stamina_Stage.knights_duel.label",
           "name": "knights_duel",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "knights_duel"
               }
@@ -2930,7 +3199,7 @@
           "label": "$case.Stamina_Stage.hero_path.label",
           "name": "hero_path",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "hero_path"
               }
@@ -2954,7 +3223,7 @@
           "label": "$case.Stamina_Stage.guardian_resilience.label",
           "name": "guardian_resilience",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "guardian_resilience"
               }
@@ -2978,7 +3247,7 @@
           "label": "$case.Stamina_Stage.killer_obsession.label",
           "name": "killer_obsession",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "killer_obsession"
               }
@@ -3002,7 +3271,7 @@
           "label": "$case.Stamina_Stage.oracle_of_the_dead.label",
           "name": "oracle_of_the_dead",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "oracle_of_the_dead"
               }
@@ -3026,7 +3295,7 @@
           "label": "$case.Stamina_Stage.savior_aid.label",
           "name": "savior_aid",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "savior_aid"
               }
@@ -3050,7 +3319,7 @@
           "label": "$case.Stamina_Stage.witness_verdict.label",
           "name": "witness_verdict",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "witness_verdict"
               }
@@ -3074,7 +3343,7 @@
           "label": "$case.Stamina_Stage.eternity_and_instant.label",
           "name": "eternity_and_instant",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "eternity_and_instant"
               }
@@ -3098,7 +3367,7 @@
           "label": "$case.Stamina_Stage.farewell_and_immolation.label",
           "name": "farewell_and_immolation",
           "pipeline_override": {
-            "SP_Stamina_CombatRun": {
+            "SP_Arena_CombatNode": {
               "attach": {
                 "stage_id": "farewell_and_immolation"
               }
@@ -3272,6 +3541,9 @@
           "label": "$case.TradePort_Items.recommended.label",
           "name": "recommended",
           "pipeline_override": {
+            "SP_TradePort_FindMat_Exp": {
+              "enabled": false
+            },
             "SP_TradePort_Run": {
               "attach": {
                 "items": [
@@ -3279,6 +3551,12 @@
                   "keys"
                 ]
               }
+            },
+            "SP_TradePort_Tab_Gifts": {
+              "enabled": false
+            },
+            "SP_TradePort_Tab_Materials": {
+              "enabled": true
             }
           }
         },
@@ -3286,6 +3564,9 @@
           "label": "$case.TradePort_Items.all_mats.label",
           "name": "all_mats",
           "pipeline_override": {
+            "SP_TradePort_FindMat_Exp": {
+              "enabled": true
+            },
             "SP_TradePort_Run": {
               "attach": {
                 "items": [
@@ -3294,6 +3575,12 @@
                   "exp_books"
                 ]
               }
+            },
+            "SP_TradePort_Tab_Gifts": {
+              "enabled": false
+            },
+            "SP_TradePort_Tab_Materials": {
+              "enabled": true
             }
           }
         },
@@ -3301,6 +3588,9 @@
           "label": "$case.TradePort_Items.all_with_gifts.label",
           "name": "all_with_gifts",
           "pipeline_override": {
+            "SP_TradePort_FindMat_Exp": {
+              "enabled": true
+            },
             "SP_TradePort_Run": {
               "attach": {
                 "items": [
@@ -3310,6 +3600,12 @@
                   "gifts"
                 ]
               }
+            },
+            "SP_TradePort_Tab_Gifts": {
+              "enabled": true
+            },
+            "SP_TradePort_Tab_Materials": {
+              "enabled": true
             }
           }
         },
@@ -3317,12 +3613,21 @@
           "label": "$case.TradePort_Items.gifts_only.label",
           "name": "gifts_only",
           "pipeline_override": {
+            "SP_TradePort_FindMat_Exp": {
+              "enabled": false
+            },
             "SP_TradePort_Run": {
               "attach": {
                 "items": [
                   "gifts"
                 ]
               }
+            },
+            "SP_TradePort_Tab_Gifts": {
+              "enabled": true
+            },
+            "SP_TradePort_Tab_Materials": {
+              "enabled": false
             }
           }
         }

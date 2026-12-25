@@ -1,6 +1,6 @@
 {
   "SP_ClaimStamina": {
-    "doc": "历练清体力入口（默认零体力关闭 Opt-in）：F2 -> 历练 -> 选分类 -> 目标副本 -> SP_StaminaCombatRun 有界 3D 简化战斗 -> 复位至 /world/idle",
+    "doc": "历练清体力入口（默认不开启）：F2 -> 历练 -> 选分类 -> 目标副本 -> 纯 Pipeline 历练状态机（SP_Arena_CombatKernel + SP_Arena_RewardHoming） -> 复位至大世界",
     "recognition": {
       "type": "DirectHit"
     },
@@ -307,6 +307,7 @@
       "[JumpBack]SP_Stamina_Ariadne_ReturnWorld",
       "[JumpBack]SP_StartGame_WaitLoading",
       "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_Arena_PauseConfirmExit",
       "[JumpBack]SP_EscMenu_ExitToWorld",
       "[JumpBack]SP_ReturnWorld_HomeIcon",
       "[JumpBack]SP_PressEsc_Step"

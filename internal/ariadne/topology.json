@@ -353,7 +353,7 @@
       "from_uri": "sp://menu/map_pin@scarlet_gambit", "to_uri": "sp://world/idle@scarlet_gambit", "trigger_kind": "fast_travel", "cost_key": "cost_fast_travel",
       "trigger_param": {
         "xy": [1077, 658], "anchor": "right", "spot": "scarlet_gambit",
-        "click_roi": [960, 620, 260, 75], "click_keywords": { "zh_cn": ["快速移动"], "en_us": ["Fast Travel", "Quick Move"] }, "settle_ms": 1500
+        "click_roi": [960, 620, 260, 75], "click_keywords": { "zh_cn": ["快速移动"], "en_us": ["Fast Travel", "Quick Move"] }, "settle_ms": 1000
       },
       "expected_uris": ["sp://boot/loading", "sp://world/idle"], "replaces_stack_to_world": true, "grants_spot": "scarlet_gambit"
     },
@@ -377,7 +377,7 @@
     },
     {
       "from_uri": "sp://world/idle@scarlet_gambit", "to_uri": "sp://minigame/scarlet_gambit", "trigger_kind": "c3_approach", "cost_key": "cost_3c_approach",
-      "trigger_param": { "skill": "scarlet_gambit_entry", "interact_key": "F", "settle_ms": 2500 },
+      "trigger_param": { "skill": "scarlet_gambit_entry", "mode": "straight_walk", "interact_key": "F", "settle_ms": 1200 },
       "expected_uris": ["sp://minigame/scarlet_gambit"]
     },
     {

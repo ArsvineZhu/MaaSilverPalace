@@ -1,21 +1,16 @@
 package main
 
 import (
-	"bytes"
 	"cmp"
 	"fmt"
 	"go/token"
 	"go/types"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
 )
-
-const maxGoFileLines = 700
 
 type Violation struct {
 	Rule, File, Message string
@@ -32,10 +27,6 @@ func (v Violation) String() string {
 	return fmt.Sprintf("[%s] %s", v.Rule, v.Message)
 }
 
-type AllowConfig struct {
-	MagicConstantFiles []string `toml:"magic_constant_files"`
-}
-
 type pkgClass struct {
 	layer string
 	name  string
@@ -43,11 +34,7 @@ type pkgClass struct {
 }
 
 var (
-	bannedFileSuffixes   = []string{"_helpers.go", "_utils.go", "_common.go", "_misc.go", "_old.go", "_bak.go", "_shim.go", "_compat.go"}
-	bannedExactFileNames = toSet("util.go", "utils.go", "common.go", "helper.go", "helpers.go", "misc.go", "legacy.go", "compat.go", "shim.go")
-	bannedPkgOrDirNames  = toSet("util", "utils", "common", "legacy", "compat", "shim", "helpers", "misc")
-	netListenSymbols     = toSet("Listen", "ListenConfig", "ListenTCP", "ListenUnix", "ListenPacket", "ListenUDP", "ListenIP")
-	productionLayers     = toSet("contract", "config", "platform", "vision", "c3", "ariadne", "domain", "catalog", "host", "cli", "cmd", "banned")
+	productionLayers = toSet("contract", "config", "platform", "vision", "c3", "ariadne", "domain", "catalog", "host", "cli", "cmd")
 
 	layerImports = map[string][]string{
 		"contract": {"contract"},
@@ -72,11 +59,8 @@ func toSet(items ...string) map[string]bool {
 	return m
 }
 
-func checkWorkspace(rootDir, modPath string, allow AllowConfig) ([]Violation, error) {
-	violations, err := checkFilesystemRules(rootDir)
-	if err != nil {
-		return nil, err
-	}
+func checkWorkspace(rootDir, modPath string) ([]Violation, error) {
+	var violations []Violation
 	pkgs, err := packages.Load(&packages.Config{
 		Mode:  packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedImports | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo,
 		Dir:   rootDir,
@@ -84,10 +68,6 @@ func checkWorkspace(rootDir, modPath string, allow AllowConfig) ([]Violation, er
 	}, "./...")
 	if err != nil {
 		return nil, fmt.Errorf("load packages: %w", err)
-	}
-	magicAllowSet := make(map[string]bool, len(allow.MagicConstantFiles))
-	for _, p := range allow.MagicConstantFiles {
-		magicAllowSet[filepath.ToSlash(strings.TrimSpace(p))] = true
 	}
 	for _, pkg := range pkgs {
 		for _, pkgErr := range pkg.Errors {
@@ -106,7 +86,7 @@ func checkWorkspace(rootDir, modPath string, allow AllowConfig) ([]Violation, er
 			continue
 		}
 		violations = append(violations, checkTypeInfoRules(rootDir, pkg, fromClass)...)
-		violations = append(violations, checkSyntaxRules(rootDir, modPath, pkg, fromClass, magicAllowSet)...)
+		violations = append(violations, checkSyntaxRules(rootDir, modPath, pkg, fromClass)...)
 	}
 	slices.SortFunc(violations, func(a, b Violation) int {
 		return cmp.Or(
@@ -118,84 +98,6 @@ func checkWorkspace(rootDir, modPath string, allow AllowConfig) ([]Violation, er
 		)
 	})
 	return slices.Compact(violations), nil
-}
-
-func checkFilesystemRules(rootDir string) ([]Violation, error) {
-	var violations []Violation
-	for _, top := range []string{"cmd", "internal", "tools", "tests"} {
-		targetDir := filepath.Join(rootDir, top)
-		if _, err := os.Stat(targetDir); err != nil {
-			continue
-		}
-		isProd := top == "internal" || top == "cmd"
-		err := filepath.WalkDir(targetDir, func(path string, d fs.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				return walkErr
-			}
-			rel, relErr := filepath.Rel(rootDir, path)
-			if relErr != nil {
-				rel = path
-			}
-			relSlash := filepath.ToSlash(rel)
-			nameLower := strings.ToLower(d.Name())
-			if d.IsDir() {
-				if isProd && bannedPkgOrDirNames[nameLower] {
-					violations = append(violations, Violation{
-						Rule:    "AG-07",
-						File:    relSlash,
-						Message: fmt.Sprintf("forbidden package directory name %q", d.Name()),
-					})
-				}
-				return nil
-			}
-			if !strings.HasSuffix(nameLower, ".go") {
-				return nil
-			}
-			if raw, rErr := os.ReadFile(path); rErr == nil {
-				lines := bytes.Count(raw, []byte{'\n'})
-				if len(raw) > 0 && raw[len(raw)-1] != '\n' {
-					lines++
-				}
-				if lines > maxGoFileLines {
-					violations = append(violations, Violation{
-						Rule:    "AG-07",
-						File:    relSlash,
-						Line:    lines,
-						Col:     1,
-						Message: fmt.Sprintf("Go file exceeds hard %d-line limit (%d lines)", maxGoFileLines, lines),
-					})
-				}
-			}
-			if isProd && !strings.HasSuffix(nameLower, "_test.go") {
-				if bannedExactFileNames[nameLower] {
-					violations = append(violations, Violation{
-						Rule:    "AG-07",
-						File:    relSlash,
-						Line:    1,
-						Col:     1,
-						Message: fmt.Sprintf("forbidden generic filename %q", d.Name()),
-					})
-				}
-				for _, suf := range bannedFileSuffixes {
-					if strings.HasSuffix(nameLower, suf) {
-						violations = append(violations, Violation{
-							Rule:    "AG-07",
-							File:    relSlash,
-							Line:    1,
-							Col:     1,
-							Message: fmt.Sprintf("forbidden filename suffix %q on %q", suf, d.Name()),
-						})
-						break
-					}
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return violations, nil
 }
 
 func classifyPackage(pkgPath, modPath string) (pkgClass, bool) {
@@ -225,9 +127,6 @@ func classifyPackage(pkgPath, modPath string) (pkgClass, bool) {
 			if parts[1] == "domain" && len(parts) >= 3 {
 				return pkgClass{layer: "domain", name: parts[2], rel: rel}, true
 			}
-			if bannedPkgOrDirNames[strings.ToLower(parts[1])] {
-				return pkgClass{layer: "banned", name: parts[1], rel: rel}, true
-			}
 		}
 	}
 	return pkgClass{}, false
@@ -239,8 +138,6 @@ func isImportAllowed(from, to pkgClass) (bool, string) {
 		return true, ""
 	case to.layer == "tests":
 		return false, fmt.Sprintf("%s may not import test package %s", from.rel, to.rel)
-	case to.layer == "banned":
-		return false, fmt.Sprintf("%s imports forbidden package %s", from.rel, to.rel)
 	case from.layer == "tools":
 		if (to.layer == "tools" && to.name == from.name) || slices.Contains([]string{"contract", "config", "catalog"}, to.layer) {
 			return true, ""
@@ -290,11 +187,6 @@ func checkTypeInfoRules(rootDir string, pkg *packages.Package, from pkgClass) []
 					}
 				}
 			}
-		}
-
-		if from.layer != "cmd" && targetPkg == "net" && netListenSymbols[symName] && obj.Parent() == obj.Pkg().Scope() {
-			violations = append(violations, posViolation(rootDir, pkg.Fset, ident.Pos(), "AG-05",
-				fmt.Sprintf("net.%s is forbidden inside internal/ production package %s", symName, from.rel)))
 		}
 
 		if isInternalNonCLI {

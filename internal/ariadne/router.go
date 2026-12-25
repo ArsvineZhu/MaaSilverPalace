@@ -31,6 +31,8 @@ type Router struct {
 	clickRefFn    func(x, y int, anchor contract.AnchorMode, allowRedline bool) error
 	clickActualFn func(x, y int, allowRedline bool) error
 	tapKeyFn      func(vk int) error
+	holdMoveFn    func(vk int, dur time.Duration) error
+	turnCameraFn  func(deg float64) error
 	sleepFn       func(time.Duration) error
 	nowFn         func() time.Time
 }
@@ -200,8 +202,21 @@ func (r *Router) PlanRoute(from, target StateURI) ([]EdgeSpec, float64, error) {
 	return path, dist[*goal], nil
 }
 
-func (r *Router) Goto(eng *vision.Engine, bus *platform.InputBus, target StateURI) error {
+func (r *Router) Goto(eng *vision.Engine, bus *platform.InputBus, target StateURI) (retErr error) {
 	sess := eng.Session()
+	var diag *platform.DiagStream
+	if sess != nil {
+		diag = sess.Diag()
+	}
+	span := platform.StartPerfSpan(diag, "ariadne.goto")
+	steps := 0
+	defer func() {
+		res := "ok"
+		if retErr != nil {
+			res = "error"
+		}
+		span.End(res, map[string]any{"target": string(target), "steps": steps})
+	}()
 	if !target.Valid() {
 		return contract.NewFault(contract.ErrConfigInvalid, fmt.Sprintf("invalid Ariadne target URI %q", target))
 	}
@@ -213,7 +228,7 @@ func (r *Router) Goto(eng *vision.Engine, bus *platform.InputBus, target StateUR
 	var pending *EdgeSpec
 	var blankSince, unknownSince time.Time
 	var blankNudged, hasLastFP bool
-	var overlays, unwinds, steps, stuckFrames int
+	var overlays, unwinds, stuckFrames int
 	var lastFP [576]uint8
 
 	for steps < maxSteps {
@@ -481,20 +496,193 @@ func (r *Router) executeApproachEdge(eng *vision.Engine, bus *platform.InputBus,
 	if r.approachFn != nil {
 		return true, r.approachFn(skillName)
 	}
-	sess, lay := eng.Session(), c3.DefaultLayout()
-	act := c3.NewActuators(bus, sess.Config().C3, lay)
-	homing := c3.NewWorldMarkerHomingSkill(eng, act, c3.NewCameraServo(act, c3.NewCompassSensor(lay), sess.Config().C3.Camera, sess.Paths().UserDataDir), sess.Config().C3)
-	terms, stepMs := r.approach.DefaultTerms, sess.Config().C3.Locomotion.StepHoldMs
+	sess := eng.Session()
+	terms := r.approach.DefaultTerms
+	stepMs := 0
+	if sess != nil {
+		stepMs = sess.Config().C3.Locomotion.StepHoldMs
+	}
+	mode := p.Mode
 	if sk, ok := r.approach.Skills[skillName]; ok {
 		terms = sk.Terms
 		if sk.StepMs > 0 {
 			stepMs = sk.StepMs
 		}
+		if mode == "" {
+			mode = sk.Mode
+		}
 	}
+	if mode == "straight_walk" {
+		return r.executeStraightWalkApproach(eng, bus, p, terms, stepMs)
+	}
+	lay := c3.DefaultLayout()
+	act := c3.NewActuators(bus, sess.Config().C3, lay)
+	homing := c3.NewWorldMarkerHomingSkill(eng, act, c3.NewCameraServo(act, c3.NewCompassSensor(lay), sess.Config().C3.Camera, sess.Paths().UserDataDir), sess.Config().C3)
 	return homing.Run(sess, c3.HomingOptions{
 		InteractROI: contract.RectFromArray(r.approach.InteractPromptROI.Box), InteractAnchor: r.approach.InteractPromptROI.Anchor,
 		InteractTerms: terms, FloatingROI: contract.RectFromArray(r.approach.FloatingMarkerROI.Box), StepHoldMs: stepMs,
 	})
+}
+
+// resolveStraightWalkConfig 解析直走接近的步长、交互按键与 [F] 交互提示 ROI。
+func (r *Router) resolveStraightWalkConfig(p TriggerParam, stepMs int) (int, contract.Rect, contract.AnchorMode, int) {
+	stepMs = min(max(stepMs, 500), 650)
+	interactROI := contract.Rect{X: 580, Y: 320, W: 260, H: 90}
+	interactAnchor := contract.AnchorCenter
+	if r.approach.StraightWalkInteractROI.Box[2] > 0 && r.approach.StraightWalkInteractROI.Box[3] > 0 {
+		interactROI = contract.RectFromArray(r.approach.StraightWalkInteractROI.Box)
+		if r.approach.StraightWalkInteractROI.Anchor != "" {
+			interactAnchor = r.approach.StraightWalkInteractROI.Anchor
+		}
+	}
+	interactVK := platform.VKF
+	if p.InteractKey != "" {
+		if vk, ok := platform.ResolveVK(p.InteractKey); ok {
+			interactVK = vk
+		}
+	}
+	return stepMs, interactROI, interactAnchor, interactVK
+}
+
+// waitWorldHUDReady 等待大世界 HUD（功能轮盘）就绪；若落地即见 [F] 交互提示则标记已命中。
+func (r *Router) waitWorldHUDReady(eng *vision.Engine, sess *platform.Session, interactROI contract.Rect, interactAnchor contract.AnchorMode, terms map[string][]string) (worldReady, hit bool, err error) {
+	worldSpec, hasWorld := r.nodeByURI[URIWorldIdle]
+	worldReady = !hasWorld
+	for range 5 {
+		if sess != nil && sess.Stopping() {
+			return false, false, contract.NewFault(contract.ErrCancelled, "straight walk stopped")
+		}
+		img, capErr := r.doCapture(sess)
+		if capErr != nil {
+			return false, false, capErr
+		}
+		if hasWorld {
+			if roi, ok := worldSpec.Rect(); ok {
+				if _, _, ok := eng.MatchKeywords(img, roi, worldSpec.Anchor, worldSpec.Keywords); ok {
+					worldReady = true
+				}
+			}
+		}
+		if worldReady {
+			if _, _, ok := eng.MatchKeywords(img, interactROI, interactAnchor, terms); ok {
+				return true, true, nil
+			}
+			return true, false, nil
+		}
+		_ = r.doSleep(sess, 200*time.Millisecond)
+	}
+	return false, false, nil
+}
+
+// alignStraightWalkMarker 根据上一帧顶部悬浮标偏移执行 <=35° 微调回正（严禁使用离屏指示器盲转）。
+func (r *Router) alignStraightWalkMarker(eng *vision.Engine, sess *platform.Session, act *c3.Actuators, servo *c3.CameraServo, img *image.RGBA, floatingROI contract.Rect, terms map[string][]string) {
+	if img == nil {
+		return
+	}
+	ln, _, ok := eng.MatchKeywords(img, floatingROI, contract.AnchorCenter, terms)
+	if !ok {
+		return
+	}
+	frameW := max(img.Bounds().Dx(), 1280)
+	dx := ln.Box.Center().X - frameW/2
+	if dx >= -95 && dx <= 95 {
+		return
+	}
+	deg := float64(dx) * (90.0 / float64(frameW)) * 0.85
+	deg = min(max(deg, -35.0), 35.0)
+	if r.turnCameraFn != nil {
+		_ = r.turnCameraFn(deg)
+	} else if act != nil && servo != nil && sess != nil {
+		_ = act.WithLease(sess, func() error {
+			return servo.TurnByDeg(sess, deg)
+		})
+	}
+	_ = r.doSleep(sess, 80*time.Millisecond)
+}
+
+// execStraightWalkMove 执行直走/轻微侧移步进，兼容单测桩 hook 与实机 3C 租约移动。
+func (r *Router) execStraightWalkMove(sess *platform.Session, act *c3.Actuators, vk, ms int) error {
+	if r.holdMoveFn != nil {
+		return r.holdMoveFn(vk, time.Duration(ms)*time.Millisecond)
+	}
+	if act == nil || sess == nil {
+		return nil
+	}
+	dir := c3.MoveForward
+	switch vk {
+	case platform.VKA:
+		dir = c3.MoveLeft
+	case platform.VKD:
+		dir = c3.MoveRight
+	}
+	return act.WithLease(sess, func() error {
+		return act.StepMove(sess, dir, ms)
+	})
+}
+
+// tapStraightWalkInteract 命中 [F] 提示后在 3C 租约内触发交互按键。
+func (r *Router) tapStraightWalkInteract(sess *platform.Session, bus *platform.InputBus, act *c3.Actuators, interactVK int) error {
+	if act != nil && sess != nil && r.tapKeyFn == nil {
+		return act.WithLease(sess, func() error {
+			return act.TapInteract(sess)
+		})
+	}
+	return r.doTapKey(sess, bus, interactVK)
+}
+
+// executeStraightWalkApproach 处理传送落地即正对目标的入口（如红藤秘弈 scarlet_gambit_entry）：
+// 校验大世界 HUD（功能轮盘）就绪后禁用离屏指示器与镜头大转，直走 W（500-650ms，最多 6 步）直到命中 [F] 提示，
+// 若落地轻度偏轴或路人 NPC/桌椅挡路，仅做 <=35° 小幅回正与第 3/5 步交替轻侧移绕障。
+// 注：[580,320,260,90] ROI 与 580ms×6 步长待实机近距抓帧校准。
+func (r *Router) executeStraightWalkApproach(eng *vision.Engine, bus *platform.InputBus, p TriggerParam, terms map[string][]string, stepMs int) (bool, error) {
+	sess := eng.Session()
+	stepMs, interactROI, interactAnchor, interactVK := r.resolveStraightWalkConfig(p, stepMs)
+	var act *c3.Actuators
+	var servo *c3.CameraServo
+	if sess != nil {
+		act = c3.NewActuators(bus, sess.Config().C3, c3.DefaultLayout())
+		servo = c3.NewCameraServo(act, c3.NewCompassSensor(c3.DefaultLayout()), sess.Config().C3.Camera, sess.Paths().UserDataDir)
+	}
+	worldReady, earlyHit, err := r.waitWorldHUDReady(eng, sess, interactROI, interactAnchor, terms)
+	if err != nil {
+		return false, err
+	}
+	if earlyHit {
+		return true, r.tapStraightWalkInteract(sess, bus, act, interactVK)
+	}
+	if !worldReady {
+		return false, nil
+	}
+
+	floatingROI := contract.Rect{X: 360, Y: 70, W: 560, H: 260}
+	const maxSteps = 6
+	var lastImg *image.RGBA
+	for step := range maxSteps {
+		if sess != nil && sess.Stopping() {
+			return false, contract.NewFault(contract.ErrCancelled, "straight walk stopped")
+		}
+		r.alignStraightWalkMarker(eng, sess, act, servo, lastImg, floatingROI, terms)
+		// 第 3/5 步仍未命中 [F] 时，交替轻微侧移绕开通道障碍。
+		switch step {
+		case 2:
+			_ = r.execStraightWalkMove(sess, act, platform.VKA, 240)
+		case 4:
+			_ = r.execStraightWalkMove(sess, act, platform.VKD, 240)
+		}
+		if err := r.execStraightWalkMove(sess, act, platform.VKW, stepMs); err != nil {
+			return false, err
+		}
+		_ = r.doSleep(sess, 120*time.Millisecond)
+		img, err := r.doCapture(sess)
+		if err != nil {
+			return false, err
+		}
+		lastImg = img
+		if _, _, hit := eng.MatchKeywords(img, interactROI, interactAnchor, terms); hit {
+			return true, r.tapStraightWalkInteract(sess, bus, act, interactVK)
+		}
+	}
+	return false, nil
 }
 
 func (r *Router) clickMatchedLine(sess *platform.Session, img *image.RGBA, ln vision.OCRLine, offsetY int, allowRedline bool) error {

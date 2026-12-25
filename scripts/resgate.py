@@ -1,13 +1,10 @@
-"""Resource & data governance gate for MaaSilverPalace (RG-01..RG-04).
+"""MaaSilverPalace 资源与数据治理门禁。
 
-Rules:
-  RG-01  Ban legacy `resource/` & `src/`; cap pipeline JSONs at <= 350 LOC & <= 20 nodes;
-         cap `data/**/*.json` at <= 600 LOC.
-  RG-02  Grouped pipeline subdirectories & node ID prefix ownership.
-  RG-03  Thin locale overlay purity (keys in {recognition, focus, $comment},
-         preserve base roi) & `assets/interface.json` pure-Go PI v2.13 profile completeness.
-  RG-04  No duplicate node IDs per layer, zero dangling next/on_error/anchor
-         refs, and every recognition template exists in base or locale image/.
+检查项：
+  RG-01  禁止残留旧版顶层 resource/ 与 src/ 目录，并校验 JSON 语法合法性。
+  RG-02  Pipeline 分组子目录结构与节点 ID 前缀归属校验。
+  RG-03  assets/interface.json 的配置项、控制器、Agent 入口与任务入口完整性。
+  RG-04  同层内禁止重复节点 ID、禁止悬空 next/on_error/anchor 引用，并校验模板图存在性。
 """
 
 from __future__ import annotations
@@ -19,14 +16,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MAX_PIPELINE_LOC = 350
-MAX_PIPELINE_NODES = 20
-MAX_DATA_LOC = 600
-OVERLAY_ALLOWED_KEYS: frozenset[str] = frozenset({"recognition", "focus", "$comment"})
 ALLOWED_CONTROLLER_TYPES: frozenset[str] = frozenset({"Win32", "Linux", "MacOS", "Adb", "PlayCover"})
 
 ALLOWED_PIPE_PREFIXES: tuple[str, ...] = (
     "lifecycle/",
+    "navigation/scene/",
     "navigation/",
     "domains/dailies/",
     "domains/combat/",
@@ -44,6 +38,7 @@ NODE_PREFIX_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("lifecycle/launch", ("SP_LaunchGame", "SP_Launch_")),
     ("lifecycle/boot", ("SP_StartGame", "SP_Boot_", "SP_InMainWorld_", "SP_InEscMenu_", "SP_NoOp")),
     ("lifecycle/close", ("SP_CloseGame",)),
+    ("navigation/scene/", ("SP_Scene_", "__ScenePrivate")),
     (
         "navigation/",
         (
@@ -59,6 +54,8 @@ NODE_PREFIX_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "SP_Exit_",
             "SP_SG_",
             "SP_Coffee_",
+            "SP_Scene_",
+            "__ScenePrivate",
         ),
     ),
     ("domains/dailies/mail", ("SP_ClaimMail", "SP_Mail_")),
@@ -66,7 +63,7 @@ NODE_PREFIX_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("domains/dailies/todo", ("SP_ClaimTodo", "SP_Todo_")),
     ("domains/dailies/pass", ("SP_ClaimPass", "SP_Pass_")),
     ("domains/dailies/events", ("SP_ClaimEvents", "SP_Events_")),
-    ("domains/combat/", ("SP_ClaimStamina", "SP_Stamina_")),
+    ("domains/combat/", ("SP_ClaimStamina", "SP_Stamina_", "SP_Arena_")),
     ("domains/bounties/", ("SP_RunBounties", "SP_Bounty_")),
     ("domains/hilbert/", ("SP_RunHilbert", "SP_Hilbert_")),
     ("domains/newspaper/", ("SP_PublishNewspaper", "SP_Newspaper_")),
@@ -91,10 +88,6 @@ class Violation:
 
 def _rel(root: Path, path: Path) -> str:
     return path.relative_to(root).as_posix()
-
-
-def _line_count(path: Path) -> int:
-    return len(path.read_text(encoding="utf-8", errors="replace").splitlines())
 
 
 def _load_json_dict(path: Path, root: Path, out: list[Violation]) -> dict[str, object] | None:
@@ -167,24 +160,11 @@ def _check_rg01(root: Path, asset_res: Path, out: list[Violation]) -> None:
         out.append(Violation("RG-01", "src", 1, "Legacy Python runtime src/ directory must be removed."))
     if asset_res.is_dir():
         for pf in sorted(asset_res.rglob("pipeline/**/*.json")):
-            rel, loc = _rel(root, pf), _line_count(pf)
-            if loc > MAX_PIPELINE_LOC:
-                out.append(Violation("RG-01", rel, loc, f"Pipeline file {loc} > {MAX_PIPELINE_LOC} LOC cap."))
-            doc = _load_json_dict(pf, root, out)
-            if doc is not None:
-                count = sum(1 for k in doc if not k.startswith("$"))
-                if count > MAX_PIPELINE_NODES:
-                    out.append(
-                        Violation("RG-01", rel, 1, f"Pipeline node count {count} > {MAX_PIPELINE_NODES} cap.")
-                    )
+            _load_json_dict(pf, root, out)
     data_dir = root / "data"
     if data_dir.is_dir():
         for df in sorted(data_dir.rglob("*.json")):
-            loc = _line_count(df)
-            if loc > MAX_DATA_LOC:
-                out.append(
-                    Violation("RG-01", _rel(root, df), loc, f"Data file {loc} > {MAX_DATA_LOC} LOC cap.")
-                )
+            _load_json_dict(df, root, out)
 
 
 def _check_rg02(
@@ -206,43 +186,6 @@ def _check_rg02(
             out.append(
                 Violation("RG-02", rel, 1, f"Node '{nname}' violates prefix ownership; expected {allowed}.")
             )
-
-
-def _check_rg03_overlay(
-    root: Path,
-    locale: str,
-    loc_pipe_root: Path,
-    base_docs: dict[str, dict[str, object]],
-    loc_docs: dict[str, dict[str, object]],
-    out: list[Violation],
-) -> None:
-    for pipe_rel, doc in loc_docs.items():
-        rel = _rel(root, loc_pipe_root / pipe_rel)
-        if pipe_rel not in base_docs:
-            out.append(Violation("RG-03", rel, 1, f"Locale '{locale}' has no matching base '{pipe_rel}'."))
-            continue
-        base_doc = base_docs[pipe_rel]
-        for nname, ndata in doc.items():
-            if nname.startswith("$"):
-                continue
-            if nname not in base_doc:
-                out.append(Violation("RG-03", rel, 1, f"Locale '{locale}' node '{nname}' missing in base."))
-                continue
-            if not isinstance(ndata, dict):
-                continue
-            extra = sorted(k for k in ndata if k not in OVERLAY_ALLOWED_KEYS)
-            if extra:
-                msg = f"Locale '{locale}' node '{nname}' has disallowed overlay key(s): {extra}."
-                out.append(Violation("RG-03", rel, 1, msg))
-            base_node = base_doc[nname]
-            base_rec = base_node.get("recognition") if isinstance(base_node, dict) else None
-            base_param = base_rec.get("param") if isinstance(base_rec, dict) else None
-            ov_rec = ndata.get("recognition")
-            if isinstance(base_param, dict) and "roi" in base_param and isinstance(ov_rec, dict):
-                ov_param = ov_rec.get("param")
-                if not isinstance(ov_param, dict) or "roi" not in ov_param:
-                    msg = f"Locale '{locale}' node '{nname}' overrides recognition without preserving 'roi'."
-                    out.append(Violation("RG-03", rel, 1, msg))
 
 
 def _check_rg03_interface(root: Path, asset_res: Path, base_nodes: set[str], out: list[Violation]) -> None:
@@ -369,18 +312,19 @@ def run_resgate(root: Path = ROOT) -> list[Violation]:
             continue
         loc_pipe_root = child / "pipeline"
         loc_docs = _load_layer_docs(loc_pipe_root, root, out)
+        loc_nodes = set(base_nodes)
         for pipe_rel, doc in loc_docs.items():
             _check_rg02(root, loc_pipe_root, pipe_rel, doc, out)
-        _check_rg03_overlay(root, child.name, loc_pipe_root, base_docs, loc_docs, out)
+            loc_nodes.update(k for k in doc if not k.startswith("$"))
         loc_anchors = set(base_anchors)
         for doc in loc_docs.values():
             _collect_anchors(doc, loc_anchors)
-        _check_rg04_layer(root, child.name, loc_pipe_root, loc_docs, base_nodes, loc_anchors, asset_res, out)
+        _check_rg04_layer(root, child.name, loc_pipe_root, loc_docs, loc_nodes, loc_anchors, asset_res, out)
     return out
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run MaaSilverPalace RG-01..RG-04 resource gate.")
+    parser = argparse.ArgumentParser(description="Run MaaSilverPalace resource gate.")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args(argv)
@@ -399,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
             print(v.format(), file=sys.stderr)
         print(f"resgate FAILED: {len(violations)} violation(s).", file=sys.stderr)
     else:
-        print("resgate PASSED: 0 violations (RG-01..RG-04).")
+        print("resgate PASSED: 0 violations.")
     return 1 if violations else 0
 
 

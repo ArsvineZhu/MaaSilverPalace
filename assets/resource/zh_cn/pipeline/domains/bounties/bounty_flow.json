@@ -1,0 +1,12 @@
+{
+  "SP_RunBounties": {
+    "focus": {
+      "Node.Action.Starting": "开始执行「悬赏缉录」"
+    }
+  },
+  "SP_Bounty_ReturnWorld": {
+    "focus": {
+      "Node.Action.Starting": "悬赏流程结束，正在返回大世界"
+    }
+  }
+}

@@ -4,11 +4,6 @@
       "Node.Action.Starting": "开始巡检「城区探索 / 阶段计划 / 成就」领奖"
     }
   },
-  "SP_Milestones_Run": {
-    "focus": {
-      "Node.Action.Starting": "移交 SP_MilestonesSweep 巡检里程碑奖励"
-    }
-  },
   "SP_Milestones_ReturnWorld": {
     "focus": {
       "Node.Action.Starting": "里程碑巡检结束，正在返回大世界"

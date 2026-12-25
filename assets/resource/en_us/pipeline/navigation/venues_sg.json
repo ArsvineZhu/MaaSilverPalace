@@ -30,19 +30,59 @@
   },
   "SP_SG_InteractPrompt": {
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "Scarlet Gambit",
-        "roi": [660, 345, 140, 55 ]
+        "all_of": [
+          {
+            "sub_name": "in_world_hud",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Function Wheel|Menu",
+                "roi": [1120, 665, 155, 45]
+              }
+            }
+          },
+          {
+            "sub_name": "sg_f_prompt",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Scarlet Gambit",
+                "roi": [580, 320, 260, 90]
+              }
+            }
+          }
+        ]
       }
     }
   },
   "SP_SG_WalkToTable": {
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "Scarlet Gambit",
-        "roi": [480, 90, 300, 190 ]
+        "all_of": [
+          {
+            "sub_name": "in_world_hud",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Function Wheel|Menu",
+                "roi": [1120, 665, 155, 45]
+              }
+            }
+          },
+          {
+            "sub_name": "sg_floating_marker",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "Scarlet Gambit",
+                "roi": [360, 70, 560, 260]
+              }
+            }
+          }
+        ]
       }
     }
   },

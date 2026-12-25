@@ -8,6 +8,8 @@
       "type": "DoNothing"
     },
     "next": [
+      "SP_Coffee_RefillGuard",
+      "SP_Coffee_RefillUseItem",
       "[JumpBack]SP_RunCoffee_AutoEnter",
       "[JumpBack]SP_RunCoffee_SelectStage",
       "[JumpBack]SP_RunCoffee_PlayOnce",
@@ -94,8 +96,226 @@
       "stage_index": 0,
       "runs": 1,
       "claim_rewards": false,
+      "free_time_refill": "none",
       "allow_extra_ingredients": true
     },
     "next": []
+  },
+  "SP_Coffee_RefillGuard": {
+    "doc": "默认零补体护栏（Coffee_FreeTimeRefill=none，实证自 14d_freetime_refill_modal.png）：识别「空闲行程补充 / 选择空闲行程补充方式」后点击「取消」(524,503)",
+    "enabled": true,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 2,
+        "all_of": [
+          {
+            "sub_name": "coffee_refill_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "空闲行程补充",
+                "roi": [310, 180, 180, 42]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_refill_subtitle",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "选择空闲行程补充方式",
+                "roi": [365, 220, 200, 30]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_refill_cancel_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "取消",
+                "roi": [419, 483, 210, 40]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_RunCoffee_PostExit",
+      "SP_RunCoffee_Done"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "检测到咖啡工坊「空闲行程补充」弹窗（策略 none），已点击取消并准备退出"
+    }
+  },
+  "SP_Coffee_RefillUseItem": {
+    "doc": "空闲行程背包补充（Coffee_FreeTimeRefill=schedule_item，实证自 14d_freetime_refill_modal.png）：点击左卡 (592,300) 后校验说明行命中「行程计划表」，严禁消耗反应釜晶体或哲人石",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 300,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "coffee_refill_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "空闲行程补充",
+                "roi": [310, 180, 180, 42]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_refill_subtitle",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "选择空闲行程补充方式",
+                "roi": [365, 220, 200, 30]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [572, 280, 40, 40]
+      }
+    },
+    "next": [
+      "SP_Coffee_RefillCancelIfFull",
+      "SP_Coffee_RefillCrystalOrPaidAbort",
+      "SP_Coffee_RefillConfirm",
+      "SP_Coffee_RefillCancelFallback"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已选中咖啡工坊「空闲行程补充」左卡「行程计划表」，正在校验说明文案"
+    }
+  },
+  "SP_Coffee_RefillCancelIfFull": {
+    "doc": "若弹窗提示已满则点击取消 (524,503) 并退出",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 450,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "已满",
+        "roi": [540, 430, 200, 40]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [514, 493, 20, 20]
+      }
+    },
+    "next": [
+      "SP_RunCoffee_PostExit",
+      "SP_RunCoffee_Done"
+    ]
+  },
+  "SP_Coffee_RefillCrystalOrPaidAbort": {
+    "doc": "安全护栏：若说明行出现反应釜晶体/哲人石/￥而非行程计划表，立即点击取消 (524,503) 并退出",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 450,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "反应釜晶体|哲人石|哲石炼取|¥|￥",
+        "roi": [480, 365, 320, 36]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [514, 493, 20, 20]
+      }
+    },
+    "next": [
+      "SP_RunCoffee_PostExit",
+      "SP_RunCoffee_Done"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "安全拦截：咖啡工坊空闲行程补充命中晶体/付费词条，已取消并准备退出"
+    }
+  },
+  "SP_Coffee_RefillConfirm": {
+    "doc": "校验说明行包含「行程计划表」且出现「确认」按钮 (754,503) 后点击确认补充，并回到主流程继续执行",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 1,
+        "all_of": [
+          {
+            "sub_name": "desc_schedule_planner",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "行程计划表",
+                "roi": [480, 365, 320, 36]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_refill_confirm_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "确认",
+                "roi": [648, 483, 210, 40]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Run_Coffeehouse"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已使用背包「行程计划表」补充空闲行程"
+    }
+  },
+  "SP_Coffee_RefillCancelFallback": {
+    "doc": "未满足行程计划表确认条件时点击取消 (524,503) 并退出",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 450,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [514, 493, 20, 20]
+      }
+    },
+    "next": [
+      "SP_RunCoffee_PostExit",
+      "SP_RunCoffee_Done"
+    ]
   }
 }

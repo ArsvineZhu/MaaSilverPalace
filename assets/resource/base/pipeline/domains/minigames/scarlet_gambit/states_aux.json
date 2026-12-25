@@ -1,5 +1,7 @@
 {
   "SG_State_DefeatSummary": {
+    "doc": "纯 Pipeline 失败总览点击继续 (640,360)",
+    "rate_limit": 0,
     "recognition": {
       "type": "Custom",
       "param": {
@@ -10,12 +12,9 @@
       }
     },
     "action": {
-      "type": "Custom",
+      "type": "Click",
       "param": {
-        "custom_action": "SGNavigationAction",
-        "custom_action_param": {
-          "command": "defeat_summary"
-        }
+        "target": [630, 350, 20, 20]
       }
     },
     "pre_delay": 200,
@@ -45,20 +44,303 @@
     "post_delay": 1200,
     "next": ["SG_Entry" ]
   },
+  "SG_State_RefillModal": {
+    "doc": "空闲行程补充弹窗安全拦截（SG_FreeTimeRefill=none）：绝不确认消耗道具，通知 tracker 标记阻塞并点击取消",
+    "enabled": true,
+    "rate_limit": 0,
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "refill_modal"
+        }
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SGNavigationAction",
+        "custom_action_param": {
+          "command": "refill_modal"
+        }
+      }
+    },
+    "pre_delay": 50,
+    "post_delay": 450,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_RefillUseItem": {
+    "doc": "空闲行程背包补充（SG_FreeTimeRefill=schedule_item，实证自 14d_freetime_refill_modal.png）：点击左卡 (592,300) 后校验说明行命中「行程计划表」，严禁消耗反应釜晶体或哲人石",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 300,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "sg_refill_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "空闲行程补充",
+                "roi": [310, 180, 180, 42]
+              }
+            }
+          },
+          {
+            "sub_name": "sg_refill_subtitle",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "选择空闲行程补充方式",
+                "roi": [365, 220, 200, 30]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [572, 280, 40, 40]
+      }
+    },
+    "next": [
+      "SG_State_RefillCancelIfFull",
+      "SG_State_RefillCrystalOrPaidAbort",
+      "SG_State_RefillConfirm",
+      "SG_State_RefillCancelFallback"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已选中红藤「空闲行程补充」左卡「行程计划表」，正在校验说明文案"
+    }
+  },
+  "SG_State_RefillCancelIfFull": {
+    "doc": "若弹窗提示已满则点击取消 (524,503) 并停止",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 450,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "已满",
+        "roi": [540, 430, 200, 40]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [514, 493, 20, 20]
+      }
+    },
+    "next": ["SG_Stop"]
+  },
+  "SG_State_RefillCrystalOrPaidAbort": {
+    "doc": "安全护栏：若说明行出现反应釜晶体/哲人石/￥而非行程计划表，立即点击取消 (524,503) 并停止",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 450,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "反应釜晶体|哲人石|哲石炼取|¥|￥",
+        "roi": [480, 365, 320, 36]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [514, 493, 20, 20]
+      }
+    },
+    "next": ["SG_Stop"],
+    "focus": {
+      "Node.Action.Succeeded": "安全拦截：红藤空闲行程补充命中晶体/付费词条，已取消并停止"
+    }
+  },
+  "SG_State_RefillConfirm": {
+    "doc": "校验说明行包含「行程计划表」且出现「确认」按钮 (754,503) 后点击确认补充",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 1,
+        "all_of": [
+          {
+            "sub_name": "desc_schedule_planner",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "行程计划表",
+                "roi": [480, 365, 320, 36]
+              }
+            }
+          },
+          {
+            "sub_name": "sg_refill_confirm_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "确认",
+                "roi": [648, 483, 210, 40]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": ["SG_Entry"],
+    "focus": {
+      "Node.Action.Succeeded": "已使用背包「行程计划表」补充空闲行程"
+    }
+  },
+  "SG_State_RefillCancelFallback": {
+    "doc": "未满足行程计划表确认条件时点击取消 (524,503) 并停止",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 450,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [514, 493, 20, 20]
+      }
+    },
+    "next": ["SG_Stop"]
+  },
+  "SG_State_RulesModal": {
+    "doc": "纯 Pipeline 关闭规则说明弹窗 (902,224)",
+    "rate_limit": 0,
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "rules_modal"
+        }
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [892, 214, 20, 20]
+      }
+    },
+    "pre_delay": 80,
+    "post_delay": 350,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_TutorialModal": {
+    "doc": "纯 Pipeline 确认教程引导弹窗 (640,673)",
+    "rate_limit": 0,
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "tutorial_modal"
+        }
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [630, 663, 20, 20]
+      }
+    },
+    "pre_delay": 80,
+    "post_delay": 350,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_HandTypesOverlay": {
+    "doc": "纯 Pipeline 关闭牌型一览浮层 (640,660)",
+    "rate_limit": 0,
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "hand_types_overlay"
+        }
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [630, 650, 20, 20]
+      }
+    },
+    "pre_delay": 80,
+    "post_delay": 350,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_PausedModal": {
+    "doc": "纯 Pipeline 从暂停弹窗点击继续游戏 (120,540)",
+    "rate_limit": 0,
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "paused_modal"
+        }
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [110, 530, 20, 20]
+      }
+    },
+    "pre_delay": 80,
+    "post_delay": 350,
+    "next": ["SG_Entry" ]
+  },
+  "SG_State_WaxSealTarget": {
+    "doc": "纯 Pipeline 取消封蜡目标选择浮层 (473,661)",
+    "rate_limit": 0,
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SGStateClassifier",
+        "custom_recognition_param": {
+          "target_state": "wax_seal_target"
+        }
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [463, 651, 20, 20]
+      }
+    },
+    "pre_delay": 80,
+    "post_delay": 350,
+    "next": ["SG_Entry" ]
+  },
   "SG_State_OverlayDismiss": {
+    "doc": "处理其余未完成确认框或牌库查看浮层",
+    "rate_limit": 0,
     "recognition": {
       "type": "Custom",
       "param": {
         "custom_recognition": "SGStateClassifier",
         "custom_recognition_param": {
           "target_state": [
-            "refill_modal",
-            "tutorial_modal",
-            "rules_modal",
-            "hand_types_overlay",
-            "deck_view_popup",
-            "wax_seal_target",
-            "paused_modal"
+            "deck_view_popup"
           ]
         }
       }
@@ -77,6 +359,8 @@
     "next": ["SG_Entry" ]
   },
   "SG_State_UnknownRecover": {
+    "doc": "纯 Pipeline 未知状态短暂等待后重判",
+    "rate_limit": 0,
     "recognition": {
       "type": "Custom",
       "param": {
@@ -87,17 +371,10 @@
       }
     },
     "action": {
-      "type": "Custom",
-      "param": {
-        "custom_action": "SGNavigationAction",
-        "custom_action_param": {
-          "command": "unknown_recover",
-          "wait_s": 0.25
-        }
-      }
+      "type": "DoNothing"
     },
     "pre_delay": 0,
-    "post_delay": 100,
+    "post_delay": 250,
     "next": ["SG_Entry" ]
   },
   "SG_State_Classifier": {

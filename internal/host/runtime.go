@@ -16,8 +16,6 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/combat"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/gifting"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/hilbert"
-	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/milestones"
-	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/newspaper"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/scarletgambit"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/tradeport"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
@@ -28,11 +26,12 @@ var initMu sync.Mutex
 // Runtime is the sole owner of MaaFramework library initialization, custom component wiring,
 // AgentServer lifecycle, and PI v2.7+ pretask execution.
 type Runtime struct {
-	Cfg       config.Snapshot
-	Paths     platform.Paths
-	Diag      *platform.DiagStream
-	Bus       *platform.InputBus
-	sgTracker *scarletgambit.RuntimeTracker
+	Cfg           config.Snapshot
+	Paths         platform.Paths
+	Diag          *platform.DiagStream
+	Bus           *platform.InputBus
+	sgTracker     *scarletgambit.RuntimeTracker
+	bountyTracker *bounties.RuntimeTracker
 
 	recognitions map[string]maa.CustomRecognitionRunner
 	actions      map[string]maa.CustomActionRunner
@@ -51,13 +50,15 @@ func NewRuntime(explicitInstallDir, explicitUserDir string) (*Runtime, error) {
 	ch, _ := cfg.ChannelByID("")
 	bus := platform.NewInputBus(cfg.Input, ch.WindowClassRegex, ch.WindowTitleRegex)
 	tracker := scarletgambit.NewRuntimeTracker()
+	bountyTracker := bounties.NewRuntimeTracker()
 
 	rt := &Runtime{
-		Cfg:       cfg,
-		Paths:     paths,
-		Diag:      diag,
-		Bus:       bus,
-		sgTracker: tracker,
+		Cfg:           cfg,
+		Paths:         paths,
+		Diag:          diag,
+		Bus:           bus,
+		sgTracker:     tracker,
+		bountyTracker: bountyTracker,
 	}
 	rt.buildComponentRegistry()
 	return rt, nil
@@ -65,28 +66,34 @@ func NewRuntime(explicitInstallDir, explicitUserDir string) (*Runtime, error) {
 
 func (rt *Runtime) buildComponentRegistry() {
 	rt.recognitions = map[string]maa.CustomRecognitionRunner{
-		"SGStateClassifier": scarletgambit.NewStateClassifierRecognition(rt.Cfg, rt.Paths, rt.Diag),
-		"SGBoardReader":     scarletgambit.NewBoardReaderRecognition(rt.Cfg, rt.Paths, rt.Diag),
-		"SGShopReader":      scarletgambit.NewShopReaderRecognition(rt.Cfg, rt.Paths, rt.Diag),
-		"SP_WindowVisible":  &WindowVisibleRecognition{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
+		"SGStateClassifier":        scarletgambit.NewStateClassifierRecognition(rt.Cfg, rt.Paths, rt.Diag),
+		"SGBoardReader":            scarletgambit.NewBoardReaderRecognition(rt.Cfg, rt.Paths, rt.Diag),
+		"SGShopReader":             scarletgambit.NewShopReaderRecognition(rt.Cfg, rt.Paths, rt.Diag),
+		"SP_WindowVisible":         &WindowVisibleRecognition{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
+		"SP_Gifting_InspectSlot":   gifting.NewInspectSlotRecognition(rt.Cfg, rt.Paths, rt.Diag),
+		"SP_Gifting_MatchChar":     gifting.NewMatchCharRecognition(rt.Cfg, rt.Paths, rt.Diag),
+		"SP_TradePort_CheckBudget": tradeport.NewCheckBudgetRecognition(rt.Cfg, rt.Paths, rt.Diag),
+		"SP_Bounty_SelectNode":     bounties.NewSelectNodeRecognition(rt.Cfg, rt.Paths, rt.Diag, rt.bountyTracker),
 	}
 	rt.actions = map[string]maa.CustomActionRunner{
-		"SP_CloseGamePC":      &CloseGameAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
-		"SP_AriadneGoto":      ariadne.NewGotoAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SP_StaminaCombatRun": combat.NewStaminaCombatAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SP_BountyRun":        bounties.NewBountyRunAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SP_HilbertRun":       hilbert.NewHilbertRunAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SP_NewspaperPublish": newspaper.NewPublishAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SP_GiftingRun":       gifting.NewGiftingAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SP_MilestonesSweep":  milestones.NewSweepAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SP_TradePortBuy":     tradeport.NewBuyAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SP_Coffee_MatchLoop": coffeehouse.NewMatchAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SGCardAction":        scarletgambit.NewCardAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.sgTracker),
-		"SGShopAction":        scarletgambit.NewShopAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.sgTracker),
-		"SGNavigationAction":  scarletgambit.NewNavigationAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.sgTracker),
-		"SP_SubTask":          &SubTaskAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
-		"SP_FailureCollector": &FailureCollectorAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
-		"SP_PipelineOverride": &PipelineOverrideAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
+		"SP_CloseGamePC":                 &CloseGameAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
+		"SP_AriadneGoto":                 ariadne.NewGotoAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_Arena_CombatKernel":          combat.NewArenaCombatKernelAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_Arena_RewardHoming":          combat.NewArenaRewardHomingAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_Bounty_Init":                 bounties.NewInitAction(rt.Cfg, rt.Paths, rt.Diag, rt.bountyTracker),
+		"SP_Bounty_WalkToBoard":          bounties.NewWalkToBoardAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_Bounty_WorldHomingAndEngage": bounties.NewWorldHomingAndEngageAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_Bounty_ClueObserve":          bounties.NewClueObserveAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_Hilbert_RoomNav":             hilbert.NewRoomNavAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_Hilbert_SelectCard":          hilbert.NewSelectCardAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_Hilbert_CombatKernel":        hilbert.NewCombatKernelAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_Coffee_MatchLoop":            coffeehouse.NewMatchAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SGCardAction":                   scarletgambit.NewCardAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.sgTracker),
+		"SGShopAction":                   scarletgambit.NewShopAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.sgTracker),
+		"SGNavigationAction":             scarletgambit.NewNavigationAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.sgTracker),
+		"SP_SubTask":                     &SubTaskAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
+		"SP_FailureCollector":            &FailureCollectorAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
+		"SP_PipelineOverride":            &PipelineOverrideAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
 	}
 }
 

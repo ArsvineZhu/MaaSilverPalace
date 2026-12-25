@@ -97,6 +97,7 @@ type TriggerParam struct {
 	InteractKey   string              `json:"interact_key,omitempty"`
 	AllowRedline  bool                `json:"allow_redline,omitempty"`
 	ApproachSkill string              `json:"approach_skill,omitempty"`
+	Mode          string              `json:"mode,omitempty"`
 	ClickKeywords map[string][]string `json:"click_keywords,omitempty"`
 	ClickROI      *[4]int             `json:"click_roi,omitempty"`
 	ClickOffsetY  int                 `json:"click_offset_y,omitempty"`
@@ -121,6 +122,10 @@ type ApproachConfig struct {
 		Box    [4]int              `json:"box"`
 		Anchor contract.AnchorMode `json:"anchor"`
 	} `json:"interact_prompt_roi"`
+	StraightWalkInteractROI struct {
+		Box    [4]int              `json:"box"`
+		Anchor contract.AnchorMode `json:"anchor"`
+	} `json:"straight_walk_interact_roi"`
 	FloatingMarkerROI struct {
 		Box    [4]int              `json:"box"`
 		Anchor contract.AnchorMode `json:"anchor"`
@@ -130,6 +135,7 @@ type ApproachConfig struct {
 }
 
 type ApproachSkillSpec struct {
+	Mode   string              `json:"mode,omitempty"`
 	StepMs int                 `json:"step_ms"`
 	Terms  map[string][]string `json:"terms"`
 }

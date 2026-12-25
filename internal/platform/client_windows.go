@@ -122,7 +122,7 @@ func isTrayLauncherRunning() bool {
 	if !IsProcessNameRunning("SilverPalaceLauncherCN.exe", "SilverPalaceLauncherBilibili.exe", "SilverPalaceLauncherGlobal.exe", "Launcher.exe") {
 		return false
 	}
-	return len(FindAllMatchingWindows(`^Qt.*QWindow.*$`, `^(白银之城|Silver\s*Palace.*)$`)) == 0
+	return len(FindAllMatchingWindows(`^Qt.*QWindow.*$`, `^(白银之城.*|Silver\s*Palace.*)$`)) == 0
 }
 
 // openProtocolURLMediumIntegrity opens external launcher URLs (e.g. Steam/Epic) via ShellExecuteW
@@ -152,10 +152,10 @@ func cleanupLauncherWindows(spec config.ChannelSpec) {
 	}
 	titleRe := spec.LauncherTitleRegex
 	if titleRe == "" {
-		titleRe = `^(白银之城|Silver\s*Palace.*)$`
+		titleRe = `^(白银之城.*|Silver\s*Palace.*)$`
 	}
 	for _, win := range FindAllMatchingWindows(clsRe, titleRe) {
-		if win.ExePath == "" || matchesChannelIdentity(spec, "", filepath.Dir(win.ExePath)) {
+		if win.ExePath == "" || matchesChannelIdentity(spec, filepath.Base(win.ExePath), filepath.Dir(win.ExePath)) {
 			RestoreAndMoveToPrimary(win.HWND)
 			_ = CloseWindowGracefully(win.HWND, 3*time.Second)
 		}

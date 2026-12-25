@@ -6,29 +6,30 @@
     "height": 720
   },
   "rois": {
-    "accomplices_header": [40, 15, 160, 60],
-    "char_name_large": [180, 192, 185, 44],
-    "char_name_header": [65, 38, 120, 28],
+    "accomplices_header": [40, 15, 140, 40],
+    "char_name_large": [165, 192, 220, 50],
+    "char_name_header": [50, 38, 160, 34],
     "gift_entry_btn": [510, 155, 72, 65],
-    "teleport_modal": [440, 255, 400, 130],
+    "teleport_modal": [420, 320, 440, 70],
     "agency_interact": [660, 330, 220, 110],
-    "talk_menu": [925, 355, 195, 140],
+    "talk_menu": [920, 350, 220, 150],
     "gift_drawer_title": [40, 15, 160, 52],
-    "daily_quota": [1115, 470, 160, 90],
-    "gift_cta": [1085, 645, 185, 45],
+    "daily_quota": [1070, 460, 195, 110],
+    "gift_cta": [1085, 645, 165, 42],
     "paid_guard": [300, 150, 680, 420],
-    "overlay_dismiss": [360, 220, 560, 460]
+    "overlay_dismiss": [520, 520, 240, 90]
   },
   "click_points": {
     "gift_entry_btn": [544, 195],
     "teleport_confirm": [754, 428],
     "teleport_cancel": [524, 428],
-    "talk_gift_option": [1015, 375],
-    "talk_leave_option": [1015, 475],
-    "send_gift_btn": [1170, 665],
-    "home_exit": [1179, 42],
-    "close_x": [1230, 42],
-    "overlay_dismiss": [640, 660]
+    "talk_gift_option": [1010, 374],
+    "talk_leave_option": [1010, 475],
+    "send_gift_btn": [1168, 666],
+    "clear_gift_btn": [990, 666],
+    "home_exit": [1180, 42],
+    "close_x": [1231, 40],
+    "overlay_dismiss": [640, 620]
   },
   "top_strip": {
     "cy": 42,
@@ -45,29 +46,29 @@
   },
   "gift_bar": {
     "x0": 72,
-    "dx": 63,
-    "cy": 594,
+    "dx": 64,
+    "cy": 584,
     "max_visible_slots": 16,
     "empty_stop_streak": 2,
     "empty_half_w": 20,
-    "empty_y0": 572,
+    "empty_y0": 562,
     "empty_h": 44,
     "empty_luma_max": 32.0,
     "heart_dx": -24,
     "heart_y0": 568,
-    "heart_w": 16,
-    "heart_h": 16,
+    "heart_w": 26,
+    "heart_h": 24,
     "heart_hsv": {
       "h_low_max": 12,
       "h_high_min": 165,
-      "s_min": 120,
+      "s_min": 100,
       "v_min": 140,
       "min_pixels": 18
     },
     "rarity_dx": -24,
     "rarity_y0": 613,
     "rarity_w": 48,
-    "rarity_h": 6,
+    "rarity_h": 7,
     "gold_hsv": {
       "h_min": 15,
       "h_max": 34,
@@ -86,7 +87,7 @@
     "dimmed_bar_max_v_max": 100,
     "drag_start_x": 980,
     "drag_end_x": 180,
-    "drag_y": 594,
+    "drag_y": 584,
     "drag_duration_ms": 400,
     "drag_settle_ms": 350
   },
@@ -104,16 +105,16 @@
     "poll": 500
   },
   "ocr_keywords": {
-    "accomplices": ["侧写", "同谋", "accomplices", "profile"],
-    "teleport_modal": ["返回事务所", "事务所门口", "暂未被邀请", "赠送礼物", "return to agency", "agency door"],
+    "accomplices": ["侧写", "profile", "accomplices"],
+    "teleport_modal": ["是否返回事务所", "赠送礼物", "return to agency"],
     "interact_talk": ["对话", "talk"],
-    "interact_action": ["互动", "interact"],
+    "interact_action": ["互动动作", "互动", "同行", "interact"],
     "talk_gift": ["赠送礼物", "give gift", "gift"],
     "gift_drawer": ["赠送礼物", "give gift"],
-    "quota_exhausted": ["0/3", "今日可赠送:0", "今日可赠送：0", "今日可接受0"],
-    "select_prompt": ["请选择", "select"],
+    "quota_exhausted": ["0/3", "今日可赠送:0", "今日可赠送：0"],
+    "select_prompt": ["请选择要赠送的礼物", "请选择", "select"],
     "send_cta": ["赠送", "give", "send"],
-    "paid_or_buy_guard": ["购买", "获取途径", "前往商城", "商城", "补充", "充值", "哲石", "¥", "purchase", "buy", "shop"],
-    "reward_overlay": ["获得奖励", "点击空白", "点击任意处", "默契", "tap to continue"]
+    "paid_or_buy_guard": ["购买", "获取途径", "前往商城", "商城", "礼包中心", "充值", "哲人石", "哲石炼取", "¥", "￥", "purchase", "buy", "shop"],
+    "reward_overlay": ["点击空白区域关闭", "tap to continue"]
   }
 }

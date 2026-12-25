@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"testing"
 )
 
@@ -19,6 +20,19 @@ func TestDefaultMatchesRegistryTOML(t *testing.T) {
 	}
 	if ch, ok := def.ChannelByID("bilibili_cn"); !ok || !ch.HasBilibiliSDK {
 		t.Fatalf("expected bilibili_cn channel with HasBilibiliSDK=true, got %+v (ok=%v)", ch, ok)
+	}
+	gCh, ok := def.ChannelByID("global")
+	if !ok {
+		t.Fatal("expected global channel in Default()")
+	}
+	reGlobal, err := regexp.Compile(gCh.LauncherTitleRegex)
+	if err != nil {
+		t.Fatalf("invalid global LauncherTitleRegex %q: %v", gCh.LauncherTitleRegex, err)
+	}
+	for _, want := range []string{"白银之城", "白银之城Global", "Silver Palace", "SilverPalaceGlobal"} {
+		if !reGlobal.MatchString(want) {
+			t.Fatalf("global LauncherTitleRegex %q failed to match %q", gCh.LauncherTitleRegex, want)
+		}
 	}
 }
 

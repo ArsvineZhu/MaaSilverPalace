@@ -118,6 +118,7 @@
       "runs": 1,
       "finale_mode": "auto",
       "claim_rewards": false,
+      "free_time_refill": "none",
       "reorder_informants": false,
       "dry_run": false
     },
@@ -146,6 +147,13 @@
       "SG_State_DefeatActions",
       "SG_State_LevelSelect",
       "SG_State_Lobby",
+      "SG_State_RefillUseItem",
+      "SG_State_RefillModal",
+      "SG_State_RulesModal",
+      "SG_State_TutorialModal",
+      "SG_State_HandTypesOverlay",
+      "SG_State_PausedModal",
+      "SG_State_WaxSealTarget",
       "SG_State_OverlayDismiss",
       "SG_State_Loading",
       "SG_State_UnknownRecover"

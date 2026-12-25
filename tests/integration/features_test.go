@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -10,6 +11,9 @@ import (
 )
 
 func TestLiveMaaFrameworkCPPEngineNewFeaturePipelinesDryRun(t *testing.T) {
+	if testing.Short() {
+		t.Skip("跳过耗时 C++ MaaFramework 引擎/ONNX 集成测试（完整运行请去掉 -short 或使用 verify_repo.py --final）")
+	}
 	repoRoot := resolveRepoRoot(t)
 	ensureMaaBinaryEnv(t, repoRoot)
 
@@ -68,8 +72,41 @@ func TestLiveMaaFrameworkCPPEngineNewFeaturePipelinesDryRun(t *testing.T) {
 
 	allNodes, _ := res.GetNodeList()
 	ov := buildFastOverrides(allNodes, "", "")
-	for _, runNode := range []string{"SP_Newspaper_Run", "SP_Gifting_Run", "SP_Milestones_Run", "SP_TradePort_Run"} {
-		ov[runNode] = map[string]any{"attach": map[string]any{"dry_run": true}}
+	for _, ariadneNode := range []string{
+		"SP_Newspaper_Ariadne_ReturnWorld",
+		"SP_Gifting_Ariadne_ReturnWorld",
+		"SP_Milestones_Ariadne_ReturnWorld",
+		"SP_TradePort_Ariadne_ReturnWorld",
+	} {
+		ov[ariadneNode] = map[string]any{"enabled": false}
+	}
+	ov["SP_Newspaper_ConfirmLeave"] = map[string]any{"enabled": false}
+	// Newspaper: verify ESC p1 -> p2 via SP_Newspaper_EscNextPage -> SP_Newspaper_ClickEscTile -> AlreadyPublished -> ReturnWorld.
+	ov["SP_Newspaper_AlreadyPublished"] = map[string]any{
+		"enabled": true,
+		"recognition": map[string]any{
+			"type": "Custom",
+			"param": map[string]any{
+				"custom_recognition":       "TestSceneMatch",
+				"custom_recognition_param": sceneMatchParam{States: []string{"newspaper_board"}, Box: [4]int{960, 100, 100, 40}},
+			},
+		},
+		"pre_delay":  0,
+		"post_delay": 0,
+		"rate_limit": 10,
+	}
+	// Gifting: verify targetCommitted flow enters SP_Gifting_ReturnWorld without falling back to E.
+	ov["SP_Gifting_Run"] = map[string]any{
+		"attach": map[string]any{"dry_run": true},
+		"next":   []string{"SP_Gifting_ReturnWorld"},
+	}
+	// Milestones & TradePort: pure pipeline dry-run paths returning cleanly to world_idle.
+	ov["SP_Milestones_Exploration_Entry"] = map[string]any{"enabled": false}
+	ov["SP_Milestones_StagePlan_Entry"] = map[string]any{"enabled": false}
+	ov["SP_Milestones_Achievements_Entry"] = map[string]any{"enabled": false}
+	ov["SP_TradePort_Run"] = map[string]any{
+		"attach": map[string]any{"dry_run": true},
+		"next":   []string{"SP_TradePort_ReturnWorld"},
 	}
 
 	for _, entry := range []string{"SP_PublishNewspaper", "SP_GiftAccomplices", "SP_ClaimMilestones", "SP_TradePortBuy"} {
@@ -77,6 +114,12 @@ func TestLiveMaaFrameworkCPPEngineNewFeaturePipelinesDryRun(t *testing.T) {
 		job, tErr := tasker.PostTask(entry, ov)
 		if tErr != nil || !job.Wait().Success() || sim.getState() != "world_idle" {
 			t.Fatalf("feature pipeline %s failed: err=%v state=%s", entry, tErr, sim.getState())
+		}
+		if entry == "SP_PublishNewspaper" {
+			exec := executedActions(t, job)
+			if !slices.Contains(exec, "SP_Newspaper_EscNextPage") || !slices.Contains(exec, "SP_Newspaper_ClickEscTile") {
+				t.Fatalf("R4.2 newspaper must flip to ESC page 2 before clicking tile; executed=%v", exec)
+			}
 		}
 	}
 }

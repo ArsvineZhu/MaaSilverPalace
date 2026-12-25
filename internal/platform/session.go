@@ -202,6 +202,31 @@ func (s *Session) ClickRef(refX, refY int, anchor contract.AnchorMode, allowRedl
 	return s.ClickActual(mapped.X, mapped.Y, allowRedline)
 }
 
+// AssertTextSafe 对界面文本执行统一付费/抽卡红线校验，命中时记录遥测并中止任务。
+func (s *Session) AssertTextSafe(text string, allowMonthlyCardClaim bool) error {
+	match, hit := DetectSafetyRedlineText(text, allowMonthlyCardClaim)
+	if !hit {
+		return nil
+	}
+	if s != nil {
+		if s.diag != nil {
+			s.diag.Emit("platform", "safety_redline_blocked", map[string]any{
+				"category": string(match.Category),
+				"keyword":  match.Keyword,
+			})
+		}
+		if s.tasker != nil {
+			if job, stopErr := s.tasker.PostStop(); stopErr == nil && job != nil && s.ctx == nil {
+				job.Wait()
+			}
+		}
+	}
+	return contract.NewFault(
+		contract.ErrSafetyRedlineBlocked,
+		fmt.Sprintf("文本命中%s安全红线关键词 %q", match.Category, match.Keyword),
+	)
+}
+
 func (s *Session) SwipeActual(x1, y1, x2, y2 int, dur time.Duration, allowRedline bool) error {
 	if s == nil || s.ctrl == nil {
 		return nil

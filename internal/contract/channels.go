@@ -1,6 +1,8 @@
 package contract
 
-// ChannelID identifies the Silver Palace client distribution channel.
+import "strings"
+
+// ChannelID 标识《白银之城》客户端分发渠道。
 type ChannelID string
 
 const (
@@ -20,7 +22,7 @@ func ParseChannelID(raw string) ChannelID {
 	}
 }
 
-// ControllerKind identifies the MaaFramework controller backend family.
+// ControllerKind 标识 MaaFramework 控制器后端类型。
 type ControllerKind string
 
 const (
@@ -37,7 +39,7 @@ func (k ControllerKind) IsAdbLike() bool {
 	return k == ControllerAdb || k == ControllerPlayCover
 }
 
-// LocaleCode represents a supported game UI locale.
+// LocaleCode 表示归一化后的游戏界面语系标识（如 "zh_cn"、"en_us"、"ja_jp"）。
 type LocaleCode string
 
 const (
@@ -46,15 +48,22 @@ const (
 )
 
 func NormalizeLocale(raw string) LocaleCode {
-	switch raw {
-	case "en_us", "en-US", "en", "Global-EN":
-		return LocaleENUS
-	default:
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
 		return LocaleZHCN
+	}
+	norm := strings.ToLower(strings.ReplaceAll(trimmed, "-", "_"))
+	switch norm {
+	case "en", "en_us", "global", "global_en":
+		return LocaleENUS
+	case "zh", "zh_cn", "cn":
+		return LocaleZHCN
+	default:
+		return LocaleCode(norm)
 	}
 }
 
-// Envelope is the unified structured --json CLI response wrapper.
+// Envelope 是 CLI `--json` 输出的统一结构化响应包装。
 type Envelope struct {
 	OK       bool      `json:"ok"`
 	Command  string    `json:"command"`

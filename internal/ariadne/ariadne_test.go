@@ -3,11 +3,13 @@ package ariadne
 import (
 	"image"
 	"image/color"
+	"math"
 	"testing"
 	"time"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
@@ -542,5 +544,136 @@ func TestRouter_EdgeBanAndRetryLimit(t *testing.T) {
 	}
 	if escCount != 2 || homeClicks != 1 {
 		t.Fatalf("expected 2 ESC retries then 1 home_shortcut click, got esc=%d home=%d", escCount, homeClicks)
+	}
+}
+
+func TestRouter_ScarletGambitStraightWalkMode(t *testing.T) {
+	router, err := NewRouter(config.Default().Navigation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sk, ok := router.approach.Skills["scarlet_gambit_entry"]
+	if !ok || sk.Mode != "straight_walk" || sk.StepMs < 500 || sk.StepMs > 650 {
+		t.Fatalf("scarlet_gambit_entry config unexpected: ok=%v spec=%+v", ok, sk)
+	}
+
+	step := 0
+	var walkDurs []time.Duration
+	var fTaps int
+	router.captureFn = func() (*image.RGBA, error) {
+		v := uint8(200 + step*7)
+		img := makeSolidRGBA(color.RGBA{R: v, G: v, B: v + 5, A: 255})
+		// Paint bright offscreen diamond on the right edge (x=1104, y=348) to ensure straight_walk ignores it completely.
+		for y := 342; y <= 354; y++ {
+			for x := 1098; x <= 1110; x++ {
+				img.SetRGBA(x, y, color.RGBA{R: 245, G: 250, B: 255, A: 255})
+			}
+		}
+		return img, nil
+	}
+	router.holdMoveFn = func(vk int, dur time.Duration) error {
+		if vk != platform.VKW {
+			t.Fatalf("expected W key hold in straight_walk, got vk=%d", vk)
+		}
+		walkDurs = append(walkDurs, dur)
+		step++
+		return nil
+	}
+	router.tapKeyFn = func(vk int) error {
+		if vk == platform.VKF {
+			fTaps++
+		}
+		return nil
+	}
+	router.sleepFn = func(_ time.Duration) error { return nil }
+
+	eng := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, r contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		if r.X == 1120 && r.Y == 665 {
+			return []vision.OCRLine{{Text: "功能轮盘", Score: 0.99, Box: r}}, nil
+		}
+		if step >= 2 && r == (contract.Rect{X: 580, Y: 320, W: 260, H: 90}) {
+			return []vision.OCRLine{{Text: "红藤秘弈", Score: 0.99, Box: contract.Rect{X: 670, Y: 350, W: 70, H: 24}}}, nil
+		}
+		return nil, nil
+	})
+
+	reached, err := router.executeApproachEdge(eng, nil, TriggerParam{Skill: "scarlet_gambit_entry", InteractKey: "F"})
+	if err != nil || !reached {
+		t.Fatalf("executeApproachEdge straight_walk = (%v, %v), want (true, nil)", reached, err)
+	}
+	if len(walkDurs) != 2 || fTaps != 1 {
+		t.Fatalf("expected 2 straight W steps + 1 F tap, got walks=%v fTaps=%d", walkDurs, fTaps)
+	}
+	for _, d := range walkDurs {
+		if d < 500*time.Millisecond || d > 650*time.Millisecond {
+			t.Fatalf("walk duration %v outside [500ms, 650ms]", d)
+		}
+	}
+}
+
+func TestRouter_ScarletGambitStraightWalk_InterferenceRecovery(t *testing.T) {
+	router, err := NewRouter(config.Default().Navigation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step := 0
+	var moves []int
+	var turns []float64
+	var fTaps int
+
+	router.captureFn = func() (*image.RGBA, error) {
+		v := uint8(190 + step*9)
+		return makeSolidRGBA(color.RGBA{R: v, G: v, B: v + 3, A: 255}), nil
+	}
+	router.holdMoveFn = func(vk int, _ time.Duration) error {
+		moves = append(moves, vk)
+		if vk == platform.VKW {
+			step++
+		}
+		return nil
+	}
+	router.turnCameraFn = func(deg float64) error {
+		turns = append(turns, deg)
+		return nil
+	}
+	router.tapKeyFn = func(vk int) error {
+		if vk == platform.VKF {
+			fTaps++
+		}
+		return nil
+	}
+	router.sleepFn = func(_ time.Duration) error { return nil }
+
+	eng := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, r contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		if r.X == 1120 && r.Y == 665 {
+			return []vision.OCRLine{{Text: "功能轮盘", Score: 0.99, Box: r}}, nil
+		}
+		// Step 1: simulated camera nudge pushes floating marker to x=830 inside [360,70,560,260].
+		if step == 1 && r == (contract.Rect{X: 360, Y: 70, W: 560, H: 260}) {
+			return []vision.OCRLine{{Text: "红藤秘弈", Score: 0.99, Box: contract.Rect{X: 800, Y: 180, W: 60, H: 24}}}, nil
+		}
+		// Step 3 (after lateral sidestep bypasses NPC/chair): [F] prompt hits!
+		if step >= 3 && r == (contract.Rect{X: 580, Y: 320, W: 260, H: 90}) {
+			return []vision.OCRLine{{Text: "红藤秘弈", Score: 0.99, Box: contract.Rect{X: 670, Y: 350, W: 70, H: 24}}}, nil
+		}
+		return nil, nil
+	})
+
+	reached, err := router.executeApproachEdge(eng, nil, TriggerParam{Skill: "scarlet_gambit_entry", InteractKey: "F"})
+	if err != nil || !reached {
+		t.Fatalf("interference straight_walk failed: (%v, %v)", reached, err)
+	}
+	if len(turns) == 0 || math.Abs(turns[0]) > 35.0 {
+		t.Fatalf("expected gentle bounded turn <=35 deg toward off-center table marker, got %v", turns)
+	}
+	hasSidestep := false
+	for _, vk := range moves {
+		if vk == platform.VKA || vk == platform.VKD {
+			hasSidestep = true
+			break
+		}
+	}
+	if !hasSidestep || fTaps != 1 {
+		t.Fatalf("expected obstacle sidestep + 1 F tap, moves=%v fTaps=%d", moves, fTaps)
 	}
 }

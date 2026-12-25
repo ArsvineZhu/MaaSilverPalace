@@ -325,5 +325,17 @@
   "option.Stamina_CombatMode.label": "战斗控制策略",
   "option.Stamina_CombatMode.description": "推荐简化协同模式（配合游戏内置 4 项辅助与防反）；或选用经典轮切模式。",
   "case.Stamina_CombatMode.simplified_assist.label": "简化协同（推荐，零卡顿防反）",
-  "case.Stamina_CombatMode.classic_rotation.label": "经典轮切（按角色档案切人）"
+  "case.Stamina_CombatMode.classic_rotation.label": "经典轮切（按角色档案切人）",
+  "option.Stamina_RefillPolicy.label": "精力补充策略",
+  "option.Stamina_RefillPolicy.description": "默认不消耗道具；开启后仅使用背包「稳定剂」，严禁消耗反应釜晶体、哲人石或付费购买。",
+  "case.Stamina_RefillPolicy.none.label": "不补充（取消并安全退出，默认）",
+  "case.Stamina_RefillPolicy.item_only.label": "仅使用背包「稳定剂」（禁用晶体/哲人石）",
+  "option.SG_FreeTimeRefill.label": "空闲行程补充策略",
+  "option.SG_FreeTimeRefill.description": "默认遇到空闲行程补充弹窗时取消；开启后仅允许使用背包「行程计划表」，严禁消耗反应釜晶体或哲人石。",
+  "case.SG_FreeTimeRefill.none.label": "不补充（取消并跳过领奖，默认）",
+  "case.SG_FreeTimeRefill.schedule_item.label": "仅使用背包「行程计划表」（禁用晶体/哲人石）",
+  "option.Coffee_FreeTimeRefill.label": "空闲行程补充策略",
+  "option.Coffee_FreeTimeRefill.description": "默认遇到空闲行程补充弹窗时取消；开启后仅允许使用背包「行程计划表」，严禁消耗反应釜晶体或哲人石。",
+  "case.Coffee_FreeTimeRefill.none.label": "不补充（取消并跳过，默认）",
+  "case.Coffee_FreeTimeRefill.schedule_item.label": "仅使用背包「行程计划表」（禁用晶体/哲人石）"
 }

@@ -22,8 +22,7 @@ type PIResourceInfo struct {
 	Path []string `json:"path"`
 }
 
-// Paths holds the separated read-only InstallDir and writable UserDataDir
-// discovered from MXU / PI v2.13 environment variables or repository root.
+// Paths 保存从 MXU / PI v2.13 环境变量或仓库根目录解析出的只读安装目录与可写用户数据目录。
 type Paths struct {
 	InstallDir     string
 	UserDataDir    string
@@ -35,8 +34,7 @@ type Paths struct {
 	Resource       PIResourceInfo
 }
 
-// DiscoverPaths resolves InstallDir, UserDataDir (via PI_USER_DATA_DIR), MaaFWLibDir,
-// and PI v2.11+ controller/resource metadata.
+// DiscoverPaths 解析安装目录、用户数据目录（PI_USER_DATA_DIR）、MaaFW 库目录及 PI v2.11+ 控制器/资源元数据。
 func DiscoverPaths(explicitInstallDir, explicitUserDir string) Paths {
 	installDir := explicitInstallDir
 	if installDir == "" {
@@ -96,8 +94,7 @@ func (p Paths) UserDataPath(elem ...string) string {
 	return filepath.Join(append([]string{p.UserDataDir}, elem...)...)
 }
 
-// ResourceRoot returns the unified resource directory supporting both source layout
-// (<InstallDir>/assets/resource) and flattened release layout (<InstallDir>/resource).
+// ResourceRoot 返回统一资源目录，同时兼容源码布局（<InstallDir>/assets/resource）与扁平化发布布局（<InstallDir>/resource）。
 func (p Paths) ResourceRoot() string {
 	relRoot := filepath.Join(p.InstallDir, "resource")
 	if isDir(relRoot) {
@@ -111,13 +108,19 @@ func (p Paths) DataPath(elem ...string) string {
 }
 
 func (p Paths) ActiveLocale() contract.LocaleCode {
-	if strings.EqualFold(p.Resource.Name, "Global-EN") {
-		return contract.LocaleENUS
-	}
 	if p.ClientLanguage != "" {
 		return contract.NormalizeLocale(p.ClientLanguage)
 	}
-	return contract.LocaleZHCN
+	for i := len(p.Resource.Path) - 1; i >= 0; i-- {
+		seg := strings.TrimSpace(filepath.Base(filepath.FromSlash(p.Resource.Path[i])))
+		if seg != "" && seg != "." && seg != "base" {
+			return contract.NormalizeLocale(seg)
+		}
+	}
+	if p.Resource.Name != "" {
+		return contract.NormalizeLocale(p.Resource.Name)
+	}
+	return contract.NormalizeLocale("")
 }
 
 func (p Paths) ControllerKind() contract.ControllerKind {

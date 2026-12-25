@@ -4,11 +4,6 @@
       "Node.Action.Starting": "开始执行「同谋赠礼」"
     }
   },
-  "SP_Gifting_Run": {
-    "focus": {
-      "Node.Action.Starting": "移交 SP_GiftingRun 执行同谋赠礼"
-    }
-  },
   "SP_Gifting_ReturnWorld": {
     "focus": {
       "Node.Action.Starting": "同谋赠礼结束，正在返回大世界"

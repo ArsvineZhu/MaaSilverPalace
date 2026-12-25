@@ -73,7 +73,7 @@ var homeStates = []string{
 	"mail", "estate", "events", "pass_page", "todo_roam",
 	"trials_ready", "trials_daily_prep", "trial_pin", "trial_arena_outside",
 	"city_trends", "affairs", "sg_pin", "cf_pin",
-	"bounty_records", "newspaper_board", "accomplices",
+	"bounty_records", "accomplices", "trade_port",
 }
 
 var sceneTexts = map[string][]string{
@@ -88,10 +88,11 @@ var sceneTexts = map[string][]string{
 	"trial_pin":           {"快速移动"},
 	"trial_arena_outside": {"离开挑战"},
 	"esc_p1":              {"脱离卡死", "城中大事"},
-	"esc_p2":              {"悬赏缉录"},
+	"esc_p2":              {"悬赏缉录", "发报", "城区探索", "成就"},
 	"bounty_records":      {"悬赏缉录"},
 	"newspaper_board":     {"发报"},
 	"accomplices":         {"同谋"},
+	"trade_port":          {"银河商港"},
 	"city_trends":         {"城中动向"},
 	"affairs":             {"万能事务"},
 	"sg_pin":              {"快速移动"},
@@ -108,6 +109,7 @@ var sceneTexts = map[string][]string{
 
 var sceneClickRules = []clickTransition{
 	{homeStates, 1160, 1195, 25, 60, "world_idle"},
+	{[]string{"newspaper_board"}, 1215, 1245, 25, 55, "esc_p2"},
 	{[]string{"sg_lobby"}, 1215, 1245, 25, 55, "world_idle"},
 	{[]string{"coffee_lobby"}, 1215, 1245, 25, 55, "cf_exit_confirm"},
 	{[]string{"cf_exit_confirm"}, 730, 775, 405, 445, "world_idle"},
@@ -119,15 +121,16 @@ var sceneClickRules = []clickTransition{
 	{[]string{"esc_p1"}, 350, 395, 285, 325, "todo_roam"},
 	{[]string{"esc_p1"}, 1105, 1145, 335, 375, "esc_p2"},
 	{[]string{"esc_p2"}, 280, 340, 300, 345, "bounty_records"},
-	{[]string{"esc_p1"}, 620, 680, 360, 410, "newspaper_board"},
+	{[]string{"esc_p2"}, 620, 680, 360, 410, "newspaper_board"},
 	{[]string{"esc_p1"}, 450, 510, 360, 410, "accomplices"},
+	{[]string{"esc_p1"}, 955, 1005, 365, 410, "trade_port"},
 	{[]string{"todo_roam"}, 350, 500, 130, 185, "trials_ready"},
 	{[]string{"trials_ready"}, 170, 330, 135, 180, "todo_roam"},
 	{[]string{"trials_ready"}, 180, 330, 260, 315, "trials_daily_prep"},
 	{[]string{"trials_daily_prep"}, 1055, 1115, 285, 325, "trial_pin"},
 	{[]string{"trial_pin"}, 1045, 1125, 635, 675, "trial_arena_outside"},
 	{[]string{"city_trends"}, 620, 660, 245, 285, "affairs"},
-	{[]string{"city_trends", "affairs"}, 505, 545, 380, 420, "sg_pin"},
+	{[]string{"city_trends", "affairs"}, 485, 565, 375, 435, "sg_pin"},
 	{[]string{"city_trends", "affairs"}, 100, 140, 380, 420, "cf_pin"},
 	{[]string{"sg_pin"}, 1055, 1095, 635, 675, "sg_walk"},
 	{[]string{"cf_pin"}, 1055, 1095, 635, 675, "cf_walk"},
@@ -180,7 +183,7 @@ func (c *interactiveController) onKey(vk int32) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	switch {
-	case vk == 27 && (c.state == "world_idle" || c.state == "esc_p1"):
+	case vk == 27 && (c.state == "world_idle" || c.state == "esc_p1" || c.state == "esc_p2"):
 		if c.state == "world_idle" {
 			c.state = "esc_p1"
 		} else {
@@ -232,11 +235,18 @@ func (c *interactiveController) Screencap() (image.Image, bool) {
 	if img, ok := c.frames[c.state]; ok {
 		return img, true
 	}
-	shade := uint8(160 + (len(c.frames)*7)%80)
+	var stateHash uint32 = 2166136261
+	for i := 0; i < len(c.state); i++ {
+		stateHash = (stateHash ^ uint32(c.state[i])) * 16777619
+	}
 	img := image.NewRGBA(image.Rect(0, 0, 1280, 720))
 	for y := range 720 {
 		for x := range 1280 {
-			img.SetRGBA(x, y, color.RGBA{R: shade, G: shade, B: shade + 2, A: 255})
+			cell := uint32((x/8)*13 + (y/8)*29)
+			shift := (cell ^ stateHash) % 24
+			bucket := ((stateHash >> shift) ^ cell) & 7
+			shade := uint8(136 + bucket*16)
+			img.SetRGBA(x, y, color.RGBA{R: shade, G: shade, B: min(shade+2, 255), A: 255})
 		}
 	}
 	c.frames[c.state] = img
@@ -287,7 +297,7 @@ var nodeStates = map[string][]string{
 	"SP_Events_ClaimOpening":             {},
 	"SP_Overlay_Dismiss":                 {},
 	"SP_EscMenu_Page1_Ready":             {"esc_p1"},
-	"SP_EscMenu_ExitToWorld":             {"esc_p1"},
+	"SP_EscMenu_ExitToWorld":             {"esc_p1", "esc_p2"},
 	"SP_ReturnWorld_HomeIcon":            homeStates,
 	"SP_EscMenu_Page2_Back":              {},
 	"SP_EscMenu_FromMainWorld":           {"world_idle"},
@@ -342,13 +352,21 @@ var nodeStates = map[string][]string{
 	"SP_Bounty_EscNextPage":              {"esc_p1"},
 	"SP_Bounty_ClickEscTile":             {"esc_p2"},
 	"SP_Bounty_RecordsReady":             {"bounty_records"},
-	"SP_Newspaper_ClickEscTile":          {"esc_p1"},
+	"SP_Newspaper_EscNextPage":           {"esc_p1"},
+	"SP_Newspaper_ClickEscTile":          {"esc_p2"},
 	"SP_Newspaper_BoardReady":            {"newspaper_board"},
 	"SP_Gifting_ClickEscTile":            {"esc_p1"},
 	"SP_Gifting_AccomplicesReady":        {"accomplices"},
+	"SP_Milestones_EscNextPage":          {"esc_p1"},
+	"SP_Milestones_Exp_ClickTile":        {"esc_p2"},
+	"SP_Milestones_StagePlan_ClickTile":  {"esc_p1"},
+	"SP_Milestones_Ach_ClickTile":        {"esc_p2"},
+	"SP_TradePort_ClickEscTile":          {"esc_p1"},
+	"SP_TradePort_PageReady":             {"trade_port"},
 }
 
 var customBoxes = map[string][4]int{
+	"SP_SG_Affairs_ClickSG":        {493, 512, 64, 18},
 	"SP_Stamina_SwitchToTrialsTab": {410, 146, 30, 20},
 	"SP_Stamina_Cat_DailyPrep":     {220, 275, 40, 20},
 	"SP_Estate_EnterFromMenu":      {900, 380, 30, 20},
@@ -358,6 +376,7 @@ var customBoxes = map[string][4]int{
 	"SP_Bounty_ClickEscTile":       {298, 320, 30, 20},
 	"SP_Newspaper_ClickEscTile":    {640, 380, 30, 20},
 	"SP_Gifting_ClickEscTile":      {475, 380, 30, 20},
+	"SP_TradePort_ClickEscTile":    {965, 375, 30, 20},
 }
 
 func buildFastOverrides(allNodes []string, entry, stopReady string) map[string]map[string]any {
@@ -414,6 +433,9 @@ func executedActions(t *testing.T, job *maa.TaskJob) []string {
 }
 
 func TestLiveMaaFrameworkCPPEngineAllChainsAndMultiDomainEndToEnd(t *testing.T) {
+	if testing.Short() {
+		t.Skip("跳过耗时 C++ MaaFramework 引擎/ONNX 集成测试（完整运行请去掉 -short 或使用 verify_repo.py --final）")
+	}
 	repoRoot := resolveRepoRoot(t)
 	ensureMaaBinaryEnv(t, repoRoot)
 
@@ -467,6 +489,7 @@ func TestLiveMaaFrameworkCPPEngineAllChainsAndMultiDomainEndToEnd(t *testing.T) 
 	fastCfg.Input.KeyTapHoldMs = 0
 	fastCfg.Input.MouseHoldMs = 0
 	fastCfg.Input.PollIntervalMs = 1
+	fastCfg.Input.ClickJitterRadiusPx = 0
 	fastCfg.Navigation.PollIntervalMs = 1
 	fastCfg.Navigation.BlankLoadingTTLS = 0
 	fastBus := platform.NewInputBus(fastCfg.Input, "^$", "^$")
@@ -545,6 +568,35 @@ func TestLiveMaaFrameworkCPPEngineAllChainsAndMultiDomainEndToEnd(t *testing.T) 
 		{"SP_Hilbert_ReturnWorld", "estate", "world_idle", "SP_ReturnWorld_HomeIcon", ""},
 	}
 
+	// Verify local in-world interact prompt takes priority over Ariadne map fast-travel (never teleports in-place).
+	for _, localCase := range []struct {
+		entry      string
+		promptSt   string
+		doneSt     string
+		expectNode string
+	}{
+		{"SP_Goto_Coffeehouse", "cf_prompt", "coffee_lobby", "SP_Coffee_InteractPrompt"},
+		{"SP_Goto_ScarletGambit", "sg_prompt", "sg_lobby", "SP_SG_InteractPrompt"},
+	} {
+		t.Run(localCase.entry+"_LocalPromptPriority", func(t *testing.T) {
+			ov := buildFastOverrides(allNodes, localCase.entry, "")
+			modeMu.Lock()
+			ariadneCalls, mode = 0, "primary"
+			modeMu.Unlock()
+			sim.setState(localCase.promptSt, false)
+			jLocal, lErr := tasker.PostTask(localCase.entry, ov)
+			if lErr != nil || !jLocal.Wait().Success() || sim.getState() != localCase.doneSt {
+				t.Fatalf("local prompt %s failed: err=%v state=%s", localCase.entry, lErr, sim.getState())
+			}
+			if ariadneCalls != 0 {
+				t.Fatalf("local prompt %s triggered Ariadne teleport %d times (expected 0)", localCase.entry, ariadneCalls)
+			}
+			if !slices.Contains(executedActions(t, jLocal), localCase.expectNode) {
+				t.Fatalf("expected %s to run %s, got %v", localCase.entry, localCase.expectNode, executedActions(t, jLocal))
+			}
+		})
+	}
+
 	for _, tc := range chainCases {
 		t.Run(tc.entry, func(t *testing.T) {
 			ov := buildFastOverrides(allNodes, tc.entry, tc.stopReady)
@@ -598,9 +650,16 @@ func TestLiveMaaFrameworkCPPEngineAllChainsAndMultiDomainEndToEnd(t *testing.T) 
 	modeMu.Unlock()
 	sim.setState("world_idle", false)
 	fullOv := buildFastOverrides(allNodes, "", "")
-	fullOv["SP_Stamina_CombatRun"] = map[string]any{"attach": map[string]any{"dry_run": true}}
-	fullOv["SP_Bounty_Run"] = map[string]any{"attach": map[string]any{"dry_run": true}}
-	fullOv["SP_Hilbert_Run"] = map[string]any{"attach": map[string]any{"dry_run": true}}
+	fullOv["SP_Arena_WorldReady"] = map[string]any{"recognition": map[string]any{"type": "DirectHit"}, "next": []string{"SP_Arena_Loop"}}
+	fullOv["SP_Arena_Loop"] = map[string]any{"next": []string{"SP_Arena_CombatNode"}}
+	fullOv["SP_Arena_CombatNode"] = map[string]any{
+		"recognition": map[string]any{"type": "DirectHit"},
+		"action":      map[string]any{"type": "DoNothing"},
+		"attach":      map[string]any{"dry_run": true},
+		"next":        []string{"SP_Stamina_ReturnWorld"},
+	}
+	fullOv["SP_Bounty_Run"] = map[string]any{"attach": map[string]any{"dry_run": true}, "next": []string{"SP_Bounty_ReturnWorld"}}
+	fullOv["SP_Hilbert_Run"] = map[string]any{"attach": map[string]any{"dry_run": true}, "next": []string{"SP_Hilbert_ReturnWorld"}}
 	for _, taskEntry := range []string{
 		"SP_ClaimMail", "SP_ClaimEstate", "SP_ClaimTodo", "SP_ClaimPass",
 		"SP_ClaimEvents", "SP_ClaimStamina", "SP_RunBounties", "SP_RunHilbert",

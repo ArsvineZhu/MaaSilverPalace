@@ -168,3 +168,61 @@ func randomHexID(numBytes int) string {
 	}
 	return hex.EncodeToString(b)
 }
+
+// PerfSpan 记录轻量级阶段耗时遥测，并以 layer="perf" 事件写入 diag.jsonl。
+type PerfSpan struct {
+	diag           *DiagStream
+	phase          string
+	started        time.Time
+	frameCaptureMs float64
+	ocrCalls       int
+}
+
+func StartPerfSpan(diag *DiagStream, phase string) *PerfSpan {
+	if diag == nil || phase == "" {
+		return nil
+	}
+	return &PerfSpan{
+		diag:    diag,
+		phase:   phase,
+		started: time.Now(),
+	}
+}
+
+func (d *DiagStream) StartPerfSpan(phase string) *PerfSpan {
+	return StartPerfSpan(d, phase)
+}
+
+func (s *PerfSpan) AddCapture(d time.Duration) {
+	if s == nil {
+		return
+	}
+	s.frameCaptureMs += float64(d.Microseconds()) / 1000.0
+}
+
+func (s *PerfSpan) AddOCR(n int) {
+	if s == nil || n <= 0 {
+		return
+	}
+	s.ocrCalls += n
+}
+
+func (s *PerfSpan) End(result string, extra ...map[string]any) {
+	if s == nil || s.diag == nil {
+		return
+	}
+	durMs := float64(time.Since(s.started).Microseconds()) / 1000.0
+	fields := map[string]any{
+		"phase":            s.phase,
+		"dur_ms":           durMs,
+		"frame_capture_ms": s.frameCaptureMs,
+		"ocr_calls":        s.ocrCalls,
+		"result":           result,
+	}
+	for _, m := range extra {
+		for k, v := range m {
+			fields[k] = v
+		}
+	}
+	s.diag.Emit("perf", s.phase, fields)
+}

@@ -1,6 +1,9 @@
 {
   "SP_ClaimMilestones": {
-    "doc": "城区探索、阶段计划与成就一键领奖入口（零体力纯领奖）：交由 SP_MilestonesSweep 依次巡检三项奖励并复位",
+    "doc": "城区探索、阶段计划与成就领奖入口（零体力）：纯 Pipeline 依次巡检三项里程碑奖励并复位",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
     "recognition": {
       "type": "DirectHit"
     },
@@ -8,41 +11,972 @@
       "type": "DoNothing"
     },
     "next": [
-      "SP_Milestones_Run"
+      "SP_Milestones_Exploration_Entry",
+      "SP_Milestones_StagePlan_Entry",
+      "SP_Milestones_Achievements_Entry",
+      "SP_Milestones_ReturnWorld"
     ],
     "focus": {
       "Node.Action.Starting": "开始巡检「城区探索 / 阶段计划 / 成就」领奖"
     }
   },
-  "SP_Milestones_Run": {
-    "doc": "调用 SP_MilestonesSweep 执行零消耗纯领奖巡检",
+  "SP_Milestones_EscNextPage": {
+    "doc": "位于 ESC 第 1 页时点击右侧箭头 (1125,348) 前往第 2 页（实证自 01_esc_p1.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 350,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城中大事",
+        "roi": [240, 295, 110, 45]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1115, 338, 22, 22]
+      }
+    }
+  },
+  "SP_Milestones_Exploration_Entry": {
+    "doc": "城区探索领奖入口（由 interface.json Milestones_Scopes 控制 enabled）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "enabled": true,
     "recognition": {
       "type": "DirectHit"
     },
     "action": {
-      "type": "Custom",
-      "param": {
-        "custom_action": "SP_MilestonesSweep"
-      }
-    },
-    "attach": {
-      "exploration": true,
-      "stage_plan": true,
-      "achievements": true,
-      "dry_run": false
+      "type": "DoNothing"
     },
     "next": [
-      "SP_Milestones_ReturnWorld"
-    ],
-    "on_error": [
-      "SP_EnsureMainWorld"
+      "SP_Milestones_探索_页面就绪",
+      "SP_Milestones_探索_总览就绪",
+      "[JumpBack]SP_Milestones_Exp_ClickTile",
+      "[JumpBack]SP_Milestones_EscNextPage",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_ReturnWorld_HomeIcon",
+      "[JumpBack]SP_PressEsc_Step"
+    ]
+  },
+  "SP_Milestones_Exp_ClickTile": {
+    "doc": "在 ESC 第 2 页点击「城区探索」瓷砖（实证自 02_esc_p2.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城区探索",
+        "roi": [140, 260, 1020, 260]
+      }
+    },
+    "action": {
+      "type": "Click"
+    }
+  },
+  "SP_Milestones_探索_总览就绪": {
+    "doc": "确认处于「城区探索」二级街区总览页（实证自 09_exploration.png「莫戈街/四冠街/白日大道」）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "exploration_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "城区探索",
+                "roi": [40, 15, 160, 52]
+              }
+            }
+          },
+          {
+            "sub_name": "exploration_districts",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "莫戈街|四冠街|白日大道",
+                "roi": [30, 80, 220, 560]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_探索_点击子城区",
+      "SP_Milestones_探索_关闭"
+    ]
+  },
+  "SP_Milestones_探索_点击子城区": {
+    "doc": "点击右侧子城区卡片进入宝箱详情页（实证自 09_exploration.png「临河区/福荣区/丰草区/桥前区」）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "max_hit": 1,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "临河区|福荣区|丰草区|桥前区",
+        "roi": [260, 80, 960, 220]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Milestones_探索_页面就绪"
+    ]
+  },
+  "SP_Milestones_探索_页面就绪": {
+    "doc": "确认已进入「城区探索」子城区宝箱页（实证自 09b_exploration_inner.png「进度总览」）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "exploration_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "城区探索",
+                "roi": [40, 15, 160, 52]
+              }
+            }
+          },
+          {
+            "sub_name": "exploration_overview_pill",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "进度总览",
+                "roi": [35, 85, 110, 45]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_探索_巡检循环"
     ],
     "focus": {
-      "Node.Action.Starting": "移交 SP_MilestonesSweep 巡检里程碑奖励"
+      "Node.PipelineNode.Succeeded": "已进入「城区探索」子城区界面"
+    }
+  },
+  "SP_Milestones_探索_巡检循环": {
+    "doc": "城区探索子城区宝箱巡检主循环（宝箱实测坐标 [136/236/336/436, 615]，待补充可领态高亮样本后启用点击）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_探索_领取宝箱1",
+      "SP_Milestones_探索_领取宝箱2",
+      "SP_Milestones_探索_领取宝箱3",
+      "SP_Milestones_探索_领取宝箱4",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "SP_Milestones_探索_下一城区",
+      "SP_Milestones_探索_关闭"
+    ]
+  },
+  "SP_Milestones_探索_领取宝箱1": {
+    "doc": "[待实机取证可领态宝箱高亮颜色] 第 1 个宝箱圆心实测 (136,615)（09b_exploration_inner.png）",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "max_hit": 6,
+    "recognition": {
+      "type": "ColorMatch",
+      "param": {
+        "method": 6,
+        "lower": [155],
+        "upper": [255],
+        "count": 450,
+        "roi": [121, 600, 30, 30]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Milestones_探索_巡检循环"
+    ]
+  },
+  "SP_Milestones_探索_领取宝箱2": {
+    "doc": "[待实机取证可领态宝箱高亮颜色] 第 2 个宝箱圆心实测 (236,615)（09b_exploration_inner.png）",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "max_hit": 6,
+    "recognition": {
+      "type": "ColorMatch",
+      "param": {
+        "method": 6,
+        "lower": [155],
+        "upper": [255],
+        "count": 450,
+        "roi": [221, 600, 30, 30]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Milestones_探索_巡检循环"
+    ]
+  },
+  "SP_Milestones_探索_领取宝箱3": {
+    "doc": "[待实机取证可领态宝箱高亮颜色] 第 3 个宝箱圆心实测 (336,615)（09b_exploration_inner.png）",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "max_hit": 6,
+    "recognition": {
+      "type": "ColorMatch",
+      "param": {
+        "method": 6,
+        "lower": [155],
+        "upper": [255],
+        "count": 450,
+        "roi": [321, 600, 30, 30]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Milestones_探索_巡检循环"
+    ]
+  },
+  "SP_Milestones_探索_领取宝箱4": {
+    "doc": "[待实机取证可领态宝箱高亮颜色] 第 4 个宝箱圆心实测 (436,615)（09b_exploration_inner.png）",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "max_hit": 6,
+    "recognition": {
+      "type": "ColorMatch",
+      "param": {
+        "method": 6,
+        "lower": [155],
+        "upper": [255],
+        "count": 450,
+        "roi": [421, 600, 30, 30]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Milestones_探索_巡检循环"
+    ]
+  },
+  "SP_Milestones_探索_下一城区": {
+    "doc": "点击左下切换子城区右箭头 (268,555)（实证自 09b_exploration_inner.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 450,
+    "max_hit": 3,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [258, 545, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Milestones_探索_巡检循环"
+    ]
+  },
+  "SP_Milestones_探索_关闭": {
+    "doc": "退出城区探索（识别→操作→再识别）：先关子城区内页再退街区总览，确认已离场到达大世界或 ESC 后才进入阶段计划",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 15000,
+    "next": [
+      "SP_Milestones_已离场_进阶段计划",
+      "[JumpBack]SP_Milestones_探索_点关闭内页X",
+      "[JumpBack]SP_Milestones_探索_点主页总览",
+      "[JumpBack]SP_Milestones_探索_点关闭总览X",
+      "[JumpBack]SP_PressEsc_Step"
+    ]
+  },
+  "SP_Milestones_已离场_进阶段计划": {
+    "doc": "再识别确认已离开城区探索（抵达大世界或 ESC 菜单），再交棒阶段计划",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "world_reached",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "功能轮盘",
+                "roi": [1120, 665, 155, 45]
+              }
+            }
+          },
+          {
+            "sub_name": "esc_p1_reached",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "城中大事",
+                "roi": [240, 295, 110, 45]
+              }
+            }
+          },
+          {
+            "sub_name": "esc_p2_reached",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "合成|悬赏缉录|侦探联盟|教程百科|成就|发报",
+                "roi": [170, 290, 920, 220]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_StagePlan_Entry",
+      "SP_Milestones_Achievements_Entry",
+      "SP_Milestones_ReturnWorld"
+    ]
+  },
+  "SP_Milestones_探索_点关闭内页X": {
+    "doc": "子城区宝箱页右上无主页图标，点击 X (1230,40) 退回二级街区总览（实证自 09b_exploration_inner.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "进度总览",
+        "roi": [35, 85, 110, 45]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1222, 33, 16, 16]
+      }
+    }
+  },
+  "SP_Milestones_探索_点主页总览": {
+    "doc": "位于城区探索二级街区总览页时点击主页图标 (1180,41) 返回大世界（实证自 09_exploration.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 800,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "exploration_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "城区探索",
+                "roi": [40, 15, 160, 52]
+              }
+            }
+          },
+          {
+            "sub_name": "exploration_districts",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "莫戈街|四冠街|白日大道",
+                "roi": [30, 80, 220, 560]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1172, 33, 16, 16]
+      }
+    }
+  },
+  "SP_Milestones_探索_点关闭总览X": {
+    "doc": "城区探索二级街区总览兜底退出：点击 X (1230,40) 退回 ESC 第 2 页",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "城区探索",
+        "roi": [40, 15, 160, 52]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1222, 33, 16, 16]
+      }
+    }
+  },
+  "SP_Milestones_StagePlan_Entry": {
+    "doc": "阶段计划领奖入口（由 interface.json Milestones_Scopes 控制 enabled）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "enabled": true,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_阶段计划_页面就绪",
+      "[JumpBack]SP_Milestones_StagePlan_ClickTile",
+      "[JumpBack]SP_EscMenu_Page2_Back",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_ReturnWorld_HomeIcon",
+      "[JumpBack]SP_PressEsc_Step"
+    ]
+  },
+  "SP_Milestones_StagePlan_ClickTile": {
+    "doc": "在 ESC 第 1 页点击「阶段计划」瓷砖（实证自 01_esc_p1.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "阶段计划",
+        "roi": [140, 260, 1020, 260]
+      }
+    },
+    "action": {
+      "type": "Click"
+    }
+  },
+  "SP_Milestones_阶段计划_页面就绪": {
+    "doc": "确认已进入「阶段计划」页面（实证自 08_stage_plan.png「阶段计划」+「已完成阶段事项」）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "stage_plan_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "阶段计划",
+                "roi": [40, 15, 160, 52]
+              }
+            }
+          },
+          {
+            "sub_name": "stage_plan_banner",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "已完成阶段事项",
+                "roi": [380, 70, 240, 60]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_阶段计划_领奖循环"
+    ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已抵达「阶段计划」"
+    }
+  },
+  "SP_Milestones_阶段计划_领奖循环": {
+    "doc": "阶段计划领奖循环（卡片与横幅可领按钮真实文案待实机取证后启用）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_阶段计划_卡片领奖",
+      "SP_Milestones_阶段计划_横幅领奖",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "SP_Milestones_阶段计划_退出"
+    ]
+  },
+  "SP_Milestones_阶段计划_卡片领奖": {
+    "doc": "[待实机取证阶段计划卡片可领态截图] 实测卡片领奖按钮真实文案与坐标后启用（world/12_stage_plan.png 中卡片位置仅见「前往」）",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "max_hit": 8,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "^领取$",
+        "roi": [40, 520, 1200, 75]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Milestones_阶段计划_领奖循环"
+    ]
+  },
+  "SP_Milestones_阶段计划_横幅领奖": {
+    "doc": "[待实机取证阶段计划 6/6 横幅可领态截图] 实测横幅领奖按钮文案与 ROI 后启用",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "max_hit": 4,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "^领取$",
+        "roi": [560, 70, 350, 95]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Milestones_阶段计划_领奖循环"
+    ]
+  },
+  "SP_Milestones_阶段计划_退出": {
+    "doc": "退出阶段计划（识别→操作→再识别）：点击主页图标 (1180,41) 或关闭 X (1230,41) 并轮询确认真正离开阶段计划后才进入成就",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 15000,
+    "next": [
+      "SP_Milestones_已离场_进成就",
+      "[JumpBack]SP_Milestones_阶段计划_点主页图标",
+      "[JumpBack]SP_Milestones_阶段计划_点关闭X",
+      "[JumpBack]SP_PressEsc_Step"
+    ]
+  },
+  "SP_Milestones_已离场_进成就": {
+    "doc": "再识别确认已离开阶段计划（抵达大世界或 ESC 菜单），再交棒成就模块",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "world_reached",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "功能轮盘",
+                "roi": [1120, 665, 155, 45]
+              }
+            }
+          },
+          {
+            "sub_name": "esc_p1_reached",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "城中大事",
+                "roi": [240, 295, 110, 45]
+              }
+            }
+          },
+          {
+            "sub_name": "esc_p2_reached",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "合成|悬赏缉录|侦探联盟|教程百科|成就|发报",
+                "roi": [170, 290, 920, 220]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_Achievements_Entry",
+      "SP_Milestones_ReturnWorld"
+    ]
+  },
+  "SP_Milestones_阶段计划_点主页图标": {
+    "doc": "处于阶段计划时点击右上主页图标 (1180,41) 返回大世界（实证自 08_stage_plan.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 800,
+    "max_hit": 2,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "阶段计划",
+        "roi": [40, 15, 160, 52]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1172, 33, 16, 16]
+      }
+    }
+  },
+  "SP_Milestones_阶段计划_点关闭X": {
+    "doc": "阶段计划兜底退出：若主页图标未离场则点击关闭 X (1230,41) 返回 ESC 第 1 页",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 700,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "阶段计划",
+        "roi": [40, 15, 160, 52]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1222, 33, 16, 16]
+      }
+    }
+  },
+  "SP_Milestones_Achievements_Entry": {
+    "doc": "成就领奖入口（由 interface.json Milestones_Scopes 控制 enabled）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "enabled": true,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_成就_页面就绪",
+      "SP_Milestones_成就_总览就绪",
+      "[JumpBack]SP_Milestones_Ach_ClickTile",
+      "[JumpBack]SP_Milestones_EscNextPage",
+      "[JumpBack]SP_EscMenu_FromMainWorld",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_ReturnWorld_HomeIcon",
+      "[JumpBack]SP_PressEsc_Step"
+    ]
+  },
+  "SP_Milestones_Ach_ClickTile": {
+    "doc": "在 ESC 第 2 页点击「成就」瓷砖（实证自 02_esc_p2.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "成就",
+        "roi": [140, 260, 1020, 260]
+      }
+    },
+    "action": {
+      "type": "Click"
+    }
+  },
+  "SP_Milestones_成就_总览就绪": {
+    "doc": "确认处于「成就」5 柱总览页（实证自 10_achievements.png「达成总数」；五柱中心 x=120/222/696/806/915, y=410）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "achievements_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "成就",
+                "roi": [40, 15, 120, 52]
+              }
+            }
+          },
+          {
+            "sub_name": "achievements_total_label",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "达成总数",
+                "roi": [50, 610, 180, 55]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_成就_点击首柱"
+    ]
+  },
+  "SP_Milestones_成就_点击首柱": {
+    "doc": "点击第 1 柱「英雄之旅」(120,410) 进入成就列表内页（实证自 10_achievements.png / 10b_achievements_inner.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 800,
+    "max_hit": 1,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [110, 400, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Milestones_成就_页面就绪"
+    ]
+  },
+  "SP_Milestones_成就_页面就绪": {
+    "doc": "确认已进入「成就」列表内页（实证自 10b_achievements_inner.png 与实机日志左上白字「成就 + 英雄之旅/世界构建/…」）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "achievements_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "成就",
+                "roi": [40, 15, 160, 65]
+              }
+            }
+          },
+          {
+            "sub_name": "achievements_pillar_subtitle",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "英雄之旅|世界构建|插叙暗线|戏剧冲突|角色弧光",
+                "roi": [40, 15, 180, 75]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_成就_领奖循环"
+    ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已进入「成就」列表内页"
+    }
+  },
+  "SP_Milestones_成就_领奖循环": {
+    "doc": "成就领奖主循环（E 切柱已由 10c 实证启用，可领行按钮待实机取证后启用）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Milestones_成就_领奖行",
+      "[JumpBack]SP_Overlay_Dismiss",
+      "SP_Milestones_成就_下一柱",
+      "SP_Milestones_成就_退出"
+    ]
+  },
+  "SP_Milestones_成就_领奖行": {
+    "doc": "[待实机取证成就可领行截图] 实测右侧领奖按钮文案与 ROI 后启用",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 450,
+    "max_hit": 16,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "^领取$",
+        "roi": [1100, 195, 155, 490]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Milestones_成就_领奖循环"
+    ]
+  },
+  "SP_Milestones_成就_下一柱": {
+    "doc": "在成就内页按 E (69) 切换至下一分类柱（实证自 10c_achievements_after_E.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 450,
+    "max_hit": 4,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 69
+      }
+    },
+    "next": [
+      "SP_Milestones_成就_领奖循环"
+    ]
+  },
+  "SP_Milestones_成就_退出": {
+    "doc": "退出成就（识别→操作→再识别）：点击主页图标 (1180,41) 或关闭 X (1230,41)，确认回到大世界后再结束",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 15000,
+    "next": [
+      "SP_MainWorld_Reached",
+      "[JumpBack]SP_Milestones_成就_点主页图标",
+      "[JumpBack]SP_Milestones_成就_点关闭X",
+      "[JumpBack]SP_PressEsc_Step",
+      "SP_Milestones_ReturnWorld"
+    ]
+  },
+  "SP_Milestones_成就_点主页图标": {
+    "doc": "在成就界面点击右上主页图标 (1180,41) 直返大世界（实证自 10b_achievements_inner.png）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 800,
+    "max_hit": 2,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "成就",
+        "roi": [40, 15, 160, 65]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1172, 33, 16, 16]
+      }
+    }
+  },
+  "SP_Milestones_成就_点关闭X": {
+    "doc": "成就界面兜底逐级关闭：点击 X (1230,41) 退回总览或 ESC 第 2 页",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "成就",
+        "roi": [40, 15, 160, 65]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1222, 33, 16, 16]
+      }
     }
   },
   "SP_Milestones_ReturnWorld": {
     "doc": "里程碑巡检结束或异常后确定性复位至大世界 /world/idle",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
     "recognition": {
       "type": "DirectHit"
     },

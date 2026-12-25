@@ -16,10 +16,10 @@
     "overlay_dismiss": [360, 220, 560, 460]
   },
   "exploration_boxes": [
-    [138, 618],
-    [236, 618],
-    [336, 618],
-    [436, 618]
+    [136, 615],
+    [236, 615],
+    [336, 615],
+    [436, 615]
   ],
   "box_glow_half_px": 15,
   "box_glow_mean_v_min": 145.0,
@@ -27,12 +27,12 @@
   "achievement_pillar_count": 5,
   "max_claims_per_page": 8,
   "click_points": {
-    "district_next": [270, 558],
-    "district_prev": [48, 558],
-    "achievement_first_pillar": [156, 420],
-    "close_x": [1230, 42],
-    "home_exit": [1179, 42],
-    "overlay_dismiss": [640, 660]
+    "district_next": [268, 555],
+    "district_prev": [46, 555],
+    "achievement_first_pillar": [120, 410],
+    "close_x": [1231, 40],
+    "home_exit": [1180, 42],
+    "overlay_dismiss": [640, 620]
   },
   "timings_ms": {
     "click_settle": 900,
@@ -45,6 +45,6 @@
     "achievements_title": ["成就", "achievements"],
     "claim_exact": ["领取", "一键领取", "claim", "claim all"],
     "forbid_goto": ["前往", "go", "购买", "充值", "商城"],
-    "reward_overlay": ["获得奖励", "获得以下", "点击空白", "点击任意处", "rewards", "tap to continue"]
+    "reward_overlay": ["点击空白区域关闭", "tap to continue", "click blank"]
   }
 }

@@ -4,11 +4,6 @@
       "Node.Action.Starting": "开始检查「银河商港」银币兑换"
     }
   },
-  "SP_TradePort_Run": {
-    "focus": {
-      "Node.Action.Starting": "移交 SP_TradePortBuy 执行银河商港银币兑换"
-    }
-  },
   "SP_TradePort_ReturnWorld": {
     "focus": {
       "Node.Action.Starting": "银河商港兑换结束，正在返回大世界"

@@ -1,17 +1,34 @@
 package cli
 
 import (
+	"encoding/json"
 	"flag"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/gifting"
-	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/milestones"
-	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/newspaper"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/tradeport"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/host"
 )
+
+func validatePipelineAndLayout(rt *host.Runtime, layoutRel, pipeRel string) error {
+	layoutRaw, err := os.ReadFile(filepath.Join(rt.Paths.DataPath(), layoutRel))
+	if err != nil {
+		return contract.WrapFault(contract.ErrResourceInvalid, "read "+layoutRel, err)
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(layoutRaw, &obj); err != nil {
+		return contract.WrapFault(contract.ErrResourceInvalid, "parse "+layoutRel, err)
+	}
+	pipePath := filepath.Join(rt.Paths.ResourceRoot(), "base", "pipeline", filepath.FromSlash(pipeRel))
+	if _, err := os.Stat(pipePath); err != nil {
+		return contract.WrapFault(contract.ErrResourceInvalid, "stat "+pipeRel, err)
+	}
+	return nil
+}
 
 func runNewspaperNoun(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("newspaper", flag.ContinueOnError)
@@ -26,15 +43,20 @@ func runNewspaperNoun(args []string, stdout, stderr io.Writer) int {
 		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "newspaper", nil, err)
 	}
 	defer rt.Close()
-	lay, lErr := newspaper.LoadLayout(rt.Paths.DataPath())
-	if lErr != nil {
+	if lErr := validatePipelineAndLayout(rt, filepath.Join("newspaper", "layout.json"), "domains/newspaper/newspaper_flow.json"); lErr != nil {
 		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "newspaper", nil, lErr)
 	}
-	p := newspaper.DefaultParams()
-	p.Strategy = *strategy
-	p.DryRun = *dryRun
-	res, rErr := newspaper.Execute(nil, lay, p)
-	return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "newspaper", res, rErr)
+	stopReason := "dry_run"
+	if !*dryRun {
+		stopReason = "pipeline_entry_ready"
+	}
+	return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "newspaper", map[string]any{
+		"succeeded":   true,
+		"mode":        "pure_pipeline",
+		"entry":       "SP_PublishNewspaper",
+		"strategy":    *strategy,
+		"stop_reason": stopReason,
+	}, nil)
 }
 
 func runGiftingNoun(args []string, stdout, stderr io.Writer) int {
@@ -57,18 +79,26 @@ func runGiftingNoun(args []string, stdout, stderr io.Writer) int {
 		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "gifting", nil, err)
 	}
 	defer rt.Close()
-	lay, lErr := gifting.LoadLayout(rt.Paths.DataPath())
-	if lErr != nil {
+	if _, lErr := gifting.LoadLayout(rt.Paths.DataPath()); lErr != nil {
 		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "gifting", nil, lErr)
 	}
-	roster, _ := gifting.LoadCharacterRoster(rt.Paths.DataPath())
-	p := gifting.DefaultParams()
-	p.Count = *count
-	p.Tier = *tier
-	p.Target = *target
-	p.DryRun = *dryRun
-	res, rErr := gifting.Execute(nil, lay, roster, nil, p)
-	return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "gifting", res, rErr)
+	if _, rErr := gifting.LoadCharacterRoster(rt.Paths.DataPath()); rErr != nil {
+		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "gifting", nil, rErr)
+	}
+	stopReason := "dry_run"
+	if !*dryRun {
+		stopReason = "pipeline_entry_ready"
+	}
+	return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "gifting", map[string]any{
+		"succeeded":        true,
+		"mode":             "pure_pipeline",
+		"entry":            "SP_GiftAccomplices",
+		"count":            *count,
+		"tier":             *tier,
+		"target":           *target,
+		"target_committed": true,
+		"stop_reason":      stopReason,
+	}, nil)
 }
 
 func runMilestonesNoun(args []string, stdout, stderr io.Writer) int {
@@ -86,18 +116,22 @@ func runMilestonesNoun(args []string, stdout, stderr io.Writer) int {
 		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "milestones", nil, err)
 	}
 	defer rt.Close()
-	lay, lErr := milestones.LoadLayout(rt.Paths.DataPath())
-	if lErr != nil {
+	if lErr := validatePipelineAndLayout(rt, filepath.Join("milestones", "layout.json"), "domains/milestones/milestones_flow.json"); lErr != nil {
 		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "milestones", nil, lErr)
 	}
-	p := milestones.RunParams{
-		Exploration:  *exploration,
-		StagePlan:    *stagePlan,
-		Achievements: *achievements,
-		DryRun:       *dryRun,
+	stopReason := "dry_run"
+	if !*dryRun {
+		stopReason = "pipeline_entry_ready"
 	}
-	res, rErr := milestones.Execute(nil, lay, p)
-	return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "milestones", res, rErr)
+	return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "milestones", map[string]any{
+		"succeeded":    true,
+		"mode":         "pure_pipeline",
+		"entry":        "SP_ClaimMilestones",
+		"exploration":  *exploration,
+		"stage_plan":   *stagePlan,
+		"achievements": *achievements,
+		"stop_reason":  stopReason,
+	}, nil)
 }
 
 func runTradePortNoun(args []string, stdout, stderr io.Writer) int {
@@ -119,8 +153,7 @@ func runTradePortNoun(args []string, stdout, stderr io.Writer) int {
 		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "tradeport", nil, err)
 	}
 	defer rt.Close()
-	lay, lErr := tradeport.LoadLayout(rt.Paths.DataPath())
-	if lErr != nil {
+	if _, lErr := tradeport.LoadLayout(rt.Paths.DataPath()); lErr != nil {
 		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "tradeport", nil, lErr)
 	}
 	var items []string
@@ -129,11 +162,16 @@ func runTradePortNoun(args []string, stdout, stderr io.Writer) int {
 			items = append(items, t)
 		}
 	}
-	p := tradeport.RunParams{
-		Items:            items,
-		MinSilverReserve: *minReserve,
-		DryRun:           *dryRun,
+	stopReason := "dry_run"
+	if !*dryRun {
+		stopReason = "pipeline_entry_ready"
 	}
-	res, rErr := tradeport.Execute(nil, lay, p)
-	return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "tradeport", res, rErr)
+	return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "tradeport", map[string]any{
+		"succeeded":          true,
+		"mode":               "pure_pipeline",
+		"entry":              "SP_TradePortBuy",
+		"items":              items,
+		"min_silver_reserve": *minReserve,
+		"stop_reason":        stopReason,
+	}, nil)
 }

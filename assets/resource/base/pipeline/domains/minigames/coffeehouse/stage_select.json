@@ -65,6 +65,9 @@
   },
   "SP_Coffee_Lobby_PeakLocked": {
     "doc": "识别「峰值营业」未解锁态（右下角显示「需要通关经典模式」）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
     "recognition": {
       "type": "And",
       "param": {
@@ -99,6 +102,8 @@
   },
   "SP_Coffee_Tab_Daily": {
     "doc": "切换至顶栏「日常营业」页签",
+    "rate_limit": 0,
+    "pre_delay": 0,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -109,12 +114,14 @@
     "action": {
       "type": "Click"
     },
-    "post_delay": 800,
+    "post_delay": 400,
     "next": ["SP_Coffee_Lobby_DailyReady" ]
   },
   "SP_Coffee_Tab_Peak": {
     "doc": "切换至顶栏「峰值营业」页签（默认关闭，由 Coffee_Mode=peak 开启）",
     "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -125,7 +132,7 @@
     "action": {
       "type": "Click"
     },
-    "post_delay": 800,
+    "post_delay": 400,
     "next": ["SP_Coffee_Lobby_PeakLocked", "SP_Coffee_ClickStart" ]
   },
   "SP_Coffee_Stage_1": {
@@ -263,6 +270,8 @@
   },
   "SP_Coffee_ClickStart": {
     "doc": "点击日常营业右下角「开始制作」(1111,621)",
+    "rate_limit": 0,
+    "pre_delay": 0,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -276,7 +285,7 @@
         "target": [1100, 610, 24, 24 ]
       }
     },
-    "post_delay": 500,
+    "post_delay": 300,
     "next": [],
     "focus": {
       "Node.Action.Succeeded": "已点击「开始制作」进入咖啡工坊对局"

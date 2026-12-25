@@ -1,6 +1,6 @@
 {
   "SP_Goto_ScarletGambit": {
-    "doc": "HSM 子树挂载边：首选 SP_AriadneGoto 导航至 sp://minigame/scarlet_gambit，保留城中动向 -> 万能事务 -> 快速移动 -> 走近牌桌声明式节点链作兜底",
+    "doc": "HSM 子树挂载边：近处可交互优先（已在大厅 / 牌桌前 [F] / 近距走近），远端再走 SP_AriadneGoto 导航至 sp://minigame/scarlet_gambit 与城中动向兜底链",
     "recognition": {
       "type": "DirectHit"
     },
@@ -10,9 +10,9 @@
     "timeout": 45000,
     "next": [
       "SP_SG_LobbyReached",
-      "[JumpBack]SP_Ariadne_GotoSG",
       "SP_SG_InteractPrompt",
       "SP_SG_WalkToTable",
+      "[JumpBack]SP_Ariadne_GotoSG",
       "SP_SG_MapPin_FastTravel",
       "SP_SG_Affairs_ClickSG",
       "SP_SG_Trends_ClickAffairs",
@@ -65,12 +65,35 @@
     }
   },
   "SP_SG_InteractPrompt": {
-    "doc": "位于红藤牌桌前识别交互提示 [F] 红藤秘弈，按 F (vk=70) 进入大厅",
+    "doc": "位于红藤牌桌前识别大世界 HUD + [F] 红藤秘弈，按 F (vk=70) 进入大厅（And 防止 2D 菜单误触发）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "红藤秘弈",
-        "roi": [660, 345, 140, 55]
+        "all_of": [
+          {
+            "sub_name": "in_world_hud",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "功能轮盘",
+                "roi": [1120, 665, 155, 45]
+              }
+            }
+          },
+          {
+            "sub_name": "sg_f_prompt",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "红藤秘弈",
+                "roi": [580, 320, 260, 90]
+              }
+            }
+          }
+        ]
       }
     },
     "action": {
@@ -79,7 +102,6 @@
         "key": 70
       }
     },
-    "post_delay": 4000,
     "max_hit": 3,
     "timeout": 15000,
     "next": [
@@ -92,24 +114,46 @@
     ]
   },
   "SP_SG_WalkToTable": {
-    "doc": "快速移动落地于红藤秘弈牌桌后方 2-3 步时识别 3D 悬浮标识「红藤秘弈」，通过 LongPressKey W (vk=87, 1200ms) 走近 [F] 交互范围",
+    "doc": "位于大世界靠近红藤牌桌时识别大世界 HUD + 3D 悬浮标识「红藤秘弈」，直走 W (600ms) 逼近 [F] 交互范围",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 150,
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "红藤秘弈",
-        "roi": [480, 90, 300, 190]
+        "all_of": [
+          {
+            "sub_name": "in_world_hud",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "功能轮盘",
+                "roi": [1120, 665, 155, 45]
+              }
+            }
+          },
+          {
+            "sub_name": "sg_floating_marker",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "红藤秘弈",
+                "roi": [360, 70, 560, 260]
+              }
+            }
+          }
+        ]
       }
     },
     "action": {
       "type": "LongPressKey",
       "param": {
         "key": 87,
-        "duration": 1200
+        "duration": 600
       }
     },
-    "post_delay": 500,
-    "max_hit": 3,
-    "timeout": 8000,
+    "max_hit": 6,
+    "timeout": 10000,
     "next": [
       "SP_SG_InteractPrompt",
       "SP_SG_WalkToTable"
@@ -121,7 +165,62 @@
       "Node.Action.Succeeded": "已向前走近「红藤秘弈」牌桌，等待 [F] 交互提示"
     }
   },
+  "SP_SG_PostTeleportWaitWorld": {
+    "doc": "仅在快速移动传送落地后确认大世界 HUD 就绪，随后检查交互提示或直走逼近牌桌",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 15000,
+    "next": [
+      "SP_SG_InteractPrompt",
+      "SP_SG_WalkToTable",
+      "SP_SG_PostTeleportWalk"
+    ]
+  },
+  "SP_SG_PostTeleportWalk": {
+    "doc": "传送落地后若悬浮标识短暂消失，在牌桌正对通道内按住 W 直走 580ms 逼近 [F] 红藤秘弈（仅限传送链后调用；步长与次数待实机校准）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 120,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1120, 665, 155, 45]
+      }
+    },
+    "action": {
+      "type": "LongPressKey",
+      "param": {
+        "key": 87,
+        "duration": 580
+      }
+    },
+    "max_hit": 6,
+    "timeout": 10000,
+    "next": [
+      "SP_SG_InteractPrompt",
+      "SP_SG_WalkToTable",
+      "SP_SG_PostTeleportWalk"
+    ],
+    "on_error": [
+      "SP_Goto_ScarletGambit"
+    ]
+  },
   "SP_SG_Menu_ClickCityTrends": {
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 800,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -135,12 +234,14 @@
         "target": [290, 389, 20, 20]
       }
     },
-    "post_delay": 2200,
     "next": [
       "SP_SG_Trends_ClickAffairs"
     ]
   },
   "SP_SG_Trends_ClickAffairs": {
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 800,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -154,12 +255,15 @@
         "target": [629, 257, 20, 20]
       }
     },
-    "post_delay": 1600,
     "next": [
       "SP_SG_Affairs_ClickSG"
     ]
   },
   "SP_SG_Affairs_ClickSG": {
+    "doc": "识别万能事务中「红藤秘弈」标题并点击其上方 -110px 横幅区域",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -170,15 +274,17 @@
     "action": {
       "type": "Click",
       "param": {
-        "target": [515, 390, 20, 20]
+        "target_offset": [0, -110, 0, 0]
       }
     },
-    "post_delay": 1400,
     "next": [
       "SP_SG_MapPin_FastTravel"
     ]
   },
   "SP_SG_MapPin_FastTravel": {
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 500,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -192,9 +298,9 @@
         "target": [1067, 648, 20, 20]
       }
     },
-    "post_delay": 4000,
     "timeout": 20000,
     "next": [
+      "SP_SG_PostTeleportWaitWorld",
       "SP_SG_InteractPrompt",
       "SP_SG_WalkToTable",
       "[JumpBack]SP_StartGame_WaitLoading"
@@ -224,6 +330,9 @@
     }
   },
   "SP_SG_ClickExitX": {
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -237,7 +346,6 @@
         "target": [1220, 32, 20, 20]
       }
     },
-    "post_delay": 3500,
     "next": [
       "SP_MainWorld_Reached",
       "[JumpBack]SP_StartGame_WaitLoading",

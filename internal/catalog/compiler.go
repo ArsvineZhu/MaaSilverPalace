@@ -12,27 +12,22 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 )
 
-// OrderedLanguages keeps Simplified Chinese first so PI hosts (e.g. MaaSupport) default to zh_cn.
+// OrderedLanguages 按确定性顺序序列化已声明的界面语系键（存在 zh_cn 时优先排在首位）。
 type OrderedLanguages map[string]string
 
 func (m OrderedLanguages) MarshalJSON() ([]byte, error) {
-	priority := []string{"zh_cn", "zh_tw", "en_us", "ja_jp", "ko_kr"}
-	seen := make(map[string]bool, len(m))
 	ordered := make([]string, 0, len(m))
-	for _, k := range priority {
-		if _, ok := m[k]; ok {
-			ordered = append(ordered, k)
-			seen[k] = true
-		}
+	if _, hasDefault := m[string(contract.LocaleZHCN)]; hasDefault {
+		ordered = append(ordered, string(contract.LocaleZHCN))
 	}
-	var extra []string
+	var rest []string
 	for k := range m {
-		if !seen[k] {
-			extra = append(extra, k)
+		if k != string(contract.LocaleZHCN) {
+			rest = append(rest, k)
 		}
 	}
-	slices.Sort(extra)
-	ordered = append(ordered, extra...)
+	slices.Sort(rest)
+	ordered = append(ordered, rest...)
 
 	var buf bytes.Buffer
 	buf.WriteByte('{')
@@ -56,7 +51,7 @@ func (m OrderedLanguages) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// OrderedDoc preserves deterministic top-level key ordering of PI v2 interface.json.
+// OrderedDoc 保持 PI v2 interface.json 顶层字段的确定性输出顺序。
 type OrderedDoc struct {
 	InterfaceVersion int              `json:"interface_version"`
 	Languages        OrderedLanguages `json:"languages"`
@@ -244,8 +239,7 @@ func BuildPretaskModeOption() map[string]any {
 	}
 }
 
-// UpgradeAndRender compiles an existing PI v2 interface.json into the pure-Go, multi-channel,
-// multi-platform PI v2.13 document (supporting both source repo layout and flattened release root).
+// UpgradeAndRender 将现有 PI v2 interface.json 编译为多渠道、跨平台的 PI v2.13 文档（同时兼容源码仓库布局与扁平化发布根目录）。
 func UpgradeAndRender(sourcePath string, releaseFlat bool, versionOverride string) ([]byte, error) {
 	raw, err := os.ReadFile(sourcePath)
 	if err != nil {

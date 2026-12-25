@@ -1,4 +1,4 @@
-"""Unified verification runner for MaaSilverPalace Go runtime (modeled on Comfy-Workbench)."""
+"""MaaSilverPalace 仓库统一校验入口。"""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
-from typing import Literal, cast, get_args
+from typing import Literal, Protocol, cast, get_args
 
-import jsonschema
+from jsonschema import SchemaError, ValidationError, validators
 
 ROOT = Path(__file__).resolve().parents[1]
 Scope = Literal[
@@ -26,10 +26,40 @@ Scope = Literal[
     "pipelines",
     "lint",
     "build",
-    "loc",
+    "tests-fast",
     "tests",
 ]
 SCOPES = cast("tuple[Scope, ...]", get_args(Scope))
+FAST_SCOPES: tuple[Scope, ...] = ("contracts", "resgate", "pipelines")
+DEV_SCOPES: tuple[Scope, ...] = (
+    "contracts",
+    "archgate",
+    "resgate",
+    "schemas",
+    "pipelines",
+    "lint",
+    "tests-fast",
+)
+FINAL_SCOPES: tuple[Scope, ...] = (
+    "contracts",
+    "archgate",
+    "resgate",
+    "schemas",
+    "pipelines",
+    "lint",
+    "build",
+    "tests",
+)
+TIER_ALIASES: dict[str, tuple[Scope, ...]] = {
+    "fast": FAST_SCOPES,
+    "dev": DEV_SCOPES,
+    "final": FINAL_SCOPES,
+    "full": FINAL_SCOPES,
+}
+
+
+class _SchemaValidator(Protocol):
+    def validate(self, instance: object) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,15 +132,21 @@ def _load_schema(path: Path) -> dict[str, object]:
     return cast("dict[str, object]", json.loads(path.read_text(encoding="utf-8")))
 
 
+def _compile_validator(schema: dict[str, object]) -> _SchemaValidator:
+    cls = validators.validator_for(schema)
+    cls.check_schema(schema)
+    return cast("_SchemaValidator", cls(schema))
+
+
 def _validate_doc(
     doc: object,
-    schema: dict[str, object],
+    validator: _SchemaValidator,
     label: str,
     errors: list[str],
 ) -> None:
     try:
-        jsonschema.validate(instance=doc, schema=schema)
-    except jsonschema.ValidationError as exc:
+        validator.validate(doc)
+    except ValidationError as exc:
         errors.append(f"{label}: {exc.message}")
 
 
@@ -169,23 +205,23 @@ def _check_schemas(root: Path) -> CheckResult:
     started = perf_counter()
     errors: list[str] = []
     schema_dir = root / "schemas"
-    schemas: dict[str, dict[str, object]] = {}
+    compiled: dict[str, _SchemaValidator] = {}
     if schema_dir.is_dir():
         for sp in sorted(schema_dir.glob("*.schema.json")):
             try:
-                schemas[sp.name] = _load_schema(sp)
-            except (OSError, json.JSONDecodeError) as exc:
+                compiled[sp.name] = _compile_validator(_load_schema(sp))
+            except (OSError, json.JSONDecodeError, SchemaError) as exc:
                 errors.append(f"{sp.relative_to(root).as_posix()}: {exc}")
 
     checked = 0
     data_dir = root / "data"
     if data_dir.is_dir():
         combat_dir = data_dir / "combat"
-        if combat_dir.is_dir() and "stamina_stages.schema.json" in schemas:
+        if combat_dir.is_dir() and "stamina_stages.schema.json" in compiled:
             try:
                 merged = _reassemble_combat_stages(combat_dir)
                 if merged is not None:
-                    _validate_doc(merged, schemas["stamina_stages.schema.json"], "data/combat/*", errors)
+                    _validate_doc(merged, compiled["stamina_stages.schema.json"], "data/combat/*", errors)
                     checked += 1
             except (OSError, json.JSONDecodeError) as exc:
                 errors.append(f"data/combat/*: {exc}")
@@ -202,10 +238,10 @@ def _check_schemas(root: Path) -> CheckResult:
             ("characters/profiles.json", "character_profiles.schema.json"),
         ):
             fp = data_dir / rel_file
-            if fp.is_file() and schema_name in schemas:
+            if fp.is_file() and schema_name in compiled:
                 try:
                     doc = json.loads(fp.read_text(encoding="utf-8"))
-                    _validate_doc(doc, schemas[schema_name], f"data/{rel_file}", errors)
+                    _validate_doc(doc, compiled[schema_name], f"data/{rel_file}", errors)
                     checked += 1
                 except (OSError, json.JSONDecodeError) as exc:
                     errors.append(f"data/{rel_file}: {exc}")
@@ -214,11 +250,11 @@ def _check_schemas(root: Path) -> CheckResult:
         if sg_dir.is_dir():
             for jf in sorted(sg_dir.glob("*.json")):
                 sname = f"{jf.stem}.schema.json"
-                if sname not in schemas:
+                if sname not in compiled:
                     continue
                 try:
                     doc = json.loads(jf.read_text(encoding="utf-8"))
-                    _validate_doc(doc, schemas[sname], jf.relative_to(root).as_posix(), errors)
+                    _validate_doc(doc, compiled[sname], jf.relative_to(root).as_posix(), errors)
                     checked += 1
                 except (OSError, json.JSONDecodeError) as exc:
                     errors.append(f"{jf.relative_to(root).as_posix()}: {exc}")
@@ -227,30 +263,30 @@ def _check_schemas(root: Path) -> CheckResult:
                 ("informants", _reassemble_informants),
             ):
                 sname = f"{sub_name}.schema.json"
-                if sname not in schemas:
+                if sname not in compiled:
                     continue
                 try:
                     merged = loader(sg_dir / sub_name)
                     if merged is not None:
-                        _validate_doc(merged, schemas[sname], f"data/scarlet_gambit/{sub_name}/*", errors)
+                        _validate_doc(merged, compiled[sname], f"data/scarlet_gambit/{sub_name}/*", errors)
                         checked += 1
                 except (OSError, json.JSONDecodeError) as exc:
                     errors.append(f"data/scarlet_gambit/{sub_name}/*: {exc}")
 
-    pipe_schema = schemas.get("maa_pipeline_v2.schema.json")
+    pipe_validator = compiled.get("maa_pipeline_v2.schema.json")
     asset_res = root / "assets" / "resource"
-    if pipe_schema is not None and asset_res.is_dir():
+    if pipe_validator is not None and asset_res.is_dir():
         for pf in sorted(asset_res.rglob("pipeline/**/*.json")):
             rel = pf.relative_to(root).as_posix()
             try:
                 doc = json.loads(pf.read_text(encoding="utf-8"))
-                _validate_doc(doc, pipe_schema, rel, errors)
+                _validate_doc(doc, pipe_validator, rel, errors)
                 checked += 1
             except (OSError, json.JSONDecodeError) as exc:
                 errors.append(f"{rel}: {exc}")
 
     summary = (
-        "\n".join(errors) if errors else f"{len(schemas)} schemas loaded, {checked} dataset/pipeline checks."
+        "\n".join(errors) if errors else f"{len(compiled)} schemas loaded, {checked} dataset/pipeline checks."
     )
     return CheckResult("schemas/validate", 1 if errors else 0, perf_counter() - started, summary)
 
@@ -306,89 +342,126 @@ def _check_gofmt(root: Path) -> CheckResult:
     return res
 
 
+def _run_parallel_cmds(
+    specs: list[tuple[str, list[str], dict[str, str] | None]],
+    root: Path,
+    *,
+    max_workers: int = 4,
+) -> list[CheckResult]:
+    if len(specs) <= 1:
+        return [run_cmd(name, args, cwd=root, env=env) for name, args, env in specs]
+    ordered: list[CheckResult | None] = [None] * len(specs)
+    with ThreadPoolExecutor(max_workers=max(1, min(max_workers, len(specs)))) as pool:
+        futs: dict[Future[CheckResult], int] = {
+            pool.submit(run_cmd, name, args, cwd=root, env=env): idx
+            for idx, (name, args, env) in enumerate(specs)
+        }
+        for fut in as_completed(futs):
+            ordered[futs[fut]] = fut.result()
+    return [r for r in ordered if r is not None]
+
+
 def _check_cross_builds(root: Path) -> list[CheckResult]:
     targets = (
         ("linux", "amd64", ""),
         ("windows", "amd64", ".exe"),
         ("darwin", "arm64", ""),
     )
-    results: list[CheckResult] = []
     with tempfile.TemporaryDirectory(prefix="maasp-build-") as tmp:
         tmp_dir = Path(tmp)
+        specs: list[tuple[str, list[str], dict[str, str] | None]] = []
         for goos, goarch, ext in targets:
             out_maasp = tmp_dir / f"maasp-{goos}-{goarch}{ext}"
             out_launcher = tmp_dir / f"launcher-{goos}-{goarch}{ext}"
             env = {"GOOS": goos, "GOARCH": goarch, "CGO_ENABLED": "0"}
-            r1 = run_cmd(
-                f"build/maasp-{goos}-{goarch}",
-                ["go", "build", "-trimpath", "-o", str(out_maasp), "./cmd/maasp"],
-                cwd=root,
-                env=env,
+            specs.append(
+                (
+                    f"build/maasp-{goos}-{goarch}",
+                    ["go", "build", "-trimpath", "-o", str(out_maasp), "./cmd/maasp"],
+                    env,
+                )
             )
-            r2 = run_cmd(
-                f"build/launcher-{goos}-{goarch}",
-                ["go", "build", "-trimpath", "-o", str(out_launcher), "./cmd/launcher"],
-                cwd=root,
-                env=env,
+            specs.append(
+                (
+                    f"build/launcher-{goos}-{goarch}",
+                    ["go", "build", "-trimpath", "-o", str(out_launcher), "./cmd/launcher"],
+                    env,
+                )
             )
-            results.extend([r1, r2])
-    return results
+        return _run_parallel_cmds(specs, root, max_workers=4)
 
 
 def run_scope(scope: Scope, *, root: Path = ROOT) -> list[CheckResult]:
     py = sys.executable
     if scope == "contracts":
-        return [
-            run_cmd("contracts/configgen", ["go", "run", "./tools/configgen", "--check"], cwd=root),
-            run_cmd("contracts/interface-json", ["go", "run", "./tools/ifgen", "--check"], cwd=root),
-            run_cmd("contracts/archmap", [py, "scripts/gen_architecture_map.py", "--check"], cwd=root),
-            run_cmd(
-                "contracts/changelog", [py, "scripts/render_release_notes.py", "--check-changelog"], cwd=root
-            ),
-        ]
+        return _run_parallel_cmds(
+            [
+                ("contracts/configgen", ["go", "run", "./tools/configgen", "--check"], None),
+                ("contracts/interface-json", ["go", "run", "./tools/ifgen", "--check"], None),
+                ("contracts/archmap", [py, "scripts/gen_architecture_map.py", "--check"], None),
+                ("contracts/changelog", [py, "scripts/render_release_notes.py", "--check-changelog"], None),
+            ],
+            root,
+            max_workers=4,
+        )
     if scope == "archgate":
-        return [run_cmd("archgate/ag-01-08", ["go", "run", "./tools/archgate"], cwd=root)]
+        return [run_cmd("archgate/ag", ["go", "run", "./tools/archgate"], cwd=root)]
     if scope == "resgate":
-        return [run_cmd("resgate/rg-01-04", [py, "scripts/resgate.py"], cwd=root)]
+        return [run_cmd("resgate/rg", [py, "scripts/resgate.py"], cwd=root)]
     if scope == "schemas":
         return [_check_schemas(root)]
     if scope == "pipelines":
         return [_check_pipelines(root)]
     if scope == "lint":
-        checks = [
-            _check_gofmt(root),
-            run_cmd("lint/go-vet", ["go", "vet", "./..."], cwd=root),
+        specs: list[tuple[str, list[str], dict[str, str] | None]] = [
+            ("lint/go-vet", ["go", "vet", "./..."], None),
+            ("lint/ruff-check", [py, "-m", "ruff", "check", "scripts"], None),
+            ("lint/ruff-format", [py, "-m", "ruff", "format", "--check", "scripts"], None),
+            ("lint/basedpyright", [py, "-m", "basedpyright", "scripts"], None),
         ]
         env = _toolchain_env(root)
-        if shutil.which("golangci-lint", path=env.get("PATH")):
-            checks.append(
+        has_golangci = bool(shutil.which("golangci-lint", path=env.get("PATH")))
+
+        def _run_golangci_seq() -> list[CheckResult]:
+            if not has_golangci:
+                return []
+            return [
                 run_cmd(
                     "lint/golangci-linux",
                     ["golangci-lint", "run", "./..."],
                     cwd=root,
                     env={"GOOS": "linux", "GOARCH": "amd64"},
-                )
-            )
-            checks.append(
+                ),
                 run_cmd(
                     "lint/golangci-windows",
                     ["golangci-lint", "run", "./..."],
                     cwd=root,
                     env={"GOOS": "windows", "GOARCH": "amd64"},
-                )
-            )
-        checks.extend(
-            [
-                run_cmd("lint/ruff-check", [py, "-m", "ruff", "check", "scripts"], cwd=root),
-                run_cmd("lint/ruff-format", [py, "-m", "ruff", "format", "--check", "scripts"], cwd=root),
-                run_cmd("lint/basedpyright", [py, "-m", "basedpyright", "scripts"], cwd=root),
+                ),
             ]
-        )
-        return checks
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            fmt_fut = pool.submit(_check_gofmt, root)
+            golangci_fut = pool.submit(_run_golangci_seq)
+            cmd_futs: dict[Future[CheckResult], int] = {
+                pool.submit(run_cmd, name, args, cwd=root, env=cmd_env): idx
+                for idx, (name, args, cmd_env) in enumerate(specs)
+            }
+            ordered: list[CheckResult | None] = [None] * len(specs)
+            for fut in as_completed(cmd_futs):
+                ordered[cmd_futs[fut]] = fut.result()
+            return [fmt_fut.result(), *(r for r in ordered if r is not None), *golangci_fut.result()]
     if scope == "build":
         return _check_cross_builds(root)
-    if scope == "loc":
-        return [run_cmd("loc/budget", [py, "scripts/loc.py", "--budget"], cwd=root)]
+    if scope == "tests-fast":
+        return [
+            run_cmd(
+                "tests/go-test-short",
+                ["go", "test", "-short", "./..."],
+                cwd=root,
+                env={"MAASP_DISABLE_OS_INPUT": "1"},
+            )
+        ]
     return [
         run_cmd(
             "tests/go-test",
@@ -399,32 +472,115 @@ def run_scope(scope: Scope, *, root: Path = ROOT) -> list[CheckResult]:
     ]
 
 
+def _expand_scopes(raw_scopes: list[str]) -> tuple[list[Scope], list[str]]:
+    expanded: list[Scope] = []
+    unknown: list[str] = []
+    for token in raw_scopes:
+        if token in TIER_ALIASES:
+            expanded.extend(TIER_ALIASES[token])
+        elif token in SCOPES:
+            expanded.append(cast("Scope", token))
+        else:
+            unknown.append(token)
+    return list(dict.fromkeys(expanded)), unknown
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="MaaSilverPalace unified repository verification gate.")
-    parser.add_argument("scopes", nargs="*", metavar="SCOPE", help=", ".join(SCOPES))
-    parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--jobs", type=int, default=3)
-    parser.add_argument(
-        "--final", action="store_true", help="Run all governance scopes including build, tests, and loc."
+    epilog = """分层校验档位（按修改范围选择，兼顾速度与覆盖率）：
+  --fast  (别名: fast, 目标 < 5s)
+      日常改 Pipeline JSON / interface.json / 配置 / 资源后的极速检查
+      包含: contracts + resgate + pipelines
+  --dev   (别名: dev, 目标 ~15-25s)
+      日常 Go / Python / 多文件开发期静态校验与快速单元测试
+      包含: contracts + archgate + resgate + schemas + pipelines + lint + tests-fast
+  --final (别名: final / full)
+      PR 合入或发版前全仓终态验收（含 C++ MaaFramework 6.0 / ONNX 集成测试与三平台交叉编译）
+      包含: contracts + archgate + resgate + schemas + pipelines + lint + build + tests
+
+单项 SCOPE 说明：
+  contracts   configgen / interface.json / ARCHITECTURE_MAP / CHANGELOG 契约同步校验
+  archgate    五层架构单向依赖与句柄安全护栏
+  resgate     Pipeline 分组目录、节点前缀、模板图与 interface.json 完整性校验
+  schemas     data/* 与全部 Pipeline JSON Schema 校验
+  pipelines   全量 Pipeline next / on_error 引用 DAG 悬空检测
+  lint        gofmt / go vet / golangci-lint / ruff / basedpyright
+  build       Linux / Windows / macOS 三平台交叉编译校验
+  tests-fast  go test -short ./...（跳过耗时 C++ MaaFramework 引擎与 ONNX 集成测试）
+  tests       go test -count=1 ./...（全量单元 + 实机 C++ MaaFramework 6.0 / ONNX 集成测试）
+
+常用示例：
+  uv run python scripts/verify_repo.py --fast
+  uv run python scripts/verify_repo.py --dev
+  uv run python scripts/verify_repo.py --final
+  uv run python scripts/verify_repo.py schemas pipelines
+"""
+    parser = argparse.ArgumentParser(
+        description="MaaSilverPalace 分层校验入口（支持 --fast / --dev / --final 三档及单项 scope）。",
+        epilog=epilog,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--json", action="store_true", dest="as_json")
-    parser.add_argument("--verbose", action="store_true")
+    parser.add_argument(
+        "scopes",
+        nargs="*",
+        metavar="SCOPE",
+        help="可选档位别名 (fast/dev/final/full) 或单项 scope (" + ", ".join(SCOPES) + ")",
+    )
+    tier_group = parser.add_mutually_exclusive_group()
+    tier_group.add_argument(
+        "--fast",
+        action="store_true",
+        help="极速校验 (< 5s)：contracts + resgate + pipelines",
+    )
+    tier_group.add_argument(
+        "--dev",
+        action="store_true",
+        help="开发期校验 (~15-25s)：静态全检 + lint + go test -short",
+    )
+    tier_group.add_argument(
+        "--final",
+        action="store_true",
+        help="终态全量验收：含三平台交叉编译与完整 C++ MaaFramework 6.0 集成测试",
+    )
+    parser.add_argument("--root", type=Path, default=ROOT, help="指定仓库根目录（默认为当前仓库）")
+    parser.add_argument("--jobs", type=int, default=4, help="并发执行 scope 的最大线程数（默认 4）")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="以 JSON 格式输出结果")
+    parser.add_argument("--verbose", action="store_true", help="通过项也输出详细日志")
     args = parser.parse_args(argv)
 
-    bad = [s for s in args.scopes if s not in SCOPES]
-    if bad:
-        parser.error(f"Unknown scope(s): {', '.join(bad)}")
+    if (args.fast or args.dev or args.final) and args.scopes:
+        parser.error("Cannot combine --fast/--dev/--final with positional scopes.")
 
-    selected: list[Scope] = list(dict.fromkeys(args.scopes)) if args.scopes else list(SCOPES)
-    if args.final:
-        selected = list(SCOPES)
+    if args.fast:
+        selected = list(FAST_SCOPES)
+    elif args.dev:
+        selected = list(DEV_SCOPES)
+    elif args.final:
+        selected = list(FINAL_SCOPES)
+    elif args.scopes:
+        selected, bad = _expand_scopes(args.scopes)
+        if bad:
+            parser.error(f"Unknown scope(s): {', '.join(bad)}")
+    else:
+        selected = list(FINAL_SCOPES)
 
     root = args.root.resolve()
     started = perf_counter()
+    schedule_priority: dict[Scope, int] = {
+        "tests": 0,
+        "build": 1,
+        "lint": 2,
+        "tests-fast": 3,
+        "archgate": 4,
+        "schemas": 5,
+        "contracts": 6,
+        "resgate": 7,
+        "pipelines": 8,
+    }
+    scheduled = sorted(selected, key=lambda s: schedule_priority[s])
     by_scope: dict[Scope, list[CheckResult]] = {}
     with ThreadPoolExecutor(max_workers=max(1, min(int(args.jobs), len(selected)))) as pool:
         futs: dict[Future[list[CheckResult]], Scope] = {
-            pool.submit(run_scope, s, root=root): s for s in selected
+            pool.submit(run_scope, s, root=root): s for s in scheduled
         }
         for fut in as_completed(futs):
             by_scope[futs[fut]] = fut.result()

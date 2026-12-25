@@ -4,6 +4,11 @@
     "anchor": "center",
     "label": "c3.interact_prompt"
   },
+  "straight_walk_interact_roi": {
+    "box": [580, 320, 260, 90],
+    "anchor": "center",
+    "label": "c3.straight_walk_interact_prompt"
+  },
   "floating_marker_roi": {
     "box": [260, 50, 760, 340],
     "anchor": "center",
@@ -22,7 +27,8 @@
       }
     },
     "scarlet_gambit_entry": {
-      "step_ms": 1000,
+      "mode": "straight_walk",
+      "step_ms": 580,
       "terms": {
         "zh_cn": ["红藤秘弈"],
         "en_us": ["Scarlet Gambit"]
