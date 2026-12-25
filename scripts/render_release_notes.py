@@ -1,4 +1,4 @@
-"""Render MAA-style GitHub release notes from CHANGELOG.md, compute short dev versions, and validate changelog format."""
+"""Render MAA-style GitHub release notes from CHANGELOG.md, compute SemVer/nightly versions, and validate changelog format."""
 
 from __future__ import annotations
 
@@ -24,6 +24,9 @@ ALLOWED_CATEGORIES: frozenset[str] = frozenset(
 CST = timezone(timedelta(hours=8))
 
 
+STABLE_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
+
+
 def read_base_version(root: Path) -> str:
     data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     project = data.get("project")
@@ -32,10 +35,8 @@ def read_base_version(root: Path) -> str:
     return str(project["version"]).strip()
 
 
-def compute_next_version(root: Path) -> str:
-    base = read_base_version(root)
-    yy_mm_dd = datetime.now(UTC).astimezone(CST).strftime("%y%m%d")
-    pattern = re.compile(rf"^{re.escape(base)}-dev\.{yy_mm_dd}\.(\d{{2}})$")
+def read_latest_semver(root: Path) -> str:
+    """读取仓库最新正式语义版本（N.N.N），尚未发布正式版时默认回退至 pyproject.toml（0.1.0）。"""
     proc = subprocess.run(
         ["git", "tag", "--list"],
         cwd=root,
@@ -44,12 +45,42 @@ def compute_next_version(root: Path) -> str:
         errors="replace",
         check=True,
     )
-    max_seq = 0
+    best: tuple[int, int, int] | None = None
+    for line in proc.stdout.splitlines():
+        m = STABLE_SEMVER_RE.match(line.strip())
+        if not m:
+            continue
+        ver = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        if best is None or ver > best:
+            best = ver
+    if best is not None:
+        return f"{best[0]}.{best[1]}.{best[2]}"
+    return read_base_version(root)
+
+
+def compute_next_version(root: Path) -> str:
+    """生成符合 MirrorChyan / SemVer 2.0.0 规范的 nightly 版本号：<N.N.N>-nightly.<YYYYMMDD>.<4位递增尾号>。"""
+    base = read_latest_semver(root)
+    now_cst = datetime.now(UTC).astimezone(CST)
+    ymd = now_cst.strftime("%Y%m%d")
+    # 1000..9639：当日北京时间每 10 秒递增一次，恒为无前导零的 4 位整数，严格符合 SemVer 2.0.0 与 MirrorChyan 排序规则。
+    secs_today = now_cst.hour * 3600 + now_cst.minute * 60 + now_cst.second
+    tail = 1000 + secs_today // 10
+
+    pattern = re.compile(rf"^{re.escape(base)}-nightly\.{ymd}\.(\d{{4}})$")
+    proc = subprocess.run(
+        ["git", "tag", "--list"],
+        cwd=root,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    )
     for line in proc.stdout.splitlines():
         m = pattern.match(line.strip())
         if m:
-            max_seq = max(max_seq, int(m.group(1)))
-    return f"{base}-dev.{yy_mm_dd}.{max_seq + 1:02d}"
+            tail = max(tail, int(m.group(1)) + 1)
+    return f"{base}-nightly.{ymd}.{tail:04d}"
 
 
 def _parse_sections(text: str) -> list[tuple[str, str]]:
@@ -108,13 +139,18 @@ def check_changelog(root: Path) -> list[str]:
     return errors
 
 
-def _extract_version_body(root: Path, version: str) -> str:
+def _extract_version_body(root: Path, version: str, *, allow_unreleased: bool = False) -> str:
     sections = _parse_sections((root / "CHANGELOG.md").read_text(encoding="utf-8"))
     for header, body in sections:
         if header == version or header.startswith((f"{version} ", f"{version}(")):
             if not any(line.strip().startswith("- ") for line in body.splitlines()):
                 raise ValueError(f"CHANGELOG.md section '{header}' contains no entries")
             return body
+    if allow_unreleased:
+        for header, body in sections:
+            if header == "[Unreleased]" and any(line.strip().startswith("- ") for line in body.splitlines()):
+                return body
+        return "- 夜间自动构建版本，详见本次提交对比记录。"
     raise ValueError(f"CHANGELOG.md missing section for version '{version}'")
 
 
@@ -128,8 +164,10 @@ def render_release_notes(
     dist_dir: Path,
     prev_tag: str | None,
     out_path: Path,
+    *,
+    allow_unreleased: bool = False,
 ) -> None:
-    body = _extract_version_body(root, version)
+    body = _extract_version_body(root, version, allow_unreleased=allow_unreleased)
     win_online = dist_dir / f"MaaSilverPalace-win-x86_64-{version}-online.zip"
     win_full = dist_dir / f"MaaSilverPalace-win-x86_64-{version}.zip"
     linux_full = dist_dir / f"MaaSilverPalace-linux-x86_64-{version}.zip"
@@ -172,7 +210,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Manage MaaSilverPalace versions, changelog, and releases.")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--next-version", action="store_true")
+    parser.add_argument("--latest-semver", action="store_true")
     parser.add_argument("--check-changelog", action="store_true")
+    parser.add_argument("--allow-unreleased", action="store_true")
     parser.add_argument("--version", default="")
     parser.add_argument("--dist-dir", type=Path, default=None)
     parser.add_argument("--prev-tag", default=None)
@@ -180,6 +220,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
+    if args.latest_semver:
+        print(read_latest_semver(root))
+        return 0
     if args.next_version:
         print(compute_next_version(root))
         return 0
@@ -199,6 +242,7 @@ def main(argv: list[str] | None = None) -> int:
         dist_dir=args.dist_dir.resolve(),
         prev_tag=str(args.prev_tag) if args.prev_tag else None,
         out_path=args.out.resolve(),
+        allow_unreleased=bool(args.allow_unreleased),
     )
     print(f"Wrote release notes to {args.out}")
     return 0

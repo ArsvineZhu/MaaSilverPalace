@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to upload (defaults to latest release)"
+        description: "Release tag to upload (e.g. 0.1.1 or 0.1.0-nightly.YYYYMMDD.NNNN; defaults to latest release)"
         required: false
         default: ""
 
@@ -28,8 +28,8 @@ jobs:
             os: linux
             arch: x86_64
           - platform: macos-arm64
-            os: darwin
-            arch: arm64
+            os: macos
+            arch: aarch64
     steps:
       - name: Check MirrorChyan configuration
         id: cfg
@@ -40,16 +40,22 @@ jobs:
           EVENT_TAG: ${{ github.event.release.tag_name }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -z "$RID" ] || [ -z "$TOKEN" ]; then
+          if [ -z "$TOKEN" ]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "MirrorChyan upload skipped: set repo variable MIRRORCHYAN_RID and secret MIRRORCHYAN_UPLOAD_TOKEN to enable."
+            echo "MirrorChyan upload skipped: set secret MIRRORCHYAN_UPLOAD_TOKEN (and optional var MIRRORCHYAN_RID) to enable."
             exit 0
           fi
           TARGET_TAG="${INPUT_TAG:-$EVENT_TAG}"
+          if [ "$TARGET_TAG" = "dev-latest" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping dev-latest alias; versioned nightly tags sync directly."
+            exit 0
+          fi
           if [ -z "$TARGET_TAG" ]; then
             TARGET_TAG=$(gh release view -R "${{ github.repository }}" --json tagName -q '.tagName')
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "rid=${RID:-MaaSilverPalace}" >> "$GITHUB_OUTPUT"
           echo "tag=$TARGET_TAG" >> "$GITHUB_OUTPUT"
 
       - name: Upload ${{ matrix.platform }} full bundle to MirrorChyan
@@ -58,7 +64,7 @@ jobs:
         with:
           filetype: latest-release
           filename: MaaSilverPalace-${{ matrix.platform }}-${{ steps.cfg.outputs.tag }}.zip
-          mirrorchyan_rid: ${{ vars.MIRRORCHYAN_RID }}
+          mirrorchyan_rid: ${{ steps.cfg.outputs.rid }}
           tag: ${{ steps.cfg.outputs.tag }}
           owner: ${{ github.repository_owner }}
           repo: ${{ github.event.repository.name }}

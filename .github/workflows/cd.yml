@@ -1,12 +1,13 @@
-name: CD (Rolling Dev Build)
+name: CD (Nightly & Stable Release)
 
 on:
   push:
     branches: ["main"]
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
     paths-ignore:
       - "README.md"
       - "README.en.md"
-      - "CHANGELOG.md"
       - "CONTRIBUTING.md"
       - "AGENTS.md"
       - "GLOSSARY.md"
@@ -16,8 +17,15 @@ on:
       - ".github/PULL_REQUEST_TEMPLATE.md"
   workflow_dispatch:
     inputs:
+      release_channel:
+        description: "Release channel (nightly | stable)"
+        type: choice
+        options:
+          - nightly
+          - stable
+        default: nightly
       build_label:
-        description: "Optional custom build label (default: 0.1.0-dev.<YYMMDD>.<NN>)"
+        description: "Optional custom version (nightly default: <latest_semver>-nightly.<YYYYMMDD>.<NNNN>; stable: N.N.N)"
         required: false
         default: ""
 
@@ -25,13 +33,17 @@ permissions:
   contents: write
 
 concurrency:
-  group: cd-rolling-dev
+  group: cd-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   package:
-    name: Build & Publish Pure-Go Rolling Portable Bundles
+    name: Build & Publish Pure-Go Bundles
     runs-on: windows-latest
+    outputs:
+      build_version: ${{ steps.meta.outputs.build_version }}
+      channel: ${{ steps.meta.outputs.channel }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -60,17 +72,36 @@ jobs:
           $tz = [TimeZoneInfo]::FindSystemTimeZoneById("China Standard Time")
           $now = [TimeZoneInfo]::ConvertTimeFromUtc([DateTime]::UtcNow, $tz)
           $buildTs = $now.ToString("yyyy-MM-ddTHH:mm:ss+08:00")
+          $refType = "${{ github.ref_type }}"
+          $refName = "${{ github.ref_name }}"
+          $inputChannel = "${{ inputs.release_channel }}".Trim()
           $customLabel = "${{ inputs.build_label }}".Trim()
 
-          if ($customLabel) {
+          if ($refType -eq "tag" -and $refName -match '^\d+\.\d+\.\d+$') {
+            $channel = "stable"
+            $buildVersion = $refName
+          } elseif ($inputChannel -eq "stable") {
+            if (-not ($customLabel -match '^\d+\.\d+\.\d+$')) {
+              throw "Stable release requires an explicit N.N.N build_label (e.g. 0.1.1)."
+            }
+            $channel = "stable"
             $buildVersion = $customLabel
           } else {
-            $buildVersion = (uv run python scripts/render_release_notes.py --next-version).Trim()
+            $channel = "nightly"
+            if ($customLabel) {
+              $buildVersion = $customLabel
+            } else {
+              $buildVersion = (uv run python scripts/render_release_notes.py --next-version).Trim()
+            }
           }
+
+          $isPrerelease = if ($channel -eq "stable") { "false" } else { "true" }
 
           @(
             "short_sha=$shortSha"
             "build_ts=$buildTs"
+            "channel=$channel"
+            "is_prerelease=$isPrerelease"
             "build_version=$buildVersion"
             "win_full=MaaSilverPalace-win-x86_64-$buildVersion.zip"
             "win_online=MaaSilverPalace-win-x86_64-$buildVersion-online.zip"
@@ -85,9 +116,22 @@ jobs:
       - name: Build Windows, Linux, and macOS pure-Go release bundles
         shell: pwsh
         run: |
-          uv run python scripts/bundle_release.py --platform win-x86_64 --bundle both --version "${{ steps.meta.outputs.build_version }}" --channel dev
-          uv run python scripts/bundle_release.py --platform linux-x86_64 --bundle full --version "${{ steps.meta.outputs.build_version }}" --channel dev
-          uv run python scripts/bundle_release.py --platform macos-arm64 --bundle full --version "${{ steps.meta.outputs.build_version }}" --channel dev
+          uv run python scripts/bundle_release.py --platform win-x86_64 --bundle both --version "${{ steps.meta.outputs.build_version }}" --channel "${{ steps.meta.outputs.channel }}"
+          uv run python scripts/bundle_release.py --platform linux-x86_64 --bundle full --version "${{ steps.meta.outputs.build_version }}" --channel "${{ steps.meta.outputs.channel }}"
+          uv run python scripts/bundle_release.py --platform macos-arm64 --bundle full --version "${{ steps.meta.outputs.build_version }}" --channel "${{ steps.meta.outputs.channel }}"
+
+      - name: Render release notes
+        shell: pwsh
+        run: |
+          $extra = @()
+          if ("${{ steps.meta.outputs.channel }}" -ne "stable") {
+            $extra += "--allow-unreleased"
+          }
+          uv run python scripts/render_release_notes.py `
+            --version "${{ steps.meta.outputs.build_version }}" `
+            --dist-dir dist/release `
+            --out dist/release/RELEASE_NOTES.md `
+            @extra
 
       - name: Smoke-test Windows full portable bundle under clean PATH (zero Python)
         shell: pwsh
@@ -154,7 +198,8 @@ jobs:
             Remove-Item -Recurse -Force $smokeRoot -ErrorAction SilentlyContinue
           }
 
-      - name: Prepare rolling dev-latest archives and SHA256SUMS.txt
+      - name: Prepare rolling dev-latest archives (nightly compatibility)
+        if: steps.meta.outputs.channel == 'nightly'
         shell: pwsh
         run: |
           $rollingDir = "dist/rolling"
@@ -188,28 +233,90 @@ jobs:
             dist/release/SHA256SUMS.txt
           retention-days: 14
 
-      - name: Update rolling dev-latest pre-release
+      - name: Publish versioned GitHub Release (Stable or Nightly)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.build_version }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ steps.meta.outputs.build_version }}
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          make_latest: ${{ steps.meta.outputs.channel == 'stable' && 'true' || 'false' }}
+          overwrite_files: true
+          body_path: dist/release/RELEASE_NOTES.md
+          files: |
+            dist/release/${{ steps.meta.outputs.win_full }}
+            dist/release/${{ steps.meta.outputs.win_online }}
+            dist/release/${{ steps.meta.outputs.linux_full }}
+            dist/release/${{ steps.meta.outputs.macos_full }}
+            dist/release/SHA256SUMS.txt
+
+      - name: Update rolling dev-latest mirror alias
+        if: steps.meta.outputs.channel == 'nightly'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: dev-latest
           target_commitish: ${{ github.sha }}
-          name: "Dev Build (${{ steps.meta.outputs.build_version }})"
+          name: "Nightly Latest (${{ steps.meta.outputs.build_version }})"
           prerelease: true
           make_latest: false
           overwrite_files: true
           body: |
-            高速开发期纯 Go (`CGO_ENABLED=0`，零 Python 运行时) 跨平台滚动预发布构建，支持官服 / B 服 (`bilibili`) / 国际服 (`global`)。
+            指向最新夜间构建 `${{ steps.meta.outputs.build_version }}`（提交 `${{ steps.meta.outputs.short_sha }}`，构建于 `${{ steps.meta.outputs.build_ts }}`）。
 
-            - **Windows 轻量引导包（推荐）**：`${{ steps.meta.outputs.rolling_win_online }}`
-            - **Windows 离线完整包**：`${{ steps.meta.outputs.rolling_win_full }}`
-            - **Linux x86_64 离线包**：`${{ steps.meta.outputs.rolling_linux_full }}`
-            - **macOS Apple Silicon 离线包**：`${{ steps.meta.outputs.rolling_macos_full }}`
-            - **构建标识**：`${{ steps.meta.outputs.build_version }}`
-            - **对应提交**：`${{ steps.meta.outputs.short_sha }}`
-            - **构建时间**：`${{ steps.meta.outputs.build_ts }}`
+            - **Windows 轻量版**：`${{ steps.meta.outputs.rolling_win_online }}`
+            - **Windows 完整版**：`${{ steps.meta.outputs.rolling_win_full }}`
+            - **Linux 完整版**：`${{ steps.meta.outputs.rolling_linux_full }}`
+            - **macOS Apple Silicon 完整版**：`${{ steps.meta.outputs.rolling_macos_full }}`
           files: |
             dist/rolling/${{ steps.meta.outputs.rolling_win_full }}
             dist/rolling/${{ steps.meta.outputs.rolling_win_online }}
             dist/rolling/${{ steps.meta.outputs.rolling_linux_full }}
             dist/rolling/${{ steps.meta.outputs.rolling_macos_full }}
             dist/rolling/SHA256SUMS.txt
+
+  mirrorchyan:
+    name: Sync Release to MirrorChyan
+    needs: package
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: win-x86_64
+            os: win
+            arch: x86_64
+          - platform: linux-x86_64
+            os: linux
+            arch: x86_64
+          - platform: macos-arm64
+            os: macos
+            arch: aarch64
+    steps:
+      - name: Check MirrorChyan credentials
+        id: cfg
+        env:
+          RID: ${{ vars.MIRRORCHYAN_RID }}
+          TOKEN: ${{ secrets.MIRRORCHYAN_UPLOAD_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "MirrorChyan upload skipped: add secret MIRRORCHYAN_UPLOAD_TOKEN (and optional var MIRRORCHYAN_RID) after MirrorChyan approval."
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "rid=${RID:-MaaSilverPalace}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload ${{ matrix.platform }} bundle to MirrorChyan
+        if: steps.cfg.outputs.ready == 'true'
+        uses: MirrorChyan/uploading-action@v1
+        with:
+          filetype: latest-release
+          filename: MaaSilverPalace-${{ matrix.platform }}-${{ needs.package.outputs.build_version }}.zip
+          mirrorchyan_rid: ${{ steps.cfg.outputs.rid }}
+          tag: ${{ needs.package.outputs.build_version }}
+          owner: ${{ github.repository_owner }}
+          repo: ${{ github.event.repository.name }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          upload_token: ${{ secrets.MIRRORCHYAN_UPLOAD_TOKEN }}
+          os: ${{ matrix.os }}
+          arch: ${{ matrix.arch }}
