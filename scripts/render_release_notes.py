@@ -1,4 +1,4 @@
-"""Render MAA-style stable release notes & T3-style incremental nightly notes, compute SemVer/nightly versions, and validate CHANGELOG.md."""
+"""Render MAA-style stable release notes & incremental beta notes, compute SemVer/beta versions, and validate CHANGELOG.md."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ ALLOWED_CATEGORIES: frozenset[str] = frozenset(
 )
 CST = timezone(timedelta(hours=8))
 STABLE_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
-NIGHTLY_TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)-nightly\.(\d{8})\.(\d{4})$")
+BETA_TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)-(?:beta|nightly)\.(\d{8})\.(\d{4})$")
 CONVENTIONAL_RE = re.compile(r"^([a-zA-Z]+(?:,[a-zA-Z]+)*)(?:\(([^)]+)\))?!?:\s*(.+)$")
 
 PRIMARY_COMMIT_TYPES: frozenset[str] = frozenset({"feat", "fix", "perf", "refactor"})
@@ -74,10 +74,10 @@ def _git_tags(root: Path) -> list[str]:
 
 
 def read_latest_semver(root: Path) -> str:
-    """读取仓库最新正式语义版本（N.N.N），尚未发布正式版时默认回退至 pyproject.toml（0.1.0）。"""
+    """读取仓库最新正式语义版本（N.N.N），取 git 正式标签与 pyproject.toml 中的较高者。"""
     best: tuple[int, int, int] | None = None
-    for tag in _git_tags(root):
-        m = STABLE_SEMVER_RE.match(tag)
+    for candidate in (*_git_tags(root), read_base_version(root)):
+        m = STABLE_SEMVER_RE.match(candidate)
         if not m:
             continue
         ver = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
@@ -89,22 +89,22 @@ def read_latest_semver(root: Path) -> str:
 
 
 def find_previous_tag(root: Path, *, current_version: str, channel: str) -> str | None:
-    """查找用于生成增量对比的上一个基准 Tag：正式版对比上一正式版；nightly 对比上一 nightly 或正式版。"""
+    """查找用于生成增量对比的上一个基准 Tag：正式版对比上一正式版；公测版对比上一公测版或正式版。"""
     tags = [t for t in _git_tags(root) if t != current_version]
     stable: list[tuple[tuple[int, int, int], str]] = []
-    nightly: list[tuple[tuple[int, int, int, int, int], str]] = []
+    betas: list[tuple[tuple[int, int, int, int, int], str]] = []
     for tag in tags:
         if m := STABLE_SEMVER_RE.match(tag):
             stable.append(((int(m.group(1)), int(m.group(2)), int(m.group(3))), tag))
-        elif nm := NIGHTLY_TAG_RE.match(tag):
+        elif bm := BETA_TAG_RE.match(tag):
             key = (
-                int(nm.group(1)),
-                int(nm.group(2)),
-                int(nm.group(3)),
-                int(nm.group(4)),
-                int(nm.group(5)),
+                int(bm.group(1)),
+                int(bm.group(2)),
+                int(bm.group(3)),
+                int(bm.group(4)),
+                int(bm.group(5)),
             )
-            nightly.append((key, tag))
+            betas.append((key, tag))
 
     if channel == "stable":
         if not stable:
@@ -112,9 +112,9 @@ def find_previous_tag(root: Path, *, current_version: str, channel: str) -> str 
         stable.sort(reverse=True)
         return stable[0][1]
 
-    if nightly:
-        nightly.sort(reverse=True)
-        return nightly[0][1]
+    if betas:
+        betas.sort(reverse=True)
+        return betas[0][1]
     if stable:
         stable.sort(reverse=True)
         return stable[0][1]
@@ -122,20 +122,27 @@ def find_previous_tag(root: Path, *, current_version: str, channel: str) -> str 
 
 
 def compute_next_version(root: Path) -> str:
-    """生成符合 MirrorChyan / SemVer 2.0.0 规范的 nightly 版本号：<N.N.N>-nightly.<YYYYMMDD>.<4位递增尾号>。"""
+    """生成兼容 MXU 自动更新与 MirrorChyan / SemVer 2.0.0 规范的测试版版本号：<next_patch>-beta.<YYYYMMDD>.<4位递增尾号>。"""
     base = read_latest_semver(root)
+    bm = STABLE_SEMVER_RE.match(base)
+    if bm:
+        major, minor, patch = int(bm.group(1)), int(bm.group(2)), int(bm.group(3))
+        next_base = "1.0.0" if major < 1 else f"{major}.{minor}.{patch + 1}"
+    else:
+        next_base = "1.0.0"
+
     now_cst = datetime.now(UTC).astimezone(CST)
     ymd = now_cst.strftime("%Y%m%d")
     # 1000..9639：当日北京时间每 10 秒递增一次，恒为无前导零的 4 位整数，严格符合 SemVer 2.0.0 与 MirrorChyan 排序规则。
     secs_today = now_cst.hour * 3600 + now_cst.minute * 60 + now_cst.second
     tail = 1000 + secs_today // 10
 
-    pattern = re.compile(rf"^{re.escape(base)}-nightly\.{ymd}\.(\d{{4}})$")
+    pattern = re.compile(rf"^{re.escape(next_base)}-beta\.{ymd}\.(\d{{4}})$")
     for tag in _git_tags(root):
         m = pattern.match(tag)
         if m:
             tail = max(tail, int(m.group(1)) + 1)
-    return f"{base}-nightly.{ymd}.{tail:04d}"
+    return f"{next_base}-beta.{ymd}.{tail:04d}"
 
 
 def _parse_sections(text: str) -> list[tuple[str, str]]:
@@ -217,14 +224,14 @@ def _format_scope_prefix(raw_scope: str | None) -> str:
     return " / ".join(uniq)
 
 
-def build_nightly_summary(
+def build_beta_summary(
     root: Path,
     version: str,
     prev_tag: str | None,
     *,
     max_highlights: int = 10,
 ) -> tuple[str, str]:
-    """按 T3 Code 夜间版风格，仅从上次基准 Tag 到 HEAD 提取本次增量改动要点与统计摘要。"""
+    """仅从上次基准 Tag 到 HEAD 提取本次公测版增量改动要点与统计摘要。"""
     cmd = ["git", "log", "--no-merges", "--pretty=format:%H\x1f%an\x1f%s"]
     if prev_tag:
         cmd.append(f"{prev_tag}..HEAD")
@@ -304,7 +311,7 @@ def render_release_notes(
     prev_tag: str | None,
     out_path: Path,
     *,
-    nightly: bool = False,
+    beta: bool = False,
 ) -> None:
     win_online = dist_dir / f"MaaSilverPalace-win-x86_64-{version}-online.zip"
     win_full = dist_dir / f"MaaSilverPalace-win-x86_64-{version}.zip"
@@ -318,7 +325,7 @@ def render_release_notes(
     resolved_prev = prev_tag or find_previous_tag(
         root,
         current_version=version,
-        channel="nightly" if nightly else "stable",
+        channel="beta" if beta else "stable",
     )
     base_dl = f"{REPO_URL}/releases/download/{version}"
     replacements = {
@@ -335,12 +342,12 @@ def render_release_notes(
         "{{SUMS_URL}}": f"{base_dl}/{sums_file.name}",
     }
 
-    if nightly:
-        highlights_md, summary_line = build_nightly_summary(root, version, resolved_prev)
-        template = (root / "docs" / "templates" / "NIGHTLY_NOTES.md").read_text(encoding="utf-8")
+    if beta:
+        highlights_md, summary_line = build_beta_summary(root, version, resolved_prev)
+        template = (root / "docs" / "templates" / "BETA_NOTES.md").read_text(encoding="utf-8")
         replacements["{{BUILD_DATE}}"] = datetime.now(UTC).astimezone(CST).strftime("%Y-%m-%d %H:%M UTC+8")
-        replacements["{{NIGHTLY_HIGHLIGHTS}}"] = highlights_md
-        replacements["{{NIGHTLY_SUMMARY_LINE}}"] = summary_line
+        replacements["{{BETA_HIGHLIGHTS}}"] = highlights_md
+        replacements["{{BETA_SUMMARY_LINE}}"] = summary_line
     else:
         body = _extract_version_body(root, version)
         compare_line = (
@@ -365,8 +372,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--next-version", action="store_true")
     parser.add_argument("--latest-semver", action="store_true")
     parser.add_argument("--check-changelog", action="store_true")
-    parser.add_argument("--nightly", action="store_true", help="Render T3-style incremental nightly notes")
-    parser.add_argument("--preview-nightly", action="store_true", help="Print incremental nightly highlights")
+    parser.add_argument("--beta", action="store_true", help="Render incremental beta notes")
+    parser.add_argument("--preview-beta", action="store_true", help="Print incremental beta highlights")
     parser.add_argument("--version", default="")
     parser.add_argument("--dist-dir", type=Path, default=None)
     parser.add_argument("--prev-tag", default=None)
@@ -380,14 +387,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.next_version:
         print(compute_next_version(root))
         return 0
-    if args.preview_nightly:
+    if args.preview_beta:
         ver = str(args.version) or compute_next_version(root)
         prev = (
             str(args.prev_tag)
             if args.prev_tag
-            else find_previous_tag(root, current_version=ver, channel="nightly")
+            else find_previous_tag(root, current_version=ver, channel="beta")
         )
-        hl, sm = build_nightly_summary(root, ver, prev)
+        hl, sm = build_beta_summary(root, ver, prev)
         print(f"{ver} (prev={prev})\n{hl}\n\n{sm}")
         return 0
     if args.check_changelog:
@@ -406,7 +413,7 @@ def main(argv: list[str] | None = None) -> int:
         dist_dir=args.dist_dir.resolve(),
         prev_tag=str(args.prev_tag) if args.prev_tag else None,
         out_path=args.out.resolve(),
-        nightly=bool(args.nightly),
+        beta=bool(args.beta),
     )
     print(f"Wrote release notes to {args.out}")
     return 0

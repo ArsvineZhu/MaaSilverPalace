@@ -14,7 +14,7 @@
 | `uv run python scripts/gen_architecture_map.py` | `scripts/gen_architecture_map.py` | 自动扫描 Go 包、Pipeline、数据分片与 Schema，生成或 `--check` `ARCHITECTURE_MAP.md` | 增删 Go 包、Pipeline 文件、Schema 或数据文件后 |
 | `uv run python scripts/gen_topology_docs.py` | `scripts/gen_topology_docs.py` | 从 `internal/ariadne/topology/*.json` 自动生成或 `--check` 模块化 Mermaid 交互拓扑文档（`docs/game/topology/*.md`） | 增删游戏界面节点或 Ariadne 跳转边后 |
 | `uv run python scripts/bundle_release.py` | `scripts/bundle_release.py` | 交叉编译零 Python 跨平台离线包与在线引导包并生成 `SHA256SUMS.txt` | 构建 Win/Linux/macOS 分发产物时 |
-| `uv run python scripts/render_release_notes.py` | `scripts/render_release_notes.py` | 计算 SemVer / Nightly 版本号、校验 `CHANGELOG.md`，并分别渲染正式版（MAA 全量）与 Nightly（增量要点）发布说明 | 发版流水线或校验更新日志格式时 |
+| `uv run python scripts/render_release_notes.py` | `scripts/render_release_notes.py` | 计算正式版 / Beta 公测版本号、校验 `CHANGELOG.md`，并分别渲染正式版（MAA 全量）与 Beta（增量要点）发布说明 | 发版流水线或校验更新日志格式时 |
 | `go run ./tools/capturesync` | `tools/capturesync/main.go` | 对 `docs/captures/` 实机截图按 UID/名片/好友规则增量脱敏打包，并可选覆盖更新 `fixtures-captures-v1` | 新增实机回放截图需要增量归档时 |
 | `go run ./tools/configgen` | `tools/configgen/main.go` | 从 `config/registry.toml` 生成强类型 `internal/config/generated.go` | 修改 `config/registry.toml` 后 |
 | `go run ./tools/ifgen` | `tools/ifgen/main.go` | 校验/编译 `assets/interface.json`，或生成发布根目录扁平化 `interface.json` | 修改 `assets/interface.json` 或打包发布时 |
@@ -226,17 +226,17 @@ uv run python scripts/bundle_release.py --platform macos-arm64 --bundle full --v
 
 ### 6.2 `scripts/render_release_notes.py`
 
-管理正式版（`N.N.N`）与 Nightly（`<N.N.N>-nightly.<YYYYMMDD>.<4位尾号>`）版本号、`CHANGELOG.md` 校验与两套发布正文渲染：
+管理正式版（`N.N.N`，`>= 1.0.0`）与公测版（`<next_patch>-beta.<YYYYMMDD>.<4位尾号>`，兼容 MXU 自动更新与 Mirror 酱 `beta` 通道）版本号、`CHANGELOG.md` 校验与两套发布正文渲染：
 
 ```bash
-uv run python scripts/render_release_notes.py --latest-semver      # 读取最新正式 SemVer 标签（默认 0.1.0）
-uv run python scripts/render_release_notes.py --next-version       # 计算 <latest_semver>-nightly.<YYYYMMDD>.<4位尾号>
-uv run python scripts/render_release_notes.py --preview-nightly    # 预览自上次 Nightly/正式版以来的本次增量要点
+uv run python scripts/render_release_notes.py --latest-semver      # 读取最新正式 SemVer（取 git 标签与 pyproject.toml 较高者）
+uv run python scripts/render_release_notes.py --next-version       # 计算 <next_patch>-beta.<YYYYMMDD>.<4位尾号>
+uv run python scripts/render_release_notes.py --preview-beta       # 预览自上次公测/正式版以来的本次增量要点
 uv run python scripts/render_release_notes.py --check-changelog    # 校验 CHANGELOG.md 首节为 [Unreleased] 且分类符合 MAA 规范
-# 渲染 Nightly 增量说明（dev 分支自动构建使用）
-uv run python scripts/render_release_notes.py --nightly --version 0.1.0-nightly.20261225.9212 --dist-dir dist/release --out dist/release/RELEASE_NOTES.md
+# 渲染公测版增量说明（dev 分支自动构建使用）
+uv run python scripts/render_release_notes.py --beta --version 1.0.1-beta.20261226.7707 --dist-dir dist/release --out dist/release/RELEASE_NOTES.md
 # 渲染正式版全量说明（main 分支打 N.N.N 标签使用）
-uv run python scripts/render_release_notes.py --version 0.1.1 --dist-dir dist/release --out dist/release/RELEASE_NOTES.md
+uv run python scripts/render_release_notes.py --version 1.0.0 --dist-dir dist/release --out dist/release/RELEASE_NOTES.md
 ```
 
 ### 6.3 `tools/capturesync`（实机截图增量脱敏存档）

@@ -7,7 +7,7 @@
   "name": "MaaSilverPalace",
   "icon": "locales/logo.png",
   "github": "https://github.com/ArsvineZhu/MaaSilverPalace",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "license": "AGPL-3.0",
   "description": "$project.description",
   "contact": "$project.contact",

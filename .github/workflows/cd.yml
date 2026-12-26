@@ -1,4 +1,4 @@
-name: CD (Nightly & Stable Release)
+name: CD (Beta & Stable Release)
 
 on:
   push:
@@ -18,14 +18,14 @@ on:
   workflow_dispatch:
     inputs:
       release_channel:
-        description: "Release channel (nightly | stable)"
+        description: "Release channel (beta | stable)"
         type: choice
         options:
-          - nightly
+          - beta
           - stable
-        default: nightly
+        default: beta
       build_label:
-        description: "Optional custom version (nightly default: <latest_semver>-nightly.<YYYYMMDD>.<NNNN>; stable: N.N.N)"
+        description: "Optional custom version (beta default: <next_patch>-beta.<YYYYMMDD>.<NNNN>; stable: N.N.N)"
         required: false
         default: ""
 
@@ -88,7 +88,7 @@ jobs:
             $channel = "stable"
             $buildVersion = $customLabel
           } else {
-            $channel = "nightly"
+            $channel = "beta"
             if ($customLabel) {
               $buildVersion = $customLabel
             } else {
@@ -121,8 +121,8 @@ jobs:
         shell: pwsh
         run: |
           $extra = @()
-          if ("${{ steps.meta.outputs.channel }}" -eq "nightly") {
-            $extra += "--nightly"
+          if ("${{ steps.meta.outputs.channel }}" -eq "beta") {
+            $extra += "--beta"
           }
           uv run python scripts/render_release_notes.py `
             --version "${{ steps.meta.outputs.build_version }}" `
@@ -207,7 +207,7 @@ jobs:
             dist/release/SHA256SUMS.txt
           retention-days: 14
 
-      - name: Publish versioned GitHub Release (Stable or Nightly)
+      - name: Publish versioned GitHub Release (Stable or Beta)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.build_version }}
@@ -233,26 +233,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.meta.outputs.build_version }}
 
-  prune-nightlies:
-    name: Keep Latest 3 Nightly Releases
+  prune-betas:
+    name: Keep Latest 3 Beta Releases
     needs: package
-    if: always() && needs.package.result == 'success' && needs.package.outputs.channel == 'nightly'
+    if: always() && needs.package.result == 'success' && needs.package.outputs.channel == 'beta'
     runs-on: ubuntu-latest
     steps:
-      - name: Prune older nightly releases beyond retention limit (3)
+      - name: Prune older beta releases beyond retention limit (3)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           KEEP_COUNT: "3"
         run: |
           tags=$(gh release list -R "$REPO" --limit 50 --json tagName,createdAt \
-            | jq -r 'sort_by(.createdAt) | reverse | .[].tagName | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+-nightly\\.[0-9]{8}\\.[0-9]{4}$"))')
+            | jq -r 'sort_by(.createdAt) | reverse | .[].tagName | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+-(beta|nightly)\\.[0-9]{8}\\.[0-9]{4}$"))')
           idx=0
           while IFS= read -r tag; do
             [ -z "$tag" ] && continue
             idx=$((idx + 1))
             if [ "$idx" -gt "$KEEP_COUNT" ]; then
-              echo "Pruning obsolete nightly release & tag: $tag"
+              echo "Pruning obsolete beta release & tag: $tag"
               gh release delete "$tag" -R "$REPO" --yes --cleanup-tag || true
             fi
           done <<< "$tags"

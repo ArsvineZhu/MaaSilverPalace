@@ -33,7 +33,7 @@ jobs:
         run: |
           gh release view ${TAG:+"$TAG"} --repo ArsvineZhu/MaaSilverPalace \
             --json tagName,isPrerelease \
-            --jq '"tag=\(.tagName)", "channel=\(if .isPrerelease then "alpha" else "stable" end)"' >> "$GITHUB_OUTPUT"
+            --jq '"tag=\(.tagName)", "channel=\(if .isPrerelease then "beta" else "stable" end)"' >> "$GITHUB_OUTPUT"
 
       - uses: MirrorChyan/uploading-action@v1
         with:

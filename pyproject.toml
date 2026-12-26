@@ -1,6 +1,6 @@
 [project]
 name = "maasp-devtools"
-version = "0.2.0"
+version = "1.0.0"
 description = "Non-shipped developer verification and release bundling scripts for MaaSilverPalace (Go runtime)."
 authors = [
     { name = "Arsvine", email = "arsvinezhu@gmail.com" }
