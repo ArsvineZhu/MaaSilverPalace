@@ -7,13 +7,13 @@
 
 # MaaSilverPalace
 
-《白银之城》开源自动化小助手，纯 Go 原生驱动与非侵入式视觉交互，一键托管官服 / B 服 / 国际服日常与小游戏
+《白银之城》开源自动化小助手，Go 原生驱动与非侵入式视觉交互，一键托管官服 / B 服 / 国际服日常与小游戏
 
 [![Website](https://img.shields.io/badge/website-maasp.arsvine.com-E85D2A)](https://maasp.arsvine.com)
 [![Release](https://img.shields.io/github/v/release/ArsvineZhu/MaaSilverPalace?label=release)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ArsvineZhu/MaaSilverPalace/total?label=downloads)](https://github.com/ArsvineZhu/MaaSilverPalace/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blueviolet)](https://maasp.arsvine.com)
-[![Runtime](https://img.shields.io/badge/runtime-Pure%20Go%20(Zero%20Python)-00ADD8)](./ARCHITECTURE_MAP.md)
+[![Runtime](https://img.shields.io/badge/runtime-Go-00ADD8)](./ARCHITECTURE_MAP.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](./LICENSE)
 [![Stars](https://img.shields.io/github/stars/ArsvineZhu/MaaSilverPalace?style=flat)](https://github.com/ArsvineZhu/MaaSilverPalace/stargazers)
 
@@ -24,7 +24,7 @@
 </div>
 
 > [!CAUTION]
-> **版本与免责说明**：正式版遵循标准语义化版本号（`N.N.N`，如 `0.1.1`），每日开发版采用 `N.N.N-nightly.<YYYYMMDD>.<4位尾号>`（如 `0.1.0-nightly.20261225.6774`），支持经 GitHub Releases 与 **MirrorChyan（Mirror 酱）** 分发更新。客户端为**纯 Go 原生运行时（零 Python 环境依赖）**，支持**国服官服、B 服与国际服**。纯视觉图像识别，绝不读取或修改游戏内存、不注入、不破解。本开源工具与《白银之城》官方无任何隶属关系，按原样免费提供。
+> **版本与免责说明**：正式版遵循标准语义化版本号（`N.N.N`，如 `0.1.1`），每日开发版采用 `N.N.N-nightly.<YYYYMMDD>.<4位尾号>`（如 `0.1.0-nightly.20261225.6774`），支持经 GitHub Releases 与 **MirrorChyan（Mirror 酱）** 分发更新。客户端为 **Go 原生运行时（零 Python 环境依赖）**，支持**国服官服、B 服与国际服**。纯视觉图像识别，绝不读取或修改游戏内存、不注入、不破解。本开源工具与《白银之城》官方无任何隶属关系，按原样免费提供。
 
 > [!IMPORTANT]
 > 用户、玩家交流群（QQ）：`1125166753`。
@@ -43,13 +43,30 @@
    - 资源按服务器选择**国服（简体中文，兼容官服与 B 服）**或**国际服（English）**；「自动启动客户端」任务支持自动识别官服与 B 服（`PCGameSDK.dll`）客户端。
    - 在顶部下拉框选择预设，在左侧勾选需要的任务；**点击左侧任意任务名称，右侧就会展开该任务的详细选项**（如切换官服 / B 服 / 国际服、选历练副本、改红藤难度或是否领奖），确认后点击**开始任务**即可。
 
+## 适配版本
+
+每期游戏版本对应一枚相框徽章，记录本工具持续适配的《白银之城》版本历程。
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="160">
+      <img src="./assets/branding/badges/ashley.png" alt="1.0 蝼蚁的复仇 灰姑娘（厄什栗）" width="88" height="88" /><br />
+      <strong>1.0 蝼蚁的复仇</strong><br />
+      <sub>灰姑娘（厄什栗）</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
 ## 功能一览
 
 <p align="center">
   <img alt="MaaSilverPalace 自动化指南" src="./docs/images/feature-card.png" width="720" />
 </p>
 
-- **日常一条龙与新增日常（官服 / B 服 / 国际服）**：自动拉起客户端并进入大世界（含 B 服 SDK 登录态衔接与首登月卡弹窗）、领取邮件、产业收益、城中漫游活跃与 20–100 档位奖励、侦探行令免费档位奖励；内置**每日发报**（L 形拖拽 4 栏讯息并交付领奖）、**同谋赠礼**（基于真实角色名与多时装头像识别，动态识别红心喜爱与金/紫品质条，严禁付费购买）、**里程碑与探索领奖**（城区探索亮盒、阶段计划与 5 柱成就）及默认关闭的**银河商港兑换**（带银币保底储备与付费红线熔断），提供四套玩家预设（`日常一条龙` / `快速收菜` / `清体与战斗` / `红藤秘弈专刷`）。
+- **日常一条龙与新增日常（官服 / B 服 / 国际服）**：自动拉起客户端并进入大世界（含 B 服 SDK 登录态衔接与首登月卡弹窗）、领取活动签到、邮件、产业收益、城中漫游活跃与 20–100 档位奖励、侦探行令免费档位奖励及里程碑探索领奖；内置**每日发报**、**同谋赠礼**与默认关闭的**银河商港兑换**（带银币保底储备与付费红线熔断），提供三套开箱预设（`日常一条龙` / `小游戏专刷` / `开荒辅助`）。
+- **一键开荒辅助**：支持中英文剧情跳过与教程翻页（桌面与移动端通用），Windows 端额外支持钩索/升跃装置、图标交互与复用 C3 的实时战斗辅助；`开荒辅助` 预设默认启用自动交互、自动战斗与教程翻页。
 - **悬赏缉录**：经万事公契栏自动接取并清理前置子节点（含 3D 战斗与嫌疑人线索观察小游戏）、解锁并击败大悬赏后领奖返回大世界。
 - **希尔伯特旅馆**：覆盖入住、3C 原地 `100°` 扫房与 `[F] 钩索` 借力、主 C 属性与升级链驱动的催化剂评分选卡与 `[R] 刷新`、催化剂重塑、纪念品选择、补给商店恢复/购买、随机事件与第 8 间 Boss 战后「退房离店」全结算闭环。
 - **红藤秘弈**：完整策略求解器（含 `E_s` 期望模拟推演与价值驱动商店策略），覆盖难度 I–VIII、6 名角色卡组、68 位情报商声明式词条与「红藤之末」，默认自动结算领奖（可切换为跳过领奖仅刷漫游活跃）。
@@ -71,7 +88,7 @@
 ## 欢迎反馈、PR 与 Vibe Coding
 
 - **非常欢迎玩家提 Issue**：遇到卡顿、某一步没点上、B 服/国际服界面差异或想适配新活动，直接点此提交 [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues/new/choose)，不需要懂代码，随手贴张截图或附上 `debug/` 日志就能帮上大忙。
-- **非常欢迎开发者提 PR（支持 Vibe Coding）**：无论是修一个坐标、补一条多语言词条还是写新模块都非常欢迎。**本项目完全允许并欢迎使用 AI 辅助开发（Vibe Coding）**——如果你使用了 AI 辅助编写代码，只需在每个 PR 描述末尾注明所使用的模型与推理强度（例如 `Assisted by: Gemini 2.5 Pro (high)` 或 `Assisted by: GPT-5 (medium)`）。这绝不是对使用 AI 有任何偏见，只是为了让协作过程更透明、方便 Review 时聚焦边界条件与实机体验。详见 [CONTRIBUTING.md](./CONTRIBUTING.md)（注：本项目基于 `AGPL-3.0`，不接受来自 Anthropic 或 Claude 参与生成的提交）。
+- **非常欢迎开发者提 PR（支持 Vibe Coding）**：无论是修一个坐标、补一条多语言词条还是写新模块都非常欢迎。**本项目完全允许并欢迎使用 AI 辅助开发（Vibe Coding）**——如果你使用了 AI 辅助编写代码，只需在每个 PR 描述末尾注明所使用的模型与推理强度（例如 `Assisted by: Gemini 4 Neon (high)` 或 `Assisted by: GPT-6.3 Astra (medium)`）。这绝不是对使用 AI 有任何偏见，只是为了让协作过程更透明、方便 Review 时聚焦边界条件与实机体验。详见 [CONTRIBUTING.md](./CONTRIBUTING.md)（注：本项目基于 `AGPL-3.0`，不接受来自 Anthropic 或 Claude 参与生成的提交）。
 
 ## 命令行与工程文档
 
@@ -85,8 +102,12 @@
 - **协作者与 Agent 规范**：[AGENTS.md](./AGENTS.md)
 - **第三方许可声明**：[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
 
-## 开源协议与致谢
+## 声明与致谢
 
-本项目基于 [AGPL-3.0](./LICENSE) 开源（不接受 Anthropic 与 Claude 相关方参与贡献）；上游组件遵循各自许可协议，详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。感谢 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)、[maa-framework-go](https://github.com/MaaXYZ/maa-framework-go)、[MXU](https://github.com/MaaXYZ/MXU) 及 MAA 社区生态项目的开源沉淀。
+- 本软件代码基于 [AGPL-3.0](./LICENSE) 开源（不接受 Anthropic 与 Claude 相关方参与贡献）；上游组件遵循各自许可协议，详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+- 本软件 logo（由 [SodaCodeSave](https://github.com/SodaCodeSave) 授权提供）及版本徽章（`assets/branding/`、`assets/locales/logo.png`）并未使用 AGPL-3.0 协议开源，原作者及软件全体开发者保留所有权利。不得以 AGPL-3.0 协议已授权为由在未经授权的情况下使用本软件 logo 及徽章，不得在未经授权的情况下将其用于任何商业用途。
+- 感谢 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)、[maa-framework-go](https://github.com/MaaXYZ/maa-framework-go)、[MXU](https://github.com/MaaXYZ/MXU) 及 MAA 社区生态项目的开源沉淀。
+
+---
 
 [![Contributors](https://contrib.rocks/image?repo=ArsvineZhu/MaaSilverPalace&max=100)](https://github.com/ArsvineZhu/MaaSilverPalace/graphs/contributors)
