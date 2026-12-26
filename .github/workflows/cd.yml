@@ -40,10 +40,11 @@ jobs:
   package:
     name: Build & Publish Pure-Go Bundles
     runs-on: windows-latest
+    permissions:
+      contents: write
+      actions: write
     outputs:
-      build_version: ${{ steps.meta.outputs.build_version }}
       channel: ${{ steps.meta.outputs.channel }}
-      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -223,56 +224,18 @@ jobs:
             dist/release/${{ steps.meta.outputs.macos_full }}
             dist/release/SHA256SUMS.txt
 
-  mirrorchyan:
-    name: Sync Release to MirrorChyan
-    needs: package
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: win-x86_64
-            os: win
-            arch: x86_64
-          - platform: linux-x86_64
-            os: linux
-            arch: x86_64
-          - platform: macos-arm64
-            os: macos
-            arch: aarch64
-    steps:
-      - name: Check MirrorChyan credentials
-        id: cfg
-        env:
-          RID: ${{ vars.MIRRORCHYAN_RID }}
-          TOKEN: ${{ secrets.MIRRORCHYAN_UPLOAD_TOKEN }}
+      - name: Trigger MirrorChyanUploading
+        shell: bash
         run: |
-          if [ -z "$TOKEN" ]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "MirrorChyan upload skipped: add secret MIRRORCHYAN_UPLOAD_TOKEN (and optional var MIRRORCHYAN_RID) after MirrorChyan approval."
-            exit 0
-          fi
-          echo "ready=true" >> "$GITHUB_OUTPUT"
-          echo "rid=${RID:-MaaSilverPalace}" >> "$GITHUB_OUTPUT"
-
-      - name: Upload ${{ matrix.platform }} bundle to MirrorChyan
-        if: steps.cfg.outputs.ready == 'true'
-        uses: MirrorChyan/uploading-action@v1
-        with:
-          filetype: latest-release
-          filename: MaaSilverPalace-${{ matrix.platform }}-${{ needs.package.outputs.build_version }}.zip
-          mirrorchyan_rid: ${{ steps.cfg.outputs.rid }}
-          tag: ${{ needs.package.outputs.build_version }}
-          owner: ${{ github.repository_owner }}
-          repo: ${{ github.event.repository.name }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          upload_token: ${{ secrets.MIRRORCHYAN_UPLOAD_TOKEN }}
-          os: ${{ matrix.os }}
-          arch: ${{ matrix.arch }}
+          gh workflow run --repo "$GITHUB_REPOSITORY" mirrorchyan_release.yml -f tag="$TAG"
+          gh workflow run --repo "$GITHUB_REPOSITORY" mirrorchyan_release_note.yml -f tag="$TAG"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.build_version }}
 
   prune-nightlies:
     name: Keep Latest 3 Nightly Releases
-    needs: [package, mirrorchyan]
+    needs: package
     if: always() && needs.package.result == 'success' && needs.package.outputs.channel == 'nightly'
     runs-on: ubuntu-latest
     steps:
