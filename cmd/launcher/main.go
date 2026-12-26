@@ -369,20 +369,35 @@ func downloadWithFallback(urls []string, fastest, dstPath, wantSHA256 string, ui
 		return nil
 	}
 	ordered := orderCandidates(urls, fastest)
+	maxRounds := 2
+	if len(ordered) == 1 {
+		maxRounds = 3
+	}
 	var lastErr error
-	for idx, rawURL := range ordered {
-		if idx > 0 {
-			ui.note(fmt.Sprintf("当前线路较慢或中断，正在自动切换%s...", sourceLabel(rawURL, idx+1)))
+	attemptNum := 0
+	for round := range maxRounds {
+		if round > 0 {
+			time.Sleep(time.Duration(round) * 1500 * time.Millisecond)
 		}
-		ui.resetProgress()
-		started := time.Now()
-		err := downloadSingleAttempt(rawURL, dstPath, wantSHA256, ui, stageTag, label)
-		if err == nil {
-			ui.logf("[%s] downloaded %s via %s in %s", stageTag, filepath.Base(dstPath), rawURL, time.Since(started).Round(time.Millisecond))
-			return nil
+		for idx, rawURL := range ordered {
+			attemptNum++
+			if attemptNum > 1 {
+				if idx > 0 {
+					ui.note(fmt.Sprintf("当前线路较慢或中断，正在自动切换%s...", sourceLabel(rawURL, idx+1)))
+				} else {
+					ui.note(fmt.Sprintf("源站短暂异常，正在进行第 %d 次重试...", round+1))
+				}
+			}
+			ui.resetProgress()
+			started := time.Now()
+			err := downloadSingleAttempt(rawURL, dstPath, wantSHA256, ui, stageTag, label)
+			if err == nil {
+				ui.logf("[%s] downloaded %s via %s in %s", stageTag, filepath.Base(dstPath), rawURL, time.Since(started).Round(time.Millisecond))
+				return nil
+			}
+			lastErr = err
+			ui.logf("[%s] attempt %d failed url=%s err=%v", stageTag, attemptNum, rawURL, err)
 		}
-		lastErr = err
-		ui.logf("[%s] attempt %d failed url=%s err=%v", stageTag, idx+1, rawURL, err)
 	}
 	return lastErr
 }
