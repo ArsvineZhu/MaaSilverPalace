@@ -285,7 +285,7 @@ func arenaStep(
 		done, outRes := handleArenaWorldIdle(sess, bus, eng, act, homing, engage, cat, stage, arenaUI, p, maxRuns, *exiting, res, combated, approachSteps, homingAttempts, *rewardClaimed)
 		*res = outRes
 		return done, nil
-	case hasAnyTerm(eng, img, [4]int{200, 280, 920, 200}, []string{"城中大事", "脱离卡死", "侦探联盟", "City Events", "Unstuck"}):
+	case hasAnyTerm(eng, img, [4]int{200, 280, 920, 200}, eng.TermList("common.esc_menu")):
 		*unknownStreak = 0
 		_ = bus.TapKey(sess, platform.VKEscape, 0)
 		_ = sess.SleepInterruptible(1000 * time.Millisecond)

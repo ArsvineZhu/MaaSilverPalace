@@ -80,6 +80,7 @@ type TileAnalysisResult struct {
 type SessionParams struct {
 	Mode                  Mode   `json:"mode"`
 	StageIndex            int    `json:"stage_index"`
+	AutoMaxStage          bool   `json:"auto_max_stage"`
 	Runs                  int    `json:"runs"`
 	FastQuitCups          int    `json:"fast_quit_cups"`
 	ClaimRewards          bool   `json:"claim_rewards"`

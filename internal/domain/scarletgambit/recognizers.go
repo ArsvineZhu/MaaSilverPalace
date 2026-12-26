@@ -23,17 +23,30 @@ var (
 	reRoundPair = regexp.MustCompile(`(\d{1,2})\s*/\s*(\d{1,2})`)
 )
 
+func selectOCRAnchors(eng *vision.Engine, cat *Catalog) LocaleOCRAnchors {
+	if eng != nil {
+		for _, loc := range eng.Locales().Order {
+			if a, ok := cat.UI.OCRAnchors[string(loc)]; ok {
+				return a
+			}
+		}
+	}
+	if a, ok := cat.UI.OCRAnchors["zh_cn"]; ok {
+		return a
+	}
+	for _, a := range cat.UI.OCRAnchors {
+		return a
+	}
+	return LocaleOCRAnchors{}
+}
+
 // ClassifyFrameState determines the current 18-state Scarlet Gambit UI screen via tight button
 // checks, animation fast-paths, and localized OCR anchor rules.
 func ClassifyFrameState(eng *vision.Engine, img *image.RGBA, cat *Catalog) GameState {
 	if img == nil || cat == nil {
 		return StateUnknown
 	}
-	localeKey := string(eng.Locales().Active)
-	anchors, ok := cat.UI.OCRAnchors[localeKey]
-	if !ok {
-		anchors = cat.UI.OCRAnchors["zh_cn"]
-	}
+	anchors := selectOCRAnchors(eng, cat)
 
 	// Fast-path 0: Free-Time refill modal ("空闲行程补充") must be caught BEFORE any bottom-bar check
 	// so the bot immediately cancels it and never hangs or confirms a refill.
@@ -42,19 +55,16 @@ func ClassifyFrameState(eng *vision.Engine, img *image.RGBA, cat *Catalog) GameS
 		refillROI = contract.RectFromArray(rArr)
 	}
 	if refillTxt, err := eng.OCRText(img, refillROI, contract.AnchorCenter, false); err == nil {
-		if _, hitRefill := vision.ContainsAnyNormalized(refillTxt, []string{
-			"空闲行程补充", "选择空闲行程补充方式", "行程计划表", "补充空闲行程", "refillfreetime", "insufficientfreetime",
-		}); hitRefill {
+		if _, hitRefill := eng.HasTerm(refillTxt, "refill.freetime_modal"); hitRefill {
 			return StateRefillModal
 		}
 	}
 
 	// Fast-path 1: If board meta ("知情者"/"informant") is visible, we are on MatchBoard, Shop, WaxSealTarget, or scoring animation.
 	// Using tight Play/Discard button plates eliminates the wide state_board_buttons "5RR" dress-fold misread.
-	metaKWs := []string{"知情者", "informant"}
 	if metaROI, hasMeta := cat.UI.ROIs["state_board_meta"]; hasMeta {
 		if metaTxt, err := eng.OCRText(img, contract.RectFromArray(metaROI), contract.AnchorCenter, false); err == nil {
-			if _, inTable := vision.ContainsAnyNormalized(metaTxt, metaKWs); inTable {
+			if _, inTable := eng.HasTerm(metaTxt, "scarletgambit.informant_meta"); inTable {
 				if isMatchBoardButtonsReady(eng, img, cat) {
 					return StateMatchBoard
 				}
@@ -106,7 +116,7 @@ func ClassifyFrameState(eng *vision.Engine, img *image.RGBA, cat *Catalog) GameS
 
 	// Fast-path 5: Center "回合1/6" splash banner during round transition.
 	if splashTxt, err := eng.OCRText(img, contract.Rect{X: 540, Y: 350, W: 200, H: 60}, contract.AnchorCenter, false); err == nil {
-		if _, hit := vision.ContainsAnyNormalized(splashTxt, []string{"回合", "round"}); hit {
+		if _, hit := eng.HasTerm(splashTxt, "scarletgambit.round_splash"); hit {
 			return StateLoading
 		}
 	}
@@ -129,18 +139,16 @@ func ClassifyFrameState(eng *vision.Engine, img *image.RGBA, cat *Catalog) GameS
 }
 
 func isMatchBoardButtonsReady(eng *vision.Engine, img *image.RGBA, cat *Catalog) bool {
-	playKWs := []string{"出牌", "play"}
-	discKWs := []string{"弃牌", "discard"}
 	if roi, ok := cat.UI.ROIs["board_play_button_text"]; ok {
 		if txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorCenter, false); err == nil {
-			if _, hit := vision.ContainsAnyNormalized(txt, playKWs); hit {
+			if _, hit := eng.HasTerm(txt, "scarletgambit.play_btn"); hit {
 				return true
 			}
 		}
 	}
 	if roi, ok := cat.UI.ROIs["board_discard_button_text"]; ok {
 		if txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorCenter, false); err == nil {
-			if _, hit := vision.ContainsAnyNormalized(txt, discKWs); hit {
+			if _, hit := eng.HasTerm(txt, "scarletgambit.discard_btn"); hit {
 				return true
 			}
 		}

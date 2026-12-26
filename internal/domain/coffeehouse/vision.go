@@ -220,6 +220,35 @@ func IsStageSelected(img *image.RGBA, lay UILayout, stageIdx int) bool {
 	return false
 }
 
+// IsStageUnlocked 基于左侧关卡卡面亮度判定日常营业关卡是否已解锁（实机标定：已解锁 ~208–215 vs 未解锁 ~104，阈值 155）。
+func IsStageUnlocked(img *image.RGBA, lay UILayout, stageIdx int) bool {
+	if img == nil || stageIdx < 0 || stageIdx >= lay.Lobby.StageCount {
+		return false
+	}
+	lb := lay.Lobby
+	if lb.UnlockedXSlice[1] <= lb.UnlockedXSlice[0] || lb.UnlockedMeanMin <= 0 {
+		return stageIdx == 0
+	}
+	yCenter := int(math.Round(lb.StageCardY0 + float64(stageIdx)*lb.StageCardDY))
+	cardROI := contract.Rect{
+		X: lb.UnlockedXSlice[0],
+		Y: yCenter + lb.UnlockedYOffsets[0],
+		W: lb.UnlockedXSlice[1] - lb.UnlockedXSlice[0],
+		H: max(lb.UnlockedYOffsets[1]-lb.UnlockedYOffsets[0], 12),
+	}
+	return vision.MeanLuma(img, cardROI) >= lb.UnlockedMeanMin
+}
+
+// DetectHighestUnlockedStage 扫描全部日常营业关卡卡片，返回当前已解锁的最高关卡索引（0-based，至少返回 0）。
+func DetectHighestUnlockedStage(img *image.RGBA, lay UILayout) int {
+	for i := lay.Lobby.StageCount - 1; i >= 0; i-- {
+		if IsStageUnlocked(img, lay, i) {
+			return i
+		}
+	}
+	return 0
+}
+
 // IsLobbyDaily identifies the coffeehouse daily lobby by verifying bright unlocked stage cards
 // and a golden bottom-right start button while excluding dark active-match panels.
 func IsLobbyDaily(img *image.RGBA, lay UILayout) bool {

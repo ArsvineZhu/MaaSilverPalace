@@ -183,10 +183,21 @@ func TestPrologueAssistPipeline(t *testing.T) {
 	stopPrologue(t, tasker)
 
 	// Use the same PI preset and per-case override array emitted by MXU,
-	// not a hand-merged map. Both categories must be active in one job.
-	entry, overrides := prologuePreset(t, root)
+	// verifying the default preset (interact + combat + tutorial) and full 5-assist combo.
+	entry, defaultOverrides, allOverrides := prologuePreset(t, root)
 	sim.setState("story", false)
-	if _, err := tasker.PostTask(entry, overrides); err != nil {
+	if _, err := tasker.PostTask(entry, defaultOverrides); err != nil {
+		t.Fatal(err)
+	}
+	noPrologueInput(t, sim, 900*time.Millisecond)
+	sim.setState("next", false)
+	expectPrologue(t, sim, "next", "last")
+	sim.setState("pickup", false)
+	expectPrologue(t, sim, "pickup", "chest", "battle")
+	stopPrologue(t, tasker)
+
+	sim.setState("story", false)
+	if _, err := tasker.PostTask(entry, allOverrides); err != nil {
 		t.Fatal(err)
 	}
 	expectPrologue(t, sim, "story", "confirm", "next", "last")
@@ -236,7 +247,7 @@ func TestPrologueAssistPipeline(t *testing.T) {
 
 // Reproduce MXU v2.13.1's checkbox pipeline override order for the actual
 // native preset: task order, option order, then case declaration order.
-func prologuePreset(t *testing.T, root string) (string, []map[string]any) {
+func prologuePreset(t *testing.T, root string) (string, []map[string]any, []map[string]any) {
 	t.Helper()
 	var pi struct {
 		Task []struct {
@@ -270,17 +281,22 @@ func prologuePreset(t *testing.T, root string) (string, []map[string]any) {
 	if err := json.Unmarshal(raw, &pi); err != nil {
 		t.Fatal(err)
 	}
+	winOnly := []string{"Win32-Background", "Win32-Front"}
 	for _, preset := range pi.Preset {
 		if preset.Name != "Prologue" {
 			continue
 		}
-		if len(preset.Controller) != 2 || preset.Controller[0] != "Win32-Background" || preset.Controller[1] != "Win32-Front" {
-			t.Fatalf("prologue preset must be Windows-only: %v", preset.Controller)
+		var selectedIdx = -1
+		for i, pt := range preset.Task {
+			if pt.Name == "PrologueAssist" && pt.Enabled {
+				selectedIdx = i
+				break
+			}
 		}
-		if len(preset.Task) != 1 || !preset.Task[0].Enabled {
-			t.Fatal("expected one coordinated persistent task")
+		if selectedIdx < 0 {
+			t.Fatal("expected enabled PrologueAssist task in Prologue preset")
 		}
-		selected := preset.Task[0]
+		selected := preset.Task[selectedIdx]
 		for _, td := range pi.Task {
 			if td.Name != selected.Name {
 				continue
@@ -288,33 +304,38 @@ func prologuePreset(t *testing.T, root string) (string, []map[string]any) {
 			if !slices.Contains(td.Controller, "ADB") || !slices.Contains(td.Controller, "PlayCover") {
 				t.Fatal("merged task must support both mobile controllers")
 			}
-			if !slices.Equal(pi.Option["Prologue_Features"].Controller, preset.Controller) ||
+			if !slices.Equal(pi.Option["Prologue_Features"].Controller, winOnly) ||
 				len(pi.Option["Prologue_StoryTutorial"].Controller) != 0 {
 				t.Fatal("only gameplay options may be limited to Windows")
 			}
 			if td.DefaultCheck {
 				t.Fatal("prologue must be opt-in")
 			}
-			overrides := []map[string]any{}
+			defaultOverrides := []map[string]any{}
+			allOverrides := []map[string]any{}
 			for _, key := range td.Option {
 				var names []string
 				if err := json.Unmarshal(selected.Option[key], &names); err != nil {
 					t.Fatal(err)
 				}
 				for _, c := range pi.Option[key].Cases {
+					allOverrides = append(allOverrides, c.Override)
 					if slices.Contains(names, c.Name) {
-						overrides = append(overrides, c.Override)
+						defaultOverrides = append(defaultOverrides, c.Override)
 					}
 				}
 			}
-			if len(overrides) != 5 {
-				t.Fatalf("expected five enabled assists, got %d", len(overrides))
+			if len(defaultOverrides) != 3 {
+				t.Fatalf("expected three default prologue assists (interact, combat, tutorial), got %d", len(defaultOverrides))
 			}
-			return td.Entry, overrides
+			if len(allOverrides) != 5 {
+				t.Fatalf("expected five total prologue assists, got %d", len(allOverrides))
+			}
+			return td.Entry, defaultOverrides, allOverrides
 		}
 	}
 	t.Fatal("missing prologue preset or task")
-	return "", nil
+	return "", nil, nil
 }
 
 // Simulate the actual PI-provided controller metadata while driving screenshots

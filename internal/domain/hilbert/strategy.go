@@ -3,14 +3,17 @@ package hilbert
 import (
 	"encoding/json"
 	"image"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/c3"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
@@ -20,26 +23,16 @@ var (
 	reLvUpgrade = regexp.MustCompile(`(?i)lv\s*\d\s*[>→]\s*lv\s*\d`)
 )
 
-// CharacterSynergy holds main-carry metadata loaded from data/characters/profiles.json.
+// CharacterSynergy 保存从 data/characters/profiles.json 加载的主 C 协同属性。
 type CharacterSynergy struct {
 	ID                 string
-	ElementCN          string
+	Element            string
 	CarryPriority      int
 	Role               string
 	UltMechanic        c3.UltMechanic
 	UltStanceDurationS float64
 	UltFinisherDelayS  float64
 	UltCooldownS       float64
-}
-
-var elementCNMap = map[string]string{
-	"ignis":    "燃烧",
-	"glacies":  "凝结",
-	"fulmen":   "电激",
-	"gravitas": "重力",
-	"radiatio": "辐射",
-	"alba":     "纯化",
-	"ferrugo":  "腐化",
 }
 
 func LoadCharacterSynergies(dataDir string) map[string]CharacterSynergy {
@@ -68,7 +61,7 @@ func LoadCharacterSynergies(dataDir string) map[string]CharacterSynergy {
 	for _, ch := range doc.Characters {
 		out[ch.ID] = CharacterSynergy{
 			ID:                 ch.ID,
-			ElementCN:          elementCNMap[ch.Combat.Element],
+			Element:            strings.ToLower(strings.TrimSpace(ch.Combat.Element)),
 			CarryPriority:      ch.Combat.CarryPriority,
 			Role:               ch.Combat.Role,
 			UltMechanic:        c3.UltMechanic(ch.Combat.UltMechanic),
@@ -103,7 +96,7 @@ func BuildSquadRolesFromSynergies(syns map[string]CharacterSynergy, matches [4]v
 
 func DetectCarrySynergy(img *image.RGBA, matcher *vision.AvatarMatcher, syns map[string]CharacterSynergy, lay c3.Layout) (int, CharacterSynergy) {
 	if img == nil || matcher == nil {
-		return 1, CharacterSynergy{ElementCN: "燃烧"}
+		return 1, CharacterSynergy{Element: "ignis"}
 	}
 	matches := c3.ScanSquadWheel(img, matcher, lay)
 	prios := make(map[string]int, len(syns))
@@ -124,7 +117,7 @@ func DetectCarrySynergy(img *image.RGBA, matcher *vision.AvatarMatcher, syns map
 			}
 		}
 	}
-	return slot, CharacterSynergy{ElementCN: "燃烧"}
+	return slot, CharacterSynergy{Element: "ignis"}
 }
 
 type CardEval struct {
@@ -172,19 +165,24 @@ func scoreCardText(idx int, txt, rarity string, carry CharacterSynergy, isCataly
 	if isCatalyst && isUp {
 		sc += 65
 	}
-	if carry.ElementCN != "" && strings.Contains(txt, carry.ElementCN) {
-		sc += 28
+	if carry.Element != "" {
+		if _, matched := vision.ContainsAnyNormalized(txt, platform.AllLocaleTerms("hilbert.element."+carry.Element)); matched {
+			sc += 28
+		}
 	}
-	for _, kw := range []struct {
-		term string
-		pts  int
-	}{
-		{"暴击", 26}, {"攻击力", 22}, {"降低目标", 22}, {"易伤", 20}, {"高频", 16},
-		{"普攻", 14}, {"直伤", 12}, {"真伤", 14}, {"伤害加成", 16}, {"绝技", 12},
-		{"奇袭", 10}, {"恢复", 8}, {"生存", 6}, {"招待券", 6},
-	} {
-		if strings.Contains(txt, kw.term) || strings.Contains(norm, kw.term) {
-			sc += kw.pts
+	weightsByLocale := platform.HilbertCatalystWeights()
+	seenWeightTerm := make(map[string]bool)
+	for _, loc := range slices.Sorted(maps.Keys(weightsByLocale)) {
+		weights := weightsByLocale[loc]
+		for _, term := range slices.Sorted(maps.Keys(weights)) {
+			nt := vision.NormalizeText(term)
+			if nt == "" || seenWeightTerm[nt] {
+				continue
+			}
+			if strings.Contains(txt, term) || strings.Contains(norm, nt) {
+				seenWeightTerm[nt] = true
+				sc += weights[term]
+			}
 		}
 	}
 	return CardEval{Index: idx, Score: sc, IsUpgrade: isUp, Rarity: rarity, Text: txt}
@@ -291,30 +289,33 @@ func ParseTickets(txt string) int {
 	return v
 }
 
-// DoorPriority returns priority rank (higher is preferred) for a Hilbert room door label.
+// DoorPriority 按多语系词表评估希尔伯特房间门牌优先级（数值越大越优先）。
 func DoorPriority(label, strategy string) int {
-	norm := vision.NormalizeText(label)
+	has := func(key string) bool {
+		_, ok := vision.ContainsAnyNormalized(label, platform.AllLocaleTerms(key))
+		return ok
+	}
 	switch {
-	case strings.Contains(label, "首领") || strings.Contains(norm, "boss"):
+	case has("hilbert.door_boss"):
 		return 100
-	case strings.Contains(label, "补给") || strings.Contains(label, "商店") || strings.Contains(norm, "shop"):
+	case has("hilbert.door_shop"):
 		if strategy == "combat_max" {
 			return 55
 		}
 		return 85
-	case strings.Contains(label, "随机事件") || strings.Contains(label, "事件") || strings.Contains(norm, "event"):
+	case has("hilbert.door_event"):
 		if strategy == "combat_max" {
 			return 50
 		}
 		return 80
-	case strings.Contains(label, "休整") || strings.Contains(norm, "rest"):
+	case has("hilbert.door_rest"):
 		return 75
-	case strings.Contains(label, "困难") || strings.Contains(norm, "hard"):
+	case has("hilbert.door_hard"):
 		if strategy == "fast_safe" {
 			return 45
 		}
 		return 70
-	case strings.Contains(label, "战斗") || strings.Contains(norm, "combat"):
+	case has("hilbert.door_combat"):
 		if strategy == "fast_safe" {
 			return 65
 		}

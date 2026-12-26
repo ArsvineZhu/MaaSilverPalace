@@ -471,7 +471,7 @@ var romanNumerals = []string{"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII
 
 // hasSuspendedRunContinue 判断关卡选择底栏是否呈现未完成残局的「继续游戏」按钮。
 func hasSuspendedRunContinue(barTxt string) bool {
-	_, ok := vision.ContainsAnyNormalized(barTxt, []string{"继续游戏", "continue"})
+	_, ok := vision.ContainsAnyNormalized(barTxt, platform.AllLocaleTerms("scarletgambit.continue_run"))
 	return ok
 }
 
@@ -495,7 +495,16 @@ func matchesDifficultyHeader(eng *vision.Engine, img *image.RGBA, cat *Catalog, 
 	}
 	norm := strings.ToUpper(strings.ReplaceAll(txt, " ", ""))
 	want := romanNumerals[diff]
-	return strings.HasSuffix(norm, want) || strings.Contains(norm, "难度"+want) || strings.Contains(norm, "DIFFICULTY"+want)
+	if strings.HasSuffix(norm, want) {
+		return true
+	}
+	for _, prefix := range eng.TermList("scarletgambit.difficulty_prefix") {
+		p := strings.ToUpper(strings.ReplaceAll(prefix, " ", ""))
+		if p != "" && strings.Contains(norm, p+want) {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, completed int, clickBtn func(string, bool)) {
@@ -516,8 +525,16 @@ func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engin
 			if !stillLobby {
 				return
 			}
+			if img, cErr := sess.Capture(); cErr == nil {
+				if cleared, total, ok := readLobbyClearedProgress(eng, img, cat); ok {
+					a.tracker.SetLobbyClearedProgress(cleared, total)
+				}
+			}
 		} else if img, cErr := sess.Capture(); cErr == nil {
 			a.detectAndRecordCharacter(eng, img, cat)
+			if cleared, total, ok := readLobbyClearedProgress(eng, img, cat); ok {
+				a.tracker.SetLobbyClearedProgress(cleared, total)
+			}
 		}
 		clickBtn("lobby_challenge", false)
 		_ = sess.SleepInterruptible(750 * time.Millisecond)
@@ -565,7 +582,7 @@ func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engin
 				continue
 			}
 			if cleared, total, ok := readLobbyClearedProgress(eng, img, cat); ok {
-				a.tracker.SetCharacterMaxDifficulty(total)
+				a.tracker.SetLobbyClearedProgress(cleared, total)
 				if scfg.SkipCleared && cleared >= total {
 					a.diag.Emit("scarletgambit", "character_all_cleared_skip", map[string]any{"character": targetChar, "cleared": cleared, "total": total})
 					if !a.tracker.FinishCurrentCharacter() {
@@ -609,19 +626,40 @@ func (a *NavigationAction) handleLevelSelect(sess *platform.Session, eng *vision
 		}
 	}
 
-	maxDiff := max(cat.UI.DifficultyButtons.Count, 8)
-	if scfg.ProgressionMode != ProgressionSingle {
-		maxDiff = min(a.tracker.CurrentCharacterMaxDifficulty(), maxDiff)
+	maxDiff := min(a.tracker.CurrentCharacterMaxDifficulty(), max(cat.UI.DifficultyButtons.Count, 8))
+	if maxDiff < 1 {
+		maxDiff = 8
 	}
+	var vp *platform.Viewport
+	if sess != nil {
+		v := sess.Viewport()
+		vp = &v
+	}
+
+	// 单关重复模式启用「自动最高已解锁（Auto MAX）」时：优先依据大厅已通关进度或左侧绿勾圆章定位最高已解锁难度，
+	// 若底栏提示未解锁则逐级回落，直至找到当前最高可挑战难度。
+	if scfg.ProgressionMode == ProgressionSingle && scfg.AutoMaxDifficulty {
+		diff := a.resolveAutoMaxDifficulty(sess, eng, cat, img, capErr == nil, vp, maxDiff)
+		if checkImg, cErr := sess.Capture(); cErr == nil {
+			barTxt, _ := eng.OCRText(checkImg, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]), contract.AnchorCenter, false)
+			if hasSuspendedRunContinue(barTxt) {
+				a.diag.Emit("scarletgambit", "level_select_resume", map[string]any{"source": "auto_max", "difficulty": diff, "bar_text": barTxt})
+				clickBtn("level_select_continue", false)
+				_ = sess.SleepInterruptible(650 * time.Millisecond)
+				return
+			}
+		}
+		a.tracker.SetCurrentDifficulty(diff)
+		a.diag.Emit("scarletgambit", "level_select_begin", map[string]any{"difficulty": diff, "mode": scfg.ProgressionMode, "auto_max": true})
+		clickBtn("level_select_begin", false)
+		_ = sess.SleepInterruptible(650 * time.Millisecond)
+		return
+	}
+
 	diff := clamp(a.tracker.CurrentTargetDifficulty(), 1, maxDiff)
 
 	// 连续推图且启用「跳过已通关」时，基于实机标定的绿勾圆章（H∈[32..68], S>=110, V>=130, ratio>=0.025）跳过已通关难度。
 	if scfg.ProgressionMode != ProgressionSingle && scfg.SkipCleared && capErr == nil {
-		var vp *platform.Viewport
-		if sess != nil {
-			v := sess.Viewport()
-			vp = &v
-		}
 		for diff <= maxDiff && isDifficultyRowCleared(img, vp, cat, diff) {
 			a.diag.Emit("scarletgambit", "difficulty_cleared_skip", map[string]any{"difficulty": diff})
 			diff++
@@ -654,7 +692,7 @@ func (a *NavigationAction) handleLevelSelect(sess *platform.Session, eng *vision
 			_ = sess.SleepInterruptible(650 * time.Millisecond)
 			return
 		}
-		if _, locked := vision.ContainsAnyNormalized(barTxt, []string{"完成前置难度后解锁", "unlock"}); locked {
+		if isDifficultyLockedText(eng, barTxt) {
 			a.diag.Emit("scarletgambit", "difficulty_locked", map[string]any{"difficulty": diff})
 			if scfg.ProgressionMode != ProgressionSingle && a.tracker.FinishCurrentCharacter() {
 				clickBtn("level_select_back", true)
@@ -669,6 +707,69 @@ func (a *NavigationAction) handleLevelSelect(sess *platform.Session, eng *vision
 	a.diag.Emit("scarletgambit", "level_select_begin", map[string]any{"difficulty": diff, "mode": scfg.ProgressionMode})
 	clickBtn("level_select_begin", false)
 	_ = sess.SleepInterruptible(650 * time.Millisecond)
+}
+
+// estimateAutoMaxCandidate 依据大厅进度与关卡选择页绿勾圆章推算最高已解锁难度候选值。
+func estimateAutoMaxCandidate(img *image.RGBA, vp *platform.Viewport, cat *Catalog, maxDiff int, lobbyCleared int, hasLobby bool) int {
+	if maxDiff < 1 {
+		maxDiff = 1
+	}
+	highestCleared := 0
+	if img != nil {
+		for d := maxDiff; d >= 1; d-- {
+			if isDifficultyRowCleared(img, vp, cat, d) {
+				highestCleared = d
+				break
+			}
+		}
+	}
+	if hasLobby && lobbyCleared > highestCleared {
+		highestCleared = lobbyCleared
+	}
+	if highestCleared > 0 {
+		return clamp(highestCleared+1, 1, maxDiff)
+	}
+	if hasLobby {
+		return 1
+	}
+	return maxDiff
+}
+
+func (a *NavigationAction) resolveAutoMaxDifficulty(sess *platform.Session, eng *vision.Engine, cat *Catalog, img *image.RGBA, hasImg bool, vp *platform.Viewport, maxDiff int) int {
+	lobbyCleared, hasLobby := a.tracker.LobbyClearedProgress()
+	var frame *image.RGBA
+	if hasImg {
+		frame = img
+	}
+	candidate := estimateAutoMaxCandidate(frame, vp, cat, maxDiff, lobbyCleared, hasLobby)
+	for diff := candidate; diff >= 1; diff-- {
+		pt := difficultyButtonPoint(cat, diff)
+		if pt[0] > 0 {
+			_ = a.bus.ClickRef(sess, pt[0], pt[1], contract.AnchorCenter, false)
+			_ = sess.SleepInterruptible(320 * time.Millisecond)
+		}
+		checkImg, cErr := sess.Capture()
+		if cErr != nil {
+			return diff
+		}
+		barTxt, _ := eng.OCRText(checkImg, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]), contract.AnchorCenter, false)
+		if !isDifficultyLockedText(eng, barTxt) {
+			a.diag.Emit("scarletgambit", "auto_max_resolved", map[string]any{
+				"difficulty":    diff,
+				"candidate":     candidate,
+				"max_diff":      maxDiff,
+				"lobby_cleared": lobbyCleared,
+				"has_lobby":     hasLobby,
+			})
+			return diff
+		}
+	}
+	return 1
+}
+
+func isDifficultyLockedText(eng *vision.Engine, barTxt string) bool {
+	_, locked := eng.HasTerm(barTxt, "scarletgambit.difficulty_locked")
+	return locked
 }
 
 func (a *NavigationAction) handleDefeatActions(sess *platform.Session, cat *Catalog, scfg SessionConfig, clickBtn func(string, bool)) {
@@ -750,7 +851,7 @@ func isLobbyChallengeLocked(eng *vision.Engine, img *image.RGBA) bool {
 	if err != nil || strings.TrimSpace(txt) == "" {
 		return false
 	}
-	if _, locked := vision.ContainsAnyNormalized(txt, []string{"未解锁", "解锁条件", "locked", "unlock"}); locked {
+	if _, locked := eng.HasTerm(txt, "scarletgambit.character_locked"); locked {
 		return true
 	}
 	return false
@@ -796,7 +897,7 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 	hasClaim := false
 	if img, cErr := sess.Capture(); cErr == nil {
 		barTxt, _ := eng.OCRText(img, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]), contract.AnchorCenter, false)
-		_, hasClaim = vision.ContainsAnyNormalized(barTxt, []string{"领取奖励", "claim rewards"})
+		_, hasClaim = eng.HasTerm(barTxt, "scarletgambit.claim_rewards")
 	}
 	wantClaim := scfg.ClaimRewards && hasClaim && !a.tracker.IsRefillBlocked()
 	a.tracker.ResetDefeatRetries()
@@ -872,7 +973,7 @@ func (a *NavigationAction) handleDismissOverlay(sess *platform.Session, eng *vis
 		return
 	}
 	modalTxt, _ := eng.OCRText(img, contract.Rect{X: 360, Y: 245, W: 560, H: 215}, contract.AnchorCenter, false)
-	if _, hit := vision.ContainsAnyNormalized(modalTxt, []string{"未完成", "继续", "确认", "resume", "confirm"}); hit {
+	if _, hit := eng.HasTerm(modalTxt, "scarletgambit.overlay_resume"); hit {
 		_ = a.bus.ClickRef(sess, 755, 426, contract.AnchorCenter, false)
 		_ = sess.SleepInterruptible(450 * time.Millisecond)
 		return
@@ -894,7 +995,7 @@ func isLevelSelectTopLeft(eng *vision.Engine, img *image.RGBA, cat *Catalog) boo
 	if err != nil {
 		return false
 	}
-	_, hit := vision.ContainsAnyNormalized(txt, []string{"关卡选择", "levelselect", "selectstage"})
+	_, hit := eng.HasTerm(txt, "scarletgambit.level_select_title")
 	return hit
 }
 
@@ -934,16 +1035,16 @@ func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vis
 
 func evaluateRefillScheduleModal(descTxt, statusTxt, confirmTxt, modalTxt string) (bool, string) {
 	allTxt := descTxt + " " + statusTxt + " " + modalTxt
-	if kw, paid := vision.ContainsAnyNormalized(allTxt, []string{"反应釜晶体", "哲人石", "哲石炼取", "¥", "￥"}); paid {
+	if kw, paid := vision.ContainsAnyNormalized(allTxt, platform.AllLocaleTerms("refill.blocked_currency")); paid {
 		return false, "paid_or_crystal:" + kw
 	}
-	if _, full := vision.ContainsAnyNormalized(statusTxt+" "+modalTxt, []string{"已满"}); full {
+	if _, full := vision.ContainsAnyNormalized(statusTxt+" "+modalTxt, platform.AllLocaleTerms("refill.already_full")); full {
 		return false, "already_full"
 	}
-	if _, hasItem := vision.ContainsAnyNormalized(descTxt, []string{"行程计划表"}); !hasItem {
+	if _, hasItem := vision.ContainsAnyNormalized(descTxt, platform.AllLocaleTerms("refill.schedule_item")); !hasItem {
 		return false, "missing_schedule_item"
 	}
-	if _, hasConfirm := vision.ContainsAnyNormalized(confirmTxt, []string{"确认", "confirm"}); !hasConfirm {
+	if _, hasConfirm := vision.ContainsAnyNormalized(confirmTxt, platform.AllLocaleTerms("common.confirm")); !hasConfirm {
 		return false, "missing_confirm_btn"
 	}
 	return true, "schedule_item_ok"

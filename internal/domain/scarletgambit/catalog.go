@@ -185,6 +185,12 @@ type HandGeometrySpec struct {
 	SuitRGBPrototypes map[Suit][3]float64 `json:"suit_rgb_prototypes"`
 }
 
+type LocaleOCRAnchors struct {
+	States   map[GameState][]OCRAnchorRule `json:"states"`
+	Keywords map[string][]string           `json:"keywords"`
+	Patterns map[string]string             `json:"patterns"`
+}
+
 type UILayout struct {
 	Buttons        map[string][2]int `json:"buttons"`
 	ROIs           map[string][4]int `json:"rois"`
@@ -206,11 +212,7 @@ type UILayout struct {
 		Count          int      `json:"count"`
 		ExplicitPoints [][2]int `json:"explicit_points"`
 	} `json:"difficulty_buttons"`
-	OCRAnchors map[string]struct {
-		States   map[GameState][]OCRAnchorRule `json:"states"`
-		Keywords map[string][]string           `json:"keywords"`
-		Patterns map[string]string             `json:"patterns"`
-	} `json:"ocr_anchors"`
+	OCRAnchors map[string]LocaleOCRAnchors `json:"ocr_anchors"`
 }
 
 type Catalog struct {

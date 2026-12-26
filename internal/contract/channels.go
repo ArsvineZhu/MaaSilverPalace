@@ -44,7 +44,10 @@ type LocaleCode string
 
 const (
 	LocaleZHCN LocaleCode = "zh_cn"
+	LocaleZHTW LocaleCode = "zh_tw"
 	LocaleENUS LocaleCode = "en_us"
+	LocaleJAJP LocaleCode = "ja_jp"
+	LocaleKOKR LocaleCode = "ko_kr"
 )
 
 func NormalizeLocale(raw string) LocaleCode {
@@ -56,8 +59,14 @@ func NormalizeLocale(raw string) LocaleCode {
 	switch norm {
 	case "en", "en_us", "global", "global_en":
 		return LocaleENUS
-	case "zh", "zh_cn", "cn":
+	case "zh", "zh_cn", "zh_hans", "cn":
 		return LocaleZHCN
+	case "zh_tw", "zh_hk", "zh_hant", "tw", "hk":
+		return LocaleZHTW
+	case "ja", "ja_jp", "jp", "global_jp":
+		return LocaleJAJP
+	case "ko", "ko_kr", "kr", "global_kr":
+		return LocaleKOKR
 	default:
 		return LocaleCode(norm)
 	}

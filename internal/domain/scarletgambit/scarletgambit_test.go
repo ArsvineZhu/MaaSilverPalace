@@ -504,3 +504,59 @@ func TestProgressionCursorsSkipClearedAndDefeatRetries(t *testing.T) {
 		t.Fatal("expected isLevelSelectTopLeft to detect 关卡选择 header")
 	}
 }
+
+func TestAutoMaxDifficultySelectionAndMultiLocalePrice(t *testing.T) {
+	cat := loadTestCatalog(t)
+
+	// 1. Difficulty <= 0 或显式 AutoMaxDifficulty=true 均应激活 Auto MAX 配置。
+	rt := NewRuntimeTracker()
+	rt.Configure(SessionConfig{Difficulty: 0, Runs: 2})
+	scfg, _, _ := rt.Snapshot()
+	if !scfg.AutoMaxDifficulty || scfg.Difficulty != 1 {
+		t.Fatalf("expected Difficulty=0 to enable AutoMaxDifficulty with base difficulty 1, got %+v", scfg)
+	}
+	rt.SetLobbyClearedProgress(3, 8)
+	if cleared, ok := rt.LobbyClearedProgress(); !ok || cleared != 3 {
+		t.Fatalf("LobbyClearedProgress = (%d, %v), want (3, true)", cleared, ok)
+	}
+
+	// 2. estimateAutoMaxCandidate：有大厅已通进度 3 -> 候选 4；0 通 -> 候选 1；满通 8 -> 候选 8。
+	if got := estimateAutoMaxCandidate(nil, nil, cat, 8, 3, true); got != 4 {
+		t.Fatalf("estimateAutoMaxCandidate(lobby=3) = %d, want 4", got)
+	}
+	if got := estimateAutoMaxCandidate(nil, nil, cat, 8, 0, true); got != 1 {
+		t.Fatalf("estimateAutoMaxCandidate(lobby=0) = %d, want 1", got)
+	}
+	if got := estimateAutoMaxCandidate(nil, nil, cat, 8, 8, true); got != 8 {
+		t.Fatalf("estimateAutoMaxCandidate(lobby=8) = %d, want 8", got)
+	}
+	// 无大厅进度且有左侧绿勾圆章（难度 1、2 已通关）-> 候选 3。
+	frame := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for _, d := range []int{1, 2} {
+		pt := difficultyButtonPoint(cat, d)
+		for y := pt[1] - 10; y < pt[1]+10; y++ {
+			for x := 55; x < 85; x++ {
+				frame.SetRGBA(x, y, color.RGBA{R: 110, G: 215, B: 60, A: 255})
+			}
+		}
+	}
+	if got := estimateAutoMaxCandidate(frame, nil, cat, 8, 0, false); got != 3 {
+		t.Fatalf("estimateAutoMaxCandidate(green checkmarks 1..2) = %d, want 3", got)
+	}
+	// 既无大厅进度又无绿勾 -> 回退从 maxDiff 向下探测。
+	if got := estimateAutoMaxCandidate(nil, nil, cat, 8, 0, false); got != 8 {
+		t.Fatalf("estimateAutoMaxCandidate(no signals) = %d, want 8", got)
+	}
+
+	// 3. 多语系购买价格提取与未解锁判定。
+	if p := extractPurchasePrice("6 购买", []string{"购买", "Purchase"}); p != 6 {
+		t.Fatalf("extractPurchasePrice(zh) = %d, want 6", p)
+	}
+	if p := extractPurchasePrice("10 | Purchase", []string{"购买", "Purchase"}); p != 10 {
+		t.Fatalf("extractPurchasePrice(en) = %d, want 10", p)
+	}
+	engEN := vision.NewEngineWithOCR(nil, contract.LocaleENUS, nil)
+	if !isDifficultyLockedText(engEN, "Complete previous difficulty to unlock") {
+		t.Fatal("expected English unlock notice to be recognized as locked")
+	}
+}

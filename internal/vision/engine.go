@@ -62,6 +62,33 @@ func NewEngineWithOCR(sess *platform.Session, activeLocale contract.LocaleCode, 
 func (e *Engine) Session() *platform.Session { return e.sess }
 func (e *Engine) Locales() LocaleChain       { return e.locales }
 
+// TermList 从 data/locales/terms.json 按当前语系优先级读取多语系词表。
+func (e *Engine) TermList(key string) []string {
+	if e == nil {
+		return platform.AllLocaleTerms(key)
+	}
+	return e.locales.Terms(platform.LocaleTermsMap(key))
+}
+
+// HasTerm 判断 OCR 文本是否命中 data/locales/terms.json 中指定词条键的任一语系词条。
+func (e *Engine) HasTerm(text, key string) (string, bool) {
+	return ContainsAnyNormalized(text, e.TermList(key))
+}
+
+// HasExactTerm 判断 OCR 文本归一化后是否精确等于指定词条键中的任一语系词条。
+func (e *Engine) HasExactTerm(text, key string) bool {
+	norm := NormalizeText(text)
+	if norm == "" {
+		return false
+	}
+	for _, term := range e.TermList(key) {
+		if NormalizeText(term) == norm {
+			return true
+		}
+	}
+	return false
+}
+
 // OCR runs reentrant OCR over a reference ROI (mapped via anchor), memoized by 32x18 frame fingerprint.
 func (e *Engine) OCR(img *image.RGBA, refROI contract.Rect, anchor contract.AnchorMode, onlyRec bool) ([]OCRLine, error) {
 	if img == nil && e.sess != nil {

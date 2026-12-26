@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
 )
 
 type Catalog struct {
@@ -108,10 +109,16 @@ func (c *Catalog) FindStage(categoryID, stageID string) (StageSpec, bool) {
 	q := strings.ToLower(strings.TrimSpace(stageID))
 	if catQ == "build_target" || q == "build_target" {
 		gotoXY := c.UILayout.ClickPoints["build_target_row1"]
+		names := make(map[string]string)
+		for loc, list := range platform.LocaleTermsMap("combat.build_target") {
+			if len(list) > 0 {
+				names[loc] = list[0]
+			}
+		}
 		return StageSpec{
 			ID:          "build_target_row1",
 			CategoryID:  "build_target",
-			Names:       map[string]string{"zh_cn": "培养目标", "en_us": "Build Target"},
+			Names:       names,
 			StaminaCost: 0,
 			EntryRoute:  "world_map_fast_travel",
 			GotoClickXY: gotoXY,

@@ -3,6 +3,7 @@ package scarletgambit
 import (
 	"encoding/json"
 	"image"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -17,7 +18,7 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
-var rePurchasePrice = regexp.MustCompile(`(\d{1,2})\s*[\|｜]?\s*(?:购买|purchase)`)
+var reTrailingPrice = regexp.MustCompile(`(\d{1,2})\s*[\|｜]?\s*$`)
 
 type ShopOffer struct {
 	SlotIndex int       `json:"slot_index"`
@@ -238,7 +239,7 @@ func (a *ShopAction) sellInformantSlot(sess *platform.Session, eng *vision.Engin
 	}
 	popROI := contract.Rect{X: slotXY[0] + 40, Y: max(slotXY[1]-45, 0), W: 165, H: 110}
 	popTxt, _ := eng.OCRText(popImg, popROI, contract.AnchorCenter, false)
-	if _, canSell := vision.ContainsAnyNormalized(popTxt, []string{"出售", "卖出", "sell"}); !canSell {
+	if _, canSell := eng.HasTerm(popTxt, "scarletgambit.sell_btn"); !canSell {
 		// Dismiss non-sellable (e.g. Fated) popup safely on empty top-right space.
 		_ = a.bus.ClickRef(sess, 1130, 110, contract.AnchorCenter, false)
 		_ = sess.SleepInterruptible(260 * time.Millisecond)
@@ -294,14 +295,14 @@ func waitForShopReady(sess *platform.Session, eng *vision.Engine, cat *Catalog, 
 func isShopScreenVisible(eng *vision.Engine, img *image.RGBA, cat *Catalog) bool {
 	if hdr, ok := cat.UI.ROIs["shop_header"]; ok {
 		if txt, err := eng.OCRText(img, contract.RectFromArray(hdr), contract.AnchorCenter, false); err == nil {
-			if _, hit := vision.ContainsAnyNormalized(txt, []string{"桌边服务", "tableservice"}); hit {
+			if _, hit := eng.HasTerm(txt, "scarletgambit.shop_title"); hit {
 				return true
 			}
 		}
 	}
 	if bar, ok := cat.UI.ROIs["state_bottom_bar"]; ok {
 		if txt, err := eng.OCRText(img, contract.RectFromArray(bar), contract.AnchorCenter, false); err == nil {
-			if _, hit := vision.ContainsAnyNormalized(txt, []string{"下一回合", "nextround"}); hit {
+			if _, hit := eng.HasTerm(txt, "scarletgambit.next_round"); hit {
 				return true
 			}
 		}
@@ -381,13 +382,9 @@ func readShopInformantCount(eng *vision.Engine, img *image.RGBA, cat *Catalog) (
 func ReadShopOffers(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]ShopOffer, int, int) {
 	insiderInfo := readNonNegROIInt(eng, img, cat.UI.ROIs["shop_insider_info"], 0)
 	rerollCost := readNonNegROIInt(eng, img, cat.UI.ROIs["shop_reroll_cost"], 5)
-	localeKey := string(eng.Locales().Active)
-	anchors, ok := cat.UI.OCRAnchors[localeKey]
-	if !ok {
-		anchors = cat.UI.OCRAnchors["zh_cn"]
-	}
-	soldOutKWs := append([]string{"暂无道具", "noitemsyet", "soldout", "已售罄"}, anchors.Keywords["sold_out"]...)
-	purchaseKWs := append([]string{"购买", "purchase"}, anchors.Keywords["purchase"]...)
+	anchors := selectOCRAnchors(eng, cat)
+	soldOutKWs := append(slices.Clone(eng.TermList("scarletgambit.sold_out")), anchors.Keywords["sold_out"]...)
+	purchaseKWs := append(slices.Clone(eng.TermList("scarletgambit.purchase")), anchors.Keywords["purchase"]...)
 
 	offers := make([]ShopOffer, 0, len(cat.UI.ShopSlots))
 	for _, sl := range cat.UI.ShopSlots {
@@ -409,18 +406,13 @@ func ReadShopOffers(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]ShopOf
 				soldOut = true
 			}
 		}
-		price := -1
-		if m := rePurchasePrice.FindStringSubmatch(strings.ToLower(txt)); len(m) == 2 {
-			if p, err := strconv.Atoi(m[1]); err == nil {
-				price = p
-			}
-		}
+		price := extractPurchasePrice(txt, purchaseKWs)
 		if !soldOut && price < 0 {
 			price = readNonNegROIInt(eng, img, sl.PriceROI, 4)
 		}
 		kind, itemID := matchShopItemByDesc(txt, sl.DefaultKind, cat)
 		edition := parseEditionFromText(txt)
-		_, fated := vision.ContainsAnyNormalized(txt, []string{"宿命", "无法卖出", "fated", "cannotbesold"})
+		_, fated := eng.HasTerm(txt, "scarletgambit.fated")
 		offers = append(offers, ShopOffer{
 			SlotIndex: sl.SlotIndex,
 			Kind:      kind,
@@ -453,14 +445,34 @@ func readNonNegROIInt(eng *vision.Engine, img *image.RGBA, roi [4]int, fallback 
 	return v
 }
 
+func extractPurchasePrice(txt string, purchaseKWs []string) int {
+	lower := strings.ToLower(txt)
+	for _, kw := range purchaseKWs {
+		nkw := strings.ToLower(strings.TrimSpace(kw))
+		if nkw == "" {
+			continue
+		}
+		idx := strings.Index(lower, nkw)
+		if idx <= 0 {
+			continue
+		}
+		if m := reTrailingPrice.FindStringSubmatch(lower[:idx]); len(m) == 2 {
+			if p, err := strconv.Atoi(m[1]); err == nil {
+				return p
+			}
+		}
+	}
+	return -1
+}
+
 func parseEditionFromText(txt string) EditionID {
-	if _, ok := vision.ContainsAnyNormalized(txt, []string{"愉悦", "怵悦", "delight"}); ok {
+	if _, ok := vision.ContainsAnyNormalized(txt, platform.AllLocaleTerms("scarletgambit.edition.delight")); ok {
 		return EditionDelight
 	}
-	if _, ok := vision.ContainsAnyNormalized(txt, []string{"狡猾", "cunning"}); ok {
+	if _, ok := vision.ContainsAnyNormalized(txt, platform.AllLocaleTerms("scarletgambit.edition.cunning")); ok {
 		return EditionCunning
 	}
-	if _, ok := vision.ContainsAnyNormalized(txt, []string{"恐惧", "fear"}); ok {
+	if _, ok := vision.ContainsAnyNormalized(txt, platform.AllLocaleTerms("scarletgambit.edition.fear")); ok {
 		return EditionFear
 	}
 	return EditionNone
@@ -510,15 +522,15 @@ func (r *ShopReaderRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognition
 	}, len(offers) > 0
 }
 
-var shopOCRAliases = [][2]string{
-	{"李生之冠", "孪生之冠"}, {"烟中拉格", "烟熏拉格"}, {"强盜", "强盗"}, {"结品", "结晶"}, {"怵悦", "愉悦"},
-}
-
 // matchShopItemByDesc identifies shop items via title hits disambiguated by description overlap (MIT name_check.py pattern).
 func matchShopItemByDesc(rawText, defaultKind string, cat *Catalog) (string, string) {
 	cleaned := rawText
-	for _, pair := range shopOCRAliases {
-		cleaned = strings.ReplaceAll(cleaned, pair[0], pair[1])
+	correctionsByLocale := platform.OCRCorrections()
+	for _, loc := range slices.Sorted(maps.Keys(correctionsByLocale)) {
+		pairs := correctionsByLocale[loc]
+		for _, from := range slices.Sorted(maps.Keys(pairs)) {
+			cleaned = strings.ReplaceAll(cleaned, from, pairs[from])
+		}
 	}
 	norm := vision.NormalizeText(cleaned)
 	if norm == "" {
@@ -535,14 +547,15 @@ func matchShopItemByDesc(rawText, defaultKind string, cat *Catalog) (string, str
 	if len(infHits) > 0 {
 		cands := slices.Clone(infHits)
 		for _, id := range infHits {
-			zh := cat.Informants[id].Names["zh_cn"]
-			if zh == "" {
-				continue
-			}
-			for otherID, otherSpec := range cat.Informants {
-				if !seenInf[otherID] && otherSpec.Names["zh_cn"] != "" && runeEditDist(zh, otherSpec.Names["zh_cn"]) <= 1 {
-					seenInf[otherID] = true
-					cands = append(cands, otherID)
+			for loc, name := range cat.Informants[id].Names {
+				if name == "" {
+					continue
+				}
+				for otherID, otherSpec := range cat.Informants {
+					if !seenInf[otherID] && otherSpec.Names[loc] != "" && runeEditDist(name, otherSpec.Names[loc]) <= 1 {
+						seenInf[otherID] = true
+						cands = append(cands, otherID)
+					}
 				}
 			}
 		}

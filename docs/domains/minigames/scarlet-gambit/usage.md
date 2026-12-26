@@ -85,4 +85,4 @@ go run ./cmd/maasp dev diag --limit 25 --json
 | `SG_FreeTimeRefill` | `none`, `schedule_item` | `none` | 空闲行程不足弹窗处理策略 |
 | `SG_ReorderInformants` | `off`, `on` | `off` | 自动拖拽重排知情者 |
 
-内置一键预设 `ScarletGambitOnly` 可单独运行红藤秘弈自动进出与结算领奖。
+内置一键预设 `Minigames`（「小游戏专刷」）可单独运行红藤秘弈全角色跳已通推图，并可按需勾选咖啡工坊。

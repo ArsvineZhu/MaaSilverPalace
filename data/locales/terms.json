@@ -1,0 +1,312 @@
+{
+  "$schema": "../../schemas/locale_terms.schema.json",
+  "schema_version": 1,
+  "terms": {
+    "safety.payment": {
+      "common": ["¥", "￥", "$"],
+      "zh_cn": [
+        "哲人石",
+        "哲石炼取",
+        "礼包中心",
+        "当期特选",
+        "引路的月辉",
+        "真理的信标",
+        "思绪兑换",
+        "思维碎片",
+        "思维砂砾",
+        "晶体兑取",
+        "请适度娱乐，理性消费"
+      ],
+      "en_us": [
+        "Philosopher's Stone",
+        "Gift Center",
+        "Top Up",
+        "Recharge"
+      ]
+    },
+    "safety.monthly_card": {
+      "zh_cn": ["月卡", "新月的特许"],
+      "en_us": ["Monthly Card", "New Moon Charter"]
+    },
+    "safety.gacha": {
+      "zh_cn": ["破幕", "破幕1次", "破幕10次", "审视弹", "解谜弹", "演绎弹"],
+      "en_us": ["Curtain Call", "Summon", "Recruit", "Gacha"]
+    },
+    "safety.prologue_paid_extra": {
+      "zh_cn": [
+        "购买",
+        "充值",
+        "补充精力",
+        "精力不足",
+        "补充空闲行程",
+        "空闲行程补充",
+        "解锁付费",
+        "付费",
+        "兑换",
+        "商城"
+      ],
+      "en_us": [
+        "Purchase",
+        "Top Up",
+        "Refill Stamina",
+        "Refill Free Time",
+        "Insufficient Stamina",
+        "Insufficient Free Time",
+        "Paid",
+        "Buy",
+        "Recharge",
+        "Summon",
+        "Recruit",
+        "Gacha"
+      ]
+    },
+    "refill.blocked_currency": {
+      "common": ["¥", "￥", "$"],
+      "zh_cn": ["反应釜晶体", "哲人石", "哲石", "哲石炼取"],
+      "en_us": ["Reactor Crystal", "Philosopher's Stone"]
+    },
+    "refill.already_full": {
+      "zh_cn": ["已满"],
+      "en_us": ["Full", "Maxed"]
+    },
+    "refill.schedule_item": {
+      "zh_cn": ["行程计划表"],
+      "en_us": ["Schedule Planner"]
+    },
+    "refill.freetime_modal": {
+      "zh_cn": ["空闲行程补充", "选择空闲行程补充方式", "行程计划表", "补充空闲行程"],
+      "en_us": ["Refill", "Refill Free Time", "Insufficient Free Time", "Schedule Planner"]
+    },
+    "common.confirm": {
+      "zh_cn": ["确认"],
+      "en_us": ["Confirm"]
+    },
+    "common.tutorial_confirm_exact": {
+      "zh_cn": ["确定"],
+      "en_us": ["Confirm"]
+    },
+    "common.esc_menu": {
+      "zh_cn": ["城中大事", "脱离卡死", "侦探联盟"],
+      "en_us": ["City Events", "Unstuck", "Detective League"]
+    },
+    "common.world_wheel": {
+      "zh_cn": ["功能轮盘"],
+      "en_us": ["Wheel"]
+    },
+    "combat.build_target": {
+      "zh_cn": ["培养目标"],
+      "en_us": ["Build Target"]
+    },
+    "coffeehouse.business_failed": {
+      "zh_cn": ["营业失败", "确认后退出"],
+      "en_us": ["Failed", "Confirm to Exit"]
+    },
+    "prologue.story_heading": {
+      "zh_cn": ["剧情梗概", "剧情概要"],
+      "en_us": ["Synopsis"]
+    },
+    "prologue.story_confirm_button": {
+      "zh_cn": ["跳过剧情"],
+      "en_us": ["Skip Story"]
+    },
+    "prologue.dialogue_controls": {
+      "zh_cn": ["自动", "回顾", "历史", "跳过"],
+      "en_us": ["Auto", "Log", "History", "Skip"]
+    },
+    "prologue.grapple_prompts": {
+      "zh_cn": ["钩索", "牵引索", "升跃装置"],
+      "zh_tw": ["鉤索", "牽引索", "升躍裝置"],
+      "en_us": ["Grappling Hook", "Ascent Device"]
+    },
+    "hilbert.room_checkout": {
+      "zh_cn": ["退房离店", "退房", "结算"],
+      "en_us": ["Checkout", "Settle"]
+    },
+    "hilbert.room_event": {
+      "zh_cn": ["随机事件", "事件"],
+      "en_us": ["Random Event", "Event"]
+    },
+    "hilbert.shop_interact": {
+      "zh_cn": ["恢复生命值", "购买"],
+      "en_us": ["Restore HP", "Heal", "Purchase", "Buy"]
+    },
+    "hilbert.room_combat": {
+      "zh_cn": ["战斗", "开启战斗"],
+      "en_us": ["Combat", "Start Combat"]
+    },
+    "hilbert.door_boss": {
+      "zh_cn": ["首领"],
+      "en_us": ["Boss"]
+    },
+    "hilbert.door_shop": {
+      "zh_cn": ["补给", "商店"],
+      "en_us": ["Supply", "Shop"]
+    },
+    "hilbert.door_event": {
+      "zh_cn": ["随机事件", "事件"],
+      "en_us": ["Random Event", "Event"]
+    },
+    "hilbert.door_rest": {
+      "zh_cn": ["休整"],
+      "en_us": ["Rest"]
+    },
+    "hilbert.door_hard": {
+      "zh_cn": ["困难"],
+      "en_us": ["Hard"]
+    },
+    "hilbert.door_combat": {
+      "zh_cn": ["战斗"],
+      "en_us": ["Combat"]
+    },
+    "hilbert.element.ignis": {
+      "zh_cn": ["燃烧"],
+      "en_us": ["Ignis", "Burn"]
+    },
+    "hilbert.element.glacies": {
+      "zh_cn": ["凝结"],
+      "en_us": ["Glacies", "Frost"]
+    },
+    "hilbert.element.fulmen": {
+      "zh_cn": ["电激"],
+      "en_us": ["Fulmen", "Shock"]
+    },
+    "hilbert.element.gravitas": {
+      "zh_cn": ["重力"],
+      "en_us": ["Gravitas", "Gravity"]
+    },
+    "hilbert.element.radiatio": {
+      "zh_cn": ["辐射"],
+      "en_us": ["Radiatio", "Radiation"]
+    },
+    "hilbert.element.alba": {
+      "zh_cn": ["纯化"],
+      "en_us": ["Alba", "Purify"]
+    },
+    "hilbert.element.ferrugo": {
+      "zh_cn": ["腐化"],
+      "en_us": ["Ferrugo", "Corrupt"]
+    },
+    "scarletgambit.continue_run": {
+      "zh_cn": ["继续游戏"],
+      "en_us": ["Continue"]
+    },
+    "scarletgambit.difficulty_prefix": {
+      "zh_cn": ["难度"],
+      "en_us": ["DIFFICULTY"]
+    },
+    "scarletgambit.difficulty_locked": {
+      "zh_cn": ["完成前置难度后解锁"],
+      "en_us": ["unlock"]
+    },
+    "scarletgambit.character_locked": {
+      "zh_cn": ["未解锁", "解锁条件"],
+      "en_us": ["locked", "unlock"]
+    },
+    "scarletgambit.claim_rewards": {
+      "zh_cn": ["领取奖励"],
+      "en_us": ["Claim Rewards"]
+    },
+    "scarletgambit.overlay_resume": {
+      "zh_cn": ["未完成", "继续", "确认"],
+      "en_us": ["Resume", "Confirm"]
+    },
+    "scarletgambit.level_select_title": {
+      "zh_cn": ["关卡选择"],
+      "en_us": ["Level Select", "Select Stage"]
+    },
+    "scarletgambit.informant_meta": {
+      "zh_cn": ["知情者"],
+      "en_us": ["Informant"]
+    },
+    "scarletgambit.round_splash": {
+      "zh_cn": ["回合"],
+      "en_us": ["Round"]
+    },
+    "scarletgambit.play_btn": {
+      "zh_cn": ["出牌"],
+      "en_us": ["Play"]
+    },
+    "scarletgambit.discard_btn": {
+      "zh_cn": ["弃牌"],
+      "en_us": ["Discard"]
+    },
+    "scarletgambit.sell_btn": {
+      "zh_cn": ["出售", "卖出"],
+      "en_us": ["Sell"]
+    },
+    "scarletgambit.shop_title": {
+      "zh_cn": ["桌边服务"],
+      "en_us": ["Table Service"]
+    },
+    "scarletgambit.next_round": {
+      "zh_cn": ["下一回合"],
+      "en_us": ["Next Round"]
+    },
+    "scarletgambit.sold_out": {
+      "zh_cn": ["暂无道具", "已售罄"],
+      "en_us": ["No Items Yet", "Sold Out"]
+    },
+    "scarletgambit.purchase": {
+      "zh_cn": ["购买"],
+      "en_us": ["Purchase"]
+    },
+    "scarletgambit.fated": {
+      "zh_cn": ["宿命", "无法卖出"],
+      "en_us": ["Fated", "Cannot Be Sold"]
+    },
+    "scarletgambit.edition.delight": {
+      "zh_cn": ["愉悦", "怵悦"],
+      "en_us": ["Delight"]
+    },
+    "scarletgambit.edition.cunning": {
+      "zh_cn": ["狡猾"],
+      "en_us": ["Cunning"]
+    },
+    "scarletgambit.edition.fear": {
+      "zh_cn": ["恐惧"],
+      "en_us": ["Fear"]
+    }
+  },
+  "hilbert_catalyst_weights": {
+    "zh_cn": {
+      "暴击": 26,
+      "攻击力": 22,
+      "降低目标": 22,
+      "易伤": 20,
+      "高频": 16,
+      "伤害加成": 16,
+      "普攻": 14,
+      "真伤": 14,
+      "直伤": 12,
+      "绝技": 12,
+      "奇袭": 10,
+      "恢复": 8,
+      "生存": 6,
+      "招待券": 6
+    },
+    "en_us": {
+      "crit": 26,
+      "attack": 22,
+      "reduce": 22,
+      "vulnerable": 20,
+      "dmgbonus": 16,
+      "damage": 14,
+      "basic": 14,
+      "truedamage": 14,
+      "ultimate": 12,
+      "ambush": 10,
+      "heal": 8,
+      "survive": 6,
+      "ticket": 6
+    }
+  },
+  "ocr_corrections": {
+    "zh_cn": {
+      "李生之冠": "孪生之冠",
+      "烟中拉格": "烟熏拉格",
+      "强盜": "强盗",
+      "结品": "结晶",
+      "怵悦": "愉悦"
+    }
+  }
+}

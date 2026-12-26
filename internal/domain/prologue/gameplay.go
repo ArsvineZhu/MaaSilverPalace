@@ -22,10 +22,7 @@ func hasPaidTerms(text string) bool {
 	if _, blocked := platform.DetectSafetyRedlineText(text, false); blocked {
 		return true
 	}
-	_, hit := vision.ContainsAnyNormalized(text, []string{
-		"购买", "充值", "补充精力", "精力不足", "补充空闲行程", "空闲行程补充",
-		"解锁付费", "付费", "兑换", "商城", "Purchase", "Top Up", "Refill Stamina", "Refill Free Time", "Insufficient Stamina", "Insufficient Free Time", "Paid", "Buy", "Recharge", "Summon", "Recruit", "Gacha",
-	})
+	_, hit := vision.ContainsAnyNormalized(text, platform.AllLocaleTerms("safety.prologue_paid_extra"))
 	return hit
 }
 
@@ -35,7 +32,7 @@ func classifyPrompt(text string, framed bool) promptKind {
 		return noPrompt
 	}
 	if !framed {
-		if _, hit := vision.ContainsAnyNormalized(text, []string{"钩索", "鉤索", "牵引索", "牽引索", "升跃装置", "升躍裝置", "Grappling Hook", "Ascent Device"}); hit {
+		if _, hit := vision.ContainsAnyNormalized(text, platform.AllLocaleTerms("prologue.grapple_prompts")); hit {
 			return grapplePrompt
 		}
 		return noPrompt

@@ -29,11 +29,16 @@ func TestLoadHilbertLayoutAndDefaultDryRun(t *testing.T) {
 }
 
 func TestHilbertCardScoringRefreshAndGoldenPortalDetection(t *testing.T) {
-	carry := CharacterSynergy{ID: "ashley", ElementCN: "燃烧", CarryPriority: 98}
+	carry := CharacterSynergy{ID: "ashley", Element: "ignis", CarryPriority: 98}
 	up := scoreCardText(0, "2/3 Lv1 > Lv2 发烟硫 普攻触发燃烧 高频", "blue", carry, true)
 	plain := scoreCardText(1, "1/3 Lv1 寒水方 凝结 低频", "blue", carry, true)
 	if up.Score <= plain.Score || !up.IsUpgrade {
 		t.Fatalf("expected catalyst upgrade+element match to outscore plain card: up=%+v plain=%+v", up, plain)
+	}
+	enBurn := scoreCardText(0, "Ignis Crit Attack", "blue", carry, false)
+	enPlain := scoreCardText(1, "Frost", "blue", carry, false)
+	if enBurn.Score <= enPlain.Score {
+		t.Fatalf("expected English ignis+crit card to outscore plain frost card: enBurn=%+v enPlain=%+v", enBurn, enPlain)
 	}
 	gold := scoreCardText(0, "冰镇潘趣 所有伤害均被视为暴击", "gold", carry, false)
 	purple := scoreCardText(1, "行进的号角 攻击力提升", "purple", carry, false)
@@ -50,7 +55,9 @@ func TestHilbertCardScoringRefreshAndGoldenPortalDetection(t *testing.T) {
 	}
 
 	if DoorPriority("首领", "balanced") <= DoorPriority("补给商店", "balanced") ||
-		DoorPriority("补给商店", "balanced") <= DoorPriority("战斗", "balanced") {
+		DoorPriority("补给商店", "balanced") <= DoorPriority("战斗", "balanced") ||
+		DoorPriority("Boss", "balanced") <= DoorPriority("Shop", "balanced") ||
+		DoorPriority("Supply", "balanced") <= DoorPriority("Combat", "balanced") {
 		t.Fatalf("DoorPriority balanced order broken")
 	}
 

@@ -253,3 +253,27 @@ func TestDetectMobiusRewardBillboard(t *testing.T) {
 		t.Fatalf("solid white bar must NOT match Mobius billboard, got %+v", bad)
 	}
 }
+
+func TestMultiLocaleTermLookupAndPriority(t *testing.T) {
+	lc := NewLocaleChain(contract.LocaleZHTW)
+	terms := lc.Terms(map[string][]string{
+		"common": {"¥"},
+		"zh_cn":  {"钩索"},
+		"zh_tw":  {"鉤索"},
+		"en_us":  {"Grappling Hook"},
+		"ja_jp":  {"グラップル"},
+	})
+	if len(terms) != 5 || terms[0] != "¥" || terms[1] != "鉤索" {
+		t.Fatalf("LocaleChain(zh_tw) order unexpected: %v", terms)
+	}
+
+	eng := NewEngineWithOCR(nil, contract.LocaleENUS, nil)
+	if _, ok := eng.HasTerm("Skip Story", "prologue.story_confirm_button"); !ok {
+		t.Fatal("expected Engine.HasTerm to match English story_confirm_button")
+	}
+	if !eng.HasExactTerm("  Confirm ", "common.tutorial_confirm_exact") ||
+		!eng.HasExactTerm("确定", "common.tutorial_confirm_exact") ||
+		eng.HasExactTerm("Confirm Purchase", "common.tutorial_confirm_exact") {
+		t.Fatal("Engine.HasExactTerm mismatch")
+	}
+}

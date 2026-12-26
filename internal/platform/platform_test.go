@@ -484,3 +484,42 @@ func TestInputBus_HeldKeyCleanupOnPanic(t *testing.T) {
 		t.Fatalf("expected WithKBMLease panic cleanup to clear heldOSKeys and leaseDepth, got leaked=%v depth=%d", leaked, depth)
 	}
 }
+
+func TestMultiLocaleTermsAndNormalizeLocale(t *testing.T) {
+	// 1. 验证超中英多语系标准化（zh_tw / ja_jp / ko_kr / zh_cn / en_us）。
+	cases := map[string]contract.LocaleCode{
+		"zh_tw":   contract.LocaleZHTW,
+		"zh-Hant": contract.LocaleZHTW,
+		"tw":      contract.LocaleZHTW,
+		"ja":      contract.LocaleJAJP,
+		"ja_jp":   contract.LocaleJAJP,
+		"jp":      contract.LocaleJAJP,
+		"ko":      contract.LocaleKOKR,
+		"ko_kr":   contract.LocaleKOKR,
+		"kr":      contract.LocaleKOKR,
+		"Global":  contract.LocaleENUS,
+	}
+	for raw, want := range cases {
+		if got := contract.NormalizeLocale(raw); got != want {
+			t.Fatalf("NormalizeLocale(%q) = %q, want %q", raw, got, want)
+		}
+	}
+
+	// 2. 验证 data/locales/terms.json 加载及跨语系词条查询。
+	termsPath := filepath.Clean(filepath.Join("..", "..", "data", "locales", "terms.json"))
+	if err := LoadLocaleTerms(termsPath); err != nil {
+		t.Fatalf("LoadLocaleTerms(%s) failed: %v", termsPath, err)
+	}
+	if len(AllLocaleTerms("safety.payment")) == 0 || len(AllLocaleTerms("prologue.grapple_prompts")) == 0 {
+		t.Fatal("expected non-empty multi-locale terms from data/locales/terms.json")
+	}
+	if _, redline := DetectSafetyRedlineText("Top Up Philosopher's Stone", false); !redline {
+		t.Fatal("expected English payment redline text to be blocked via data/locales/terms.json")
+	}
+	if _, redline := DetectSafetyRedlineText("Curtain Call x10", false); !redline {
+		t.Fatal("expected English gacha redline text to be blocked via data/locales/terms.json")
+	}
+	if len(HilbertCatalystWeights()["en_us"]) == 0 || len(OCRCorrections()["zh_cn"]) == 0 {
+		t.Fatal("expected hilbert_catalyst_weights and ocr_corrections to be populated")
+	}
+}

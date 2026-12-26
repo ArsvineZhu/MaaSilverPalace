@@ -35,21 +35,23 @@ func (lc LocaleChain) Terms(byLocale map[string][]string) []string {
 	}
 	var merged []string
 	seen := map[string]bool{}
-	for _, code := range lc.Order {
-		for _, term := range byLocale[string(code)] {
+	appendTerms := func(items []string) {
+		for _, term := range items {
 			if term != "" && !seen[term] {
 				seen[term] = true
 				merged = append(merged, term)
 			}
 		}
 	}
+	appendTerms(byLocale["common"])
+	for _, code := range lc.Order {
+		appendTerms(byLocale[string(code)])
+	}
 	for _, localeKey := range slices.Sorted(maps.Keys(byLocale)) {
-		for _, term := range byLocale[localeKey] {
-			if term != "" && !seen[term] {
-				seen[term] = true
-				merged = append(merged, term)
-			}
+		if localeKey == "common" {
+			continue
 		}
+		appendTerms(byLocale[localeKey])
 	}
 	return merged
 }

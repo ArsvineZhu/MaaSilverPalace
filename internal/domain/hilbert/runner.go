@@ -201,13 +201,13 @@ func (a *RoomNavAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	servo := c3.NewCameraServo(act, c3.NewCompassSensor(c3Lay), sess.Config().C3.Camera, sess.Paths().UserDataDir)
 
 	switch {
-	case matchKWAt(eng, img, [4]int{1100, 650, 180, 70}, contract.AnchorRight, []string{"功能轮盘", "Wheel"}):
+	case matchKWAt(eng, img, [4]int{1100, 650, 180, 70}, contract.AnchorRight, eng.TermList("common.world_wheel")):
 		// 大世界走向旅馆马车必须通过前台 SendInput 扫描码 W（UE5 3D 忽略后台 LongPressKey）。
 		return act.StepMove(sess, c3.MoveForward, 650) == nil
 	case matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_checkout"]):
-		return StepRoomObjectApproach(sess, eng, act, servo, img, lay, []string{"退房离店", "退房", "结算"}, &a.nav)
+		return StepRoomObjectApproach(sess, eng, act, servo, img, lay, eng.TermList("hilbert.room_checkout"), &a.nav)
 	case matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_event"]):
-		return StepRoomObjectApproach(sess, eng, act, servo, img, lay, []string{"随机事件", "事件"}, &a.nav)
+		return StepRoomObjectApproach(sess, eng, act, servo, img, lay, eng.TermList("hilbert.room_event"), &a.nav)
 	case matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_transition"]):
 		if a.nav.BlindTurns >= 14 {
 			_ = a.bus.TapKey(sess, platform.VKEscape, 0)
@@ -216,7 +216,7 @@ func (a *RoomNavAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		}
 		if p.UseShop && (matchKW(eng, img, lay.ROIs["door_scan"], lay.OCRKeywords["room_shop"]) ||
 			matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["room_shop"])) {
-			if matchKW(eng, img, lay.ROIs["interact_prompt"], []string{"恢复生命值", "购买"}) {
+			if matchKW(eng, img, lay.ROIs["interact_prompt"], eng.TermList("hilbert.shop_interact")) {
 				_ = act.TapInteract(sess)
 				_ = sess.SleepInterruptible(900 * time.Millisecond)
 				return true
@@ -225,7 +225,7 @@ func (a *RoomNavAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		}
 		return StepRoomDoorTransition(sess, eng, act, servo, img, lay, p.RouteStrategy, &a.nav)
 	default:
-		return StepRoomObjectApproach(sess, eng, act, servo, img, lay, []string{"战斗", "开启战斗"}, &a.nav)
+		return StepRoomObjectApproach(sess, eng, act, servo, img, lay, eng.TermList("hilbert.room_combat"), &a.nav)
 	}
 }
 

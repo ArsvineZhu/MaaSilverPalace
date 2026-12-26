@@ -794,7 +794,12 @@ func (a *MatchAction) handleLobbyState(
 		}
 		return false, false
 	}
-	stageIdx := min(max(params.StageIndex, 0), max(lay.Lobby.StageCount-1, 0))
+	stageIdx := params.StageIndex
+	if params.AutoMaxStage || stageIdx < 0 {
+		stageIdx = DetectHighestUnlockedStage(img, lay)
+		a.diag.Emit("coffeehouse", "auto_max_stage", map[string]any{"stage_index": stageIdx, "stage_number": stageIdx + 1})
+	}
+	stageIdx = min(max(stageIdx, 0), max(lay.Lobby.StageCount-1, 0))
 	if lay.Lobby.StageCardX > 0 && lay.Lobby.StageCardDY > 0 && !IsStageSelected(img, lay, stageIdx) {
 		sx := int(math.Round(lay.Lobby.StageCardX))
 		sy := int(math.Round(lay.Lobby.StageCardY0 + float64(stageIdx)*lay.Lobby.StageCardDY))
@@ -818,10 +823,13 @@ func ResolveRefillAction(policy, descOCR string) string {
 	if _, redline := platform.DetectSafetyRedlineText(descOCR, false); redline {
 		return "cancel"
 	}
-	if _, blocked := vision.ContainsAnyNormalized(descOCR, []string{"反应釜晶体", "哲人石", "哲石", "已满", "¥", "￥"}); blocked {
+	if _, blocked := vision.ContainsAnyNormalized(descOCR, platform.AllLocaleTerms("refill.blocked_currency")); blocked {
 		return "cancel"
 	}
-	if _, hasItem := vision.ContainsAnyNormalized(descOCR, []string{"行程计划表"}); hasItem {
+	if _, full := vision.ContainsAnyNormalized(descOCR, platform.AllLocaleTerms("refill.already_full")); full {
+		return "cancel"
+	}
+	if _, hasItem := vision.ContainsAnyNormalized(descOCR, platform.AllLocaleTerms("refill.schedule_item")); hasItem {
 		return "confirm"
 	}
 	return "cancel"
@@ -831,7 +839,7 @@ func ResolveRefillAction(policy, descOCR string) string {
 func (a *MatchAction) handleRefillGuard(sess *platform.Session, img *image.RGBA, lay UILayout, policy string) bool {
 	eng := vision.NewEngine(sess, a.paths.ActiveLocale())
 	title, _ := eng.OCRText(img, contract.Rect{X: 310, Y: 175, W: 260, H: 80}, contract.AnchorCenter, false)
-	if _, isRefill := vision.ContainsAnyNormalized(title, []string{"空闲行程补充", "选择空闲行程补充方式", "Refill"}); !isRefill {
+	if _, isRefill := eng.HasTerm(title, "refill.freetime_modal"); !isRefill {
 		_ = sess.SleepInterruptible(250 * time.Millisecond)
 		return false
 	}
@@ -879,7 +887,7 @@ func (a *MatchAction) handleUnknownState(sess *platform.Session, img *image.RGBA
 		if *unknownStreak >= 4 {
 			eng := vision.NewEngine(sess, a.paths.ActiveLocale())
 			refillHdr, _ := eng.OCRText(img, contract.Rect{X: 310, Y: 175, W: 260, H: 80}, contract.AnchorCenter, false)
-			if _, isRefill := vision.ContainsAnyNormalized(refillHdr, []string{"空闲行程补充", "选择空闲行程补充方式", "Refill"}); isRefill {
+			if _, isRefill := eng.HasTerm(refillHdr, "refill.freetime_modal"); isRefill {
 				*unknownStreak = 0
 				return a.handleRefillGuard(sess, img, lay, freeTimeRefill)
 			}
@@ -887,7 +895,7 @@ func (a *MatchAction) handleUnknownState(sess *platform.Session, img *image.RGBA
 		if *unknownStreak >= 6 {
 			eng := vision.NewEngine(sess, a.paths.ActiveLocale())
 			hdr, _ := eng.OCRText(img, contract.Rect{X: 460, Y: 110, W: 360, H: 330}, contract.AnchorCenter, false)
-			if _, failed := vision.ContainsAnyNormalized(hdr, []string{"营业失败", "确认后退出", "failed"}); failed {
+			if _, failed := eng.HasTerm(hdr, "coffeehouse.business_failed"); failed {
 				exitPt, okExit := buttonPoint(lay.Match.Buttons, "failed_exit")
 				if !okExit {
 					exitPt = contract.Point{X: 468, Y: 652}

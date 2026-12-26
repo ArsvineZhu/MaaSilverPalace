@@ -94,13 +94,13 @@ func (r *assist) story(img *image.RGBA, now time.Time) (bool, time.Duration, err
 		if hasPaidTerms(heading) {
 			return true, milliseconds(r.tuning.IdlePollMS), nil
 		}
-		_, confirmed := vision.ContainsAnyNormalized(heading, []string{"剧情梗概", "剧情概要", "Synopsis"})
+		_, confirmed := r.eng.HasTerm(heading, "prologue.story_heading")
 		if !confirmed && now.Before(r.storyWaiting) {
 			text, err := r.ocrActual(img, confirm)
 			if err != nil {
 				return true, 0, err
 			}
-			_, confirmed = vision.ContainsAnyNormalized(text, []string{"跳过剧情", "Skip Story"})
+			_, confirmed = r.eng.HasTerm(text, "prologue.story_confirm_button")
 		}
 		if confirmed {
 			r.sess.Diag().Emit("prologue", "story_confirm", map[string]any{"box": confirm})
@@ -160,7 +160,7 @@ func (r *assist) plotContext(img *image.RGBA) bool {
 	if err != nil {
 		return false
 	}
-	if _, hit := vision.ContainsAnyNormalized(controls, []string{"自动", "回顾", "历史", "跳过", "Auto", "Log", "History", "Skip"}); hit {
+	if _, hit := r.eng.HasTerm(controls, "prologue.dialogue_controls"); hit {
 		return true
 	}
 	sub, err := r.ocr(img, contract.RectFromArray(r.tuning.DialogueText))
@@ -182,8 +182,7 @@ func (r *assist) tutorial(img *image.RGBA) (bool, time.Duration, error) {
 	}
 	if !last.Empty() {
 		label, err := r.ocrActual(img, last)
-		norm := vision.NormalizeText(label)
-		if err != nil || (norm != "confirm" && norm != "确定") {
+		if err != nil || !r.eng.HasExactTerm(label, "common.tutorial_confirm_exact") {
 			last = contract.Rect{}
 		}
 	}

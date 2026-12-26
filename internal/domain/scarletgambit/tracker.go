@@ -9,6 +9,7 @@ import (
 
 type SessionConfig struct {
 	Difficulty         int    `json:"difficulty"`
+	AutoMaxDifficulty  bool   `json:"auto_max_difficulty"`
 	Character          string `json:"character"`
 	Runs               int    `json:"runs"`
 	ProgressionMode    string `json:"progression_mode"` // "single" | "climb_difficulties" | "climb_all_characters"
@@ -79,6 +80,8 @@ type RuntimeTracker struct {
 	charQueueIdx       int
 	currentDifficulty  int
 	charMaxDifficulty  int
+	lobbyCleared       int
+	hasLobbyCleared    bool
 	consecutiveDefeats int
 	needsCharSwitch    bool
 	progressionDone    bool
@@ -134,6 +137,7 @@ func (rt *RuntimeTracker) Configure(cfg SessionConfig) {
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
 	if cfg.Difficulty <= 0 {
+		cfg.AutoMaxDifficulty = true
 		cfg.Difficulty = 1
 	}
 	if cfg.Runs <= 0 {
@@ -154,6 +158,8 @@ func (rt *RuntimeTracker) Configure(cfg SessionConfig) {
 	}
 	rt.cfg = cfg
 	rt.runsCompleted = 0
+	rt.lobbyCleared = 0
+	rt.hasLobbyCleared = false
 	rt.consecutiveDefeats = 0
 	rt.needsCharSwitch = false
 	rt.progressionDone = false
@@ -248,6 +254,25 @@ func (rt *RuntimeTracker) SetCharacterMaxDifficulty(maxDiff int) {
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
 	rt.charMaxDifficulty = maxDiff
+}
+
+// SetLobbyClearedProgress 记录大厅读取到的「已通关 N/M」进度，供自动最高已解锁难度（Auto MAX）直达最高可打难度。
+func (rt *RuntimeTracker) SetLobbyClearedProgress(cleared, total int) {
+	if total < 1 || total > 8 {
+		return
+	}
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.charMaxDifficulty = total
+	rt.lobbyCleared = max(min(cleared, total), 0)
+	rt.hasLobbyCleared = true
+}
+
+// LobbyClearedProgress 返回大厅实测读取到的已通关数量与是否有效。
+func (rt *RuntimeTracker) LobbyClearedProgress() (int, bool) {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.lobbyCleared, rt.hasLobbyCleared
 }
 
 // CurrentCharacterMaxDifficulty 返回当前角色的最高难度上限。

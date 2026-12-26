@@ -40,6 +40,7 @@ type Runtime struct {
 
 func NewRuntime(explicitInstallDir, explicitUserDir string) (*Runtime, error) {
 	paths := platform.DiscoverPaths(explicitInstallDir, explicitUserDir)
+	_ = platform.LoadLocaleTerms(paths.DataPath("locales", "terms.json"))
 	cfg, err := config.Load(paths.InstallDir, paths.UserDataDir)
 	if err != nil {
 		return nil, contract.WrapFault(contract.ErrConfigInvalid, "load config", err)

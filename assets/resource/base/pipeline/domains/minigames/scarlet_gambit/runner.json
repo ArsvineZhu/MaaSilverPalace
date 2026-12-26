@@ -113,7 +113,8 @@
       }
     },
     "attach": {
-      "difficulty": 1,
+      "auto_max_difficulty": true,
+      "difficulty": 0,
       "character": "auto",
       "runs": 1,
       "progression_mode": "single",

@@ -33,7 +33,8 @@
     "next": ["SP_Coffee_LobbyReached", "SP_Goto_Coffeehouse" ]
   },
   "SP_RunCoffee_SelectStage": {
-    "doc": "纯 Pipeline 大厅选模式、选关与点击「开始制作」，保障 MSE 节点时间线与识别框透明可见（超时自动回退局内循环）",
+    "doc": "纯 Pipeline 固定关卡选关（默认关闭以走自动最高已解锁关卡；选择固定关卡 1..7 时由 interface.json 启用）",
+    "enabled": false,
     "recognition": {
       "type": "DirectHit"
     },
@@ -93,7 +94,8 @@
     },
     "attach": {
       "mode": "daily",
-      "stage_index": 0,
+      "auto_max_stage": true,
+      "stage_index": -1,
       "runs": 1,
       "claim_rewards": false,
       "free_time_refill": "none",

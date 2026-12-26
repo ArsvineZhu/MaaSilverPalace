@@ -318,7 +318,7 @@ func runMinigameNoun(args []string, stdout, stderr io.Writer) int {
 	switch verb {
 	case "scarlet-gambit", "sg":
 		fs := flag.NewFlagSet("minigame scarlet-gambit", flag.ContinueOnError)
-		diff := fs.Int("difficulty", 1, "difficulty 1..8")
+		diff := fs.Int("difficulty", 0, "difficulty 0 (auto max unlocked) or 1..8")
 		runs := fs.Int("runs", 1, "number of runs")
 		progMode := fs.String("progression-mode", scarletgambit.ProgressionSingle, "single | climb_difficulties | climb_all_characters")
 		skipCleared := fs.Bool("skip-cleared", true, "skip cleared stages in progression modes")
@@ -340,6 +340,7 @@ func runMinigameNoun(args []string, stdout, stderr io.Writer) int {
 		}
 		return emitResult(stdout, *asJSON, "minigame.scarlet-gambit", map[string]any{
 			"difficulty":            *diff,
+			"auto_max_difficulty":   *diff <= 0,
 			"runs":                  *runs,
 			"progression_mode":      scarletgambit.NormalizeProgressionMode(*progMode),
 			"skip_cleared":          *skipCleared,
@@ -352,7 +353,7 @@ func runMinigameNoun(args []string, stdout, stderr io.Writer) int {
 
 	case "coffeehouse", "coffee":
 		fs := flag.NewFlagSet("minigame coffeehouse", flag.ContinueOnError)
-		stage := fs.Int("stage", 1, "stage 1..7")
+		stage := fs.Int("stage", 0, "stage 0 (auto max unlocked) or 1..7")
 		runs := fs.Int("runs", 1, "number of runs")
 		claim := fs.Bool("claim-rewards", false, "claim rewards (consumes Free Time)")
 		allowFT := fs.Bool("allow-free-time", false, "authorize Free Time expenditure")
@@ -370,11 +371,12 @@ func runMinigameNoun(args []string, stdout, stderr io.Writer) int {
 			return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "minigame.coffeehouse", nil, lErr)
 		}
 		return emitResult(stdout, *asJSON, "minigame.coffeehouse", map[string]any{
-			"stage":         *stage,
-			"stage_count":   lay.Lobby.StageCount,
-			"runs":          *runs,
-			"claim_rewards": *claim,
-			"dry_run":       *dryRun,
+			"stage":          *stage,
+			"auto_max_stage": *stage <= 0,
+			"stage_count":    lay.Lobby.StageCount,
+			"runs":           *runs,
+			"claim_rewards":  *claim,
+			"dry_run":        *dryRun,
 		}, nil)
 
 	default:

@@ -637,3 +637,53 @@ func TestClassifyState_AdversarialNonFalsePositives(t *testing.T) {
 		t.Fatalf("settlement_skip_exit = (%+v, %v), want (322,658)", pt, ok)
 	}
 }
+
+func TestCoffeehouseAutoMaxStageDetection(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	lay, err := LoadLayout(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 合成大厅帧：关卡 0..4 为已解锁亮色数字（亮度 ~210），关卡 5..6 为锁定暗灰（亮度 ~104）。
+	frame := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			frame.SetRGBA(x, y, color.RGBA{R: 40, G: 36, B: 32, A: 255})
+		}
+	}
+	for idx := range lay.Lobby.StageCount {
+		cy := int(math.Round(lay.Lobby.StageCardY0 + float64(idx)*lay.Lobby.StageCardDY))
+		c := color.RGBA{R: 104, G: 104, B: 104, A: 255}
+		if idx <= 4 {
+			c = color.RGBA{R: 212, G: 208, B: 202, A: 255}
+		}
+		x0, x1 := lay.Lobby.UnlockedXSlice[0], lay.Lobby.UnlockedXSlice[1]
+		y0, y1 := cy+lay.Lobby.UnlockedYOffsets[0], cy+lay.Lobby.UnlockedYOffsets[1]
+		for y := y0; y < y1; y++ {
+			for x := x0; x < x1; x++ {
+				frame.SetRGBA(x, y, c)
+			}
+		}
+	}
+	if !IsStageUnlocked(frame, lay, 4) || IsStageUnlocked(frame, lay, 5) {
+		t.Fatalf("IsStageUnlocked boundary mismatch: stage4=%v stage5=%v", IsStageUnlocked(frame, lay, 4), IsStageUnlocked(frame, lay, 5))
+	}
+	if got := DetectHighestUnlockedStage(frame, lay); got != 4 {
+		t.Fatalf("DetectHighestUnlockedStage = %d, want 4", got)
+	}
+
+	// 全部锁定（极端暗帧）应安全回退第 1 关（索引 0）。
+	dark := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	if got := DetectHighestUnlockedStage(dark, lay); got != 0 {
+		t.Fatalf("DetectHighestUnlockedStage(dark) = %d, want 0", got)
+	}
+
+	// 若仓库存在实机大厅截图 12_coffeehouse_lobby.png，验证其最高已解锁关卡索引有效且与逐关检测一致。
+	if live := loadTestPNG(t, "docs/captures/coffeehouse/12_coffeehouse_lobby.png"); live != nil {
+		got := DetectHighestUnlockedStage(live, lay)
+		if got < 0 || got >= lay.Lobby.StageCount || !IsStageUnlocked(live, lay, got) {
+			t.Fatalf("live 12_coffeehouse_lobby.png DetectHighestUnlockedStage = %d invalid", got)
+		}
+	}
+}

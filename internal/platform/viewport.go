@@ -146,40 +146,8 @@ type SafetyRedlineMatch struct {
 	Keyword  string
 }
 
-// ForbiddenPaymentKeywords 依据实机截图（04_shop_main / 04c / 04d）汇总真实付费商城页签、充值货币与消费提示词。
-// 严禁把常规银币兑换（「银河商港」「内幕交换」）或常规材料（「反应釜晶体」）列入付费禁词。
-var ForbiddenPaymentKeywords = []string{
-	"哲人石",
-	"哲石炼取",
-	"礼包中心",
-	"当期特选",
-	"引路的月辉",
-	"真理的信标",
-	"思绪兑换",
-	"思维碎片",
-	"思维砂砾",
-	"晶体兑取",
-	"请适度娱乐，理性消费",
-	"¥",
-	"￥",
-	"$",
-}
-
-// MonthlyCardKeywords 月卡相关实机词条在非每日已购领奖上下文下禁止触发。
-var MonthlyCardKeywords = []string{
-	"月卡",
-	"新月的特许",
-}
-
-// ForbiddenGachaKeywords 依据实机截图（01_esc_p1 / 04c / 05_gacha_pomo）汇总真实抽卡系统词条。
-var ForbiddenGachaKeywords = []string{
-	"破幕",
-	"破幕1次",
-	"破幕10次",
-	"审视弹",
-	"解谜弹",
-	"演绎弹",
-}
+// fallbackCurrencySymbols 仅作为数据文件缺失时的最小安全兜底；完整多语系词表由 data/locales/terms.json 维护。
+var fallbackCurrencySymbols = []string{"¥", "￥", "$"}
 
 func normalizeRedlineText(s string) string {
 	var b strings.Builder
@@ -193,25 +161,29 @@ func normalizeRedlineText(s string) string {
 	return b.String()
 }
 
-// DetectSafetyRedlineText 检查界面 OCR 文本是否命中已核实的付费或抽卡红线词。
+// DetectSafetyRedlineText 检查界面 OCR 文本是否命中 data/locales/terms.json 声明的付费或抽卡红线词。
 // 常规银币兑换与背包道具补充不会误判为付费红线。
 func DetectSafetyRedlineText(text string, allowMonthlyCardClaim bool) (SafetyRedlineMatch, bool) {
 	norm := normalizeRedlineText(text)
 	if norm == "" {
 		return SafetyRedlineMatch{}, false
 	}
-	for _, kw := range ForbiddenGachaKeywords {
+	for _, kw := range AllLocaleTerms("safety.gacha") {
 		if nk := normalizeRedlineText(kw); nk != "" && strings.Contains(norm, nk) {
 			return SafetyRedlineMatch{Category: RedlineGacha, Keyword: kw}, true
 		}
 	}
-	for _, kw := range ForbiddenPaymentKeywords {
+	paymentKWs := AllLocaleTerms("safety.payment")
+	if len(paymentKWs) == 0 {
+		paymentKWs = fallbackCurrencySymbols
+	}
+	for _, kw := range paymentKWs {
 		if nk := normalizeRedlineText(kw); nk != "" && strings.Contains(norm, nk) {
 			return SafetyRedlineMatch{Category: RedlinePayment, Keyword: kw}, true
 		}
 	}
 	if !allowMonthlyCardClaim {
-		for _, kw := range MonthlyCardKeywords {
+		for _, kw := range AllLocaleTerms("safety.monthly_card") {
 			if nk := normalizeRedlineText(kw); nk != "" && strings.Contains(norm, nk) {
 				return SafetyRedlineMatch{Category: RedlinePayment, Keyword: kw}, true
 			}
