@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -34,6 +35,7 @@ type Runtime struct {
 	sgTracker      *scarletgambit.RuntimeTracker
 	bountyTracker  *bounties.RuntimeTracker
 	staminaTracker *combat.StaminaTracker
+	hilbertTracker *hilbert.RuntimeTracker
 
 	recognitions map[string]maa.CustomRecognitionRunner
 	actions      map[string]maa.CustomActionRunner
@@ -55,6 +57,7 @@ func NewRuntime(explicitInstallDir, explicitUserDir string) (*Runtime, error) {
 	tracker := scarletgambit.NewRuntimeTracker()
 	bountyTracker := bounties.NewRuntimeTracker()
 	staminaTracker := combat.NewStaminaTracker()
+	hilbertTracker := hilbert.NewRuntimeTracker()
 
 	rt := &Runtime{
 		Cfg:            cfg,
@@ -64,6 +67,7 @@ func NewRuntime(explicitInstallDir, explicitUserDir string) (*Runtime, error) {
 		sgTracker:      tracker,
 		bountyTracker:  bountyTracker,
 		staminaTracker: staminaTracker,
+		hilbertTracker: hilbertTracker,
 	}
 	rt.buildComponentRegistry()
 	return rt, nil
@@ -80,6 +84,7 @@ func (rt *Runtime) buildComponentRegistry() {
 		"SP_TradePort_CheckBudget": tradeport.NewCheckBudgetRecognition(rt.Cfg, rt.Paths, rt.Diag),
 		"SP_Stamina_CheckBudget":   combat.NewCheckBudgetRecognition(rt.Cfg, rt.Paths, rt.Diag, rt.staminaTracker),
 		"SP_Bounty_SelectNode":     bounties.NewSelectNodeRecognition(rt.Cfg, rt.Paths, rt.Diag, rt.bountyTracker),
+		"SP_Hilbert_CheckQuota":    hilbert.NewCheckQuotaRecognition(rt.Cfg, rt.Paths, rt.Diag, rt.hilbertTracker),
 	}
 	rt.actions = map[string]maa.CustomActionRunner{
 		"SP_CloseGamePC":                 &CloseGameAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
@@ -90,9 +95,10 @@ func (rt *Runtime) buildComponentRegistry() {
 		"SP_Bounty_WalkToBoard":          bounties.NewWalkToBoardAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
 		"SP_Bounty_WorldHomingAndEngage": bounties.NewWorldHomingAndEngageAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
 		"SP_Bounty_ClueObserve":          bounties.NewClueObserveAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SP_Hilbert_RoomNav":             hilbert.NewRoomNavAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SP_Hilbert_SelectCard":          hilbert.NewSelectCardAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
-		"SP_Hilbert_CombatKernel":        hilbert.NewCombatKernelAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
+		"SP_Hilbert_Init":                hilbert.NewInitAction(rt.Cfg, rt.Paths, rt.Diag, rt.hilbertTracker),
+		"SP_Hilbert_RoomNav":             hilbert.NewRoomNavAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.hilbertTracker),
+		"SP_Hilbert_SelectCard":          hilbert.NewSelectCardAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.hilbertTracker),
+		"SP_Hilbert_CombatKernel":        hilbert.NewCombatKernelAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.hilbertTracker),
 		"SP_Coffee_MatchLoop":            coffeehouse.NewMatchAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
 		"SGCardAction":                   scarletgambit.NewCardAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.sgTracker),
 		"SGShopAction":                   scarletgambit.NewShopAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.sgTracker),
@@ -249,8 +255,12 @@ func (rt *Runtime) RunPretask(name, optionJSON string) (platform.ClientInspectio
 						mode = platform.LaunchMode(rawMode)
 					}
 				}
-				if rawPath, ok := opts["path"].(string); ok {
-					explicitPath = rawPath
+				if rawPath, ok := opts["path"].(string); ok && strings.TrimSpace(rawPath) != "" {
+					explicitPath = strings.TrimSpace(rawPath)
+				} else if pathOpt, ok := opts["Game_ExecutablePath"].(map[string]any); ok {
+					if nested, ok := pathOpt["path"].(string); ok && strings.TrimSpace(nested) != "" {
+						explicitPath = strings.TrimSpace(nested)
+					}
 				}
 				if dr, ok := opts["dry_run"].(bool); ok {
 					dryRun = dr

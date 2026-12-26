@@ -11,6 +11,7 @@
     "next": [
       "SP_InMainWorld_Check",
       "SP_InEscMenu_Check",
+      "[JumpBack]SP_Boot_BilibiliLoginPrompt",
       "[JumpBack]SP_StartGame_ClickMonthlyCard",
       "[JumpBack]SP_Boot_MonthlyCardInterrupt",
       "[JumpBack]SP_Boot_Ariadne_EnterWorld",
@@ -231,6 +232,28 @@
     },
     "action": {
       "type": "DoNothing"
+    }
+  },
+  "SP_Boot_BilibiliLoginPrompt": {
+    "doc": "检测到 B 服账号登录/扫码弹窗时，通过 MXU 阻塞模态窗暂停流程并提示玩家完成登录后点击确认继续",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1500,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "哔哩哔哩|B站账号登录|账号密码登录",
+        "roi": [340, 140, 600, 440]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "focus": {
+      "Node.PipelineNode.Succeeded": {
+        "content": "检测到 B 服登录弹窗，请在游戏窗口完成登录或扫码后，点击下方「确认」继续执行。",
+        "display": ["log", "modal"]
+      }
     }
   },
   "SP_Boot_Ariadne_EnterWorld": {

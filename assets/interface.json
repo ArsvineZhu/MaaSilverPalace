@@ -7,7 +7,7 @@
   "name": "MaaSilverPalace",
   "icon": "locales/logo.png",
   "github": "https://github.com/ArsvineZhu/MaaSilverPalace",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "AGPL-3.0",
   "description": "$project.description",
   "contact": "$project.contact",
@@ -177,9 +177,7 @@
       "label": "$task.StartGame.label",
       "name": "StartGame",
       "option": [
-        "StartGame_Channel",
-        "StartGame_LaunchMode",
-        "StartGame_MonthlyCard"
+        "StartGame_LaunchMode"
       ],
       "pipeline_override": {
         "SP_Boot_MonthlyCardInterrupt": {
@@ -483,13 +481,10 @@
       "option": [
         "Stamina_Category",
         "Stamina_Stage",
-        "Stamina_CombatMode",
         "Stamina_MaxRuns",
         "Stamina_MinReserve",
         "Stamina_RewardMultiplier",
-        "Stamina_RefillPolicy",
-        "Stamina_MainDpsSlot",
-        "Stamina_SettingsGuard"
+        "Stamina_RefillPolicy"
       ],
       "pipeline_override": {
         "SP_Arena_CombatNode": {
@@ -806,8 +801,8 @@
     "CloseGameCloseLauncher": {
       "cases": [
         {
-          "label": "$case.CloseGameCloseLauncher.game_only.label",
-          "name": "game_only",
+          "label": "$case.CloseGameCloseLauncher.No.label",
+          "name": "No",
           "pipeline_override": {
             "SP_CloseGame_Cfg": {
               "attach": {
@@ -817,8 +812,8 @@
           }
         },
         {
-          "label": "$case.CloseGameCloseLauncher.with_launcher.label",
-          "name": "with_launcher",
+          "label": "$case.CloseGameCloseLauncher.Yes.label",
+          "name": "Yes",
           "pipeline_override": {
             "SP_CloseGame_Cfg": {
               "attach": {
@@ -828,10 +823,10 @@
           }
         }
       ],
-      "default_case": "game_only",
+      "default_case": "No",
       "description": "$option.CloseGameCloseLauncher.description",
       "label": "$option.CloseGameCloseLauncher.label",
-      "type": "select"
+      "type": "switch"
     },
     "Coffee_AutoNavigate": {
       "cases": [
@@ -880,8 +875,8 @@
     "Coffee_ClaimRewards": {
       "cases": [
         {
-          "label": "$case.Coffee_ClaimRewards.skip.label",
-          "name": "skip",
+          "label": "$case.Coffee_ClaimRewards.No.label",
+          "name": "No",
           "pipeline_override": {
             "SP_Coffee_PlayMatch": {
               "attach": {
@@ -891,8 +886,8 @@
           }
         },
         {
-          "label": "$case.Coffee_ClaimRewards.claim.label",
-          "name": "claim",
+          "label": "$case.Coffee_ClaimRewards.Yes.label",
+          "name": "Yes",
           "pipeline_override": {
             "SP_Coffee_PlayMatch": {
               "attach": {
@@ -902,16 +897,16 @@
           }
         }
       ],
-      "default_case": "claim",
+      "default_case": "Yes",
       "description": "$option.Coffee_ClaimRewards.description",
       "label": "$option.Coffee_ClaimRewards.label",
-      "type": "select"
+      "type": "switch"
     },
     "Coffee_FreeTimeRefill": {
       "cases": [
         {
-          "label": "$case.Coffee_FreeTimeRefill.none.label",
-          "name": "none",
+          "label": "$case.Coffee_FreeTimeRefill.No.label",
+          "name": "No",
           "pipeline_override": {
             "SP_Coffee_PlayMatch": {
               "attach": {
@@ -927,8 +922,8 @@
           }
         },
         {
-          "label": "$case.Coffee_FreeTimeRefill.schedule_item.label",
-          "name": "schedule_item",
+          "label": "$case.Coffee_FreeTimeRefill.Yes.label",
+          "name": "Yes",
           "pipeline_override": {
             "SP_Coffee_PlayMatch": {
               "attach": {
@@ -944,10 +939,10 @@
           }
         }
       ],
-      "default_case": "none",
+      "default_case": "No",
       "description": "$option.Coffee_FreeTimeRefill.description",
       "label": "$option.Coffee_FreeTimeRefill.label",
-      "type": "select"
+      "type": "switch"
     },
     "Coffee_Mode": {
       "cases": [
@@ -1269,6 +1264,25 @@
       "description": "$option.Event_Tabs.description",
       "label": "$option.Event_Tabs.label",
       "type": "checkbox"
+    },
+    "Game_ExecutablePath": {
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "description": "$option.Game_ExecutablePath.description",
+      "inputs": [
+        {
+          "default": "",
+          "description": "$input.Game_ExecutablePath.path.description",
+          "input_type": "file",
+          "label": "$input.Game_ExecutablePath.path.label",
+          "name": "path",
+          "pipeline_type": "string"
+        }
+      ],
+      "label": "$option.Game_ExecutablePath.label",
+      "type": "input"
     },
     "Gifting_Count": {
       "cases": [
@@ -1686,9 +1700,6 @@
           "label": "$case.Hilbert_MaxRooms.1.label",
           "name": "1",
           "pipeline_override": {
-            "SP_Hilbert_CombatNode": {
-              "max_hit": 1
-            },
             "SP_Hilbert_Run": {
               "attach": {
                 "max_rooms": 1
@@ -1700,9 +1711,6 @@
           "label": "$case.Hilbert_MaxRooms.3.label",
           "name": "3",
           "pipeline_override": {
-            "SP_Hilbert_CombatNode": {
-              "max_hit": 3
-            },
             "SP_Hilbert_Run": {
               "attach": {
                 "max_rooms": 3
@@ -1714,9 +1722,6 @@
           "label": "$case.Hilbert_MaxRooms.6.label",
           "name": "6",
           "pipeline_override": {
-            "SP_Hilbert_CombatNode": {
-              "max_hit": 6
-            },
             "SP_Hilbert_Run": {
               "attach": {
                 "max_rooms": 6
@@ -1728,9 +1733,6 @@
           "label": "$case.Hilbert_MaxRooms.12.label",
           "name": "12",
           "pipeline_override": {
-            "SP_Hilbert_CombatNode": {
-              "max_hit": 12
-            },
             "SP_Hilbert_Run": {
               "attach": {
                 "max_rooms": 12
@@ -2194,8 +2196,8 @@
     "SG_ClaimRewards": {
       "cases": [
         {
-          "label": "$case.SG_ClaimRewards.skip.label",
-          "name": "skip",
+          "label": "$case.SG_ClaimRewards.No.label",
+          "name": "No",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -2205,8 +2207,8 @@
           }
         },
         {
-          "label": "$case.SG_ClaimRewards.claim.label",
-          "name": "claim",
+          "label": "$case.SG_ClaimRewards.Yes.label",
+          "name": "Yes",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -2216,10 +2218,10 @@
           }
         }
       ],
-      "default_case": "claim",
+      "default_case": "Yes",
       "description": "$option.SG_ClaimRewards.description",
       "label": "$option.SG_ClaimRewards.label",
-      "type": "select"
+      "type": "switch"
     },
     "SG_Difficulty": {
       "cases": [
@@ -2381,8 +2383,8 @@
     "SG_FreeTimeRefill": {
       "cases": [
         {
-          "label": "$case.SG_FreeTimeRefill.none.label",
-          "name": "none",
+          "label": "$case.SG_FreeTimeRefill.No.label",
+          "name": "No",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -2398,8 +2400,8 @@
           }
         },
         {
-          "label": "$case.SG_FreeTimeRefill.schedule_item.label",
-          "name": "schedule_item",
+          "label": "$case.SG_FreeTimeRefill.Yes.label",
+          "name": "Yes",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -2415,10 +2417,10 @@
           }
         }
       ],
-      "default_case": "none",
+      "default_case": "No",
       "description": "$option.SG_FreeTimeRefill.description",
       "label": "$option.SG_FreeTimeRefill.label",
-      "type": "select"
+      "type": "switch"
     },
     "SG_ProgressionMode": {
       "cases": [
@@ -2464,8 +2466,8 @@
     "SG_ReorderInformants": {
       "cases": [
         {
-          "label": "$case.SG_ReorderInformants.off.label",
-          "name": "off",
+          "label": "$case.SG_ReorderInformants.No.label",
+          "name": "No",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -2475,8 +2477,8 @@
           }
         },
         {
-          "label": "$case.SG_ReorderInformants.on.label",
-          "name": "on",
+          "label": "$case.SG_ReorderInformants.Yes.label",
+          "name": "Yes",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -2486,10 +2488,10 @@
           }
         }
       ],
-      "default_case": "off",
+      "default_case": "No",
       "description": "$option.SG_ReorderInformants.description",
       "label": "$option.SG_ReorderInformants.label",
-      "type": "select"
+      "type": "switch"
     },
     "SG_RetryOnDefeat": {
       "cases": [
@@ -2609,8 +2611,8 @@
     "SG_SkipCleared": {
       "cases": [
         {
-          "label": "$case.SG_SkipCleared.skip.label",
-          "name": "skip",
+          "label": "$case.SG_SkipCleared.Yes.label",
+          "name": "Yes",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -2620,8 +2622,8 @@
           }
         },
         {
-          "label": "$case.SG_SkipCleared.replay.label",
-          "name": "replay",
+          "label": "$case.SG_SkipCleared.No.label",
+          "name": "No",
           "pipeline_override": {
             "SG_Init": {
               "attach": {
@@ -2631,10 +2633,10 @@
           }
         }
       ],
-      "default_case": "skip",
+      "default_case": "Yes",
       "description": "$option.SG_SkipCleared.description",
       "label": "$option.SG_SkipCleared.label",
-      "type": "select"
+      "type": "switch"
     },
     "Stamina_Category": {
       "cases": [
@@ -2768,6 +2770,16 @@
               "attach": {
                 "main_dps_slot": 0
               }
+            },
+            "SP_Bounty_Run": {
+              "attach": {
+                "main_dps_slot": 0
+              }
+            },
+            "SP_Hilbert_Run": {
+              "attach": {
+                "main_dps_slot": 0
+              }
             }
           }
         },
@@ -2776,6 +2788,16 @@
           "name": "slot_1",
           "pipeline_override": {
             "SP_Arena_CombatNode": {
+              "attach": {
+                "main_dps_slot": 1
+              }
+            },
+            "SP_Bounty_Run": {
+              "attach": {
+                "main_dps_slot": 1
+              }
+            },
+            "SP_Hilbert_Run": {
               "attach": {
                 "main_dps_slot": 1
               }
@@ -2790,6 +2812,16 @@
               "attach": {
                 "main_dps_slot": 2
               }
+            },
+            "SP_Bounty_Run": {
+              "attach": {
+                "main_dps_slot": 2
+              }
+            },
+            "SP_Hilbert_Run": {
+              "attach": {
+                "main_dps_slot": 2
+              }
             }
           }
         },
@@ -2801,6 +2833,16 @@
               "attach": {
                 "main_dps_slot": 3
               }
+            },
+            "SP_Bounty_Run": {
+              "attach": {
+                "main_dps_slot": 3
+              }
+            },
+            "SP_Hilbert_Run": {
+              "attach": {
+                "main_dps_slot": 3
+              }
             }
           }
         },
@@ -2809,6 +2851,16 @@
           "name": "slot_4",
           "pipeline_override": {
             "SP_Arena_CombatNode": {
+              "attach": {
+                "main_dps_slot": 4
+              }
+            },
+            "SP_Bounty_Run": {
+              "attach": {
+                "main_dps_slot": 4
+              }
+            },
+            "SP_Hilbert_Run": {
               "attach": {
                 "main_dps_slot": 4
               }
@@ -2958,8 +3010,8 @@
     "Stamina_RefillPolicy": {
       "cases": [
         {
-          "label": "$case.Stamina_RefillPolicy.none.label",
-          "name": "none",
+          "label": "$case.Stamina_RefillPolicy.No.label",
+          "name": "No",
           "pipeline_override": {
             "SP_Arena_CombatNode": {
               "attach": {
@@ -2987,8 +3039,8 @@
           }
         },
         {
-          "label": "$case.Stamina_RefillPolicy.item_only.label",
-          "name": "item_only",
+          "label": "$case.Stamina_RefillPolicy.Yes.label",
+          "name": "Yes",
           "pipeline_override": {
             "SP_Arena_CombatNode": {
               "attach": {
@@ -3016,10 +3068,10 @@
           }
         }
       ],
-      "default_case": "none",
+      "default_case": "No",
       "description": "$option.Stamina_RefillPolicy.description",
       "label": "$option.Stamina_RefillPolicy.label",
-      "type": "select"
+      "type": "switch"
     },
     "Stamina_RewardMultiplier": {
       "cases": [
@@ -3074,6 +3126,18 @@
                 "restore_settings_on_exit": true,
                 "use_settings_guard": true
               }
+            },
+            "SP_Bounty_Run": {
+              "attach": {
+                "restore_settings_on_exit": true,
+                "use_settings_guard": true
+              }
+            },
+            "SP_Hilbert_Run": {
+              "attach": {
+                "restore_settings_on_exit": true,
+                "use_settings_guard": true
+              }
             }
           }
         },
@@ -3086,6 +3150,18 @@
                 "restore_settings_on_exit": false,
                 "use_settings_guard": true
               }
+            },
+            "SP_Bounty_Run": {
+              "attach": {
+                "restore_settings_on_exit": false,
+                "use_settings_guard": true
+              }
+            },
+            "SP_Hilbert_Run": {
+              "attach": {
+                "restore_settings_on_exit": false,
+                "use_settings_guard": true
+              }
             }
           }
         },
@@ -3094,6 +3170,18 @@
           "name": "off",
           "pipeline_override": {
             "SP_Arena_CombatNode": {
+              "attach": {
+                "restore_settings_on_exit": false,
+                "use_settings_guard": false
+              }
+            },
+            "SP_Bounty_Run": {
+              "attach": {
+                "restore_settings_on_exit": false,
+                "use_settings_guard": false
+              }
+            },
+            "SP_Hilbert_Run": {
               "attach": {
                 "restore_settings_on_exit": false,
                 "use_settings_guard": false
@@ -3796,8 +3884,8 @@
     "StartGame_MonthlyCard": {
       "cases": [
         {
-          "label": "$case.StartGame_MonthlyCard.auto_claim_monthly_card.label",
-          "name": "auto_claim_monthly_card",
+          "label": "$case.StartGame_MonthlyCard.Yes.label",
+          "name": "Yes",
           "pipeline_override": {
             "SP_Boot_MonthlyCardInterrupt": {
               "enabled": true
@@ -3806,14 +3894,24 @@
               "enabled": true
             }
           }
+        },
+        {
+          "label": "$case.StartGame_MonthlyCard.No.label",
+          "name": "No",
+          "pipeline_override": {
+            "SP_Boot_MonthlyCardInterrupt": {
+              "enabled": false
+            },
+            "SP_StartGame_ClickMonthlyCard": {
+              "enabled": false
+            }
+          }
         }
       ],
-      "default_case": [
-        "auto_claim_monthly_card"
-      ],
+      "default_case": "Yes",
       "description": "$option.StartGame_MonthlyCard.description",
       "label": "$option.StartGame_MonthlyCard.label",
-      "type": "checkbox"
+      "type": "switch"
     },
     "Todo_Actions": {
       "cases": [
@@ -3988,6 +4086,36 @@
       "type": "select"
     }
   },
+  "global_option": [
+    "StartGame_Channel",
+    "StartGame_MonthlyCard",
+    "Stamina_CombatMode",
+    "Stamina_MainDpsSlot",
+    "Stamina_SettingsGuard"
+  ],
+  "setting": [
+    {
+      "default_expand": true,
+      "description": "$setting.game_general.description",
+      "label": "$setting.game_general.label",
+      "name": "setting_game_general",
+      "option": [
+        "StartGame_Channel",
+        "StartGame_MonthlyCard"
+      ]
+    },
+    {
+      "default_expand": true,
+      "description": "$setting.combat_global.description",
+      "label": "$setting.combat_global.label",
+      "name": "setting_combat_global",
+      "option": [
+        "Stamina_CombatMode",
+        "Stamina_MainDpsSlot",
+        "Stamina_SettingsGuard"
+      ]
+    }
+  ],
   "preset": [
     {
       "description": "$preset.DailyRoutine.description",
@@ -3998,10 +4126,7 @@
           "enabled": true,
           "name": "StartGame",
           "option": {
-            "StartGame_LaunchMode": "attach_existing",
-            "StartGame_MonthlyCard": [
-              "auto_claim_monthly_card"
-            ]
+            "StartGame_LaunchMode": "attach_existing"
           }
         },
         {
@@ -4040,15 +4165,15 @@
           "option": {
             "SG_AutoNavigate": "auto_enter_exit",
             "SG_Character": "auto",
-            "SG_ClaimRewards": "claim",
+            "SG_ClaimRewards": "Yes",
             "SG_Difficulty": "auto_max",
             "SG_FinaleMode": "tally",
-            "SG_FreeTimeRefill": "none",
+            "SG_FreeTimeRefill": "No",
             "SG_ProgressionMode": "single",
-            "SG_ReorderInformants": "off",
+            "SG_ReorderInformants": "No",
             "SG_RetryOnDefeat": "2",
             "SG_Runs": "1",
-            "SG_SkipCleared": "skip"
+            "SG_SkipCleared": "Yes"
           }
         },
         {
@@ -4056,8 +4181,8 @@
           "name": "Coffeehouse",
           "option": {
             "Coffee_AutoNavigate": "auto_enter_exit",
-            "Coffee_ClaimRewards": "claim",
-            "Coffee_FreeTimeRefill": "none",
+            "Coffee_ClaimRewards": "Yes",
+            "Coffee_FreeTimeRefill": "No",
             "Coffee_Mode": "daily",
             "Coffee_Runs": "2",
             "Coffee_Stage": "auto_max"
@@ -4068,13 +4193,10 @@
           "name": "CombatStamina",
           "option": {
             "Stamina_Category": "daily_prep",
-            "Stamina_CombatMode": "simplified_assist",
-            "Stamina_MainDpsSlot": "auto",
             "Stamina_MaxRuns": "all",
             "Stamina_MinReserve": "0",
-            "Stamina_RefillPolicy": "none",
+            "Stamina_RefillPolicy": "No",
             "Stamina_RewardMultiplier": "x2_60",
-            "Stamina_SettingsGuard": "auto_restore",
             "Stamina_Stage": "auto"
           }
         },
@@ -4149,10 +4271,7 @@
           "enabled": true,
           "name": "StartGame",
           "option": {
-            "StartGame_LaunchMode": "attach_existing",
-            "StartGame_MonthlyCard": [
-              "auto_claim_monthly_card"
-            ]
+            "StartGame_LaunchMode": "attach_existing"
           }
         },
         {
@@ -4161,15 +4280,15 @@
           "option": {
             "SG_AutoNavigate": "auto_enter_exit",
             "SG_Character": "auto",
-            "SG_ClaimRewards": "skip",
+            "SG_ClaimRewards": "No",
             "SG_Difficulty": "auto_max",
             "SG_FinaleMode": "tally",
-            "SG_FreeTimeRefill": "none",
+            "SG_FreeTimeRefill": "No",
             "SG_ProgressionMode": "climb_all_characters",
-            "SG_ReorderInformants": "off",
+            "SG_ReorderInformants": "No",
             "SG_RetryOnDefeat": "2",
             "SG_Runs": "1",
-            "SG_SkipCleared": "skip"
+            "SG_SkipCleared": "Yes"
           }
         },
         {
@@ -4177,8 +4296,8 @@
           "name": "Coffeehouse",
           "option": {
             "Coffee_AutoNavigate": "auto_enter_exit",
-            "Coffee_ClaimRewards": "skip",
-            "Coffee_FreeTimeRefill": "none",
+            "Coffee_ClaimRewards": "No",
+            "Coffee_FreeTimeRefill": "No",
             "Coffee_Mode": "daily",
             "Coffee_Runs": "1",
             "Coffee_Stage": "auto_max"
@@ -4195,10 +4314,7 @@
           "enabled": true,
           "name": "StartGame",
           "option": {
-            "StartGame_LaunchMode": "attach_existing",
-            "StartGame_MonthlyCard": [
-              "auto_claim_monthly_card"
-            ]
+            "StartGame_LaunchMode": "attach_existing"
           }
         },
         {
@@ -4230,7 +4346,8 @@
       "name": "LaunchGamePC",
       "option": [
         "StartGame_Channel",
-        "Pretask_Mode"
+        "Pretask_Mode",
+        "Game_ExecutablePath"
       ]
     }
   ]

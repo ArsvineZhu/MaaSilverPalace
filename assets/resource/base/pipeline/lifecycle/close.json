@@ -30,7 +30,10 @@
     },
     "next": [],
     "focus": {
-      "Node.Action.Succeeded": "已关闭《白银之城》客户端"
+      "Node.Action.Succeeded": {
+        "content": "全部任务执行完毕，已关闭《白银之城》客户端",
+        "display": ["log", "toast", "notification"]
+      }
     }
   }
 }
