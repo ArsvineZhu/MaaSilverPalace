@@ -251,11 +251,13 @@ go run ./tools/capturesync --upload    # 增量脱敏打包并覆盖更新 fixtu
 
 ## 7. 数据分片与 Draft 2020-12 JSON Schemas
 
-所有游戏规则目录、像素布局与管线拓扑均外置于 `data/` 与 `assets/resource/`，由 `schemas/` 强制校验（共 20 份 Schema）：
+所有游戏规则目录、像素布局与管线拓扑均外置于 `data/` 与 `assets/resource/`，由 `schemas/` 强制校验（共 22 份 Schema）：
 
 | Schema 文件 | 覆盖目标 | 说明 |
 | :--- | :--- | :--- |
 | `maa_pipeline_v2.schema.json` | `assets/resource/**/pipeline/**/*.json` | MaaFramework 6.0 Pipeline v2 全量节点识别、动作与 `"doc"` 契约 |
+| `locale_terms.schema.json` | `data/locales/terms.json` | 多语系游戏 OCR 词条注册表（支持 `zh_cn`/`en_us`/`zh_tw`/`ja_jp`/`ko_kr` 及任意新增语系） |
+| `prologue.schema.json` | `data/prologue/layout.json` | 一键开荒辅助 ROI、模板阈值与轮询节拍参数 |
 | `daily_profile.schema.json` | 日常档案 JSON（`maasp daily init-profile`） | 可重排日常任务开关、次数与安全红线配置 |
 | `stamina_stages.schema.json` | `data/combat/*`（分片重组） | 5 大分类 24 座精力副本、消耗与推荐主 C 配置 |
 | `combat_profiles.schema.json` | `data/combat/profiles/archetypes.json` | 战斗职业定位与原型配置 |
@@ -278,16 +280,27 @@ go run ./tools/capturesync --upload    # 增量脱敏打包并覆盖更新 fixtu
 
 ---
 
-## 8. 调试与诊断工作流（MSE、MaaDebugger 与日志分析）
+## 8. 调试与诊断工作流（VS Code MSE、MaaDebugger 与日志分析）
 
-在改动 Pipeline 或排查实机识别失效时，建议按以下闭环联调：
+仓库已原生配置 **VS Code + Maa Support Extension（MSE，`nekosu.maa-support`）** 工作区支持，协作者打开仓库即可开箱进行管线编辑、截图裁剪、自定义组件联调与 Go Agent 断点调试：
 
-1. **VS Code Maa Pipeline Support (MSE)**：
-   - 安装 `nekosu.maa-support` 扩展后，直接在 VS Code 中打开任意 `assets/resource/base/pipeline/**/*.json`。
-   - 支持节点定义跳转、引用查找、ROI 框选可视化预览，以及直接在 720p 无损截图上框选生成 `[x, y, w, h]` 与裁剪模板图。
+1. **VS Code Maa Support（MSE）开箱接入**：
+   - 打开仓库后按右下角弹窗安装 `.vscode/extensions.json` 推荐的 `nekosu.maa-support`（Go 开发者同时安装 `golang.go`）。
+   - **准备运行库与 Go Agent（首次必做）**：执行一次 `uv run setup-workspace`（或在 VS Code 按 `Ctrl+Shift+B` 运行 `Build Go Agent for MSE (agent/maasp)`）。脚本会自动在 `dist/gui/maafw/` 准备 MaaFramework 动态库、补齐 `assets/resource/base/model/ocr/`，并将 Go Agent 同步至仓库根目录 `agent/maasp(.exe)`（已加入 `.gitignore`），使 `assets/interface.json` 中的 `{PROJECT_DIR}/../agent/maasp` 无需改动即可被 MSE 直接启动。
+   - **选择正确的资源根**：在 MSE 侧边栏切换/确认激活的是 **`assets/interface.json`**（切勿选 `dist/gui/interface.json`，后者是热运行镜像）。仓库根目录的 `maatools.config.mts` 与 `.vscode/settings.json` 已预置 `maa.pipelineCompletionV2` 与全部 22 份 JSON Schema 校验。
+   - **管线编辑与可视化裁剪**：在 `assets/resource/base/pipeline/**/*.json` 中直接使用 MSE 节点定义跳转、引用查找、Flow/MPE 视图与截图裁剪工具（直接从 720p 无损图框选 `[x, y, w, h]` 与模板 PNG）。
+   - **Go Agent 断点调试（可选）**：`.vscode/launch.json` 已提供 `MaaSP Go Agent (MSE Debug)` 配置（遵循 MSE `{AGENT_ID}` / `{AGENT_ENV}` 协议）。需要用 Delve 断点调试 Go CustomAction / CustomRecognition 时，在本机新建未跟踪的 `.vscode/mse_config.json` 并写入：
+     ```json
+     {
+       "agent.debug": {
+         "{PROJECT_DIR}/../agent/maasp": "MaaSP Go Agent (MSE Debug)"
+       }
+     }
+     ```
+   - **命令行 MSE 静态检查**：改动 Pipeline 或 `interface.json` 后可运行 `npx --yes @nekosu/maa-checker assets/interface.json`（也可在 VS Code 终端任务中一键执行），确保在全部渠道资源包下均为 `0 errors`。
 2. **`MaaDebugger` 逐节点单步验收**：
    - 将 `MaaDebugger` 的资源目录指向 `assets/resource/base`（按需叠加 `zh_cn` / `en_us`），即可实时查看每个节点的 `next` 候选列表、OCR 识别原文、模板分值与命中框，避免只在 MXU 中盲跑全流程。
-   - 若某节点需要触发仓库内的 Go Custom 组件（如 `SP_Coffee_MatchLoop`、`SP_AriadneGoto`），可用下方的 `maasp dev run-task` 直接联调真实 `base + locale` 资源包与全部已注册的 Custom 组件。
+   - 若某节点需要触发仓库内的 Go Custom 组件（如 `SP_Coffee_MatchLoop`、`SP_AriadneGoto`），可用 `maasp dev run-task` 或直接在 MSE 中执行对应任务。
 3. **无头单任务直连与日志三件套（`dist/gui/debug/`）**：
    - 在 `dist/gui/` 运行（或使用 `maasp dev run-task`）后，所有可观测现场落在 `<UserDataDir>/debug/`（热开发模式下即 `dist/gui/debug/`）：
      - `maafw.log`：MaaFramework C++ 引擎原始日志，记录完整 Pipeline 节点跳转轨迹、耗时、OCR 识别字符串与模板匹配分值。

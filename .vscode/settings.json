@@ -1,0 +1,123 @@
+{
+  "maa.outputLevel": "debug",
+  "maa.pipelineCompletionV2": true,
+  "search.exclude": {
+    "**/dist/**": true,
+    "**/agent/**": true,
+    "**/debug/**": true
+  },
+  "files.watcherExclude": {
+    "**/dist/**": true,
+    "**/debug/**": true
+  },
+  "json.schemas": [
+    {
+      "fileMatch": [
+        "assets/resource/**/pipeline/**/*.json"
+      ],
+      "url": "./schemas/maa_pipeline_v2.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/locales/terms.json"
+      ],
+      "url": "./schemas/locale_terms.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/bounties/layout.json"
+      ],
+      "url": "./schemas/bounties.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/hilbert/layout.json"
+      ],
+      "url": "./schemas/hilbert.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/coffeehouse/ui_layout.json"
+      ],
+      "url": "./schemas/coffeehouse_layout.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/newspaper/layout.json"
+      ],
+      "url": "./schemas/newspaper.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/gifting/layout.json"
+      ],
+      "url": "./schemas/gifting.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/milestones/layout.json"
+      ],
+      "url": "./schemas/milestones.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/tradeport/layout.json"
+      ],
+      "url": "./schemas/tradeport.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/prologue/layout.json"
+      ],
+      "url": "./schemas/prologue.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/characters/profiles.json"
+      ],
+      "url": "./schemas/character_profiles.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/combat/profiles/archetypes.json"
+      ],
+      "url": "./schemas/combat_profiles.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/scarlet_gambit/hand_types.json"
+      ],
+      "url": "./schemas/hand_types.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/scarlet_gambit/drinks.json"
+      ],
+      "url": "./schemas/drinks.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/scarlet_gambit/wax_seals.json"
+      ],
+      "url": "./schemas/wax_seals.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/scarlet_gambit/insignias.json"
+      ],
+      "url": "./schemas/insignias.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/scarlet_gambit/characters.json"
+      ],
+      "url": "./schemas/characters.schema.json"
+    },
+    {
+      "fileMatch": [
+        "data/scarlet_gambit/chamber_effects.json"
+      ],
+      "url": "./schemas/chamber_effects.schema.json"
+    }
+  ]
+}

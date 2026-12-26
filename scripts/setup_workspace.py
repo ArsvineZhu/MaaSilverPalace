@@ -368,6 +368,20 @@ def _build_go_runtime(root: Path, target: TargetSpec, version: str, workspace: P
             "编译或写入二进制失败。若提示文件被占用，请先关闭正在运行的 MaaSilverPalace / MXU 窗口后重试。"
         ) from exc
 
+    # 同步一份 maasp(.exe) 至仓库根目录 agent/，使 VS Code Maa Support (MSE) 打开
+    # assets/interface.json 时可直接解析 {PROJECT_DIR}/../agent/maasp 启动 Go Agent。
+    src_agent = workspace / "agent" / f"maasp{target.exe_ext}"
+    if src_agent.is_file():
+        mse_agent = root / "agent" / f"maasp{target.exe_ext}"
+        mse_agent.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            shutil.copy2(src_agent, mse_agent)
+            print(f"[mse] 已同步 Go Agent 至 {mse_agent}（供 VS Code Maa Support 直连）")
+        except PermissionError:
+            print(
+                f"[warn] {mse_agent} 正在被占用（可能正由 MSE 运行），已跳过同步；关闭 MSE Agent 后重试即可。"
+            )
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="一键装配 MaaSilverPalace 本地热开发 GUI 工作区。")

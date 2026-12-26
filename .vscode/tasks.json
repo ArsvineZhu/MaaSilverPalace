@@ -1,0 +1,71 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build Go Agent for MSE (agent/maasp)",
+      "type": "shell",
+      "command": "go build -trimpath -o agent/maasp ./cmd/maasp",
+      "windows": {
+        "command": "go build -trimpath -o agent/maasp.exe ./cmd/maasp"
+      },
+      "options": {
+        "env": {
+          "CGO_ENABLED": "0"
+        }
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Setup Hot-Reload GUI & MSE Workspace",
+      "type": "shell",
+      "command": "uv run setup-workspace",
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Verify Repo (--fast: Pipeline & Contracts)",
+      "type": "shell",
+      "command": "uv run python scripts/verify_repo.py --fast",
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Verify Repo (--dev: Full Static + Fast Tests)",
+      "type": "shell",
+      "command": "uv run python scripts/verify_repo.py --dev",
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Check Pipelines with MSE (@nekosu/maa-checker)",
+      "type": "shell",
+      "command": "npx --yes @nekosu/maa-checker assets/interface.json",
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

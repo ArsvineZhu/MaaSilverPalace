@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "MaaSP Go Agent (MSE Debug)",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}/cmd/maasp",
+      "cwd": "${workspaceFolder}",
+      "args": [
+        "{AGENT_ID}"
+      ],
+      "env": "{AGENT_ENV}"
+    }
+  ]
+}

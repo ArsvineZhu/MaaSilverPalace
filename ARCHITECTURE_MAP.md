@@ -5,30 +5,30 @@
 ## Go 5-Layer Package Inventory (`L0 <- L1 <- L2 <- L3 <- L4 <- L5`)
 | Layer | Package | Go Prod Files | Prod LOC |
 | --- | --- | ---: | ---: |
-| `L0` | `internal/contract` | 3 | 216 |
+| `L0` | `internal/contract` | 3 | 225 |
 | `L0` | `internal/config` | 2 | 263 |
-| `L0` | `internal/platform` | 20 | 4,149 |
-| `L1` | `internal/vision` | 9 | 2,001 |
+| `L0` | `internal/platform` | 21 | 4,258 |
+| `L1` | `internal/vision` | 9 | 2,030 |
 | `L1` | `internal/c3` | 15 | 5,081 |
 | `L2` | `internal/ariadne` | 7 | 1,794 |
 | `L3` | `internal/domain/bounties` | 2 | 673 |
-| `L3` | `internal/domain/coffeehouse` | 3 | 2,232 |
-| `L3` | `internal/domain/combat` | 3 | 1,209 |
+| `L3` | `internal/domain/coffeehouse` | 3 | 2,270 |
+| `L3` | `internal/domain/combat` | 3 | 1,216 |
 | `L3` | `internal/domain/dailies` | 2 | 245 |
 | `L3` | `internal/domain/gifting` | 2 | 613 |
-| `L3` | `internal/domain/hilbert` | 3 | 1,005 |
-| `L3` | `internal/domain/prologue` | 4 | 566 |
-| `L3` | `internal/domain/scarletgambit` | 11 | 6,220 |
+| `L3` | `internal/domain/hilbert` | 3 | 1,006 |
+| `L3` | `internal/domain/prologue` | 4 | 562 |
+| `L3` | `internal/domain/scarletgambit` | 11 | 6,369 |
 | `L3` | `internal/domain/tradeport` | 2 | 278 |
 | `L4` | `internal/catalog` | 2 | 496 |
-| `L4` | `internal/host` | 4 | 936 |
-| `L4` | `internal/cli` | 3 | 971 |
+| `L4` | `internal/host` | 4 | 937 |
+| `L4` | `internal/cli` | 3 | 973 |
 | `L5` | `cmd/maasp` | 1 | 11 |
-| `L5` | `cmd/launcher` | 4 | 960 |
+| `L5` | `cmd/launcher` | 4 | 975 |
 | `L5` | `tools/configgen` | 1 | 423 |
 | `L5` | `tools/archgate` | 3 | 355 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **23 Go packages** | **107** | **30,722** |
+| **Total** | **23 Go packages** | **108** | **31,078** |
 
 ## MaaFramework Pipelines (63 files, 648 nodes, 0 dangling)
 | Pipeline | Nodes |
@@ -97,7 +97,7 @@
 | `assets/resource/zh_cn/pipeline/navigation/venues_sg.json` | 10 |
 | `assets/resource/zh_cn/pipeline/navigation/world.json` | 7 |
 
-## Data Shards (28) & JSON Schemas (21)
+## Data Shards (29) & JSON Schemas (22)
 - Data: `data/bounties/layout.json`
 - Data: `data/characters/profiles.json`
 - Data: `data/coffeehouse/ui_layout.json`
@@ -108,6 +108,7 @@
 - Data: `data/combat/stages/potential_explore.json`
 - Data: `data/gifting/layout.json`
 - Data: `data/hilbert/layout.json`
+- Data: `data/locales/terms.json`
 - Data: `data/milestones/layout.json`
 - Data: `data/newspaper/layout.json`
 - Data: `data/prologue/layout.json`
@@ -139,6 +140,7 @@
 - Schema: `schemas/hilbert.schema.json`
 - Schema: `schemas/informants.schema.json`
 - Schema: `schemas/insignias.schema.json`
+- Schema: `schemas/locale_terms.schema.json`
 - Schema: `schemas/maa_pipeline_v2.schema.json`
 - Schema: `schemas/milestones.schema.json`
 - Schema: `schemas/newspaper.schema.json`

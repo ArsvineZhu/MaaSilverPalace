@@ -60,6 +60,11 @@ func DiscoverPaths(explicitInstallDir, explicitUserDir string) Paths {
 	libDir := strings.TrimSpace(os.Getenv("MAAFW_BINARY_PATH"))
 	if libDir == "" {
 		libDir = filepath.Join(installDir, "maafw")
+		if !isDir(libDir) {
+			if devLib := filepath.Join(installDir, "dist", "gui", "maafw"); isDir(devLib) {
+				libDir = devLib
+			}
+		}
 	}
 	if absLib, err := filepath.Abs(libDir); err == nil {
 		libDir = absLib

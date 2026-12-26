@@ -235,6 +235,7 @@ def _check_schemas(root: Path) -> CheckResult:
             ("milestones/layout.json", "milestones.schema.json"),
             ("tradeport/layout.json", "tradeport.schema.json"),
             ("prologue/layout.json", "prologue.schema.json"),
+            ("locales/terms.json", "locale_terms.schema.json"),
             ("combat/profiles/archetypes.json", "combat_profiles.schema.json"),
             ("characters/profiles.json", "character_profiles.schema.json"),
         ):
@@ -313,6 +314,7 @@ def _check_pipelines(root: Path) -> CheckResult:
         for nname, ndata in doc.items():
             if nname.startswith("$") or not isinstance(ndata, dict):
                 continue
+            seen_routes: dict[str, str] = {}
             for field in ("next", "on_error"):
                 raw = ndata.get(field)
                 items = raw if isinstance(raw, list) else ([raw] if raw is not None else [])
@@ -324,12 +326,19 @@ def _check_pipelines(root: Path) -> CheckResult:
                     )
                     if not isinstance(target, str):
                         continue
-                    while target.startswith("[JumpBack]"):
-                        target = target[len("[JumpBack]") :]
-                    if target.startswith("[Anchor]"):
+                    clean_target = target
+                    while clean_target.startswith("[JumpBack]"):
+                        clean_target = clean_target[len("[JumpBack]") :]
+                    if clean_target in seen_routes:
+                        errors.append(
+                            f"{rel}:{nname}.{field} -> duplicate route '{clean_target}' (already in {seen_routes[clean_target]})"
+                        )
+                    else:
+                        seen_routes[clean_target] = field
+                    if clean_target.startswith("[Anchor]"):
                         continue
-                    if target not in all_nodes:
-                        errors.append(f"{rel}:{nname}.{field} -> missing node '{target}'")
+                    if clean_target not in all_nodes:
+                        errors.append(f"{rel}:{nname}.{field} -> missing node '{clean_target}'")
     summary = (
         "\n".join(errors) if errors else f"{len(pipes)} pipeline files, {len(all_nodes)} nodes, 0 dangling."
     )
@@ -425,7 +434,14 @@ def run_scope(scope: Scope, *, root: Path = ROOT) -> list[CheckResult]:
 
         def _run_golangci_seq() -> list[CheckResult]:
             if not has_golangci:
-                return []
+                return [
+                    CheckResult(
+                        "lint/golangci-skipped",
+                        0,
+                        0.0,
+                        "golangci-lint 未安装，已跳过本地静态检查（CI 会强制执行 linux/windows 双目标 golangci-lint）。",
+                    )
+                ]
             return [
                 run_cmd(
                     "lint/golangci-linux",

@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "nekosu.maa-support",
+    "golang.go",
+    "charliermarsh.ruff",
+    "editorconfig.editorconfig"
+  ]
+}
