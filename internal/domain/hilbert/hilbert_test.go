@@ -90,3 +90,36 @@ func TestHilbertCardScoringRefreshAndGoldenPortalDetection(t *testing.T) {
 		t.Fatalf("FindGoldenPortals with avatar hair interference = %+v, want single right-side doorway", occPortals)
 	}
 }
+
+func TestHilbertRuntimeTrackerQuotaAndRoomReset(t *testing.T) {
+	rt := NewRuntimeTracker()
+	rt.Reset(1)
+	if reached, cleared, maxR := rt.QuotaReached(); reached || cleared != 0 || maxR != 1 {
+		t.Fatalf("initial quota = (%v, %d, %d), want (false, 0, 1)", reached, cleared, maxR)
+	}
+	rt.WithNav(func(nav *NavState) bool {
+		nav.GrappleUsed = true
+		nav.WalkSteps = 5
+		return true
+	})
+	if !rt.SyncRoomNumber(2) {
+		t.Fatalf("expected SyncRoomNumber(2) to detect room transition")
+	}
+	rt.WithNav(func(nav *NavState) bool {
+		if nav.GrappleUsed || nav.WalkSteps != 0 {
+			t.Fatalf("expected nav reset on room transition, got %+v", nav)
+		}
+		return true
+	})
+	cleared, maxR := rt.RecordCombatVictory()
+	if cleared != 1 || maxR != 1 {
+		t.Fatalf("RecordCombatVictory = (%d, %d), want (1, 1)", cleared, maxR)
+	}
+	if reached, _, _ := rt.QuotaReached(); !reached {
+		t.Fatalf("expected quota reached after 1/1 combat victory")
+	}
+	rt.Reset(3)
+	if reached, cleared, maxR := rt.QuotaReached(); reached || cleared != 0 || maxR != 3 {
+		t.Fatalf("after Reset(3): quota = (%v, %d, %d), want (false, 0, 3)", reached, cleared, maxR)
+	}
+}

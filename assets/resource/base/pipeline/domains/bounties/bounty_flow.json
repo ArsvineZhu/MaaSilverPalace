@@ -166,6 +166,12 @@
       "SP_Bounty_卡片点击接取",
       "SP_Bounty_卡片点击查看",
       "SP_Bounty_轮播下一页",
+      "SP_Bounty_公契墙已接取进入缉录",
+      "SP_Bounty_公契墙选海报1",
+      "SP_Bounty_公契墙选海报2",
+      "SP_Bounty_公契墙选海报3",
+      "SP_Bounty_公契墙进缉录核查",
+      "SP_Bounty_公契墙无可用退出",
       "SP_Bounty_详情领取奖励",
       "SP_Bounty_详情点击节点",
       "SP_Bounty_详情Scope完成退出",
@@ -417,10 +423,11 @@
     ]
   },
   "SP_Bounty_前往公契栏": {
-    "doc": "在悬赏缉录空记录页点击「前往万事公契栏」（实证自 bounty/00c_bounty_records.png）",
+    "doc": "在悬赏缉录空记录页点击「前往万事公契栏」（实证自 bounty/00c_bounty_records.png；max_hit=1 防止全部悬赏已完成时与公契墙反复往返）",
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 600,
+    "max_hit": 1,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -453,6 +460,10 @@
       "SP_Bounty_卡片点击接取",
       "SP_Bounty_卡片点击查看",
       "SP_Bounty_轮播下一页",
+      "SP_Bounty_公契墙已接取进入缉录",
+      "SP_Bounty_公契墙选海报1",
+      "SP_Bounty_公契墙选海报2",
+      "SP_Bounty_公契墙选海报3",
       "SP_Bounty_公契栏快速移动",
       "SP_Bounty_大世界走向公契栏"
     ],
@@ -501,6 +512,10 @@
       "[JumpBack]SP_StartGame_WaitLoading",
       "SP_Bounty_卡片点击接取",
       "SP_Bounty_卡片点击查看",
+      "SP_Bounty_公契墙已接取进入缉录",
+      "SP_Bounty_公契墙选海报1",
+      "SP_Bounty_公契墙选海报2",
+      "SP_Bounty_公契墙选海报3",
       "SP_Bounty_落地走向公契栏"
     ],
     "on_error": [
@@ -552,8 +567,370 @@
       }
     },
     "next": [
+      "SP_Bounty_卡片点击查看",
+      "SP_Bounty_公契墙已接取进入缉录",
+      "SP_Bounty_公契墙接取后点缉录",
       "SP_Bounty_主循环"
     ]
+  },
+  "SP_Bounty_公契墙接取后点缉录": {
+    "doc": "点击「接取」后返回万事公契栏（含接完最后一单后展示「当前区域内悬赏已全部完成」），直接点击左下「悬赏缉录」(78,620) 进入刚接取的悬赏详情页",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1100,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 1,
+        "all_of": [
+          {
+            "sub_name": "poster_wall_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "万事公契栏",
+                "roi": [20, 15, 220, 60]
+              }
+            }
+          },
+          {
+            "sub_name": "board_records_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "悬赏缉录",
+                "roi": [20, 595, 160, 65]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Bounty_主循环"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "接取悬赏后已返回万事公契栏，正在点击左下「悬赏缉录」继续追踪"
+    }
+  },
+  "SP_Bounty_公契墙已接取进入缉录": {
+    "doc": "在万事公契栏三海报墙识别到「悬赏令已接取 / 打开悬赏缉录」提示时，点击左下「悬赏缉录」(78,620) 进入详情页",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1100,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 2,
+        "all_of": [
+          {
+            "sub_name": "poster_wall_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "万事公契栏",
+                "roi": [20, 15, 220, 60]
+              }
+            }
+          },
+          {
+            "sub_name": "board_accepted_toast",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "悬赏令已接取|打开悬赏缉录",
+                "roi": [420, 440, 440, 170]
+              }
+            }
+          },
+          {
+            "sub_name": "board_records_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "悬赏缉录",
+                "roi": [20, 595, 160, 65]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Bounty_主循环"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "悬赏令已接取，正在点击左下「悬赏缉录」打开详情"
+    }
+  },
+  "SP_Bounty_公契墙选海报1": {
+    "doc": "实证自万事公契栏实机截图：左 1 号海报为可接悬赏（灰阶>=140 实测 ~29500 px，空卡/空板均为 0 px），点击 (348,330) 展开公契卡",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 900,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "poster_wall_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "万事公契栏",
+                "roi": [20, 15, 220, 60]
+              }
+            }
+          },
+          {
+            "sub_name": "poster_wall_records_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "悬赏缉录",
+                "roi": [20, 595, 160, 65]
+              }
+            }
+          },
+          {
+            "sub_name": "poster_1_bright",
+            "recognition": {
+              "type": "ColorMatch",
+              "param": {
+                "method": 6,
+                "lower": [140],
+                "upper": [255],
+                "roi": [220, 145, 250, 380],
+                "count": 1500
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [338, 320, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Bounty_主循环"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已在万事公契栏选中 1 号悬赏海报"
+    }
+  },
+  "SP_Bounty_公契墙选海报2": {
+    "doc": "实证自万事公契栏实机截图：中 2 号海报为可接悬赏（灰阶>=140 像素充足，空卡/空板为 0），点击 (648,327) 展开公契卡",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 900,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "poster_wall_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "万事公契栏",
+                "roi": [20, 15, 220, 60]
+              }
+            }
+          },
+          {
+            "sub_name": "poster_wall_records_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "悬赏缉录",
+                "roi": [20, 595, 160, 65]
+              }
+            }
+          },
+          {
+            "sub_name": "poster_2_bright",
+            "recognition": {
+              "type": "ColorMatch",
+              "param": {
+                "method": 6,
+                "lower": [140],
+                "upper": [255],
+                "roi": [525, 145, 250, 380],
+                "count": 1500
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [638, 317, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Bounty_主循环"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已在万事公契栏选中 2 号悬赏海报"
+    }
+  },
+  "SP_Bounty_公契墙选海报3": {
+    "doc": "实证自万事公契栏实机截图：右 3 号海报为可接悬赏（灰阶>=140 像素充足，空卡/空板为 0），点击 (946,329) 展开公契卡",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 900,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "poster_wall_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "万事公契栏",
+                "roi": [20, 15, 220, 60]
+              }
+            }
+          },
+          {
+            "sub_name": "poster_wall_records_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "悬赏缉录",
+                "roi": [20, 595, 160, 65]
+              }
+            }
+          },
+          {
+            "sub_name": "poster_3_bright",
+            "recognition": {
+              "type": "ColorMatch",
+              "param": {
+                "method": 6,
+                "lower": [140],
+                "upper": [255],
+                "roi": [830, 145, 250, 380],
+                "count": 1500
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [936, 319, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Bounty_主循环"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已在万事公契栏选中 3 号悬赏海报"
+    }
+  },
+  "SP_Bounty_公契墙进缉录核查": {
+    "doc": "万事公契栏无新可接海报（含手动接取最后一单后显示「当前区域内悬赏已全部完成」）时，点一次左下「悬赏缉录」核查是否存在进行中的悬赏（max_hit=1 防循环）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1100,
+    "max_hit": 1,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 1,
+        "all_of": [
+          {
+            "sub_name": "poster_wall_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "万事公契栏",
+                "roi": [20, 15, 220, 60]
+              }
+            }
+          },
+          {
+            "sub_name": "poster_wall_records_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "悬赏缉录",
+                "roi": [20, 595, 160, 65]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Bounty_主循环"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "万事公契栏无新海报，正在点击「悬赏缉录」检查是否有已接悬赏"
+    }
+  },
+  "SP_Bounty_公契墙无可用退出": {
+    "doc": "位于万事公契栏三海报墙但 3 个海报位均无可用悬赏（空置或冷却）时，安全退出返回大世界",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "poster_wall_title",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "万事公契栏",
+                "roi": [20, 15, 220, 60]
+              }
+            }
+          },
+          {
+            "sub_name": "poster_wall_records_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "悬赏缉录",
+                "roi": [20, 595, 160, 65]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Bounty_ReturnWorld"
+    ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "万事公契栏当前无可用悬赏，正在返回大世界"
+    }
   },
   "SP_Bounty_卡片点击查看": {
     "doc": "公契卡片轮播页显示「查看」时点击进入详情（实证自 bounty/02_after_accept.png、bounty_dialogue/board_0.png）",

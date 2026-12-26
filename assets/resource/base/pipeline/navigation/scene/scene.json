@@ -421,7 +421,10 @@
     },
     "max_hit": 3,
     "focus": {
-      "Node.Action.Succeeded": "安全红线守卫拦截：检测到实机付费或破幕抽卡界面，已按 ESC 撤离"
+      "Node.Action.Succeeded": {
+        "content": "安全红线守卫拦截：检测到实机付费或破幕抽卡界面，已按 ESC 撤离",
+        "display": ["log", "toast", "notification"]
+      }
     }
   }
 }

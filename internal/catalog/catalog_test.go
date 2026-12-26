@@ -76,8 +76,11 @@ func TestCompileOrCheckZeroDriftAndFlattenedReleaseMode(t *testing.T) {
 	if _, hasPretaskMode := doc.Option["Pretask_Mode"]; !hasPretaskMode {
 		t.Fatal("expected 'Pretask_Mode' option in interface.json")
 	}
-	if !strings.Contains(rawStr, `"Pretask_Mode"`) || !strings.Contains(rawStr, `"StartGame_Channel"`) {
-		t.Fatal("expected LaunchGamePC pretask to declare StartGame_Channel and Pretask_Mode options")
+	if !strings.Contains(rawStr, `"Pretask_Mode"`) || !strings.Contains(rawStr, `"StartGame_Channel"`) || !strings.Contains(rawStr, `"Game_ExecutablePath"`) {
+		t.Fatal("expected LaunchGamePC pretask to declare StartGame_Channel, Pretask_Mode, and Game_ExecutablePath options")
+	}
+	if !strings.Contains(rawStr, `"global_option"`) || !strings.Contains(rawStr, `"setting_combat_global"`) {
+		t.Fatal("expected global_option and setting sections in interface.json")
 	}
 	if len(doc.Task) < len(BuiltinTasks) {
 		t.Fatalf("expected >= %d tasks in interface.json, got %d", len(BuiltinTasks), len(doc.Task))
@@ -124,11 +127,11 @@ func TestValidateSafeDefaultsEnforcesRefillPolicyNone(t *testing.T) {
 	doc := OrderedDoc{
 		Group: []map[string]any{{"name": "daily"}, {"name": "events"}, {"name": "tools"}},
 		Option: map[string]any{
-			"SG_ClaimRewards":       map[string]any{"default_case": "claim"},
-			"Coffee_ClaimRewards":   map[string]any{"default_case": "claim"},
-			"Stamina_RefillPolicy":  map[string]any{"default_case": "item_only"},
-			"SG_FreeTimeRefill":     map[string]any{"default_case": "schedule_item"},
-			"Coffee_FreeTimeRefill": map[string]any{"default_case": "schedule_item"},
+			"SG_ClaimRewards":       map[string]any{"default_case": "Yes"},
+			"Coffee_ClaimRewards":   map[string]any{"default_case": "Yes"},
+			"Stamina_RefillPolicy":  map[string]any{"default_case": "Yes"},
+			"SG_FreeTimeRefill":     map[string]any{"default_case": "Yes"},
+			"Coffee_FreeTimeRefill": map[string]any{"default_case": "Yes"},
 		},
 	}
 	errs := ValidateSafeDefaults(doc)

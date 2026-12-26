@@ -1,22 +1,38 @@
 # 希尔伯特旅馆（Hilbert Hotel）领域模块
 
-隔离的 L3 领域插件（`internal/domain/hilbert/`），负责零精力消耗的有界肉鸽房间流程。所有坐标、ROI、层级/难度按钮与多语系 OCR 关键词均外置于 [data/hilbert/layout.json](../../../data/hilbert/layout.json)（由 [schemas/hilbert.schema.json](../../../schemas/hilbert.schema.json) 校验）。
+隔离的 L3 领域插件（`internal/domain/hilbert/`），负责零精力消耗的有界肉鸽房间流程。所有坐标、ROI、层级/难度按钮与多语系 OCR 关键词均外置于 [data/hilbert/layout.json](../../../data/hilbert/layout.json)（由 [schemas/hilbert.schema.json](../../../schemas/hilbert.schema.json) 校验），完整交互状态拓扑与退出边见 [docs/game/topology/hilbert.md](../../game/topology/hilbert.md)。
 
-## 状态机与关键节点（1280×720）
+## 四阶段 Pipeline 架构（`hilbert_flow.json`）
+
+管线按 4 个互不重叠的阶段隔离，便于在 Maa Support (MSE) 中逐段定位与单步调试：
+
+1. **会话初始化与分流（`SP_Hilbert_Run` -> `SP_Hilbert_Init` -> `SP_Hilbert_阶段分流`）**：
+   - `SP_Hilbert_Init` 重置 `RuntimeTracker` 的已通房间数（`roomsCleared`）与室内寻路状态（`nav`），并以 `SP_Hilbert_Run.attach.max_rooms` 作为单次推进房间数唯一真相源（不再用 `CombatNode.max_hit` 硬截断战斗）。
+   - 若启动时已身处房间/选卡/战斗/结算中，直接切入阶段 2；否则进入阶段 1。
+2. **阶段 1：入馆导航（`SP_Hilbert_入馆导航`）**：
+   - 经 `ESC -> 待办事项 -> 希尔伯特旅馆 -> 卡片 (372,380) -> 快速移动` 传送至旅馆马车。
+   - **落地无需移动**：实测传送后即在交互范围内，识别大世界 HUD 与 `[F] 希尔伯特旅馆`（`[560, 320, 340, 100]`）直接按 `F` 入馆。
+   - 楼层大厅选择目标层级（`tier 1..3`），存在未完成残局优先点 `续订客房 (1150, 648)`，否则选难度后点 `登记入住 (1092, 662)` 进入房间。
+3. **阶段 2：局内主循环（`SP_Hilbert_局内主循环`）**：
+   - 严格只处理房间内状态，顺序为：结算页离店 / 战败终止 / 确认结算 / 暂停保留进度 → 催化剂·礼宾卡·商店选择（`SP_Hilbert_SelectCard`）→ 房间战斗（`SP_Hilbert_CombatKernel`，无 `max_hit` 阻断）→ **配额达标按 ESC（`SP_Hilbert_CheckQuota`）** → 室内寻路穿门（`SP_Hilbert_RoomNav`）。
+   - `SP_Hilbert_CheckQuota` 仅在 `roomsCleared >= maxRooms` 且已领完战后选卡、处于安全脱战室内态时命中，按下 `ESC` 进入阶段 3；跨房间时 `RuntimeTracker.SyncRoomNumber` 自动重置室内寻路游标。
+4. **阶段 3 & 4：保留进度离店与返回大世界（`SP_Hilbert_保存退出` -> `SP_Hilbert_ReturnWorld`）**：
+   - 暂停菜单点击 **`保留进度`（`(118, 598)`）** 安全保存楼层进度（严禁误点下方「退出战斗」放弃进度）。
+   - `SP_Hilbert_ReturnWorld` 完整承接 `住宿中止 / 住宿完成` 结算页（点击 `退出 (527, 657)`）、`客房寻珍` 二次确认、`暂停保留进度`、大厅右上 `X (1230, 42)` 与 `Ariadne` 动态拓扑（已接入 `20_hilbert.json`），确定性复位至 `sp://world/idle`。
+
+## 关键状态与锚点（1280×720）
 
 | 状态 | 入口 / 特征 | 动作 |
-| --- | --- | --- |
-| `TODO_PANEL` | `F2` -> `待办事项` | OCR 动态定位并点击「希尔伯特旅馆」顶栏页签 -> 卡片 `(372, 380)` 传送至旅馆马车，大世界通过前台扫描码 `W` 靠近并按 `F` 入馆 |
-| `WEEKLY_REWARD_MODAL` | 交互 `[F]` 后弹出 `每周报酬` | 点击右上关闭 `(1230, 42)` |
-| `ZONE_LOBBY` | 3 层级大厅 | `tier 1..3`: `(775, 622)` / `(978, 540)` / `(1130, 462)` |
-| `TIER_SELECT` | 难度 I–IV 选择界面（含未完成残局「续订客房」） | 存在残局优先点击 `续订客房 (1150, 648)`；新开局选 `difficulty 1..4` -> `登记入住 (1092, 662)` |
-| `ROOM_IDLE` | `进度 X/8`（难度 I）至 `X/12`（难度 IV），`与目标交互后开启战斗` | 若已达目标房间数按 `ESC` 暂停退出，否则按 `F` 开启战斗 |
-| `COMBAT_ACTIVE` | `击败所有敌人: x/y`（共享 `(127, 95)` 小地图雷达） | 委托 L1 事件驱动 `CombatKernel`（简化模式连贯长按 `LMB` + 全屏正交十字闪光 & 48kHz WASAPI 进程音频预警 + 紧致 `[RMB]` QTE） |
-| `CATALYST_PICK` / `COURTESY_CARD_PICK` | `催化剂选择` / `礼宾卡选择` | 先选卡 `(316/640/964, 400)` 再点 `确认 (1140, 662)` |
-| `ROOM_TRANSITION` | `选择一扇门|下一房间|进入下一` / `[F] 钩索` | 若已达目标房间数按 `ESC` 退出，否则按 `F` 钩索并向前走过光门 |
-| `PAUSE_MENU` | `暂停中`（`继续` / `保留进度` / `退出战斗`） | 点击 `保留进度 (128, 598)` 安全离开并保留进度 |
-| `EXIT_CONFIRM` | `客房寻珍` / `是否结算` | 点击 `确认 (753, 511)` |
-| `SETTLEMENT` | `战斗失败` -> `终止并结算` / `住宿中止` -> `退出` | 点击 `终止并结算 (470, 658)` 或 `退出 (527, 657)` 后复位至 `/world/idle` |
+| :--- | :--- | :--- |
+| `WORLD_CARRIAGE` | `功能轮盘` + `希尔伯特旅馆` `[560, 320, 340, 100]` | 原地按 `F (vk=70)` 入馆 |
+| `ZONE_LOBBY` | `会员特权\|每周报酬` `[20, 110, 180, 210]` | `tier 1..3`: `(795, 650)` / `(978, 540)` / `(1130, 462)` |
+| `TIER_SELECT` | `续订客房` / `登记入住` `[980, 620, 240, 80]` | 有残局优先点 `续订客房 (1150, 648)`；新开局选难度后点 `登记入住` |
+| `COMBAT_ACTIVE` | `击败所有敌人\|简化模式` `[20, 150, 260, 60]` | 委托 `SP_Hilbert_CombatKernel`（胜利后递增 `roomsCleared` 并重置室内寻路） |
+| `CATALYST_PICK` / `COURTESY_CARD_PICK` | `催化剂选择\|礼宾卡选择\|纪念品选择\|商店` | `SP_Hilbert_SelectCard` 评分选卡并确认 |
+| `ROOM_NAV` | `与目标交互后开启战斗\|选择一扇门\|下一房间` | 配额未满时委托 `SP_Hilbert_RoomNav`；配额达标时 `SP_Hilbert_CheckQuota` 按 `ESC` 离店 |
+| `PAUSE_MENU` | `保留进度` `[40, 560, 200, 75]` | 点击 `保留进度 (118, 598)` 安全保存离开 |
+| `EXIT_CONFIRM` | `客房寻珍` `[280, 175, 220, 60]` | 点击 `确认 (753, 511)` 后等待结算页 |
+| `SETTLEMENT` | `住宿中止\|住宿完成\|探索结算` `[420, 15, 440, 80]` | 点击左下 `退出 (527, 657)` 返回大世界 |
 
 ## 安全红线与命令
 

@@ -160,7 +160,10 @@
     },
     "next": ["SG_Stop"],
     "focus": {
-      "Node.Action.Succeeded": "安全拦截：红藤空闲行程补充命中晶体/付费词条，已取消并停止"
+      "Node.Action.Succeeded": {
+        "content": "安全拦截：红藤空闲行程补充命中晶体/付费词条，已取消并停止",
+        "display": ["log", "toast", "notification"]
+      }
     }
   },
   "SG_State_RefillConfirm": {

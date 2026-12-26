@@ -221,6 +221,14 @@ func (rt *RuntimeTracker) NeedsCharacterSwitch() bool {
 	return rt.needsCharSwitch
 }
 
+// MarkCharacterSwitchCompleted 在大厅已切到目标角色并准备点「挑战」进入关卡选择前清除切人标记，
+// 防止进入新角色关卡选择页后再次触发返回大厅形成死循环。
+func (rt *RuntimeTracker) MarkCharacterSwitchCompleted() {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.needsCharSwitch = false
+}
+
 // CurrentTargetCharacter 返回当前目标角色 ID（空字符串表示遵循大厅当前选中角色）。
 func (rt *RuntimeTracker) CurrentTargetCharacter() string {
 	rt.mu.Lock()
@@ -426,6 +434,9 @@ func (rt *RuntimeTracker) SetDetectedCharacter(charID string) {
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
 	rt.characterID = charID
+	if rt.charQueueIdx >= 0 && rt.charQueueIdx < len(rt.charQueue) && rt.charQueue[rt.charQueueIdx] == charID {
+		rt.needsCharSwitch = false
+	}
 }
 
 func (rt *RuntimeTracker) NeedsSpeedCheck() bool {

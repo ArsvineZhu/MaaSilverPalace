@@ -130,7 +130,10 @@
       "SP_Stamina_ReturnWorld"
     ],
     "focus": {
-      "Node.PipelineNode.Succeeded": "当前精力不足以支付单次消耗或低于保留下限，跳过历练清体力"
+      "Node.PipelineNode.Succeeded": {
+        "content": "当前精力不足以支付单次消耗或低于保留下限，跳过历练清体力",
+        "display": ["log", "toast"]
+      }
     }
   },
   "SP_Stamina_SelectCategory": {

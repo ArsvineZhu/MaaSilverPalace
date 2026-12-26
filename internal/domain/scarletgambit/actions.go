@@ -629,6 +629,7 @@ func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engin
 				a.tracker.SetLobbyClearedProgress(cleared, total)
 			}
 		}
+		a.tracker.MarkCharacterSwitchCompleted()
 		clickBtn("lobby_challenge", false)
 		_ = sess.SleepInterruptible(750 * time.Millisecond)
 		return
@@ -686,6 +687,7 @@ func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engin
 				}
 			}
 		}
+		a.tracker.MarkCharacterSwitchCompleted()
 		clickBtn("lobby_challenge", false)
 		_ = sess.SleepInterruptible(750 * time.Millisecond)
 		return

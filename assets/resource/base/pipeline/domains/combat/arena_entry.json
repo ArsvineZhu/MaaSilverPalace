@@ -192,7 +192,10 @@
       "SP_Stamina_ReturnWorld"
     ],
     "focus": {
-      "Node.Action.Succeeded": "安全拦截：精力补充说明命中晶体/付费词条，已取消并撤离"
+      "Node.Action.Succeeded": {
+        "content": "安全拦截：精力补充说明命中晶体/付费词条，已取消并撤离",
+        "display": ["log", "toast", "notification"]
+      }
     }
   },
   "SP_Stamina_RefillItemConfirm": {
@@ -1167,7 +1170,10 @@
       "SP_Arena_Exit"
     ],
     "focus": {
-      "Node.PipelineNode.Succeeded": "剩余精力不足以继续挑战（消耗标红），准备安全退出历练"
+      "Node.PipelineNode.Succeeded": {
+        "content": "剩余精力不足以继续挑战（消耗标红），准备安全退出历练",
+        "display": ["log", "toast"]
+      }
     }
   },
   "SP_Arena_Victory_ReserveExit": {
@@ -1191,7 +1197,10 @@
       "SP_Arena_Exit"
     ],
     "focus": {
-      "Node.PipelineNode.Succeeded": "剩余精力已触及保留下限，安全退出历练"
+      "Node.PipelineNode.Succeeded": {
+        "content": "剩余精力已触及保留下限，安全退出历练",
+        "display": ["log", "toast"]
+      }
     }
   },
   "SP_Arena_Retry": {

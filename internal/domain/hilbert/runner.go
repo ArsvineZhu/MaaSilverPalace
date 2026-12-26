@@ -5,6 +5,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -15,6 +16,177 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
+
+// RuntimeTracker 在单次希尔伯特旅馆任务周期内统一维护目标房间配额、已通关房间计数与室内寻路状态，
+// 避免通过 CombatNode.max_hit 截断战斗或跨房间泄漏钩索/步数状态。
+type RuntimeTracker struct {
+	mu           sync.Mutex
+	maxRooms     int
+	roomsCleared int
+	lastRoomNum  int
+	nav          NavState
+}
+
+func NewRuntimeTracker() *RuntimeTracker {
+	return &RuntimeTracker{maxRooms: DefaultParams().MaxRooms}
+}
+
+func (rt *RuntimeTracker) Reset(maxRooms int) {
+	if rt == nil {
+		return
+	}
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.maxRooms = maxRooms
+	rt.roomsCleared = 0
+	rt.lastRoomNum = 0
+	rt.nav.Reset()
+}
+
+func (rt *RuntimeTracker) RecordCombatVictory() (cleared, maxRooms int) {
+	if rt == nil {
+		return 0, 0
+	}
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.roomsCleared++
+	rt.nav.Reset()
+	return rt.roomsCleared, rt.maxRooms
+}
+
+func (rt *RuntimeTracker) QuotaReached() (reached bool, cleared, maxRooms int) {
+	if rt == nil {
+		return false, 0, 0
+	}
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.maxRooms > 0 && rt.roomsCleared >= rt.maxRooms, rt.roomsCleared, rt.maxRooms
+}
+
+func (rt *RuntimeTracker) SyncRoomNumber(cur int) bool {
+	if rt == nil || cur <= 0 {
+		return false
+	}
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if cur != rt.lastRoomNum {
+		rt.lastRoomNum = cur
+		rt.nav.Reset()
+		return true
+	}
+	return false
+}
+
+func (rt *RuntimeTracker) ResetNav() {
+	if rt == nil {
+		return
+	}
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.nav.Reset()
+}
+
+func (rt *RuntimeTracker) WithNav(fn func(*NavState) bool) bool {
+	if rt == nil {
+		var tmp NavState
+		return fn(&tmp)
+	}
+	rt.mu.Lock()
+	nav := rt.nav
+	rt.mu.Unlock()
+	ok := fn(&nav)
+	rt.mu.Lock()
+	rt.nav = nav
+	rt.mu.Unlock()
+	return ok
+}
+
+// InitAction 实现 SP_Hilbert_Init CustomAction：重置旅馆房间计数与室内寻路游标，记录目标房间数。
+type InitAction struct {
+	cfg     config.Snapshot
+	paths   platform.Paths
+	diag    *platform.DiagStream
+	tracker *RuntimeTracker
+}
+
+func NewInitAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, tracker *RuntimeTracker) *InitAction {
+	return &InitAction{cfg: cfg, paths: paths, diag: diag, tracker: tracker}
+}
+
+var _ maa.CustomActionRunner = (*InitAction)(nil)
+
+func (a *InitAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
+	sess, err := platform.NewSession(ctx, a.cfg, a.paths, a.diag)
+	if err != nil {
+		return false
+	}
+	p := decodeRunAttach(sess, arg)
+	a.tracker.Reset(p.MaxRooms)
+	a.diag.Emit("hilbert", "session_init", map[string]any{
+		"tier":       p.Tier,
+		"difficulty": p.Difficulty,
+		"max_rooms":  p.MaxRooms,
+		"dry_run":    p.DryRun,
+	})
+	return true
+}
+
+// CheckQuotaRecognition 实现 SP_Hilbert_CheckQuota CustomRecognition：
+// 当已通关房间数达到 max_rooms 且当前处于安全脱战室内态（选卡已领完、非战斗中）时命中，触发按 ESC 保留进度离店。
+type CheckQuotaRecognition struct {
+	cfg     config.Snapshot
+	paths   platform.Paths
+	diag    *platform.DiagStream
+	tracker *RuntimeTracker
+}
+
+func NewCheckQuotaRecognition(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, tracker *RuntimeTracker) *CheckQuotaRecognition {
+	return &CheckQuotaRecognition{cfg: cfg, paths: paths, diag: diag, tracker: tracker}
+}
+
+var _ maa.CustomRecognitionRunner = (*CheckQuotaRecognition)(nil)
+
+func (r *CheckQuotaRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
+	reached, cleared, maxRooms := r.tracker.QuotaReached()
+	if !reached {
+		return nil, false
+	}
+	sess, err := platform.NewSession(ctx, r.cfg, r.paths, r.diag)
+	if err != nil {
+		return nil, false
+	}
+	lay, err := LoadLayout(r.paths.DataPath())
+	if err != nil {
+		return nil, false
+	}
+	var img *image.RGBA
+	if arg != nil && arg.Img != nil {
+		img = vision.ToRGBA(arg.Img)
+	} else {
+		img, err = sess.Capture()
+	}
+	if err != nil || img == nil {
+		return nil, false
+	}
+	eng := vision.NewEngine(sess, r.paths.ActiveLocale())
+	if matchKWAt(eng, img, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.OCRKeywords["combat_active"]) {
+		return nil, false
+	}
+	inSafeRoom := matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_transition"]) ||
+		matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_idle"]) ||
+		matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_event"]) ||
+		matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_shop"])
+	if !inSafeRoom {
+		return nil, false
+	}
+	r.diag.Emit("hilbert", "quota_reached_save_exit", map[string]any{
+		"rooms_cleared": cleared,
+		"max_rooms":     maxRooms,
+	})
+	return &maa.CustomRecognitionResult{
+		Box: maa.Rect{20, 180, 260, 50},
+	}, true
+}
 
 // Layout 定义希尔伯特旅馆所需 ROI、选卡坐标与 OCR 关键词配置（对应 data/hilbert/layout.json）。
 type Layout struct {
@@ -165,15 +337,15 @@ func handleShopModal(sess *platform.Session, bus *platform.InputBus, eng *vision
 // RoomNavAction 实现 SP_Hilbert_RoomNav CustomAction 原子动作：
 // 复用已冻结的 navigation.go 契约完成室内无小地图 3D 寻门、钩索、补给点与事件/退房桌趋近。
 type RoomNavAction struct {
-	cfg   config.Snapshot
-	paths platform.Paths
-	diag  *platform.DiagStream
-	bus   *platform.InputBus
-	nav   NavState
+	cfg     config.Snapshot
+	paths   platform.Paths
+	diag    *platform.DiagStream
+	bus     *platform.InputBus
+	tracker *RuntimeTracker
 }
 
-func NewRoomNavAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus) *RoomNavAction {
-	return &RoomNavAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
+func NewRoomNavAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus, tracker *RuntimeTracker) *RoomNavAction {
+	return &RoomNavAction{cfg: cfg, paths: paths, diag: diag, bus: bus, tracker: tracker}
 }
 
 var _ maa.CustomActionRunner = (*RoomNavAction)(nil)
@@ -196,50 +368,55 @@ func (a *RoomNavAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		return false
 	}
 	eng := vision.NewEngine(sess, a.paths.ActiveLocale())
+	if progTxt, pErr := eng.OCRText(img, contract.RectFromArray(lay.ROIs["room_progress"]), contract.AnchorLeft, false); pErr == nil {
+		if cur, _, ok := ParseProgress(progTxt); ok {
+			a.tracker.SyncRoomNumber(cur)
+		}
+	}
 	c3Lay := c3.DefaultLayout()
 	act := c3.NewActuators(a.bus, sess.Config().C3, c3Lay)
 	servo := c3.NewCameraServo(act, c3.NewCompassSensor(c3Lay), sess.Config().C3.Camera, sess.Paths().UserDataDir)
 
-	switch {
-	case matchKWAt(eng, img, [4]int{1100, 650, 180, 70}, contract.AnchorRight, eng.TermList("common.world_wheel")):
-		// 大世界走向旅馆马车必须通过前台 SendInput 扫描码 W（UE5 3D 忽略后台 LongPressKey）。
-		return act.StepMove(sess, c3.MoveForward, 650) == nil
-	case matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_checkout"]):
-		return StepRoomObjectApproach(sess, eng, act, servo, img, lay, eng.TermList("hilbert.room_checkout"), &a.nav)
-	case matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_event"]):
-		return StepRoomObjectApproach(sess, eng, act, servo, img, lay, eng.TermList("hilbert.room_event"), &a.nav)
-	case matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_transition"]):
-		if a.nav.BlindTurns >= 14 {
-			_ = a.bus.TapKey(sess, platform.VKEscape, 0)
-			a.nav.Reset()
-			return true
-		}
-		if p.UseShop && (matchKW(eng, img, lay.ROIs["door_scan"], lay.OCRKeywords["room_shop"]) ||
-			matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["room_shop"])) {
-			if matchKW(eng, img, lay.ROIs["interact_prompt"], eng.TermList("hilbert.shop_interact")) {
-				_ = act.TapInteract(sess)
-				_ = sess.SleepInterruptible(900 * time.Millisecond)
+	return a.tracker.WithNav(func(nav *NavState) bool {
+		switch {
+		case matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_checkout"]):
+			return StepRoomObjectApproach(sess, eng, act, servo, img, lay, eng.TermList("hilbert.room_checkout"), nav)
+		case matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_event"]):
+			return StepRoomObjectApproach(sess, eng, act, servo, img, lay, eng.TermList("hilbert.room_event"), nav)
+		case matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.OCRKeywords["room_transition"]):
+			if nav.BlindTurns >= 14 {
+				_ = a.bus.TapKey(sess, platform.VKEscape, 0)
+				nav.Reset()
 				return true
 			}
-			return StepRoomObjectApproach(sess, eng, act, servo, img, lay, lay.OCRKeywords["room_shop"], &a.nav)
+			if p.UseShop && (matchKW(eng, img, lay.ROIs["door_scan"], lay.OCRKeywords["room_shop"]) ||
+				matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["room_shop"])) {
+				if matchKW(eng, img, lay.ROIs["interact_prompt"], eng.TermList("hilbert.shop_interact")) {
+					_ = act.TapInteract(sess)
+					_ = sess.SleepInterruptible(900 * time.Millisecond)
+					return true
+				}
+				return StepRoomObjectApproach(sess, eng, act, servo, img, lay, lay.OCRKeywords["room_shop"], nav)
+			}
+			return StepRoomDoorTransition(sess, eng, act, servo, img, lay, p.RouteStrategy, nav)
+		default:
+			return StepRoomObjectApproach(sess, eng, act, servo, img, lay, eng.TermList("hilbert.room_combat"), nav)
 		}
-		return StepRoomDoorTransition(sess, eng, act, servo, img, lay, p.RouteStrategy, &a.nav)
-	default:
-		return StepRoomObjectApproach(sess, eng, act, servo, img, lay, eng.TermList("hilbert.room_combat"), &a.nav)
-	}
+	})
 }
 
 // SelectCardAction 实现 SP_Hilbert_SelectCard CustomAction 原子动作：
 // 负责催化剂 / 礼宾卡 / 纪念品协同评分选卡、[R] 刷新与补给商店选购。
 type SelectCardAction struct {
-	cfg   config.Snapshot
-	paths platform.Paths
-	diag  *platform.DiagStream
-	bus   *platform.InputBus
+	cfg     config.Snapshot
+	paths   platform.Paths
+	diag    *platform.DiagStream
+	bus     *platform.InputBus
+	tracker *RuntimeTracker
 }
 
-func NewSelectCardAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus) *SelectCardAction {
-	return &SelectCardAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
+func NewSelectCardAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus, tracker *RuntimeTracker) *SelectCardAction {
+	return &SelectCardAction{cfg: cfg, paths: paths, diag: diag, bus: bus, tracker: tracker}
 }
 
 var _ maa.CustomActionRunner = (*SelectCardAction)(nil)
@@ -268,13 +445,16 @@ func (a *SelectCardAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 
 	switch {
 	case matchKW(eng, img, lay.ROIs["modal_title"], lay.OCRKeywords["shop_screen"]):
+		a.tracker.ResetNav()
 		handleShopModal(sess, a.bus, eng, lay, carry)
 		return true
 	case matchKW(eng, img, lay.ROIs["modal_title"], lay.OCRKeywords["catalyst_pick"]):
+		a.tracker.ResetNav()
 		handleSmartCardPick(sess, a.bus, eng, img, lay, p, carry, true)
 		return true
 	case matchKW(eng, img, lay.ROIs["modal_title"], lay.OCRKeywords["courtesy_pick"]) ||
 		matchKW(eng, img, lay.ROIs["modal_title"], lay.OCRKeywords["souvenir_pick"]):
+		a.tracker.ResetNav()
 		handleSmartCardPick(sess, a.bus, eng, img, lay, p, carry, false)
 		return true
 	}
@@ -284,14 +464,15 @@ func (a *SelectCardAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 // CombatKernelAction 实现 SP_Hilbert_CombatKernel CustomAction 原子动作：
 // 驱动旅馆房间内的有界实时战斗内核（CombatKernel）。
 type CombatKernelAction struct {
-	cfg   config.Snapshot
-	paths platform.Paths
-	diag  *platform.DiagStream
-	bus   *platform.InputBus
+	cfg     config.Snapshot
+	paths   platform.Paths
+	diag    *platform.DiagStream
+	bus     *platform.InputBus
+	tracker *RuntimeTracker
 }
 
-func NewCombatKernelAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus) *CombatKernelAction {
-	return &CombatKernelAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
+func NewCombatKernelAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus, tracker *RuntimeTracker) *CombatKernelAction {
+	return &CombatKernelAction{cfg: cfg, paths: paths, diag: diag, bus: bus, tracker: tracker}
 }
 
 var _ maa.CustomActionRunner = (*CombatKernelAction)(nil)
@@ -357,6 +538,18 @@ func (a *CombatKernelAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) boo
 			return "", false
 		},
 	})
-	a.diag.Emit("hilbert", "combat_finished", map[string]any{"outcome": out})
+	cleared, maxRooms := 0, p.MaxRooms
+	if out == c3.CombatVictory {
+		cleared, maxRooms = a.tracker.RecordCombatVictory()
+	} else {
+		a.tracker.ResetNav()
+	}
+	reached, _, _ := a.tracker.QuotaReached()
+	a.diag.Emit("hilbert", "combat_finished", map[string]any{
+		"outcome":       out,
+		"rooms_cleared": cleared,
+		"max_rooms":     maxRooms,
+		"quota_reached": reached,
+	})
 	return kErr == nil
 }

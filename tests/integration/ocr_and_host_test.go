@@ -147,6 +147,7 @@ func TestHostCustomComponentsPreflightSinkAndPretask(t *testing.T) {
 	for _, wantReco := range []string{
 		"SP_WindowVisible", "SGStateClassifier", "SGBoardReader", "SGShopReader",
 		"SP_Gifting_InspectSlot", "SP_Gifting_MatchChar", "SP_TradePort_CheckBudget", "SP_Stamina_CheckBudget",
+		"SP_Hilbert_CheckQuota",
 	} {
 		if !slices.Contains(recos, wantReco) {
 			t.Fatalf("missing registered CustomRecognition %q in %v", wantReco, recos)
@@ -155,7 +156,7 @@ func TestHostCustomComponentsPreflightSinkAndPretask(t *testing.T) {
 	for _, wantAct := range []string{
 		"SP_AriadneGoto", "SP_Arena_CombatKernel", "SP_Arena_RewardHoming",
 		"SP_Bounty_WalkToBoard", "SP_Bounty_WorldHomingAndEngage", "SP_Bounty_ClueObserve",
-		"SP_Hilbert_RoomNav", "SP_Hilbert_SelectCard", "SP_Hilbert_CombatKernel",
+		"SP_Hilbert_Init", "SP_Hilbert_RoomNav", "SP_Hilbert_SelectCard", "SP_Hilbert_CombatKernel",
 		"SP_Coffee_MatchLoop", "SGNavigationAction", "SGCardAction", "SGShopAction",
 		"SP_CloseGamePC", "SP_SubTask", "SP_FailureCollector", "SP_PipelineOverride",
 	} {
@@ -331,8 +332,8 @@ func TestInterfaceR5RoutineOptionsAndRedlineSafety(t *testing.T) {
 			t.Fatalf("任务 %q 缺少选项 %q：%v", taskName, optName, taskByName[taskName].Option)
 		}
 		opt, ok := doc.Option[optName]
-		if !ok || opt.DefaultCase != "none" {
-			t.Fatalf("选项 %q 的 default_case = %v，期望为 \"none\"", optName, opt.DefaultCase)
+		if !ok || opt.DefaultCase != "No" {
+			t.Fatalf("选项 %q 的 default_case = %v，期望为 \"No\"", optName, opt.DefaultCase)
 		}
 	}
 	if opt, ok := doc.Option["TradePort_Items"]; !ok || opt.DefaultCase != "recommended" {

@@ -175,7 +175,7 @@ func detectInstallRoot() string {
 func walkUpForReleaseBundle(start string) (string, bool) {
 	dir := start
 	for range 3 {
-		if isFile(filepath.Join(dir, "interface.json")) && isDir(filepath.Join(dir, "resource")) {
+		if isFile(filepath.Join(dir, "interface.json")) && isDir(filepath.Join(dir, "resource")) && isDir(filepath.Join(dir, "data")) {
 			return dir, true
 		}
 		parent := filepath.Dir(dir)
@@ -190,7 +190,9 @@ func walkUpForReleaseBundle(start string) (string, bool) {
 func walkUpForMarker(start string) (string, bool) {
 	dir := start
 	for range 6 {
-		if isFile(filepath.Join(dir, "interface.json")) || isFile(filepath.Join(dir, "assets", "interface.json")) || isFile(filepath.Join(dir, "go.mod")) {
+		if isFile(filepath.Join(dir, "go.mod")) ||
+			isFile(filepath.Join(dir, "assets", "interface.json")) ||
+			(isFile(filepath.Join(dir, "interface.json")) && isDir(filepath.Join(dir, "data"))) {
 			return dir, true
 		}
 		parent := filepath.Dir(dir)

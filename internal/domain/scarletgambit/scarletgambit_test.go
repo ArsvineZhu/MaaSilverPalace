@@ -521,6 +521,18 @@ func TestProgressionCursorsSkipClearedAndDefeatRetries(t *testing.T) {
 	if rtAll.CurrentTargetDifficulty() != 2 || rtAll.CurrentCharacterMaxDifficulty() != 3 {
 		t.Fatalf("expected replay mode to start 02_alf at diff 2 (max 3), got diff=%d max=%d", rtAll.CurrentTargetDifficulty(), rtAll.CurrentCharacterMaxDifficulty())
 	}
+	// 大厅完成切人并识别到目标角色后必须清除 NeedsCharacterSwitch，避免进入新角色关卡选择页后反复退回大厅。
+	rtAll.SetDetectedCharacter("02_alf")
+	if rtAll.NeedsCharacterSwitch() {
+		t.Fatalf("expected NeedsCharacterSwitch cleared after selecting target 02_alf in lobby")
+	}
+	if !rtAll.FinishCurrentCharacter() || !rtAll.NeedsCharacterSwitch() || rtAll.CurrentTargetCharacter() != "03_lorin" {
+		t.Fatalf("expected switch to 03_lorin after finishing 02_alf, got char=%q switch=%v", rtAll.CurrentTargetCharacter(), rtAll.NeedsCharacterSwitch())
+	}
+	rtAll.MarkCharacterSwitchCompleted()
+	if rtAll.NeedsCharacterSwitch() {
+		t.Fatalf("expected MarkCharacterSwitchCompleted to clear NeedsCharacterSwitch")
+	}
 
 	// 4. 动作点击切屏后必须递增 StateEpoch 使状态分类缓存失效，且关卡选择页左上角识别能拦住大厅选人误点击。
 	ep0 := rtAll.StateEpoch()

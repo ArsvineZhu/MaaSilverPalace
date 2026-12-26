@@ -12,6 +12,7 @@
 | `uv run python scripts/verify_repo.py` | `scripts/verify_repo.py` | 并行编排全仓 8 大校验域，支持按改动面分层快速校验或 `--final` 全量验收 | 每次修改后、提交 PR 前与 CI 门禁 |
 | `uv run python scripts/resgate.py` | `scripts/resgate.py` | 执行 `RG-01..RG-04` 资源目录、节点前缀、`interface.json` 与模板/节点引用完整性检查 | 修改 `assets/`、`data/` 或 `interface.json` 后 |
 | `uv run python scripts/gen_architecture_map.py` | `scripts/gen_architecture_map.py` | 自动扫描 Go 包、Pipeline、数据分片与 Schema，生成或 `--check` `ARCHITECTURE_MAP.md` | 增删 Go 包、Pipeline 文件、Schema 或数据文件后 |
+| `uv run python scripts/gen_topology_docs.py` | `scripts/gen_topology_docs.py` | 从 `internal/ariadne/topology/*.json` 自动生成或 `--check` 模块化 Mermaid 交互拓扑文档（`docs/game/topology/*.md`） | 增删游戏界面节点或 Ariadne 跳转边后 |
 | `uv run python scripts/bundle_release.py` | `scripts/bundle_release.py` | 交叉编译零 Python 跨平台离线包与在线引导包并生成 `SHA256SUMS.txt` | 构建 Win/Linux/macOS 分发产物时 |
 | `uv run python scripts/render_release_notes.py` | `scripts/render_release_notes.py` | 计算 SemVer / Nightly 版本号、校验 `CHANGELOG.md`，并分别渲染正式版（MAA 全量）与 Nightly（增量要点）发布说明 | 发版流水线或校验更新日志格式时 |
 | `go run ./tools/capturesync` | `tools/capturesync/main.go` | 对 `docs/captures/` 实机截图按 UID/名片/好友规则增量脱敏打包，并可选覆盖更新 `fixtures-captures-v1` | 新增实机回放截图需要增量归档时 |
@@ -56,7 +57,7 @@ uv run setup-workspace --no-mirror   # 跳过国内镜像，直连 GitHub 源站
   - `dist/gui/resource` → `assets/resource`
   - `dist/gui/data` → `data`
   - `dist/gui/locales/interface` → `assets/locales/interface`（`dist/gui/locales/` 保持为真实目录并实体拷贝 `logo.png`，以满足 MXU `update_tray_icon` 路径安全校验）
-  - **热重载效果**：修改任何 Pipeline JSON、模板图片或 `data/*.json` 后，无需重编 Go 或重新运行 `setup-workspace`，直接在 MXU 中重新开始任务即可生效。
+  - **热重载效果**：修改模板图片或 `data/*.json` 后重新启动任务即可生效；修改 Pipeline JSON 后，在 **MSE / `MaaDebugger`** 中会立即按文件重载，在 **MXU** 中由于启动时将管线缓存于内存，需在 MXU 内重新加载资源或重启 MXU 生效（无需重编 Go）。
 - **独立的真实 `dist/gui/config/` 目录**：
   - `config/` **不会**挂接为目录链接，防止 MXU 运行时写入用户配置 `config/config.json` 污染 Git 工作区；仅将 `config/registry.toml` 硬链接（或兜底复制）至 `dist/gui/config/registry.toml`。
 - **生成的运行时与产物**：
@@ -87,7 +88,7 @@ uv run python scripts/verify_repo.py [SCOPE ...] [--jobs 4] [--root .] [--json] 
 
 | 校验域（`SCOPE`） | 实际执行的检查 | 所属档位 |
 | :--- | :--- | :--- |
-| `contracts` | `configgen --check` + `ifgen --check` + `gen_architecture_map.py --check` + `render_release_notes.py --check-changelog` | `--fast` / `--dev` / `--final` |
+| `contracts` | `configgen --check` + `ifgen --check` + `gen_architecture_map.py --check` + `gen_topology_docs.py --check` + `render_release_notes.py --check-changelog` | `--fast` / `--dev` / `--final` |
 | `resgate` | `python scripts/resgate.py`（`RG-01..04`） | `--fast` / `--dev` / `--final` |
 | `pipelines` | 全量 `assets/resource/**/pipeline/**/*.json` `next`/`on_error` DAG 悬空检测 | `--fast` / `--dev` / `--final` |
 | `archgate` | `go run ./tools/archgate`（`AG-01..04, AG-06`） | `--dev` / `--final` |
@@ -120,6 +121,7 @@ uv run python scripts/verify_repo.py [SCOPE ...] [--jobs 4] [--root .] [--json] 
 - `contracts/configgen` 失败：修改了 `config/registry.toml` 但未重新生成，运行 `go run ./tools/configgen`。
 - `contracts/interface-json` 失败：`assets/interface.json` 格式或排序漂移，运行 `go run ./tools/ifgen`。
 - `contracts/archmap` 失败：增删了 Go 包、Pipeline 或 Schema，运行 `uv run python scripts/gen_architecture_map.py`。
+- `contracts/topology-docs` 失败：修改了 `internal/ariadne/topology/*.json` 但未同步文档，运行 `uv run python scripts/gen_topology_docs.py`。
 - `lint/gofmt` 失败：运行 `gofmt -w cmd internal tools tests`。
 - `tests/go-test` 中 `TestLive*` / MaaFW 集成测试失败或跳过：检查 `MAAFW_BINARY_PATH` 是否指向包含 `MaaFramework` 动态库的目录（例如先运行 `uv run setup-workspace` 生成 `dist/gui/maafw`）。
 
@@ -284,20 +286,14 @@ go run ./tools/capturesync --upload    # 增量脱敏打包并覆盖更新 fixtu
 
 仓库已原生配置 **VS Code + Maa Support Extension（MSE，`nekosu.maa-support`）** 工作区支持，协作者打开仓库即可开箱进行管线编辑、截图裁剪、自定义组件联调与 Go Agent 断点调试：
 
-1. **VS Code Maa Support（MSE）开箱接入**：
-   - 打开仓库后按右下角弹窗安装 `.vscode/extensions.json` 推荐的 `nekosu.maa-support`（Go 开发者同时安装 `golang.go`）。
-   - **准备运行库与 Go Agent（首次必做）**：执行一次 `uv run setup-workspace`（或在 VS Code 按 `Ctrl+Shift+B` 运行 `Build Go Agent for MSE (agent/maasp)`）。脚本会自动在 `dist/gui/maafw/` 准备 MaaFramework 动态库、补齐 `assets/resource/base/model/ocr/`，并将 Go Agent 同步至仓库根目录 `agent/maasp(.exe)`（已加入 `.gitignore`），使 `assets/interface.json` 中的 `{PROJECT_DIR}/../agent/maasp` 无需改动即可被 MSE 直接启动。
-   - **选择正确的资源根**：在 MSE 侧边栏切换/确认激活的是 **`assets/interface.json`**（切勿选 `dist/gui/interface.json`，后者是热运行镜像）。仓库根目录的 `maatools.config.mts` 与 `.vscode/settings.json` 已预置 `maa.pipelineCompletionV2` 与全部 22 份 JSON Schema 校验。
-   - **管线编辑与可视化裁剪**：在 `assets/resource/base/pipeline/**/*.json` 中直接使用 MSE 节点定义跳转、引用查找、Flow/MPE 视图与截图裁剪工具（直接从 720p 无损图框选 `[x, y, w, h]` 与模板 PNG）。
-   - **Go Agent 断点调试（可选）**：`.vscode/launch.json` 已提供 `MaaSP Go Agent (MSE Debug)` 配置（遵循 MSE `{AGENT_ID}` / `{AGENT_ENV}` 协议）。需要用 Delve 断点调试 Go CustomAction / CustomRecognition 时，在本机新建未跟踪的 `.vscode/mse_config.json` 并写入：
-     ```json
-     {
-       "agent.debug": {
-         "{PROJECT_DIR}/../agent/maasp": "MaaSP Go Agent (MSE Debug)"
-       }
-     }
-     ```
-   - **命令行 MSE 静态检查**：改动 Pipeline 或 `interface.json` 后可运行 `npx --yes @nekosu/maa-checker assets/interface.json`（也可在 VS Code 终端任务中一键执行），确保在全部渠道资源包下均为 `0 errors`。
+1. **VS Code Maa Support（MSE）开箱接入与实机联调**：
+   - **安装插件**：打开仓库后按推荐安装 `.vscode/extensions.json` 中的 `nekosu.maa-support`（Go 开发者同时安装 `golang.go`）。
+   - **准备运行库与 Go Agent（首次必做）**：执行一次 `uv run setup-workspace`（或在 VS Code 按 `Ctrl+Shift+B` 运行 `Build Go Agent for MSE (agent/maasp)`）。脚本会自动准备 `dist/gui/maafw/` 与 `assets/resource/base/model/ocr/`，并将 Go Agent 同步至仓库根目录 `agent/maasp(.exe)`（已加入 `.gitignore`）。`internal/platform/pienv.go` 已专门兼容 MSE 启动方式——即使 MSE 以 `cwd = assets/` 且不传 `MAAFW_BINARY_PATH` 拉起 `../agent/maasp`，也会自动回溯到仓库根加载 `dist/gui/maafw/`、`data/` 与 `config/`，不会再出现 `assets/maafw/MaaFramework.dll` 找不到而崩退的问题。
+   - **切换到 MaaFramework 6.0 运行库（关键）**：本仓库 Agent 基于 `maa-framework-go/v4`（MaaFramework 6.0 ABI）。若本机 MSE 默认下载的是 `5.x` 原生库，在 VS Code 命令面板执行 **`Maa: Switch MaaFramework version`**（`maa.native.select-maa`）切换到 **`6.0.x`** 后即可直连并单步运行带 Go Custom 组件的全部任务。
+   - **选择正确的资源根**：在 MSE 侧边栏确认激活的是 **`assets/interface.json`**（不要选 `dist/gui/interface.json`）。仓库根的 `maatools.config.mts`（已配置 `maaVersion: '6.0.0'` 与 `vscode.agents` 调试挂载点）和 `.vscode/settings.json` 已预置 `maa.pipelineCompletionV2` 与全部 22 份 JSON Schema。
+   - **管线编辑与可视化裁剪**：在 `assets/resource/base/pipeline/**/*.json` 中直接使用 MSE 节点定义跳转、引用查找、Flow/MPE 可视化流程图、截图裁剪工具与单节点调试，结合 [docs/game/topology/README.md](../game/topology/README.md) 查看各域实机交互状态拓扑。
+   - **Go Agent Delve 断点调试（可选）**：`maatools.config.mts` 已通过 `vscode.agents` 将 `{PROJECT_DIR}/../agent/maasp` 绑定到 `.vscode/launch.json` 中的 `MaaSP Go Agent (MSE Debug)`（同时支持在本机 `.vscode/mse_config.json` 覆盖 `agent.debug`），可在 VS Code 中对任意 Go `CustomAction` / `CustomRecognition` 下断点调试。
+   - **命令行 MSE 静态检查**：改动 Pipeline 或 `interface.json` 后可运行 `npx --yes @nekosu/maa-checker assets/interface.json`（或在 VS Code 终端任务中一键执行），确保全部渠道资源包 `0 errors`。
 2. **`MaaDebugger` 逐节点单步验收**：
    - 将 `MaaDebugger` 的资源目录指向 `assets/resource/base`（按需叠加 `zh_cn` / `en_us`），即可实时查看每个节点的 `next` 候选列表、OCR 识别原文、模板分值与命中框，避免只在 MXU 中盲跑全流程。
    - 若某节点需要触发仓库内的 Go Custom 组件（如 `SP_Coffee_MatchLoop`、`SP_AriadneGoto`），可用 `maasp dev run-task` 或直接在 MSE 中执行对应任务。

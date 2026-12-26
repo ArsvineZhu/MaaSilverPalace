@@ -68,7 +68,7 @@
   "ocr_keywords": {
     "records_page": ["前往万事公契栏", "暂无追踪目标", "gotobountyboard"],
     "poster_wall": ["万事公契栏", "bountyboard"],
-    "poster_refreshing": ["刷新时间", "refresh"],
+    "poster_refreshing": ["刷新时间", "暂无新的悬赏发布", "refresh"],
     "board_accepted": ["悬赏令已接取", "打开悬赏缉录", "bountyaccepted"],
     "board_accept": ["接取悬赏令", "接取", "accept"],
     "board_view": ["查看", "view"],

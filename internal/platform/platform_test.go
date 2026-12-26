@@ -69,6 +69,39 @@ func TestDiscoverPathsReadWriteSplitAndLocaleEnv(t *testing.T) {
 	}
 }
 
+func TestDiscoverPathsFromAssetsSubdirForMSE(t *testing.T) {
+	repo := t.TempDir()
+	assetsDir := filepath.Join(repo, "assets")
+	if err := os.MkdirAll(filepath.Join(assetsDir, "resource", "base"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, "data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, "dist", "gui", "maafw"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(assetsDir, "interface.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module test\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root, ok := walkUpForMarker(assetsDir)
+	if !ok || root != repo {
+		t.Fatalf("walkUpForMarker(assets) = (%q, %v), want (%q, true)", root, ok, repo)
+	}
+	if _, isBundle := walkUpForReleaseBundle(assetsDir); isBundle {
+		t.Fatalf("assets subdir without data/ must not be treated as release bundle")
+	}
+	t.Setenv("MAAFW_BINARY_PATH", "")
+	paths := DiscoverPaths(root, "")
+	wantLib := filepath.Join(repo, "dist", "gui", "maafw")
+	if paths.MaaFWLibDir != wantLib {
+		t.Fatalf("MaaFWLibDir = %q, want %q", paths.MaaFWLibDir, wantLib)
+	}
+}
+
 func TestDiagStreamRotationAndPanicCapture(t *testing.T) {
 	userDir := t.TempDir()
 	ds, err := NewDiagStream(userDir, config.DiagConfig{

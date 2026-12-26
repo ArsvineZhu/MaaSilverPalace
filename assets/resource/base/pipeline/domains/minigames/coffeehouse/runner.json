@@ -254,7 +254,10 @@
       "SP_RunCoffee_Done"
     ],
     "focus": {
-      "Node.Action.Succeeded": "安全拦截：咖啡工坊空闲行程补充命中晶体/付费词条，已取消并准备退出"
+      "Node.Action.Succeeded": {
+        "content": "安全拦截：咖啡工坊空闲行程补充命中晶体/付费词条，已取消并准备退出",
+        "display": ["log", "toast", "notification"]
+      }
     }
   },
   "SP_Coffee_RefillConfirm": {

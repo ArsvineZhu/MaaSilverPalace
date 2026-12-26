@@ -71,6 +71,8 @@ type OrderedDoc struct {
 	Group            []map[string]any `json:"group"`
 	Task             []map[string]any `json:"task"`
 	Option           map[string]any   `json:"option"`
+	GlobalOption     []string         `json:"global_option,omitempty"`
+	Setting          []map[string]any `json:"setting,omitempty"`
 	Preset           []map[string]any `json:"preset,omitempty"`
 	Pretask          []map[string]any `json:"pretask,omitempty"`
 }
@@ -239,6 +241,39 @@ func BuildPretaskModeOption() map[string]any {
 	}
 }
 
+func BuildGameExecutablePathOption() map[string]any {
+	return map[string]any{
+		"type":        "input",
+		"label":       "$option.Game_ExecutablePath.label",
+		"description": "$option.Game_ExecutablePath.description",
+		"controller":  []string{"Win32-Background", "Win32-Front"},
+		"inputs": []map[string]any{
+			{
+				"name":          "path",
+				"label":         "$input.Game_ExecutablePath.path.label",
+				"description":   "$input.Game_ExecutablePath.path.description",
+				"default":       "",
+				"pipeline_type": "string",
+				"input_type":    "file",
+			},
+		},
+	}
+}
+
+func BuildSettingSections() []map[string]any {
+	sections := make([]map[string]any, 0, len(BuiltinSettingSections))
+	for _, sec := range BuiltinSettingSections {
+		sections = append(sections, map[string]any{
+			"name":           sec.Name,
+			"label":          sec.Label,
+			"description":    sec.Description,
+			"default_expand": sec.DefaultExpand,
+			"option":         sec.Options,
+		})
+	}
+	return sections
+}
+
 // UpgradeAndRender 将现有 PI v2 interface.json 编译为多渠道、跨平台的 PI v2.13 文档（同时兼容源码仓库布局与扁平化发布根目录）。
 func UpgradeAndRender(sourcePath string, releaseFlat bool, versionOverride string) ([]byte, error) {
 	raw, err := os.ReadFile(sourcePath)
@@ -295,11 +330,17 @@ func UpgradeAndRender(sourcePath string, releaseFlat bool, versionOverride strin
 	}
 	doc.Option["StartGame_Channel"] = BuildChannelOption()
 	doc.Option["Pretask_Mode"] = BuildPretaskModeOption()
+	doc.Option["Game_ExecutablePath"] = BuildGameExecutablePathOption()
+	doc.GlobalOption = BuiltinGlobalOptions
+	doc.Setting = BuildSettingSections()
 
 	for i := range doc.Task {
 		doc.Task[i]["controller"] = AllControllerNames
-		if doc.Task[i]["name"] == "StartGame" {
-			doc.Task[i]["option"] = []string{"StartGame_Channel", "StartGame_LaunchMode", "StartGame_MonthlyCard"}
+		switch doc.Task[i]["name"] {
+		case "StartGame":
+			doc.Task[i]["option"] = []string{"StartGame_LaunchMode"}
+		case "CombatStamina":
+			doc.Task[i]["option"] = []string{"Stamina_Category", "Stamina_Stage", "Stamina_MaxRuns", "Stamina_MinReserve", "Stamina_RewardMultiplier", "Stamina_RefillPolicy"}
 		}
 	}
 
@@ -375,6 +416,11 @@ func ValidateSafeDefaults(doc OrderedDoc) []string {
 		}
 		if rawOpt["default_case"] != wantDefault {
 			errs = append(errs, fmt.Sprintf("option %q default_case=%v, want %q", optName, rawOpt["default_case"], wantDefault))
+		}
+	}
+	for _, gOpt := range doc.GlobalOption {
+		if _, ok := doc.Option[gOpt]; !ok {
+			errs = append(errs, fmt.Sprintf("global_option references unknown option %q", gOpt))
 		}
 	}
 
