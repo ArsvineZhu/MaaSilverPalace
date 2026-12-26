@@ -94,8 +94,7 @@
     "next": [
       "SP_Newspaper_AlreadyPublished",
       "SP_Newspaper_版面内容就绪",
-      "[JumpBack]SP_StartGame_WaitLoading",
-      "SP_Newspaper_关闭发报页"
+      "[JumpBack]SP_StartGame_WaitLoading"
     ],
     "on_error": [
       "SP_Newspaper_关闭发报页"

@@ -548,9 +548,6 @@
       "SP_Arena_RewardHomingNode",
       "SP_Arena_Loop"
     ],
-    "on_error": [
-      "SP_Arena_Loop"
-    ],
     "focus": {
       "Node.Action.Starting": "进入 SP_Arena_CombatKernel 执行实时战斗"
     }
@@ -598,9 +595,6 @@
       "SP_Arena_ClaimModal",
       "SP_Arena_RewardInteract",
       "SP_Arena_VictoryScreen",
-      "SP_Arena_Loop"
-    ],
-    "on_error": [
       "SP_Arena_Loop"
     ],
     "focus": {
