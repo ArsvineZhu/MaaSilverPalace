@@ -13,4 +13,4 @@
 | **Linux x86_64** | [Linux 完整版]({{LINUX_FULL_URL}}) | {{LINUX_FULL_SIZE}} |
 | **macOS Apple Silicon** | [macOS 完整版]({{MACOS_FULL_URL}}) | {{MACOS_FULL_SIZE}} |
 
-校验文件：[SHA256SUMS.txt]({{SUMS_URL}}) · MirrorChyan RID：`MaaSilverPalace`（`alpha` 通道）
+校验文件：[SHA256SUMS.txt]({{SUMS_URL}}) · [Mirror 酱高速下载](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)

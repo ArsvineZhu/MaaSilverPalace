@@ -1,47 +1,97 @@
 <!-- markdownlint-disable MD033 MD041 -->
 <p align="center">
-  <img alt="MaaSilverPalace Logo" src="./assets/branding/logo-512.png" width="256" height="256" />
+  <img alt="MaaSilverPalace Logo" src="./assets/branding/logo-512.png" width="220" height="220" />
 </p>
 
 <div align="center">
 
 # MaaSilverPalace
 
-《白银之城》开源自动化小助手，Go 原生驱动与非侵入式视觉交互，一键托管官服 / B 服 / 国际服日常与小游戏
+《白银之城》免费开源挂机助手 — 下载解压即用，一站托管日常、红藤、咖啡、清体力与开荒
 
-[![Website](https://img.shields.io/badge/website-maasp.arsvine.com-E85D2A)](https://maasp.arsvine.com)
+[![MirrorChyan](https://img.shields.io/badge/Mirror酱-高速下载与更新-5B6CF9)](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)
 [![Release](https://img.shields.io/github/v/release/ArsvineZhu/MaaSilverPalace?label=release)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ArsvineZhu/MaaSilverPalace/total?label=downloads)](https://github.com/ArsvineZhu/MaaSilverPalace/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blueviolet)](https://maasp.arsvine.com)
-[![Runtime](https://img.shields.io/badge/runtime-Go-00ADD8)](./ARCHITECTURE_MAP.md)
+[![QQ Group](https://img.shields.io/badge/QQ群-1125166753-12B7F5)](https://github.com/ArsvineZhu/MaaSilverPalace/issues)
+[![Platform](https://img.shields.io/badge/platform-Win%20%7C%20Linux%20%7C%20macOS%20%7C%20ADB-blueviolet)](https://github.com/ArsvineZhu/MaaSilverPalace/releases)
+[![Website](https://img.shields.io/badge/website-maasp.arsvine.com-E85D2A)](https://maasp.arsvine.com)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](./LICENSE)
 [![Stars](https://img.shields.io/github/stars/ArsvineZhu/MaaSilverPalace?style=flat)](https://github.com/ArsvineZhu/MaaSilverPalace/stargazers)
 
-官网直下：[maasp.arsvine.com](https://maasp.arsvine.com) · Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https://github.com/MaaXYZ/MXU)
+**[Mirror酱高速下载](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)** · **[GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases)** · **[项目官网](https://maasp.arsvine.com)**
 
 简体中文 | [English](./README.en.md)
 
 </div>
 
-> [!CAUTION]
-> **版本与免责说明**：正式版遵循标准语义化版本号（`N.N.N`，如 `0.1.1`），每日开发版采用 `N.N.N-nightly.<YYYYMMDD>.<4位尾号>`（如 `0.1.0-nightly.20261225.6774`），支持经 GitHub Releases 与 **MirrorChyan（Mirror 酱）** 分发更新。客户端为 **Go 原生运行时（零 Python 环境依赖）**，支持**国服官服、B 服与国际服**。纯视觉图像识别，绝不读取或修改游戏内存、不注入、不破解。本开源工具与《白银之城》官方无任何隶属关系，按原样免费提供。
+> **官服 / B 服 / 国际服通用**，下载解压直接双击运行，支持定时启动与后台挂机。日常收取、红藤秘弈自动打牌推图、咖啡工坊自动出餐、历练清体力、悬赏缉录、希尔伯特旅馆与主线开荒全部内置，按需勾选；全程仅识图模拟操作，不改游戏内存，不碰充值与抽卡。
 
-> [!IMPORTANT]
-> 用户、玩家交流群（QQ）：`1125166753`。
+---
 
-## 快速上手（桌面图形界面）
+## 立即下载
 
-普通玩家**无需安装 Python 或任何运行库**，三步即可开箱运行：
+任选下方渠道下载，解压到不含中文的路径（如 `D:\MaaSilverPalace`）即可直接使用：
 
-1. 前往官网 [maasp.arsvine.com](https://maasp.arsvine.com)（国内加速直连）或 [GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases) 下载便携包（离线完整包解压即用；在线轻量包首次双击由原生启动器并发竞速国内镜像秒级拉取运行组件），解压到英文路径（例如 `D:\MaaSilverPalace`）。
+| 下载渠道 | 推荐版本 | 说明 |
+| :--- | :--- | :--- |
+| **[GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases)** | 轻量版 / 离线完整包 | 免费直下，无需 CDK；轻量版约 6 MB（首次打开自动补齐组件），离线包解压即用 |
+| **[Mirror酱 · 高速下载](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)** | Win / Linux / macOS 完整版 | **需要 Mirror酱 CDK**；国内高速节点，支持软件内一键自动增量更新 |
 
-> 个人站点带宽有限，若遇高峰期限流可改走 GitHub Releases 或 MirrorChyan 镜像更新。
+> [!TIP]
+> **玩家交流与反馈 QQ 群：`1125166753`** — 挂机遇到卡顿、识别偏差或需要适配新玩法，直接进群发截图或 `debug/` 日志响应最快。
 
-2. 启动《白银之城》客户端并**务必设为 `16:9` 窗口化模式**（推荐 `1280×720` 或 `1920×1080`，运行期间切勿全屏或最小化，建议关闭 Windows Auto-HDR）。
-3. **以管理员身份运行**解压目录中的 `MaaSilverPalace.exe`：
-   - 右侧连接设置保持**后台窗口**，在下拉框选择 `SilverPalace` 窗口；跨平台环境可选 Linux PipeWire/Gamescope、macOS ScreenCaptureKit、ADB 或 PlayCover 控制器。
-   - 资源按服务器选择**国服（简体中文，兼容官服与 B 服）**或**国际服（English）**；「自动启动客户端」任务支持自动识别官服与 B 服（`PCGameSDK.dll`）客户端。
-   - 在顶部下拉框选择预设，在左侧勾选需要的任务；**点击左侧任意任务名称，右侧就会展开该任务的详细选项**（如切换官服 / B 服 / 国际服、选历练副本、改红藤难度或是否领奖），确认后点击**开始任务**即可。
+---
+
+## 功能一览与实测状态
+
+内置三套开箱预设（**日常一条龙** / **小游戏专刷** / **开荒辅助**），所有花体力、花空闲行程或花银币的项目都可独立开关并设保留下限：
+
+| 模块 | 能帮你做什么 | 当前状态 |
+| :--- | :--- | :---: |
+| **进游与日常一条龙** | 自动接管或拉起官服·B 服·国际服、B 服扫码登录暂停等待、领首登月卡、活动签到、邮件、产业收益、城中漫游 20–100、侦探行令免费档位、探索与成就领奖、跑完自动关游戏 | 已实机验证 |
+| **发报 · 赠礼 · 商港** | 每日发报填版领免费银币；自动给同谋送红心喜欢礼物；按白名单用免费银币换银河商港素材（默认关闭，可设银币保底） | 已实机验证 |
+| **红藤秘弈** | 自动选牌与商店构筑，完整支持难度 I–VIII、6 名角色与红藤之末；支持**自动最高难度**与**全角色连续推图**，可选不领奖只刷活跃 | 已实机验证 |
+| **咖啡工坊** | 支持**日常营业**（自动选最高已解锁关卡）与**峰值营业**，自动配料、控火候与打奶泡，可选不领奖或仅用背包计划表补体 | 已实机验证 |
+| **历练清体力** | 覆盖全部 24 座副本与「培养目标」；自动简化战斗、可设保留体力与双倍自动降单倍，打完自动还原原有游戏设置 | 已实机验证 |
+| **悬赏缉录** | 公契栏自动接单、清前置战斗与线索观察小游戏、打完大悬赏领奖返回 | 已实机验证 |
+| **一键开荒辅助** | 中英文自动跳过剧情与翻页教程（电脑与手机端均可用）；Windows 端额外支持自动钩索、按 F 交互与战斗辅助 | 已实机验证 |
+| **希尔伯特旅馆** | 零体力肉鸽周常：自动入馆清房、选催化剂与礼宾卡，打满设定房间数后自动「保留进度」安全离开 | 持续打磨中 |
+
+---
+
+## 界面预览
+
+![MaaSilverPalace 图形界面预览](./docs/images/gui-preview.png)
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="./docs/images/showcase-sg.png" alt="红藤秘弈自动求解实机画面" /><br />
+      <sub><strong>红藤秘弈</strong> 自动牌局求解与构筑</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./docs/images/showcase-coffee.png" alt="咖啡工坊自动配料出餐实机画面" /><br />
+      <sub><strong>咖啡工坊</strong> 自动配料、控火候与打奶泡</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./docs/images/showcase-combat.png" alt="历练 3D 简化战斗实机画面" /><br />
+      <sub><strong>历练清体力</strong> 3D 简化战斗与自动结算</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 三步开始挂机
+
+1. **把游戏设为窗口模式**：启动《白银之城》，画面设为 **`16:9` 窗口化**（推荐 `1280×720` 或 `1920×1080`），挂机期间不要最小化或切全屏，建议关闭 Windows Auto-HDR。
+2. **管理员身份打开软件**：右键解压目录里的 `MaaSilverPalace.exe` 选择「以管理员身份运行」；右侧保持 **后台窗口** 并选中 `SilverPalace` 窗口（也支持 Linux / macOS / 安卓模拟器 / PlayCover）。
+3. **选一套预设直接开跑**：
+   - 顶部选预设（`日常一条龙` / `小游戏专刷` / `开荒辅助`），左侧勾任务，点任务名可在右侧改详细设置；
+   - 服务器渠道（官服 / B 服 / 国际服）、首登月卡与通用战斗设置统一在左侧 **「设置 → 任务设置」** 里调整；
+   - 点 **开始任务** 即可挂机，遇到需要扫码登录、异常拦截或全部跑完时会自动弹窗或发桌面通知提醒。
+
+---
 
 ## 适配版本
 
@@ -59,54 +109,39 @@
 </table>
 </div>
 
-## 功能一览
+---
 
-<p align="center">
-  <img alt="MaaSilverPalace 自动化指南" src="./docs/images/feature-card.png" width="720" />
-</p>
+## 常见问题与说明
 
-- **日常一条龙与新增日常（官服 / B 服 / 国际服）**：自动拉起客户端并进入大世界（含 B 服 SDK 登录态衔接与首登月卡弹窗）、领取活动签到、邮件、产业收益、城中漫游活跃与 20–100 档位奖励、侦探行令免费档位奖励及里程碑探索领奖；内置**每日发报**、**同谋赠礼**与默认关闭的**银河商港兑换**（带银币保底储备与付费红线熔断），提供三套开箱预设（`日常一条龙` / `小游戏专刷` / `开荒辅助`）。
-- **一键开荒辅助**：支持中英文剧情跳过与教程翻页（桌面与移动端通用），Windows 端额外支持钩索/升跃装置、图标交互与复用 C3 的实时战斗辅助；`开荒辅助` 预设默认启用自动交互、自动战斗与教程翻页。
-- **悬赏缉录**：经万事公契栏自动接取并清理前置子节点（含 3D 战斗与嫌疑人线索观察小游戏）、解锁并击败大悬赏后领奖返回大世界。
-- **希尔伯特旅馆**：覆盖入住、3C 原地 `100°` 扫房与 `[F] 钩索` 借力、主 C 属性与升级链驱动的催化剂评分选卡与 `[R] 刷新`、催化剂重塑、纪念品选择、补给商店恢复/购买、随机事件与第 8 间 Boss 战后「退房离店」全结算闭环。
-- **红藤秘弈**：完整策略求解器（含 `E_s` 期望模拟推演与价值驱动商店策略），覆盖难度 I–VIII、6 名角色卡组、68 位情报商声明式词条与「红藤之末」，默认自动结算领奖（可切换为跳过领奖仅刷漫游活跃）。
-- **咖啡工坊**：支持日常 / 高峰营业模式切换，`<5ms` 纯 Go 积分图模板匹配 + HSV 直方图配料识别与加热/打奶泡 QTE 闭环，自动营业目标局数并结算返回。
-- **历练清体力**：覆盖 5 大分类 24 座精力副本与「培养目标」分类；采用轮盘头像自动判主 C 与 `~15–20 Hz` 简化优先 / 经典轮换战斗内核（分离小地图红色攻击预警与黄色位置方位），进战前自动托管「简化模式」等战斗辅助并在退出时还原，内置体力安全保底、「空闲行程补充」弹窗取消与右上角 `+` 禁点红线。
-- **环境自检护航**：任务启动前自动检测 Windows Auto-HDR 色偏、窗口遮挡（自动忽略鼠标穿透透明桌宠）与防休眠锁，保障挂机稳定。
+- **会不会乱花钱、抽卡或吃药？** 不会。充值、哲人石、礼包、破幕抽卡与右上角 `+` 区域均已拦截；补体力与补空闲行程默认关闭，手动开启后也只使用背包里的稳定剂和行程计划表。
+- **为什么 Windows 要管理员权限？** 游戏本体以较高权限运行，软件需要同等权限才能后台发送键鼠操作。
+- **挂机时还能用电脑吗？** 菜单日常、红藤与咖啡工坊全程后台运行不抢鼠标；进入 3D 战斗或跑图时会短暂切到前台，结束后立刻归还焦点。
+- **杀毒软件提示拦截？** 开源免费工具无数字签名偶尔会被误报，将解压文件夹加入信任区即可。
+- **免责声明**：本工具仅通过画面识别模拟操作，不读写游戏内存、不修改客户端，与《白银之城》官方无任何关联。自动化工具可能违反游戏官方规则，先阅读并理解官方要求。
 
-## 界面预览
+---
 
-![MaaSilverPalace 图形界面预览](./docs/images/gui-preview.png)
+## 反馈与参与贡献
 
-## 使用须知与常见问题
+- **玩家反馈**：遇到卡住、没点上、B 服/国际服界面差异或想要新功能，欢迎进 QQ 群 **`1125166753`** 或提 [GitHub Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues/new/choose)，随手附张截图和 `debug/` 日志就能帮上大忙。
+- **开发者贡献**：欢迎提交 PR（含 AI 辅助开发 / Vibe Coding，只需在 PR 末尾注明所用模型与推理强度，如 `Assisted by: Gemini 4 Neon (high)`；仓库采用 `AGPL-3.0`，不接受 Anthropic / Claude 相关方参与生成的提交）。
 
-- **为什么 Windows 下需要管理员权限**：《白银之城》客户端以较高权限运行，Windows UIPI 机制要求自动化工具同样具备管理员权限才能投递后台键鼠消息。
-- **Auto-HDR 与窗口遮挡**：开启 Windows Auto-HDR 会改变画面色域导致识别失准，启动任务时若收到提示建议为游戏关闭 Auto-HDR；游戏窗口请勿最小化。
-- **后台模式与 3D 战斗**：2D 菜单与小游戏全程走后台窗口消息；进入 3D 战斗、悬赏寻路与镜头校准时会短暂借用前台焦点，结束后立即释放置顶并归还焦点。
-- **杀毒软件误报**：压缩包仅含纯 Go 编译的 `MaaSilverPalace.exe`、`agent/maasp.exe`、上游 `MaaFramework` 动态库与 `MXU` 界面程序（无内嵌脚本解释器），若遇误拦请将解压目录加入白名单。
+<details>
+<summary><strong>开发者与工程文档（点击展开）</strong></summary>
 
-## 欢迎反馈、PR 与 Vibe Coding
+- **更新日志与贡献指南**：[CHANGELOG.md](./CHANGELOG.md) · [CONTRIBUTING.md](./CONTRIBUTING.md)
+- **模块化游戏交互拓扑（Ariadne）**：[docs/game/topology/README.md](./docs/game/topology/README.md)
+- **工具链与 VS Code MSE 联调手册**：[docs/architecture/tooling.md](./docs/architecture/tooling.md) · [docs/cli-and-agent.md](./docs/cli-and-agent.md)
+- **架构决策与工程避坑手册**：[docs/architecture/design-decisions.md](./docs/architecture/design-decisions.md) · [docs/playbook/PLAYBOOK.md](./docs/playbook/PLAYBOOK.md)
+- **文档索引、包图谱与协作规范**：[docs/INDEX.md](./docs/INDEX.md) · [ARCHITECTURE_MAP.md](./ARCHITECTURE_MAP.md) · [AGENTS.md](./AGENTS.md) · [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
 
-- **非常欢迎玩家提 Issue**：遇到卡顿、某一步没点上、B 服/国际服界面差异或想适配新活动，直接点此提交 [Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues/new/choose)，不需要懂代码，随手贴张截图或附上 `debug/` 日志就能帮上大忙。
-- **非常欢迎开发者提 PR（支持 Vibe Coding）**：无论是修一个坐标、补一条多语言词条还是写新模块都非常欢迎。**本项目完全允许并欢迎使用 AI 辅助开发（Vibe Coding）**——如果你使用了 AI 辅助编写代码，只需在每个 PR 描述末尾注明所使用的模型与推理强度（例如 `Assisted by: Gemini 4 Neon (high)` 或 `Assisted by: GPT-6.3 Astra (medium)`）。这绝不是对使用 AI 有任何偏见，只是为了让协作过程更透明、方便 Review 时聚焦边界条件与实机体验。详见 [CONTRIBUTING.md](./CONTRIBUTING.md)（注：本项目基于 `AGPL-3.0`，不接受来自 Anthropic 或 Claude 参与生成的提交）。
-
-## 命令行与工程文档
-
-- **更新日志**：[CHANGELOG.md](./CHANGELOG.md)
-- **参与贡献与门禁说明**：[CONTRIBUTING.md](./CONTRIBUTING.md)
-- **架构与工程决策解析（Why）**：[docs/architecture/design-decisions.md](./docs/architecture/design-decisions.md)
-- **开发者工具链与联调手册**：[docs/architecture/tooling.md](./docs/architecture/tooling.md)
-- **`maasp` CLI 与无头调试指南**：[docs/cli-and-agent.md](./docs/cli-and-agent.md)
-- **工程实战与避坑手册（Playbook）**：[docs/playbook/PLAYBOOK.md](./docs/playbook/PLAYBOOK.md)
-- **文档总索引与架构图谱**：[docs/INDEX.md](./docs/INDEX.md) / [ARCHITECTURE_MAP.md](./ARCHITECTURE_MAP.md)
-- **协作者与 Agent 规范**：[AGENTS.md](./AGENTS.md)
-- **第三方许可声明**：[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
+</details>
 
 ## 声明与致谢
 
 - 本软件代码基于 [AGPL-3.0](./LICENSE) 开源（不接受 Anthropic 与 Claude 相关方参与贡献）；上游组件遵循各自许可协议，详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
 - 本软件 logo（由 [SodaCodeSave](https://github.com/SodaCodeSave) 授权提供）及版本徽章（`assets/branding/`、`assets/locales/logo.png`）并未使用 AGPL-3.0 协议开源，原作者及软件全体开发者保留所有权利。不得以 AGPL-3.0 协议已授权为由在未经授权的情况下使用本软件 logo 及徽章，不得在未经授权的情况下将其用于任何商业用途。
-- 感谢 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)、[maa-framework-go](https://github.com/MaaXYZ/maa-framework-go)、[MXU](https://github.com/MaaXYZ/MXU) 及 MAA 社区生态项目的开源沉淀。
+- 基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)、[maa-framework-go](https://github.com/MaaXYZ/maa-framework-go) 与 [MXU](https://github.com/MaaXYZ/MXU) 构建，感谢 MAA 开源社区生态。
 
 ---
 

@@ -9,7 +9,8 @@
 | **Linux x86_64** | [下载 Linux 完整版]({{LINUX_FULL_URL}}) | {{LINUX_FULL_SIZE}} | 解压后运行 `./MaaSilverPalace` |
 | **macOS Apple Silicon** | [下载 macOS 完整版]({{MACOS_FULL_URL}}) | {{MACOS_FULL_SIZE}} | 解压后运行 `./MaaSilverPalace` |
 
-校验文件：[SHA256SUMS.txt]({{SUMS_URL}}) · 官网直下：[maasp.arsvine.com](https://maasp.arsvine.com)
+校验文件：[SHA256SUMS.txt]({{SUMS_URL}}) · [Mirror酱高速下载](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)
+
 
 ### 上手前准备
 
