@@ -1,16 +1,19 @@
 package ariadne
 
 import (
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"fmt"
+	"io/fs"
+	"maps"
+	"slices"
 	"sync"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 )
 
-//go:embed topology.json
-var embeddedTopologyJSON []byte
+//go:embed topology/*.json
+var embeddedTopologyFS embed.FS
 
 //go:embed approach_terms.json
 var embeddedApproachJSON []byte
@@ -150,10 +153,75 @@ var (
 	topoErr    error
 )
 
+type topologyModule struct {
+	Module              string                   `json:"module"`
+	Title               string                   `json:"title"`
+	ReferenceResolution [2]int                   `json:"reference_resolution"`
+	Globals             Globals                  `json:"globals"`
+	Buckets             map[string]OCRBucketSpec `json:"buckets"`
+	Nodes               []NodeSpec               `json:"nodes"`
+	Edges               []EdgeSpec               `json:"edges"`
+}
+
+func loadModularTopology() (Topology, error) {
+	entries, err := fs.ReadDir(embeddedTopologyFS, "topology")
+	if err != nil {
+		return Topology{}, fmt.Errorf("read embedded topology dir: %w", err)
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if !e.IsDir() {
+			names = append(names, e.Name())
+		}
+	}
+	slices.Sort(names)
+
+	merged := Topology{
+		Buckets: make(map[string]OCRBucketSpec),
+	}
+	seenURI := make(map[StateURI]string)
+	for _, name := range names {
+		raw, rErr := embeddedTopologyFS.ReadFile("topology/" + name)
+		if rErr != nil {
+			return Topology{}, fmt.Errorf("read topology/%s: %w", name, rErr)
+		}
+		var mod topologyModule
+		if uErr := json.Unmarshal(raw, &mod); uErr != nil {
+			return Topology{}, fmt.Errorf("decode topology/%s: %w", name, uErr)
+		}
+		if mod.ReferenceResolution[0] > 0 && mod.ReferenceResolution[1] > 0 {
+			merged.ReferenceResolution = mod.ReferenceResolution
+		}
+		if mod.Globals.CloseXY[0] > 0 || mod.Globals.HomeXY[0] > 0 {
+			merged.Globals = mod.Globals
+		}
+		maps.Copy(merged.Buckets, mod.Buckets)
+		for _, n := range mod.Nodes {
+			if prev, dup := seenURI[n.URI]; dup {
+				return Topology{}, fmt.Errorf("duplicate topology node %q in %s and %s", n.URI, prev, name)
+			}
+			seenURI[n.URI] = name
+			merged.Nodes = append(merged.Nodes, n)
+		}
+		merged.Edges = append(merged.Edges, mod.Edges...)
+	}
+	for _, e := range merged.Edges {
+		if _, ok := seenURI[e.FromURI.Base()]; !ok {
+			return Topology{}, fmt.Errorf("topology edge %s -> %s references unknown from_uri base %q", e.FromURI, e.ToURI, e.FromURI.Base())
+		}
+		if _, ok := seenURI[e.ToURI.Base()]; !ok {
+			return Topology{}, fmt.Errorf("topology edge %s -> %s references unknown to_uri base %q", e.FromURI, e.ToURI, e.ToURI.Base())
+		}
+	}
+	return merged, nil
+}
+
 func DefaultTopology() (Topology, ApproachConfig, error) {
 	topoOnce.Do(func() {
-		if err := json.Unmarshal(embeddedTopologyJSON, &cachedTopo); err != nil {
-			topoErr = fmt.Errorf("decode topology.json: %w", err)
+		var err error
+		cachedTopo, err = loadModularTopology()
+		if err != nil {
+			topoErr = err
 			return
 		}
 		if err := json.Unmarshal(embeddedApproachJSON, &cachedAppr); err != nil {

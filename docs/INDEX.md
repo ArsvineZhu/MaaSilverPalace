@@ -47,7 +47,7 @@ MaaSilverPalace (MaaSP) 是面向《白银之城》（`SilverPalace`）的 **Maa
 | 领域 / 层级 | 文档 | 管线前缀 / Go 包 | 内容概要 |
 | :--- | :--- | :--- | :--- |
 | **L1 3C 与镜头** | [docs/game/3c-and-camera.md](game/3c-and-camera.md) | `internal/c3` | `SettingsGuard`、小地图北向视锥闭环伺服（`CameraServo`）、简化战斗 25 Hz 内核与扫描码输入 |
-| **L2 全局导航** | [docs/game/navigation-topology.md](game/navigation-topology.md) | `internal/ariadne` / `SP_Ariadne*` | `sp://...` 全局拓扑图、19 条首选路由 + 声明式回退链与 `1280×720` 锚点坐标 |
+| **L2 全局导航** | [docs/game/topology/README.md](game/topology/README.md)<br>[docs/game/navigation-topology.md](game/navigation-topology.md) | `internal/ariadne` / `SP_Ariadne*` | 模块化 7 域 `sp://...` 交互状态拓扑（自动生成 Mermaid 图谱与零漂移门禁）及 `1280×720` 锚点坐标 |
 | **L3 日常例程** | [docs/domains/dailies/README.md](domains/dailies/README.md)<br>[stamina-and-freetime.md](domains/dailies/stamina-and-freetime.md) | `internal/domain/dailies` | 邮件、产业、漫游待办、侦探行令、活动签到编排、双体力目录与三阶段体力/空闲行程跳过状态机 |
 | **L3 历练战斗** | [docs/domains/combat/README.md](domains/combat/README.md) | `internal/domain/combat` | 5 大类 24 座精力副本分片目录（`data/combat/`）、体力保底护栏与有界竞技场战斗 |
 | **L3 悬赏缉录** | [docs/domains/bounties/README.md](domains/bounties/README.md) | `internal/domain/bounties` | 万事公契栏接取、线索观察 NCC 准星定位 + 战斗子节点 + 大悬赏领奖闭环 |

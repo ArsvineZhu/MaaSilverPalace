@@ -409,6 +409,7 @@ def run_scope(scope: Scope, *, root: Path = ROOT) -> list[CheckResult]:
                 ("contracts/configgen", ["go", "run", "./tools/configgen", "--check"], None),
                 ("contracts/interface-json", ["go", "run", "./tools/ifgen", "--check"], None),
                 ("contracts/archmap", [py, "scripts/gen_architecture_map.py", "--check"], None),
+                ("contracts/topology-docs", [py, "scripts/gen_topology_docs.py", "--check"], None),
                 ("contracts/changelog", [py, "scripts/render_release_notes.py", "--check-changelog"], None),
             ],
             root,

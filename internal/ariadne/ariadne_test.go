@@ -62,6 +62,17 @@ func TestTopologyIntegrityAndWeightedDijkstraRoutes(t *testing.T) {
 		{"todo_to_trial_menu_tab", "sp://menu/todo", "sp://combat/trial_menu"},
 		{"world_to_scarlet_gambit", "sp://world/idle", "sp://minigame/scarlet_gambit"},
 		{"world_to_coffeehouse", "sp://world/idle", "sp://minigame/coffeehouse"},
+		{"hilbert_settlement_to_world", URIMinigameHilbertSettlement, URIWorldIdle},
+		{"hilbert_defeat_to_world", URIMinigameHilbertDefeat, URIWorldIdle},
+		{"hilbert_exit_confirm_to_world", URIMinigameHilbertExitConf, URIWorldIdle},
+		{"hilbert_pause_to_world", URIMinigameHilbertPause, URIWorldIdle},
+		{"hilbert_tier_to_world", URIMinigameHilbertTierSelect, URIWorldIdle},
+		{"hilbert_lobby_to_world", URIMinigameHilbertLobby, URIWorldIdle},
+		{"coffeehouse_settlement_to_world", URIMinigameCoffeeSettlement, URIWorldIdle},
+		{"bounties_poster_wall_to_world", URIMenuBountiesPosterWall, URIWorldIdle},
+		{"combat_victory_to_world", URICombatVictory, URIWorldIdle},
+		{"combat_claim_modal_to_world", URICombatClaimModal, URIWorldIdle},
+		{"sg_level_select_to_world", URIMinigameSGLevelSelect, URIWorldIdle},
 	}
 	for _, tc := range routeCases {
 		t.Run(tc.name, func(t *testing.T) {

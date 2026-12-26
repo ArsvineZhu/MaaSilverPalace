@@ -4,6 +4,8 @@
 
 顶层分层架构与依赖约束见 [TOPOLOGY.md](../architecture/TOPOLOGY.md)；日常流清查与导入 Pipeline 审计见 [docs/domains/dailies/README.md](../domains/dailies/README.md)。
 
+> **实时同步的模块化交互状态拓扑（单一真相源）**：全游戏运行态 Ariadne 节点、ROI、显式边与自动合成返回边已模块化拆分至 `internal/ariadne/topology/*.json`，并由 `scripts/gen_topology_docs.py` 自动生成逐域 Mermaid 状态图与契约表（受 `verify_repo.py --fast` 门禁保护零漂移），详见 **[docs/game/topology/README.md](topology/README.md)**（含 [core](topology/core.md)、[dailies](topology/dailies.md)、[hilbert](topology/hilbert.md)、[combat](topology/combat.md)、[bounties](topology/bounties.md)、[coffeehouse](topology/coffeehouse.md)、[scarlet_gambit](topology/scarlet_gambit.md)）。本文保留实机坐标与热键规律备查。
+
 ---
 
 ## 1. 目录树式层级状态机（Hierarchical State Machine）
@@ -56,10 +58,11 @@
 │   ├── tutorials                      # 教程百科（H 键直达）
 │   └── settings                       # 设置（图像 / 声音 / 控制 / 键鼠 / 控制器 / 语言 / 账户）
 │
-└── minigames/                         # 挂载的独立小游戏子树
-    ├── scarlet-gambit/                # 红藤秘弈（挂载 18 状态子机，锚点：/minigames/scarlet-gambit/lobby）
+└── minigames/                         # 挂载的独立小游戏与肉鸽子树
+    ├── scarlet-gambit/                # 红藤秘弈（挂载 18 状态子机，锚点：/minigames/scarlet-gambit/lobby，子拓扑见 topology/scarlet_gambit.md）
     │   └── lobby                      # 角色大厅（01–06，详见 scarlet-gambit/rules.md）
-    └── coffeehouse/                   # 咖啡工坊（规划中，经由 /menu/city_trends/universal_affairs 传送进入）
+    ├── coffeehouse/                   # 咖啡工坊（经由 /menu/city_trends/universal_affairs 传送直走入馆，子拓扑见 topology/coffeehouse.md）
+    └── hilbert/                       # 希尔伯特旅馆（待办传送落地原地按 F 入馆，子拓扑见 topology/hilbert.md）
 ```
 
 ### 全局状态流转图

@@ -1,0 +1,87 @@
+{
+  "module": "combat",
+  "title": "历练与实时战斗子拓扑：副本选单、阶数确认、战局、领奖弹窗、胜利结算与暂停退出",
+  "nodes": [
+    {
+      "uri": "sp://combat/trial_menu", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
+      "bucket": "top_left", "roi": [50, 15, 220, 60], "anchor": "left",
+      "keywords": { "zh_cn": ["历练", "作战范式"], "en_us": ["Trials", "Combat Paradigm"] }
+    },
+    {
+      "uri": "sp://combat/tier_select", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://world/idle",
+      "roi": [1020, 635, 180, 42], "anchor": "right",
+      "keywords": { "zh_cn": ["进入历练"], "en_us": ["Enter Trial"] }
+    },
+    {
+      "uri": "sp://combat/victory", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://world/idle",
+      "roi": [360, 635, 220, 48], "anchor": "center",
+      "keywords": { "zh_cn": ["退出历练"], "en_us": ["Exit Trial", "Leave Trial"] }
+    },
+    {
+      "uri": "sp://combat/claim_modal", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://world/idle",
+      "roi": [430, 480, 200, 60], "anchor": "center",
+      "keywords": { "zh_cn": ["放弃奖励"], "en_us": ["Abandon Rewards", "Give Up"] }
+    },
+    {
+      "uri": "sp://combat/pause", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://combat/arena",
+      "roi": [40, 580, 260, 120], "anchor": "left",
+      "keywords": { "zh_cn": ["退出战斗", "继续"], "en_us": ["Exit Battle", "Resume"] }
+    },
+    {
+      "uri": "sp://combat/exit_confirm", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://combat/pause",
+      "roi": [430, 250, 420, 140], "anchor": "center",
+      "keywords": { "zh_cn": ["是否退出当前战斗", "战斗暂停中"], "en_us": ["Exit Current Battle"] }
+    },
+    {
+      "uri": "sp://combat/arena", "kind": "anchor", "roi": [20, 155, 220, 50], "anchor": "left",
+      "alt_roi": [1120, 310, 155, 145], "alt_anchor": "right",
+      "keywords": { "zh_cn": ["击败所有敌人", "击败"], "en_us": ["Defeat"] },
+      "alt_keywords": { "zh_cn": ["简化模式", "化解", "闪避"], "en_us": ["Simplified", "Parry", "Dodge"] }
+    }
+  ],
+  "edges": [
+    {
+      "from_uri": "sp://menu/todo", "to_uri": "sp://combat/trial_menu", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [425, 156], "anchor": "center" }, "expected_uris": ["sp://combat/trial_menu"]
+    },
+    {
+      "from_uri": "sp://combat/trial_menu", "to_uri": "sp://menu/todo", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [250, 157], "anchor": "center" }, "expected_uris": ["sp://menu/todo"]
+    },
+    {
+      "from_uri": "sp://combat/trial_menu", "to_uri": "sp://world/idle@trial.fund_raising", "trigger_kind": "fast_travel", "cost_key": "cost_fast_travel",
+      "trigger_param": { "xy": [1077, 658], "anchor": "right", "spot": "trial.fund_raising", "settle_ms": 1500 },
+      "expected_uris": ["sp://boot/loading", "sp://world/idle"], "replaces_stack_to_world": true, "grants_spot": "trial.fund_raising"
+    },
+    {
+      "from_uri": "sp://world/idle@trial.fund_raising", "to_uri": "sp://combat/arena", "trigger_kind": "c3_approach", "cost_key": "cost_3c_approach",
+      "trigger_param": { "skill": "trial_fund_raising_entry", "mode": "straight_walk", "interact_key": "F", "settle_ms": 2500 },
+      "expected_uris": ["sp://combat/arena"]
+    },
+    {
+      "from_uri": "sp://combat/victory", "to_uri": "sp://world/idle", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [470, 658], "anchor": "center", "settle_ms": 1500 },
+      "expected_uris": ["sp://boot/loading", "sp://world/idle"], "replaces_stack_to_world": true
+    },
+    {
+      "from_uri": "sp://combat/claim_modal", "to_uri": "sp://world/idle", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [530, 510], "anchor": "center", "settle_ms": 1000 },
+      "expected_uris": ["sp://combat/victory", "sp://world/idle"]
+    },
+    {
+      "from_uri": "sp://combat/arena", "to_uri": "sp://combat/pause", "trigger_kind": "key", "cost_key": "cost_2d_click",
+      "trigger_param": { "key": "ESC", "settle_ms": 800 },
+      "expected_uris": ["sp://combat/pause"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://combat/pause", "to_uri": "sp://combat/exit_confirm", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [115, 655], "anchor": "left", "settle_ms": 800 },
+      "expected_uris": ["sp://combat/exit_confirm"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://combat/exit_confirm", "to_uri": "sp://world/idle", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [750, 435], "anchor": "center", "settle_ms": 2500 },
+      "expected_uris": ["sp://boot/loading", "sp://world/idle"], "replaces_stack_to_world": true
+    }
+  ]
+}

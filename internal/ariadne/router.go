@@ -347,7 +347,7 @@ func (r *Router) handleOverlay(sess *platform.Session, bus *platform.InputBus, c
 	if cur == URIBootBilibiliLogin {
 		return dismissals, r.doSleep(sess, poll)
 	}
-	if cur == URIOverlayRefillModal {
+	if cur == URIOverlayRefillModal || cur == URIOverlayNoStaminaPrompt {
 		if err := r.doTapKey(sess, bus, platform.VKEscape); err != nil {
 			return dismissals, err
 		}

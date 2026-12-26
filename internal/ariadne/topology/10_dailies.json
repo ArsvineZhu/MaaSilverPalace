@@ -1,0 +1,150 @@
+{
+  "module": "dailies",
+  "title": "日常 2D 菜单域：邮件、待办、城中动向、行令、地产、城中大事、商港、发报与成就",
+  "nodes": [
+    {
+      "uri": "sp://menu/mail", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
+      "bucket": "top_left", "roi": [50, 15, 180, 60], "anchor": "left",
+      "keywords": { "zh_cn": ["邮件"], "en_us": ["Mail"] }
+    },
+    {
+      "uri": "sp://menu/todo", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
+      "bucket": "top_left", "roi": [50, 15, 240, 60], "anchor": "left",
+      "keywords": { "zh_cn": ["待办事项", "城中漫游", "希尔伯特"], "en_us": ["To-Do", "Todo", "City Roam", "Roam", "Hilbert"] }
+    },
+    {
+      "uri": "sp://menu/city_trends", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
+      "bucket": "top_left", "roi": [50, 15, 240, 60], "anchor": "left",
+      "keywords": { "zh_cn": ["城中动向"], "en_us": ["City Trends"] }
+    },
+    {
+      "uri": "sp://menu/universal_affairs", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/city_trends",
+      "bucket": "top_left", "roi": [50, 15, 240, 60], "anchor": "left",
+      "keywords": { "zh_cn": ["万能事务"], "en_us": ["Universal Affairs"] }
+    },
+    {
+      "uri": "sp://menu/detective_pass", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
+      "bucket": "top_left", "roi": [50, 15, 240, 60], "anchor": "left",
+      "keywords": { "zh_cn": ["侦探行令", "行录", "纪事"], "en_us": ["Detective Pass", "Chronicles"] }
+    },
+    {
+      "uri": "sp://menu/estate", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
+      "bucket": "top_left", "roi": [45, 18, 160, 55], "anchor": "left",
+      "keywords": { "zh_cn": ["城市地产"], "en_us": ["City Estate", "Estate"] }
+    },
+    {
+      "uri": "sp://menu/events", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
+      "bucket": "top_left", "roi": [40, 15, 160, 55], "anchor": "left",
+      "keywords": { "zh_cn": ["城中大事"], "en_us": ["City Events", "Events"] }
+    },
+    {
+      "uri": "sp://menu/newspaper", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://menu/root/p2",
+      "bucket": "top_left", "roi": [40, 15, 140, 50], "anchor": "left",
+      "keywords": { "zh_cn": ["发报"], "en_us": ["Newspaper", "Telegraph"] }
+    },
+    {
+      "uri": "sp://menu/accomplices", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
+      "bucket": "top_left", "roi": [40, 15, 160, 60], "anchor": "left",
+      "keywords": { "zh_cn": ["侧写", "同谋"], "en_us": ["Accomplices", "Profile"] }
+    },
+    {
+      "uri": "sp://menu/accomplice_gift", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://world/idle",
+      "bucket": "top_left", "roi": [40, 15, 160, 52], "anchor": "left",
+      "keywords": { "zh_cn": ["赠送礼物"], "en_us": ["Give Gift"] }
+    },
+    {
+      "uri": "sp://menu/exploration", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://menu/root/p2",
+      "bucket": "top_left", "roi": [40, 15, 160, 52], "anchor": "left",
+      "keywords": { "zh_cn": ["城区探索"], "en_us": ["District Exploration", "Exploration Progress"] }
+    },
+    {
+      "uri": "sp://menu/stage_plan", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
+      "bucket": "top_left", "roi": [40, 15, 160, 52], "anchor": "left",
+      "keywords": { "zh_cn": ["阶段计划"], "en_us": ["Stage Plan"] }
+    },
+    {
+      "uri": "sp://menu/achievements", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p2",
+      "bucket": "top_left", "roi": [40, 15, 160, 52], "anchor": "left",
+      "keywords": { "zh_cn": ["成就"], "en_us": ["Achievements"] }
+    },
+    {
+      "uri": "sp://menu/trade_port", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
+      "bucket": "top_left", "roi": [40, 15, 220, 58], "anchor": "left",
+      "keywords": { "zh_cn": ["银河商港", "内幕交换"], "en_us": ["Trade Port", "Insider Exchange"] }
+    }
+  ],
+  "edges": [
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://menu/mail", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [944, 216], "anchor": "center" }, "expected_uris": ["sp://menu/mail"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://menu/todo", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [371, 304], "anchor": "center" }, "expected_uris": ["sp://combat/trial_menu", "sp://menu/todo"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://menu/city_trends", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [260, 384], "anchor": "center", "settle_ms": 1500 },
+      "splash_ttl_ms": 3000, "expected_uris": ["sp://menu/city_trends"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://menu/detective_pass", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [976, 304], "anchor": "center" }, "expected_uris": ["sp://menu/detective_pass"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://menu/estate", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [904, 384], "anchor": "center", "settle_ms": 1500 },
+      "splash_ttl_ms": 9000, "expected_uris": ["sp://menu/estate"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://menu/events", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [260, 304], "anchor": "center" },
+      "splash_ttl_ms": 2800, "expected_uris": ["sp://menu/events"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://menu/stage_plan", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [519, 384], "anchor": "center", "settle_ms": 1500 },
+      "expected_uris": ["sp://menu/stage_plan"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://menu/accomplices", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [755, 384], "anchor": "center", "settle_ms": 1500 },
+      "splash_ttl_ms": 6000, "expected_uris": ["sp://menu/accomplices"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://menu/trade_port", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [976, 384], "anchor": "center", "settle_ms": 1800 },
+      "expected_uris": ["sp://menu/trade_port"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p2", "to_uri": "sp://menu/exploration", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [445, 304], "anchor": "center", "settle_ms": 1500 },
+      "expected_uris": ["sp://menu/exploration"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p2", "to_uri": "sp://menu/newspaper", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [225, 384], "anchor": "center", "settle_ms": 1800 },
+      "expected_uris": ["sp://menu/newspaper"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p2", "to_uri": "sp://menu/achievements", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [976, 304], "anchor": "center", "settle_ms": 1800 },
+      "expected_uris": ["sp://menu/achievements"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://map/world", "to_uri": "sp://menu/exploration", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [100, 45], "anchor": "left", "settle_ms": 1400 },
+      "expected_uris": ["sp://menu/exploration"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/city_trends", "to_uri": "sp://menu/universal_affairs", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [639, 267], "anchor": "center", "settle_ms": 1500 },
+      "expected_uris": ["sp://menu/universal_affairs"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/city_trends", "to_uri": "sp://menu/trade_port", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [935, 390], "anchor": "center", "settle_ms": 1500 },
+      "expected_uris": ["sp://menu/trade_port"], "pushes_history": true
+    }
+  ]
+}

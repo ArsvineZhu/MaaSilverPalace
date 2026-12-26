@@ -1,0 +1,30 @@
+{
+  "module": "bounties",
+  "title": "悬赏缉录子拓扑：悬赏缉录、万事公契栏三海报墙与公契详情卡",
+  "nodes": [
+    {
+      "uri": "sp://menu/bounties/poster_wall", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://world/idle",
+      "bucket": "top_left", "roi": [20, 15, 220, 60], "anchor": "left",
+      "keywords": { "zh_cn": ["万事公契栏"], "en_us": ["Bounty Board"] }
+    },
+    {
+      "uri": "sp://menu/bounties", "kind": "stack_view", "chrome_class": "class_b_esc_trap", "parent_uri": "sp://menu/root/p2",
+      "bucket": "top_left", "roi": [50, 15, 220, 60], "anchor": "left",
+      "keywords": { "zh_cn": ["悬赏缉录"], "en_us": ["Bounty", "Bounties"] }
+    },
+    {
+      "uri": "sp://menu/bounties/card", "kind": "stack_view", "chrome_class": "class_d_back_arrow", "parent_uri": "sp://menu/bounties",
+      "roi": [520, 250, 160, 45], "anchor": "center",
+      "alt_roi": [630, 440, 210, 75], "alt_anchor": "center",
+      "keywords": { "zh_cn": ["悬赏奖励"], "en_us": ["Bounty Reward"] },
+      "alt_keywords": { "zh_cn": ["查看"], "en_us": ["View"] }
+    }
+  ],
+  "edges": [
+    {
+      "from_uri": "sp://menu/root/p2", "to_uri": "sp://menu/bounties", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [298, 304], "anchor": "center", "settle_ms": 1500 },
+      "expected_uris": ["sp://menu/bounties"], "pushes_history": true
+    }
+  ]
+}

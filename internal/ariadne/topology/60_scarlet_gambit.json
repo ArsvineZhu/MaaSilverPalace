@@ -1,0 +1,44 @@
+{
+  "module": "scarlet_gambit",
+  "title": "红藤秘弈子拓扑：万能事务传送、牌桌入馆、角色大厅与关卡选择",
+  "nodes": [
+    {
+      "uri": "sp://minigame/scarlet_gambit/level_select", "kind": "stack_view", "chrome_class": "class_d_back_arrow", "parent_uri": "sp://minigame/scarlet_gambit",
+      "bucket": "minigame_title", "roi": [40, 15, 280, 70], "anchor": "left",
+      "keywords": { "zh_cn": ["关卡选择"], "en_us": ["Stage Select", "Level Select"] }
+    },
+    {
+      "uri": "sp://minigame/scarlet_gambit", "kind": "anchor", "bucket": "minigame_title", "roi": [40, 15, 280, 70], "anchor": "left",
+      "keywords": { "zh_cn": ["红藤秘弈"], "en_us": ["Scarlet Gambit"] }
+    }
+  ],
+  "edges": [
+    {
+      "from_uri": "sp://menu/universal_affairs", "to_uri": "sp://menu/map_pin@scarlet_gambit", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [525, 400], "anchor": "center", "spot": "scarlet_gambit",
+        "click_roi": [0, 460, 1280, 120], "click_offset_y": -110,
+        "click_keywords": { "zh_cn": ["红藤秘弈"], "en_us": ["Scarlet Gambit"] }, "settle_ms": 1400
+      },
+      "expected_uris": ["sp://menu/map_pin"], "pushes_history": true, "grants_spot": "scarlet_gambit"
+    },
+    {
+      "from_uri": "sp://menu/map_pin@scarlet_gambit", "to_uri": "sp://world/idle@scarlet_gambit", "trigger_kind": "fast_travel", "cost_key": "cost_fast_travel",
+      "trigger_param": {
+        "xy": [1077, 658], "anchor": "right", "spot": "scarlet_gambit",
+        "click_roi": [960, 620, 260, 75], "click_keywords": { "zh_cn": ["快速移动"], "en_us": ["Fast Travel", "Quick Move"] }, "settle_ms": 1000
+      },
+      "expected_uris": ["sp://boot/loading", "sp://world/idle"], "replaces_stack_to_world": true, "grants_spot": "scarlet_gambit"
+    },
+    {
+      "from_uri": "sp://world/idle@scarlet_gambit", "to_uri": "sp://minigame/scarlet_gambit", "trigger_kind": "c3_approach", "cost_key": "cost_3c_approach",
+      "trigger_param": { "skill": "scarlet_gambit_entry", "mode": "straight_walk", "interact_key": "F", "settle_ms": 1200 },
+      "expected_uris": ["sp://minigame/scarlet_gambit"]
+    },
+    {
+      "from_uri": "sp://minigame/scarlet_gambit", "to_uri": "sp://world/idle", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [1230, 42], "anchor": "right", "allow_redline": true },
+      "expected_uris": ["sp://boot/loading", "sp://world/idle"], "replaces_stack_to_world": true
+    }
+  ]
+}

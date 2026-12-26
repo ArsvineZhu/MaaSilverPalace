@@ -1,0 +1,79 @@
+{
+  "module": "hilbert",
+  "title": "希尔伯特旅馆子拓扑：楼层大厅、难度入住、暂停保留进度、确认结算与住宿中止离店",
+  "nodes": [
+    {
+      "uri": "sp://minigame/hilbert/settlement", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://world/idle",
+      "roi": [420, 15, 440, 80], "anchor": "center",
+      "keywords": { "zh_cn": ["住宿中止", "住宿完成", "探索结算", "探索完成"], "en_us": ["Stay Aborted", "Stay Complete", "Exploration Complete"] }
+    },
+    {
+      "uri": "sp://minigame/hilbert/defeat", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://minigame/hilbert/settlement",
+      "roi": [320, 610, 640, 90], "anchor": "center",
+      "keywords": { "zh_cn": ["终止并结算"], "en_us": ["End and Settle"] }
+    },
+    {
+      "uri": "sp://minigame/hilbert/exit_confirm", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://minigame/hilbert/settlement",
+      "roi": [280, 175, 220, 60], "anchor": "center",
+      "keywords": { "zh_cn": ["客房寻珍"], "en_us": ["Room Treasure"] }
+    },
+    {
+      "uri": "sp://minigame/hilbert/pause", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://world/idle",
+      "roi": [40, 560, 200, 75], "anchor": "left",
+      "keywords": { "zh_cn": ["保留进度"], "en_us": ["Save Progress"] }
+    },
+    {
+      "uri": "sp://minigame/hilbert/tier_select", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://minigame/hilbert/lobby",
+      "roi": [980, 620, 240, 80], "anchor": "right",
+      "keywords": { "zh_cn": ["登记入住", "续订客房"], "en_us": ["Check In", "Renew Room"] }
+    },
+    {
+      "uri": "sp://minigame/hilbert/lobby", "kind": "anchor",
+      "roi": [20, 110, 180, 210], "anchor": "left",
+      "keywords": { "zh_cn": ["会员特权", "每周报酬"], "en_us": ["Member Privileges", "Weekly Rewards"] }
+    }
+  ],
+  "edges": [
+    {
+      "from_uri": "sp://minigame/hilbert/settlement", "to_uri": "sp://world/idle", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [527, 657], "anchor": "center", "settle_ms": 1800,
+        "click_roi": [320, 610, 320, 90],
+        "click_keywords": { "zh_cn": ["退出", "退房离店"], "en_us": ["Exit", "Leave", "Checkout"] }
+      },
+      "expected_uris": ["sp://boot/loading", "sp://world/idle", "sp://minigame/hilbert/lobby"],
+      "replaces_stack_to_world": true
+    },
+    {
+      "from_uri": "sp://minigame/hilbert/defeat", "to_uri": "sp://minigame/hilbert/settlement", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [470, 658], "anchor": "center", "settle_ms": 1000 },
+      "expected_uris": ["sp://minigame/hilbert/settlement", "sp://boot/loading", "sp://world/idle"]
+    },
+    {
+      "from_uri": "sp://minigame/hilbert/exit_confirm", "to_uri": "sp://minigame/hilbert/settlement", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [753, 511], "anchor": "center", "settle_ms": 1200 },
+      "expected_uris": ["sp://minigame/hilbert/settlement", "sp://boot/loading", "sp://world/idle"]
+    },
+    {
+      "from_uri": "sp://minigame/hilbert/pause", "to_uri": "sp://world/idle", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": {
+        "xy": [118, 598], "anchor": "left", "settle_ms": 1800,
+        "click_roi": [40, 560, 200, 75],
+        "click_keywords": { "zh_cn": ["保留进度"], "en_us": ["Save Progress"] }
+      },
+      "expected_uris": ["sp://boot/loading", "sp://world/idle", "sp://minigame/hilbert/lobby"],
+      "replaces_stack_to_world": true
+    },
+    {
+      "from_uri": "sp://minigame/hilbert/tier_select", "to_uri": "sp://minigame/hilbert/lobby", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [1230, 42], "anchor": "right", "allow_redline": true, "settle_ms": 800 },
+      "expected_uris": ["sp://minigame/hilbert/lobby", "sp://world/idle"]
+    },
+    {
+      "from_uri": "sp://minigame/hilbert/lobby", "to_uri": "sp://world/idle", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [1230, 42], "anchor": "right", "allow_redline": true, "settle_ms": 1500 },
+      "expected_uris": ["sp://boot/loading", "sp://world/idle"],
+      "replaces_stack_to_world": true
+    }
+  ]
+}

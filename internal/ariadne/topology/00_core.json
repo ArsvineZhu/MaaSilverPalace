@@ -1,0 +1,129 @@
+{
+  "module": "core",
+  "title": "核心外壳：启动、全局浮层、大世界、ESC 枢纽与世界地图",
+  "reference_resolution": [1280, 720],
+  "globals": {
+    "home_xy": [1179, 42],
+    "home_anchor": "right",
+    "close_xy": [1230, 42],
+    "close_anchor": "right",
+    "unstuck_xy": [1043, 447],
+    "unstuck_anchor": "center",
+    "overlay_dismiss_xy": [640, 660],
+    "overlay_dismiss_anchor": "center",
+    "stuck_frame_l1_max": 0.25
+  },
+  "buckets": {
+    "top_left": { "roi": [50, 15, 240, 60], "anchor": "left" },
+    "minigame_title": { "roi": [40, 15, 280, 70], "anchor": "left" },
+    "center_modal": { "roi": [340, 170, 600, 380], "anchor": "center" },
+    "world_hud": { "roi": [1120, 665, 155, 45], "anchor": "right" }
+  },
+  "nodes": [
+    { "uri": "about:blank", "kind": "blank", "roi": null, "anchor": "proportional", "keywords": { "zh_cn": [], "en_us": [] } },
+    {
+      "uri": "sp://overlay/refill_trap", "kind": "trap", "roi": [310, 170, 660, 380], "anchor": "center",
+      "keywords": { "zh_cn": ["哲人石", "哲石炼取", "礼包中心", "晶体兑取", "请适度娱乐", "充值", "破幕1次", "破幕10次", "¥", "￥"], "en_us": ["Philosopher's Stone", "Gift Center", "Top Up", "Recharge", "Curtain Call", "Summon", "Gacha"] }
+    },
+    {
+      "uri": "sp://overlay/refill_modal", "kind": "overlay", "roi": [310, 170, 660, 380], "anchor": "center",
+      "keywords": { "zh_cn": ["空闲行程补充", "选择空闲行程补充方式", "补充空闲行程", "精力补充", "选择精力补充方式", "补充精力"], "en_us": ["Refill Stamina", "Refill Free Time"] }
+    },
+    {
+      "uri": "sp://overlay/no_stamina_prompt", "kind": "overlay", "roi": [240, 220, 800, 210], "anchor": "center",
+      "keywords": { "zh_cn": ["当前精力不足", "结束后无法获得奖励", "是否开启历练"], "en_us": ["Insufficient Stamina", "no rewards"] }
+    },
+    {
+      "uri": "sp://overlay/reward", "kind": "overlay", "roi": [360, 220, 560, 460], "anchor": "center",
+      "keywords": { "zh_cn": ["获得奖励", "获得以下", "点击空白", "点击任意处"], "en_us": ["Rewards Obtained", "Tap to Continue", "Click anywhere"] }
+    },
+    {
+      "uri": "sp://boot/monthly_card", "kind": "overlay", "roi": [460, 170, 360, 440], "anchor": "center",
+      "keywords": { "zh_cn": ["剩余天数", "点击领取", "点击空白区域关闭", "新月的特许"], "en_us": ["Days Remaining", "Monthly Pass", "Claim"] }
+    },
+    {
+      "uri": "sp://boot/bilibili_login", "kind": "overlay", "roi": [340, 140, 600, 440], "anchor": "center",
+      "keywords": { "zh_cn": ["哔哩哔哩", "B站账号登录", "账号密码登录"], "en_us": ["bilibili"] }
+    },
+    {
+      "uri": "sp://boot/loading", "kind": "blank", "roi": [0, 560, 1280, 160], "anchor": "proportional",
+      "keywords": { "zh_cn": ["正在检查资源完整性", "检查资源", "连接中", "重归白银城", "编译着色器", "加载中"], "en_us": ["Checking resource", "Connecting", "Loading", "Compiling Shaders"] }
+    },
+    {
+      "uri": "sp://boot/login", "kind": "anchor", "roi": [460, 470, 360, 75], "anchor": "center",
+      "keywords": { "zh_cn": ["CLICK TO START", "点击开始"], "en_us": ["CLICK TO START", "Click to Start"] }
+    },
+    {
+      "uri": "sp://world/idle", "kind": "anchor", "bucket": "world_hud", "roi": [1120, 665, 155, 45], "anchor": "right",
+      "keywords": { "zh_cn": ["功能轮盘"], "en_us": ["Function Wheel", "Wheel", "Tab"] }
+    },
+    {
+      "uri": "sp://menu/root/p1", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://world/idle",
+      "roi": [240, 295, 870, 175], "anchor": "center",
+      "keywords": { "zh_cn": ["城中大事", "待办事项", "侦探行令"], "en_us": ["City Events", "To-Do"] }
+    },
+    {
+      "uri": "sp://menu/root/p2", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://world/idle",
+      "roi": [320, 295, 790, 175], "anchor": "center",
+      "keywords": { "zh_cn": ["侦探联盟", "悬赏缉录", "雀鸟邮件"], "en_us": ["Detective League", "Bounty"] }
+    },
+    {
+      "uri": "sp://menu/settings", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://menu/root/p1",
+      "bucket": "top_left", "roi": [50, 15, 160, 60], "anchor": "left",
+      "keywords": { "zh_cn": ["设置"], "en_us": ["Settings"] }
+    },
+    {
+      "uri": "sp://map/world", "kind": "stack_view", "chrome_class": "class_a_full", "parent_uri": "sp://world/idle",
+      "bucket": "top_left", "roi": [45, 18, 210, 56], "anchor": "left",
+      "keywords": { "zh_cn": ["探索度"], "en_us": ["Exploration"] }
+    },
+    {
+      "uri": "sp://map/pin_drawer", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://map/world",
+      "roi": [915, 638, 335, 50], "anchor": "right",
+      "keywords": { "zh_cn": ["前往", "追踪"], "en_us": ["Go To", "Track"] }
+    },
+    {
+      "uri": "sp://menu/map_pin", "kind": "stack_view", "chrome_class": "class_c_no_home", "parent_uri": "sp://map/world",
+      "roi": [960, 620, 260, 75], "anchor": "right",
+      "keywords": { "zh_cn": ["快速移动"], "en_us": ["Fast Travel", "Quick Move"] }
+    }
+  ],
+  "edges": [
+    {
+      "from_uri": "sp://boot/login", "to_uri": "sp://world/idle", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [639, 507], "anchor": "center" },
+      "expected_uris": ["sp://boot/loading", "sp://boot/monthly_card", "sp://world/idle"],
+      "replaces_stack_to_world": true
+    },
+    {
+      "from_uri": "sp://world/idle", "to_uri": "sp://menu/root/p1", "trigger_kind": "key", "cost_key": "cost_2d_click",
+      "trigger_param": { "key": "ESC", "settle_ms": 1800 },
+      "expected_uris": ["sp://menu/root/p1", "sp://menu/root/p2"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://world/idle", "trigger_kind": "key", "cost_key": "cost_2d_click",
+      "trigger_param": { "key": "ESC" }, "expected_uris": ["sp://world/idle"], "replaces_stack_to_world": true
+    },
+    {
+      "from_uri": "sp://menu/root/p2", "to_uri": "sp://world/idle", "trigger_kind": "key", "cost_key": "cost_2d_click",
+      "trigger_param": { "key": "ESC" }, "expected_uris": ["sp://world/idle"], "replaces_stack_to_world": true
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://menu/root/p2", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [1122, 344], "anchor": "right" }, "expected_uris": ["sp://menu/root/p2"]
+    },
+    {
+      "from_uri": "sp://menu/root/p2", "to_uri": "sp://menu/root/p1", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [162, 344], "anchor": "left" }, "expected_uris": ["sp://menu/root/p1"]
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://menu/settings", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [1040, 216], "anchor": "center" }, "expected_uris": ["sp://menu/settings"], "pushes_history": true
+    },
+    {
+      "from_uri": "sp://menu/root/p1", "to_uri": "sp://map/world", "trigger_kind": "click", "cost_key": "cost_2d_click",
+      "trigger_param": { "xy": [1052, 304], "anchor": "center", "settle_ms": 1200 },
+      "expected_uris": ["sp://map/world"], "pushes_history": true
+    }
+  ]
+}
