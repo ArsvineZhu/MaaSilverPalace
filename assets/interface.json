@@ -743,6 +743,34 @@
         "CN",
         "Global-EN"
       ]
+    },
+    {
+      "controller": [
+        "Win32-Background",
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Background",
+        "MacOS-Front",
+        "ADB",
+        "PlayCover"
+      ],
+      "default_check": false,
+      "description": "$task.PrologueAssist.description",
+      "entry": "SP_PrologueAssist",
+      "group": [
+        "tools"
+      ],
+      "label": "$task.PrologueAssist.label",
+      "name": "PrologueAssist",
+      "option": [
+        "Prologue_Features",
+        "Prologue_StoryTutorial"
+      ],
+      "resource": [
+        "CN",
+        "Global-EN"
+      ]
     }
   ],
   "option": {
@@ -1916,6 +1944,81 @@
       "description": "$option.Pretask_Mode.description",
       "label": "$option.Pretask_Mode.label",
       "type": "select"
+    },
+    "Prologue_Features": {
+      "cases": [
+        {
+          "label": "$case.Prologue_Features.grapple.label",
+          "name": "grapple",
+          "pipeline_override": {
+            "SP_PrologueAssist": {
+              "attach": {
+                "grapple": true
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Prologue_Features.interact.label",
+          "name": "interact",
+          "pipeline_override": {
+            "SP_PrologueAssist": {
+              "attach": {
+                "interact": true
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Prologue_Features.combat.label",
+          "name": "combat",
+          "pipeline_override": {
+            "SP_PrologueAssist": {
+              "attach": {
+                "combat": true
+              }
+            }
+          }
+        }
+      ],
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "default_case": [],
+      "description": "$option.Prologue_Features.description",
+      "label": "$option.Prologue_Features.label",
+      "type": "checkbox"
+    },
+    "Prologue_StoryTutorial": {
+      "cases": [
+        {
+          "label": "$case.Prologue_StoryTutorial.story.label",
+          "name": "story",
+          "pipeline_override": {
+            "SP_PrologueAssist": {
+              "attach": {
+                "story": true
+              }
+            }
+          }
+        },
+        {
+          "label": "$case.Prologue_StoryTutorial.tutorial.label",
+          "name": "tutorial",
+          "pipeline_override": {
+            "SP_PrologueAssist": {
+              "attach": {
+                "tutorial": true
+              }
+            }
+          }
+        }
+      ],
+      "default_case": [],
+      "description": "$option.Prologue_StoryTutorial.description",
+      "label": "$option.Prologue_StoryTutorial.label",
+      "type": "checkbox"
     },
     "SG_AutoNavigate": {
       "cases": [
@@ -4084,6 +4187,32 @@
         {
           "enabled": false,
           "name": "ClaimEvents"
+        }
+      ]
+    },
+    {
+      "controller": [
+        "Win32-Background",
+        "Win32-Front"
+      ],
+      "description": "$preset.Prologue.description",
+      "label": "$preset.Prologue.label",
+      "name": "Prologue",
+      "task": [
+        {
+          "enabled": true,
+          "name": "PrologueAssist",
+          "option": {
+            "Prologue_Features": [
+              "grapple",
+              "interact",
+              "combat"
+            ],
+            "Prologue_StoryTutorial": [
+              "story",
+              "tutorial"
+            ]
+          }
         }
       ]
     }

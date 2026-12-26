@@ -352,5 +352,18 @@
   "task.TradePortBuy.description": "仅使用免费银币在「银河商港 / 内幕交换」按白名单兑换素材或礼物，严禁触碰商城与付费货币。",
   "task.TradePortBuy.label": "银河商港银币兑换",
   "task.ClaimMilestones.description": "零消耗巡检并领取城区探索进度宝箱、阶段计划与成就五大支柱奖励。",
-  "task.ClaimMilestones.label": "探索与成就领奖"
+  "task.ClaimMilestones.label": "探索与成就领奖",
+  "task.PrologueAssist.label": "一键开荒辅助",
+  "task.PrologueAssist.description": "持续运行直至停止，简中和英文均可使用。Windows 16:9 窗口支持五项辅助；移动端及其他控制器仅支持剧情跳过与教程翻页（横屏短边 720）。建议在设置中将每秒截图次数调整为5次每秒或无上限。",
+  "option.Prologue_Features.label": "开荒功能（仅 Windows）",
+  "option.Prologue_Features.description": "钩索、交互和战斗仅适用于 Windows 键鼠模式；战斗辅助不会自动走位或切人。",
+  "case.Prologue_Features.grapple.label": "自动钩索",
+  "case.Prologue_Features.interact.label": "自动交互",
+  "case.Prologue_Features.combat.label": "自动战斗",
+  "option.Prologue_StoryTutorial.label": "自动跳过剧情与教程",
+  "option.Prologue_StoryTutorial.description": "桌面及移动端均可使用，剧情与教程优先处理，可独立开启或关闭。",
+  "preset.Prologue.label": "开荒配置",
+  "preset.Prologue.description": "一键启用 Windows 开荒辅助的全部五项功能：钩索、交互、战斗、剧情及教程。持续运行直至停止。",
+  "case.Prologue_StoryTutorial.story.label": "自动跳过剧情",
+  "case.Prologue_StoryTutorial.tutorial.label": "自动翻页教程"
 }

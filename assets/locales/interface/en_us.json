@@ -352,5 +352,18 @@
   "task.StartGame.description": "Enter the Main World from the title screen with configurable launch mode and daily monthly card handling.",
   "task.StartGame.label": "Start Game",
   "task.TradePortBuy.description": "Opt-in Silver Coin whitelist buyer in Trade Port / Insider Exchange; strictly blocks paid shop & premium currency.",
-  "task.TradePortBuy.label": "Trade Port Exchange (Silver)"
+  "task.TradePortBuy.label": "Trade Port Exchange (Silver)",
+  "task.PrologueAssist.label": "Prologue Assist",
+  "task.PrologueAssist.description": "Runs until stopped on Chinese and English clients. Windows 16:9 supports all five assists; mobile and other controllers support story skip and tutorial pages (landscape, 720px short edge). Set the screenshot rate limit to 5 FPS or unlimited in Settings.",
+  "option.Prologue_Features.label": "Gameplay assists (Windows only)",
+  "option.Prologue_Features.description": "Grapple, interaction and combat require Windows keyboard and mouse. Combat assist does not move or switch characters.",
+  "case.Prologue_Features.grapple.label": "Grapple",
+  "case.Prologue_Features.interact.label": "Interact",
+  "case.Prologue_Features.combat.label": "Combat",
+  "option.Prologue_StoryTutorial.label": "Auto Skip Story and Tutorials",
+  "option.Prologue_StoryTutorial.description": "Available on desktop and mobile. Story and tutorial take priority; toggle each independently.",
+  "preset.Prologue.label": "Prologue Setup",
+  "preset.Prologue.description": "Enable all five Windows prologue assists: grapple, interact, combat, story and tutorial. Runs until stopped.",
+  "case.Prologue_StoryTutorial.story.label": "Skip story cutscenes",
+  "case.Prologue_StoryTutorial.tutorial.label": "Turn tutorial pages"
 }

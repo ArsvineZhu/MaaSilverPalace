@@ -234,6 +234,7 @@ def _check_schemas(root: Path) -> CheckResult:
             ("gifting/layout.json", "gifting.schema.json"),
             ("milestones/layout.json", "milestones.schema.json"),
             ("tradeport/layout.json", "tradeport.schema.json"),
+            ("prologue/layout.json", "prologue.schema.json"),
             ("combat/profiles/archetypes.json", "combat_profiles.schema.json"),
             ("characters/profiles.json", "character_profiles.schema.json"),
         ):

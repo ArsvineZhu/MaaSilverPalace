@@ -1,0 +1,14 @@
+{
+  "SP_PrologueAssist": {
+    "doc": "持续协同处理已启用的剧情、教程与开荒提示；不切换地图、追踪任务或进入副本。",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_PrologueRun"
+      }
+    }
+  }
+}

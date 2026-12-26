@@ -16,6 +16,7 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/combat"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/gifting"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/hilbert"
+	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/prologue"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/scarletgambit"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/tradeport"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
@@ -93,6 +94,7 @@ func (rt *Runtime) buildComponentRegistry() {
 		"SGNavigationAction":             scarletgambit.NewNavigationAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus, rt.sgTracker),
 		"SP_SubTask":                     &SubTaskAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
 		"SP_FailureCollector":            &FailureCollectorAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
+		"SP_PrologueRun":                 prologue.NewAction(rt.Cfg, rt.Paths, rt.Diag, rt.Bus),
 		"SP_PipelineOverride":            &PipelineOverrideAction{cfg: rt.Cfg, paths: rt.Paths, diag: rt.Diag},
 	}
 }

@@ -17,19 +17,20 @@
 | `L3` | `internal/domain/dailies` | 2 | 245 |
 | `L3` | `internal/domain/gifting` | 2 | 613 |
 | `L3` | `internal/domain/hilbert` | 3 | 1,005 |
+| `L3` | `internal/domain/prologue` | 4 | 566 |
 | `L3` | `internal/domain/scarletgambit` | 11 | 6,220 |
 | `L3` | `internal/domain/tradeport` | 2 | 278 |
-| `L4` | `internal/catalog` | 2 | 495 |
-| `L4` | `internal/host` | 4 | 934 |
+| `L4` | `internal/catalog` | 2 | 496 |
+| `L4` | `internal/host` | 4 | 936 |
 | `L4` | `internal/cli` | 3 | 971 |
 | `L5` | `cmd/maasp` | 1 | 11 |
 | `L5` | `cmd/launcher` | 4 | 960 |
 | `L5` | `tools/configgen` | 1 | 423 |
 | `L5` | `tools/archgate` | 3 | 355 |
 | `L5` | `tools/ifgen` | 1 | 25 |
-| **Total** | **22 Go packages** | **103** | **30,153** |
+| **Total** | **23 Go packages** | **107** | **30,722** |
 
-## MaaFramework Pipelines (62 files, 647 nodes, 0 dangling)
+## MaaFramework Pipelines (63 files, 648 nodes, 0 dangling)
 | Pipeline | Nodes |
 | --- | ---: |
 | `assets/resource/base/pipeline/domains/bounties/bounty_flow.json` | 28 |
@@ -51,6 +52,7 @@
 | `assets/resource/base/pipeline/domains/minigames/scarlet_gambit/states_aux.json` | 18 |
 | `assets/resource/base/pipeline/domains/minigames/scarlet_gambit/states_core.json` | 10 |
 | `assets/resource/base/pipeline/domains/newspaper/newspaper_flow.json` | 21 |
+| `assets/resource/base/pipeline/domains/prologue/prologue_assist.json` | 1 |
 | `assets/resource/base/pipeline/domains/tradeport/tradeport_flow.json` | 21 |
 | `assets/resource/base/pipeline/lifecycle/boot.json` | 12 |
 | `assets/resource/base/pipeline/lifecycle/close.json` | 3 |
@@ -95,7 +97,7 @@
 | `assets/resource/zh_cn/pipeline/navigation/venues_sg.json` | 10 |
 | `assets/resource/zh_cn/pipeline/navigation/world.json` | 7 |
 
-## Data Shards (27) & JSON Schemas (20)
+## Data Shards (28) & JSON Schemas (21)
 - Data: `data/bounties/layout.json`
 - Data: `data/characters/profiles.json`
 - Data: `data/coffeehouse/ui_layout.json`
@@ -108,6 +110,7 @@
 - Data: `data/hilbert/layout.json`
 - Data: `data/milestones/layout.json`
 - Data: `data/newspaper/layout.json`
+- Data: `data/prologue/layout.json`
 - Data: `data/scarlet_gambit/chamber_effects.json`
 - Data: `data/scarlet_gambit/characters.json`
 - Data: `data/scarlet_gambit/drinks.json`
@@ -139,6 +142,7 @@
 - Schema: `schemas/maa_pipeline_v2.schema.json`
 - Schema: `schemas/milestones.schema.json`
 - Schema: `schemas/newspaper.schema.json`
+- Schema: `schemas/prologue.schema.json`
 - Schema: `schemas/stamina_stages.schema.json`
 - Schema: `schemas/tradeport.schema.json`
 - Schema: `schemas/ui_layout.schema.json`
