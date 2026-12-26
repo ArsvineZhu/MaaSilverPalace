@@ -437,7 +437,7 @@
       "[JumpBack]SP_PressEsc_Step"
     ],
     "focus": {
-      "Node.Action.Starting": "发报流程结束，正在复位返回大世界 /world/idle"
+      "Node.Action.Starting": "发报流程结束，正在返回大世界"
     }
   },
   "SP_Newspaper_Ariadne_ReturnWorld": {

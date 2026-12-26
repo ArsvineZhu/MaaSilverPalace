@@ -11,6 +11,7 @@
     "next": [
       "SP_MainWorld_Reached",
       "[JumpBack]SP_Coffee_ConfirmExit",
+      "[JumpBack]SP_Coffee_SettlementExit",
       "[JumpBack]SP_Ariadne_ExitCoffee",
       "[JumpBack]SP_Coffee_DismissRulesModal",
       "SP_Coffee_ClickExitX",
@@ -64,6 +65,46 @@
     ],
     "focus": {
       "Node.Action.Succeeded": "已点击「结束经营 -> 退出」(752,425)，正在返回大世界"
+    }
+  },
+  "SP_Coffee_SettlementExit": {
+    "doc": "兜底退出咖啡工坊领奖后暗底双钮结算页（「营业完成」+ 左下「退出」）回到大厅",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1500,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 1,
+        "all_of": [
+          {
+            "sub_name": "coffee_settlement_done_hdr",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "营业完成",
+                "roi": [380, 95, 520, 155]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_settlement_exit_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "退出",
+                "roi": [90, 615, 420, 95]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "focus": {
+      "Node.Action.Succeeded": "已点击咖啡工坊结算页「退出」，返回大厅"
     }
   },
   "SP_Coffee_ClickExitX": {

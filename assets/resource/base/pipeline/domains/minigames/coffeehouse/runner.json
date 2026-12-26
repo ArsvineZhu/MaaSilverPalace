@@ -232,7 +232,7 @@
     ]
   },
   "SP_Coffee_RefillCrystalOrPaidAbort": {
-    "doc": "安全护栏：若说明行出现反应釜晶体/哲人石/￥而非行程计划表，立即点击取消 (524,503) 并退出",
+    "doc": "安全护栏：若说明行出现反应釜晶体/哲人石/￥而非行程计划表，立即按 ESC 关闭并退出",
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 450,
@@ -240,13 +240,13 @@
       "type": "OCR",
       "param": {
         "expected": "反应釜晶体|哲人石|哲石炼取|¥|￥",
-        "roi": [480, 365, 320, 36]
+        "roi": [440, 338, 400, 76]
       }
     },
     "action": {
-      "type": "Click",
+      "type": "ClickKey",
       "param": {
-        "target": [514, 493, 20, 20]
+        "key": 27
       }
     },
     "next": [
@@ -258,10 +258,10 @@
     }
   },
   "SP_Coffee_RefillConfirm": {
-    "doc": "校验说明行包含「行程计划表」且出现「确认」按钮 (754,503) 后点击确认补充，并回到主流程继续执行",
+    "doc": "步骤 1：校验说明行包含「行程计划表」且出现「确认」按钮后点击确认，进入步骤 2 兑换次数确认或回到主流程",
     "rate_limit": 0,
     "pre_delay": 0,
-    "post_delay": 600,
+    "post_delay": 700,
     "max_hit": 2,
     "recognition": {
       "type": "And",
@@ -274,7 +274,7 @@
               "type": "OCR",
               "param": {
                 "expected": "行程计划表",
-                "roi": [480, 365, 320, 36]
+                "roi": [440, 338, 400, 76]
               }
             }
           },
@@ -284,7 +284,89 @@
               "type": "OCR",
               "param": {
                 "expected": "确认",
-                "roi": [648, 483, 210, 40]
+                "roi": [648, 455, 210, 72]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_refill_confirm_enabled",
+            "recognition": {
+              "type": "ColorMatch",
+              "param": {
+                "method": 6,
+                "lower": [150],
+                "upper": [255],
+                "roi": [655, 458, 195, 62],
+                "count": 1000
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Coffee_RefillCrystalOrPaidAbort",
+      "SP_Coffee_RefillExchangeConfirm",
+      "SP_Run_Coffeehouse"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已确认使用背包「行程计划表」补充空闲行程"
+    }
+  },
+  "SP_Coffee_RefillExchangeConfirm": {
+    "doc": "步骤 2（实证自 02:04:43.492 实机 OCR）：识别「兑换次数」且命中「行程计划表」与亮起确认钮时点击二次确认 (y≈478)",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 750,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 2,
+        "all_of": [
+          {
+            "sub_name": "exchange_count_label",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "兑换次数",
+                "roi": [540, 370, 200, 44]
+              }
+            }
+          },
+          {
+            "sub_name": "exchange_schedule_planner",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "行程计划表",
+                "roi": [440, 338, 400, 76]
+              }
+            }
+          },
+          {
+            "sub_name": "exchange_confirm_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "确认",
+                "roi": [648, 455, 210, 72]
+              }
+            }
+          },
+          {
+            "sub_name": "exchange_confirm_enabled",
+            "recognition": {
+              "type": "ColorMatch",
+              "param": {
+                "method": 6,
+                "lower": [150],
+                "upper": [255],
+                "roi": [655, 458, 195, 62],
+                "count": 1000
               }
             }
           }
@@ -298,11 +380,11 @@
       "SP_Run_Coffeehouse"
     ],
     "focus": {
-      "Node.Action.Succeeded": "已使用背包「行程计划表」补充空闲行程"
+      "Node.Action.Succeeded": "已完成「行程计划表」兑换次数二次确认"
     }
   },
   "SP_Coffee_RefillCancelFallback": {
-    "doc": "未满足行程计划表确认条件时点击取消 (524,503) 并退出",
+    "doc": "未满足行程计划表确认条件时按 ESC 关闭补体弹窗并退出",
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 450,
@@ -310,9 +392,9 @@
       "type": "DirectHit"
     },
     "action": {
-      "type": "Click",
+      "type": "ClickKey",
       "param": {
-        "target": [514, 493, 20, 20]
+        "key": 27
       }
     },
     "next": [

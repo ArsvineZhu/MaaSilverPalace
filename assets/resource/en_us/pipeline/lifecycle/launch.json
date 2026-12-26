@@ -3,8 +3,8 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Start Game|Play",
-        "roi": [920, 520, 320, 120 ]
+        "expected": "(?i)Start\\s*Game|Play",
+        "roi": [950, 520, 310, 130 ]
       }
     }
   }

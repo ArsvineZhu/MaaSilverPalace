@@ -453,12 +453,85 @@
       "SP_Bounty_卡片点击接取",
       "SP_Bounty_卡片点击查看",
       "SP_Bounty_轮播下一页",
-      "SP_Bounty_地图快速移动",
+      "SP_Bounty_公契栏快速移动",
       "SP_Bounty_大世界走向公契栏"
     ],
     "on_error": [
       "SP_Bounty_主循环"
     ]
+  },
+  "SP_Bounty_公契栏快速移动": {
+    "doc": "从悬赏缉录「前往万事公契栏」打开地图后点击「快速移动」，落地后直接走直走靠近公契栏链路（绝不误入大世界战斗寻路）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1000,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "快速移动",
+        "roi": [950, 620, 260, 70]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [1073, 648, 20, 20]
+      }
+    },
+    "next": [
+      "SP_Bounty_公契栏落地直走"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击「快速移动」前往万事公契栏"
+    }
+  },
+  "SP_Bounty_公契栏落地直走": {
+    "doc": "传送至万事公契栏落地后，等待加载完成并在大世界直接缓步直走按 F 打开公契栏",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 18000,
+    "next": [
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "SP_Bounty_卡片点击接取",
+      "SP_Bounty_卡片点击查看",
+      "SP_Bounty_落地走向公契栏"
+    ],
+    "on_error": [
+      "SP_Bounty_主循环"
+    ]
+  },
+  "SP_Bounty_落地走向公契栏": {
+    "doc": "公契栏传送落地大世界后调用 SP_Bounty_WalkToBoard 缓步直走并按 F 打开公契栏（不依赖远处悬浮字 OCR）",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 300,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "功能轮盘",
+        "roi": [1100, 650, 180, 70]
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "SP_Bounty_WalkToBoard"
+      }
+    },
+    "max_hit": 2,
+    "next": [
+      "SP_Bounty_主循环"
+    ],
+    "focus": {
+      "Node.Action.Starting": "公契栏已落地，正在缓步直走靠近并按 F 打开"
+    }
   },
   "SP_Bounty_卡片点击接取": {
     "doc": "公契卡片轮播页点击「接取」按钮（实证自 bounty/01_after_goto_board.png、bounty_dialogue/04_board_0.png）",
@@ -586,16 +659,36 @@
     ]
   },
   "SP_Bounty_大世界走向公契栏": {
-    "doc": "[待实机取证大世界万事公契栏标牌与 F 交互截图] 委派 SP_Bounty_WalkToBoard 靠近打开公契栏",
-    "enabled": false,
+    "doc": "在大世界识别到「万事公契栏」标牌或交互提示时，委派 SP_Bounty_WalkToBoard 缓步直走并按 F 打开公契栏",
+    "enabled": true,
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 300,
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "万事公契栏",
-        "roi": [320, 60, 640, 460]
+        "all_of": [
+          {
+            "sub_name": "world_hud",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "功能轮盘",
+                "roi": [1100, 650, 180, 70]
+              }
+            }
+          },
+          {
+            "sub_name": "board_marker_or_prompt",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "万事公契栏|公契栏",
+                "roi": [320, 60, 640, 460]
+              }
+            }
+          }
+        ]
       }
     },
     "action": {
@@ -674,7 +767,7 @@
       "[JumpBack]SP_PressEsc_Step"
     ],
     "focus": {
-      "Node.Action.Starting": "悬赏流程结束，正在复位返回大世界 /world/idle"
+      "Node.Action.Starting": "悬赏流程结束，正在返回大世界"
     }
   },
   "SP_Bounty_Ariadne_ReturnWorld": {

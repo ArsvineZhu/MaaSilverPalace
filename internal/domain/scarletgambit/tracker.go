@@ -163,6 +163,7 @@ func (rt *RuntimeTracker) Configure(cfg SessionConfig) {
 	rt.consecutiveDefeats = 0
 	rt.needsCharSwitch = false
 	rt.progressionDone = false
+	rt.refillBlocked = false
 	rt.currentDifficulty = cfg.Difficulty
 	rt.charQueue = buildCharacterQueue(cfg)
 	rt.charQueueIdx = 0
@@ -203,6 +204,14 @@ func (rt *RuntimeTracker) IsProgressionDone() bool {
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
 	return rt.progressionDone
+}
+
+// StopProgression 在空闲行程不足或补体耗尽时立即终止当前连续推图队列。
+func (rt *RuntimeTracker) StopProgression() {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.progressionDone = true
+	rt.needsCharSwitch = false
 }
 
 // NeedsCharacterSwitch 返回当前角色难度已推完、需返回大厅切换下一角色的状态。
@@ -385,7 +394,6 @@ func (rt *RuntimeTracker) resetRunLocked(cat *Catalog) {
 	rt.maxDiscards = 0
 	rt.baseHandSize = 0
 	rt.speedChecked = false
-	rt.refillBlocked = false
 	rt.observedTargets = map[int]int{}
 	rt.informants = nil
 	rt.handLevels = map[HandTypeID]int{}

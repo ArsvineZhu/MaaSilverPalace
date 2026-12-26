@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 )
@@ -420,13 +421,96 @@ func TestHeatQTE_InitialBlackBarDetection_AndGoalMarkRelease(t *testing.T) {
 	}
 
 	// 3. Rising red bar reaching y=308 (within 12px of goalY=299) -> triggers release!
-	for y := 308; y <= 515; y++ {
+	for y := 308; y <= 524; y++ {
 		for x := 847; x <= 857; x++ {
 			heatInit.SetRGBA(x, y, color.RGBA{R: 215, G: 50, B: 40, A: 255})
 		}
 	}
 	if done, _ := ShouldReleaseHeat(heatInit, lay, goalY, true); !done {
 		t.Fatal("ShouldReleaseHeat should trigger once red top rises to goalY+12")
+	}
+
+	// 3b. Warm cream rising fill (RGB ~ 247,236,195) at 25% height (y=440..524) with top goal y=235 + stray red noise at y=190:
+	// MUST stay StateMatchQTEHeat (not drop out at 22%), MUST ignore top stray red noise, MUST NOT release early, and MUST release when cream reaches goalY+12!
+	heatCream := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			heatCream.SetRGBA(x, y, color.RGBA{R: 90, G: 85, B: 80, A: 255})
+		}
+	}
+	for y := 185; y <= 524; y++ {
+		for x := 847; x <= 857; x++ {
+			heatCream.SetRGBA(x, y, color.RGBA{R: 8, G: 8, B: 10, A: 255})
+		}
+	}
+	// Top 精确火候 banner at y=228..242 + grey target tick inside bar at y=233..237 + stray top red noise at y=188..194.
+	for y := 228; y <= 242; y++ {
+		for x := 882; x <= 955; x++ {
+			c := color.RGBA{R: 22, G: 22, B: 25, A: 255}
+			if x >= 895 && x <= 918 {
+				c = color.RGBA{R: 235, G: 235, B: 235, A: 255}
+			}
+			heatCream.SetRGBA(x, y, c)
+		}
+	}
+	for y := 233; y <= 237; y++ {
+		for x := 847; x <= 857; x++ {
+			heatCream.SetRGBA(x, y, color.RGBA{R: 135, G: 135, B: 135, A: 255})
+		}
+	}
+	for y := 188; y <= 194; y++ {
+		for x := 847; x <= 857; x++ {
+			heatCream.SetRGBA(x, y, color.RGBA{R: 215, G: 55, B: 45, A: 255})
+		}
+	}
+	// Cream fill at 25% from bottom (y=440..524).
+	for y := 440; y <= 524; y++ {
+		for x := 847; x <= 857; x++ {
+			heatCream.SetRGBA(x, y, color.RGBA{R: 247, G: 236, B: 195, A: 255})
+		}
+	}
+	if st := ClassifyState(heatCream, lay); st != StateMatchQTEHeat {
+		t.Fatalf("cream fill at 25%% height classified as %q, want StateMatchQTEHeat", st)
+	}
+	creamGoalY, okCreamGoal := DetectHeatMarkY(heatCream, lay)
+	if !okCreamGoal || math.Abs(creamGoalY-235.0) > 2.0 {
+		t.Fatalf("DetectHeatMarkY(cream top goal) = (%.1f, %v), want ~235", creamGoalY, okCreamGoal)
+	}
+	if done, ratio := ShouldReleaseHeat(heatCream, lay, creamGoalY, true); done {
+		t.Fatalf("ShouldReleaseHeat released prematurely at 25%% cream fill (ratio=%.2f) due to top noise!", ratio)
+	}
+	// Now raise cream fill to y=244 (within leadPx=12 of creamGoalY=235) -> MUST release!
+	for y := 244; y <= 440; y++ {
+		for x := 847; x <= 857; x++ {
+			heatCream.SetRGBA(x, y, color.RGBA{R: 247, G: 236, B: 195, A: 255})
+		}
+	}
+	if done, _ := ShouldReleaseHeat(heatCream, lay, creamGoalY, true); !done {
+		t.Fatal("ShouldReleaseHeat must release once contiguous cream fill reaches goalY+12")
+	}
+
+	// 3c. 2-button settlement screen (gold claim centered at x=803, dark skip left, red cost at x=775,y=620) must be detected as StateSettlementReward with redCost=true!
+	settle2Btn := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := range 720 {
+		for x := range 1280 {
+			settle2Btn.SetRGBA(x, y, color.RGBA{R: 24, G: 20, B: 16, A: 255})
+		}
+	}
+	for y := 644; y <= 674; y++ {
+		for x := 708; x <= 896; x++ {
+			settle2Btn.SetRGBA(x, y, color.RGBA{R: 232, G: 215, B: 170, A: 255})
+		}
+	}
+	for y := 615; y <= 628; y++ {
+		for x := 770; x <= 786; x++ {
+			settle2Btn.SetRGBA(x, y, color.RGBA{R: 210, G: 55, B: 48, A: 255})
+		}
+	}
+	if st := ClassifyState(settle2Btn, lay); st != StateSettlementReward {
+		t.Fatalf("2-button settlement screen classified as %q, want StateSettlementReward", st)
+	}
+	if !hasRedSettlementCost(settle2Btn, lay) {
+		t.Fatal("2-button settlement screen with red stamina cost at x=770..786 must set hasRedSettlementCost=true")
 	}
 
 	if pt, ok := buttonPoint(lay.Match.Buttons, "failed_exit"); !ok || pt.X != 468 || pt.Y != 652 {
@@ -685,5 +769,138 @@ func TestCoffeehouseAutoMaxStageDetection(t *testing.T) {
 		if got < 0 || got >= lay.Lobby.StageCount || !IsStageUnlocked(live, lay, got) {
 			t.Fatalf("live 12_coffeehouse_lobby.png DetectHighestUnlockedStage = %d invalid", got)
 		}
+		if st := ClassifyState(live, lay); st != StateLobbyDaily {
+			t.Fatalf("live 12_coffeehouse_lobby.png ClassifyState = %q, want %q", st, StateLobbyDaily)
+		}
+	}
+	if peakLocked := loadTestPNG(t, "docs/captures/coffeehouse/13c_coffeehouse_peak.png"); peakLocked != nil {
+		if st := ClassifyState(peakLocked, lay); st != StateLobbyPeak {
+			t.Fatalf("live 13c_coffeehouse_peak.png ClassifyState = %q, want %q", st, StateLobbyPeak)
+		}
+		if IsPeakStartUnlocked(peakLocked, lay) {
+			t.Fatal("live 13c_coffeehouse_peak.png (locked peak) must report IsPeakStartUnlocked=false")
+		}
+	}
+}
+
+func TestCoffeehouseFreeTimePrecheckAndPeakUnlock(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	lay, err := LoadLayout(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. 解析右上角「当前/300」空闲行程与关卡消耗药丸。
+	if cur, mx, ok := ParseFreeTimeCounter("4/300"); !ok || cur != 4 || mx != 300 {
+		t.Fatalf("ParseFreeTimeCounter(4/300) = (%d,%d,%v)", cur, mx, ok)
+	}
+	if cur, mx, ok := ParseFreeTimeCounter(" 146 / 300 + "); !ok || cur != 146 || mx != 300 {
+		t.Fatalf("ParseFreeTimeCounter(146/300) = (%d,%d,%v)", cur, mx, ok)
+	}
+	if _, _, ok := ParseFreeTimeCounter("3/5"); ok {
+		t.Fatal("ParseFreeTimeCounter must reject non-capacity ratios like 3/5")
+	}
+	if c, ok := ParseStageCostPill("奶与咖的交织 6"); !ok || c != 6 {
+		t.Fatalf("ParseStageCostPill(奶与咖的交织 6) = (%d,%v)", c, ok)
+	}
+	if c, ok := ParseStageCostPill("一点小小的挑战 15"); !ok || c != 15 {
+		t.Fatalf("ParseStageCostPill(一点小小的挑战 15) = (%d,%v)", c, ok)
+	}
+	if c, ok := ParseStageCostPill("2"); !ok || c != 2 {
+		t.Fatalf("ParseStageCostPill(2) = (%d,%v)", c, ok)
+	}
+
+	// 2. 统一状态矩阵校验。
+	cases := []struct {
+		name      string
+		claim     bool
+		refill    string
+		ft, cost  int
+		hasFT     bool
+		hasCost   bool
+		exhausted bool
+		wantSkip  bool
+	}{
+		{"claim_none_sufficient", true, "none", 15, 15, true, true, false, false},
+		{"claim_none_insufficient", true, "none", 3, 15, true, true, false, true},
+		{"claim_none_peak_ok", true, "none", 4, 2, true, true, false, false},
+		{"claim_none_peak_short", true, "none", 1, 2, true, true, false, true},
+		{"claim_none_zero_no_cost", true, "none", 0, 0, true, false, false, true},
+		{"claim_schedule_item_short_ok", true, "schedule_item", 3, 15, true, true, false, false},
+		{"claim_schedule_item_exhausted_skip", true, "schedule_item", 3, 15, true, true, true, true},
+		{"skip_rewards_zero_still_runs", false, "none", 0, 15, true, true, true, false},
+	}
+	for _, tc := range cases {
+		p := SessionParams{ClaimRewards: tc.claim, FreeTimeRefill: tc.refill}
+		gotSkip, reason := ShouldSkipCoffeeEntry(p, tc.ft, tc.cost, tc.hasFT, tc.hasCost, tc.exhausted)
+		if gotSkip != tc.wantSkip {
+			t.Errorf("%s: ShouldSkipCoffeeEntry = (%v,%q), want %v", tc.name, gotSkip, reason, tc.wantSkip)
+		}
+	}
+
+	// 3. 合成已解锁峰值营业大厅帧（白底峰值页签 + 金色开始制作按钮）。
+	peakUnlocked := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 62; y < 98; y++ {
+		for x := 210; x < 355; x++ {
+			peakUnlocked.SetRGBA(x, y, color.RGBA{R: 235, G: 235, B: 235, A: 255})
+		}
+	}
+	for y := 612; y < 642; y++ {
+		for x := 1022; x < 1172; x++ {
+			peakUnlocked.SetRGBA(x, y, color.RGBA{R: 228, G: 205, B: 145, A: 255})
+		}
+	}
+	if st := ClassifyState(peakUnlocked, lay); st != StateLobbyPeak {
+		t.Fatalf("synthetic unlocked peak ClassifyState = %q, want %q", st, StateLobbyPeak)
+	}
+	if !IsPeakStartUnlocked(peakUnlocked, lay) {
+		t.Fatal("synthetic unlocked peak must report IsPeakStartUnlocked=true")
+	}
+
+	// 4. 两段式补体弹窗（步骤 2 兑换次数确认页按钮 y≈463..493，标题 y≈207..240）应命中 StateRefillGuard 且允许确认。
+	step2Modal := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 207; y < 235; y++ {
+		for x := 385; x < 480; x++ {
+			step2Modal.SetRGBA(x, y, color.RGBA{R: 235, G: 235, B: 235, A: 255})
+		}
+	}
+	for y := 464; y < 492; y++ {
+		for x := 660; x < 845; x++ {
+			step2Modal.SetRGBA(x, y, color.RGBA{R: 232, G: 212, B: 155, A: 255})
+		}
+	}
+	if st := ClassifyState(step2Modal, lay); st != StateRefillGuard {
+		t.Fatalf("step2 exchange refill modal ClassifyState = %q, want %q", st, StateRefillGuard)
+	}
+	if got := ResolveRefillAction("schedule_item", "行程计划表 兑换次数：1 空闲行程"); got != "confirm" {
+		t.Fatalf("ResolveRefillAction(step2 schedule_item) = %q, want confirm", got)
+	}
+	if got := ResolveRefillAction("schedule_item", "反应釜晶体 兑换次数：1 空闲行程"); got != "cancel" {
+		t.Fatalf("ResolveRefillAction(step2 crystal) = %q, want cancel", got)
+	}
+
+	// 5. 火候 QTE 亚帧速度与延迟预测：远离目标继续轮询、距目标 < 1 帧返回精确等待、已达提前量立即松手。
+	if rel, wait := PlanHeatRelease(360, 299, 220, 0.036); rel || wait != 0 {
+		t.Fatalf("far from target should keep polling, got (%v, %v)", rel, wait)
+	}
+	if rel, wait := PlanHeatRelease(315, 299, 220, 0.036); !rel || wait <= 0 || wait > 60*time.Millisecond {
+		t.Fatalf("within 1 frame of target should return sub-frame wait in (0,60ms], got (%v, %v)", rel, wait)
+	}
+	if rel, wait := PlanHeatRelease(305, 299, 220, 0.036); !rel || wait != 0 {
+		t.Fatalf("within latency lead should release immediately, got (%v, %v)", rel, wait)
+	}
+	// 底缘反光 (y=515..525) 不得被 DetectHeatMarkY 误判为精确火候标。
+	bottomNoise := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 508; y <= 526; y++ {
+		for x := 882; x <= 955; x++ {
+			c := color.RGBA{R: 20, G: 20, B: 22, A: 255}
+			if x >= 895 && x <= 915 {
+				c = color.RGBA{R: 235, G: 235, B: 235, A: 255}
+			}
+			bottomNoise.SetRGBA(x, y, c)
+		}
+	}
+	if y, ok := DetectHeatMarkY(bottomNoise, lay); ok {
+		t.Fatalf("DetectHeatMarkY must ignore bottom rim noise y>470, got y=%.1f", y)
 	}
 }

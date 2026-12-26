@@ -113,6 +113,11 @@ type UILayout struct {
 		SelectedBorderXSlice   [2]int            `json:"selected_border_x_slice"`
 		SelectedBorderYHalf    int               `json:"selected_border_y_half"`
 		SelectedBorderGreenMin int               `json:"selected_border_green_min"`
+		TabDailyROI            [4]int            `json:"tab_daily_roi"`
+		TabPeakROI             [4]int            `json:"tab_peak_roi"`
+		FreeTimeROI            [4]int            `json:"free_time_roi"`
+		DailyCostPillROI       [4]int            `json:"daily_cost_pill_roi"`
+		PeakCostPillROI        [4]int            `json:"peak_cost_pill_roi"`
 		Points                 map[string][2]int `json:"points"`
 	} `json:"lobby"`
 	Match struct {

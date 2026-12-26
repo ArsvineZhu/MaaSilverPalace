@@ -77,9 +77,17 @@
       "zh_cn": ["空闲行程补充", "选择空闲行程补充方式", "行程计划表", "补充空闲行程"],
       "en_us": ["Refill", "Refill Free Time", "Insufficient Free Time", "Schedule Planner"]
     },
+    "refill.exchange_count": {
+      "zh_cn": ["兑换次数"],
+      "en_us": ["Exchange", "Quantity"]
+    },
     "common.confirm": {
       "zh_cn": ["确认"],
       "en_us": ["Confirm"]
+    },
+    "common.cancel": {
+      "zh_cn": ["取消"],
+      "en_us": ["Cancel"]
     },
     "common.tutorial_confirm_exact": {
       "zh_cn": ["确定"],
@@ -100,6 +108,26 @@
     "coffeehouse.business_failed": {
       "zh_cn": ["营业失败", "确认后退出"],
       "en_us": ["Failed", "Confirm to Exit"]
+    },
+    "coffeehouse.business_complete": {
+      "zh_cn": ["营业完成", "经营评分"],
+      "en_us": ["Business Complete", "Rating"]
+    },
+    "coffeehouse.settlement_skip": {
+      "zh_cn": ["跳过并退出", "跳过"],
+      "en_us": ["Skip & Exit", "Skip"]
+    },
+    "coffeehouse.settlement_claim": {
+      "zh_cn": ["领取奖励", "领取"],
+      "en_us": ["Claim Rewards", "Claim"]
+    },
+    "coffeehouse.settlement_exit": {
+      "zh_cn": ["退出"],
+      "en_us": ["Exit", "Leave"]
+    },
+    "coffeehouse.settlement_retry": {
+      "zh_cn": ["重新挑战", "再来一局"],
+      "en_us": ["Retry", "Try Again"]
     },
     "prologue.story_heading": {
       "zh_cn": ["剧情梗概", "剧情概要"],

@@ -146,7 +146,7 @@ func TestHostCustomComponentsPreflightSinkAndPretask(t *testing.T) {
 	recos, acts := rt.RegisteredComponentNames()
 	for _, wantReco := range []string{
 		"SP_WindowVisible", "SGStateClassifier", "SGBoardReader", "SGShopReader",
-		"SP_Gifting_InspectSlot", "SP_Gifting_MatchChar", "SP_TradePort_CheckBudget",
+		"SP_Gifting_InspectSlot", "SP_Gifting_MatchChar", "SP_TradePort_CheckBudget", "SP_Stamina_CheckBudget",
 	} {
 		if !slices.Contains(recos, wantReco) {
 			t.Fatalf("missing registered CustomRecognition %q in %v", wantReco, recos)
@@ -390,7 +390,9 @@ func TestInterfaceR5RoutineOptionsAndRedlineSafety(t *testing.T) {
 	}
 	for _, node := range []string{
 		"SP_Scene_RedlineGuard",
+		"SP_Stamina_SkipInsufficient",
 		"SP_Arena_Loop",
+		"SP_Arena_PostCombatLoop",
 		"SP_Arena_CombatNode",
 		"SP_Arena_RewardHomingNode",
 		"SP_Arena_ClaimModal",
@@ -398,6 +400,7 @@ func TestInterfaceR5RoutineOptionsAndRedlineSafety(t *testing.T) {
 		"SP_Arena_Claim_2x",
 		"SP_Arena_VictoryScreen",
 		"SP_Arena_Victory_InsufficientExit",
+		"SP_Arena_Victory_ReserveExit",
 		"SP_Arena_Retry",
 		"SP_Arena_Exit",
 		"SP_Stamina_RefillGuard",

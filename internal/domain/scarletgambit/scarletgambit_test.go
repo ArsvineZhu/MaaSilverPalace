@@ -293,9 +293,43 @@ func TestStateClassifierRequiresAllRulesAndPrioritizesLevelSelect(t *testing.T) 
 			}
 		}
 	}
-	spans := detectWhiteCardSpans(board, contract.RectFromArray(cat.UI.HandGeometry.ScanBandROI), 210, 12)
+	spans := detectWhiteCardSpans(board, contract.RectFromArray(cat.UI.HandGeometry.ScanBandROI), 210, 12, 3, cat.UI.HandGeometry.UnselectedCardW)
 	if len(spans) != 3 {
 		t.Fatalf("detectWhiteCardSpans got %d spans (%v), want 3", len(spans), spans)
+	}
+
+	// 9/9 overlapping hand in a 599px contiguous tray ([351, 950]) must split into 9 cards using board_hand_count,
+	// with step ~= (599-73.75)/8 ~= 65.65px instead of being rounded to 8 cards.
+	board9 := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 550; y < 630; y++ {
+		for x := 351; x < 950; x++ {
+			board9.SetRGBA(x, y, color.RGBA{R: 240, G: 240, B: 240, A: 255})
+		}
+	}
+	spans9 := detectWhiteCardSpans(board9, contract.RectFromArray(cat.UI.HandGeometry.ScanBandROI), 210, 12, 9, cat.UI.HandGeometry.UnselectedCardW)
+	if len(spans9) != 9 {
+		t.Fatalf("detectWhiteCardSpans(9/9 overlapping) got %d spans (%v), want 9", len(spans9), spans9)
+	}
+	if spans9[6][0] < 740 || spans9[6][0] > 748 {
+		t.Fatalf("7th card left edge = %d, want in [740,748] (actual J card seam)", spans9[6][0])
+	}
+	// Mid-deal partial tray (300px wide while UI counter already says 9/9) must NOT force 9 cramped spans.
+	boardPartial := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 550; y < 630; y++ {
+		for x := 351; x < 651; x++ {
+			boardPartial.SetRGBA(x, y, color.RGBA{R: 240, G: 240, B: 240, A: 255})
+		}
+	}
+	spansPartial := detectWhiteCardSpans(boardPartial, contract.RectFromArray(cat.UI.HandGeometry.ScanBandROI), 210, 12, 9, cat.UI.HandGeometry.UnselectedCardW)
+	if len(spansPartial) != 4 {
+		t.Fatalf("mid-deal partial 300px tray got %d spans, want 4", len(spansPartial))
+	}
+
+	// Sorted-hand bracket inference recovers a uniquely bracketed missing rank (Q-?-10 -> J) without altering unsorted hands.
+	sortedCards := []Card{{Rank: 14}, {Rank: 13}, {Rank: 13}, {Rank: 12}, {Rank: 0}, {Rank: 10}, {Rank: 10}}
+	inferBracketedSortedRanks(sortedCards)
+	if sortedCards[4].Rank != 11 {
+		t.Fatalf("inferBracketedSortedRanks(Q-?-10) = %d, want 11 (J)", sortedCards[4].Rank)
 	}
 
 	// Neutral-white lift check rejects scattered gold sleeve highlights and accepts solid lifted card tops.
@@ -558,5 +592,49 @@ func TestAutoMaxDifficultySelectionAndMultiLocalePrice(t *testing.T) {
 	engEN := vision.NewEngineWithOCR(nil, contract.LocaleENUS, nil)
 	if !isDifficultyLockedText(engEN, "Complete previous difficulty to unlock") {
 		t.Fatal("expected English unlock notice to be recognized as locked")
+	}
+}
+
+func TestScarletGambitPrecheckSkipAndSessionRefillBlocked(t *testing.T) {
+	cases := []struct {
+		name     string
+		claim    bool
+		refill   string
+		ft       int
+		hasFT    bool
+		blocked  bool
+		wantSkip bool
+	}{
+		{"claim_none_full_ok", true, "none", 20, true, false, false},
+		{"claim_none_short_19_skip", true, "none", 19, true, false, true},
+		{"claim_none_zero_skip", true, "none", 0, true, false, true},
+		{"claim_none_unreadable_allow", true, "none", 0, false, false, false},
+		{"claim_schedule_short_allow", true, "schedule_item", 5, true, false, false},
+		{"claim_schedule_exhausted_skip", true, "schedule_item", 5, true, true, true},
+		{"skip_rewards_zero_still_runs", false, "none", 0, true, true, false},
+	}
+	for _, tc := range cases {
+		scfg := SessionConfig{ClaimRewards: tc.claim, FreeTimeRefill: tc.refill}
+		gotSkip, reason := ShouldSkipScarletEntry(scfg, tc.ft, tc.hasFT, tc.blocked)
+		if gotSkip != tc.wantSkip {
+			t.Errorf("%s: ShouldSkipScarletEntry = (%v,%q), want %v", tc.name, gotSkip, reason, tc.wantSkip)
+		}
+	}
+
+	// 验证 refillBlocked 在同一会话的 ResetRun 后保持生效，仅在新任务 Configure 时复位。
+	rt := NewRuntimeTracker()
+	rt.Configure(SessionConfig{Difficulty: 1, Runs: 3, ClaimRewards: true, FreeTimeRefill: "schedule_item"})
+	rt.MarkRefillBlocked()
+	rt.ResetRun(nil)
+	if !rt.IsRefillBlocked() {
+		t.Fatal("refillBlocked must persist across ResetRun within the same session")
+	}
+	rt.StopProgression()
+	if !rt.IsProgressionDone() {
+		t.Fatal("StopProgression must mark progressionDone=true")
+	}
+	rt.Configure(SessionConfig{Difficulty: 1, Runs: 3, ClaimRewards: true, FreeTimeRefill: "schedule_item"})
+	if rt.IsRefillBlocked() || rt.IsProgressionDone() {
+		t.Fatal("Configure must reset session-scoped refillBlocked and progressionDone")
 	}
 }

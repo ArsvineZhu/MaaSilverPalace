@@ -20,7 +20,10 @@
   },
   "skills": {
     "coffeehouse_entry": {
-      "step_ms": 850,
+      "mode": "straight_walk",
+      "step_ms": 500,
+      "interact_roi": [660, 345, 160, 60],
+      "floating_roi": [320, 120, 640, 240],
       "terms": {
         "zh_cn": ["咖啡工坊"],
         "en_us": ["Coffeehouse", "Cafe"]
@@ -35,10 +38,13 @@
       }
     },
     "trial_fund_raising_entry": {
-      "step_ms": 850,
+      "mode": "straight_walk",
+      "step_ms": 500,
+      "interact_roi": [560, 320, 340, 100],
+      "floating_roi": [380, 120, 420, 220],
       "terms": {
-        "zh_cn": ["历练", "挑战", "进入"],
-        "en_us": ["Trials", "Challenge", "Enter"]
+        "zh_cn": ["开启历练", "历练", "挑战", "进入"],
+        "en_us": ["Start Trial", "Trials", "Challenge", "Enter"]
       }
     }
   }

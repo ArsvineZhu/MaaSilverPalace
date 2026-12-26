@@ -88,6 +88,9 @@
   },
   "SP_Stamina_TrialsReady": {
     "doc": "确认左上角二级标题已显示「历练」",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -99,10 +102,35 @@
       "type": "DoNothing"
     },
     "next": [
+      "SP_Stamina_SkipInsufficient",
       "SP_Stamina_SelectCategory"
     ],
     "focus": {
       "Node.PipelineNode.Succeeded": "已进入「待办事项 -> 历练」界面"
+    }
+  },
+  "SP_Stamina_SkipInsufficient": {
+    "doc": "进本前精力预检：读取右上角自然精力，当补充策略为 none 且扣除单次最低消耗后低于保留下限时直接跳过历练并返回大世界",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SP_Stamina_CheckBudget",
+        "custom_recognition_param": {
+          "mode": "skip_if_insufficient"
+        }
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Stamina_ReturnWorld"
+    ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "当前精力不足以支付单次消耗或低于保留下限，跳过历练清体力"
     }
   },
   "SP_Stamina_SelectCategory": {

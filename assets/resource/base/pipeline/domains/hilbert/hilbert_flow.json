@@ -773,7 +773,7 @@
       "[JumpBack]SP_PressEsc_Step"
     ],
     "focus": {
-      "Node.Action.Starting": "希尔伯特旅馆流程结束，正在复位返回大世界 /world/idle"
+      "Node.Action.Starting": "希尔伯特旅馆结束，正在返回大世界"
     }
   },
   "SP_Hilbert_Ariadne_ReturnWorld": {

@@ -135,9 +135,11 @@ type ApproachConfig struct {
 }
 
 type ApproachSkillSpec struct {
-	Mode   string              `json:"mode,omitempty"`
-	StepMs int                 `json:"step_ms"`
-	Terms  map[string][]string `json:"terms"`
+	Mode        string              `json:"mode,omitempty"`
+	StepMs      int                 `json:"step_ms"`
+	InteractROI *[4]int             `json:"interact_roi,omitempty"`
+	FloatingROI *[4]int             `json:"floating_roi,omitempty"`
+	Terms       map[string][]string `json:"terms"`
 }
 
 var (

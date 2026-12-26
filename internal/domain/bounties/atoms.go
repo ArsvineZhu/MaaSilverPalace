@@ -312,7 +312,7 @@ func (a *WalkToBoardAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool
 	eng := vision.NewEngine(sess, a.paths.ActiveLocale())
 	act := c3.NewActuators(a.bus, sess.Config().C3, c3.DefaultLayout())
 
-	for step := range 6 {
+	for step := range 8 {
 		if sess.Stopping() {
 			return false
 		}
@@ -320,11 +320,15 @@ func (a *WalkToBoardAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool
 		if cErr != nil {
 			return false
 		}
-		if matchKWAt(eng, img, lay.ROIs["detail_header"], contract.AnchorLeft, lay.OCRKeywords["poster_wall"]) {
+		if matchKWAt(eng, img, lay.ROIs["detail_header"], contract.AnchorLeft, lay.OCRKeywords["poster_wall"]) ||
+			matchKW(eng, img, lay.ROIs["board_action"], lay.OCRKeywords["board_accept"]) ||
+			matchKW(eng, img, lay.ROIs["board_action"], lay.OCRKeywords["board_view"]) {
 			a.diag.Emit("bounties", "walk_to_board_opened", map[string]any{"step": step})
 			return true
 		}
-		if matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["poster_wall"]) {
+		if matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["poster_wall"]) ||
+			matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["board_view"]) ||
+			matchKW(eng, img, lay.ROIs["interact_prompt"], lay.OCRKeywords["interact_talk"]) {
 			_ = act.TapInteract(sess)
 			_ = sess.SleepInterruptible(1200 * time.Millisecond)
 			a.diag.Emit("bounties", "walk_to_board_interact", map[string]any{"step": step})
@@ -333,8 +337,8 @@ func (a *WalkToBoardAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool
 		if !matchKWAt(eng, img, lay.ROIs["world_hud"], contract.AnchorRight, lay.OCRKeywords["world_idle"]) {
 			return false
 		}
-		_ = act.StepMove(sess, c3.MoveForward, 650)
-		_ = sess.SleepInterruptible(350 * time.Millisecond)
+		_ = act.StepMove(sess, c3.MoveForward, 500)
+		_ = sess.SleepInterruptible(260 * time.Millisecond)
 	}
 	return false
 }

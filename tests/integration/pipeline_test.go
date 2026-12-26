@@ -465,7 +465,6 @@ func TestLiveMaaFrameworkCPPEngineAllChainsAndMultiDomainEndToEnd(t *testing.T) 
 	}
 	for _, b := range []string{
 		filepath.Join(repoRoot, "assets", "resource", "base"),
-		filepath.Join(repoRoot, "assets", "resource", "zh_cn"),
 	} {
 		j, bErr := res.PostBundle(b)
 		if bErr != nil || !j.Wait().Success() {
@@ -509,7 +508,7 @@ func TestLiveMaaFrameworkCPPEngineAllChainsAndMultiDomainEndToEnd(t *testing.T) 
 			case "fallback":
 				return nil, nil
 			case "redline":
-				return []vision.OCRLine{{Text: "补充精力", Score: 0.99, Box: r}}, nil
+				return []vision.OCRLine{{Text: "哲人石 充值", Score: 0.99, Box: r}}, nil
 			default:
 				var out []vision.OCRLine
 				for _, txt := range sceneTexts[sim.getState()] {

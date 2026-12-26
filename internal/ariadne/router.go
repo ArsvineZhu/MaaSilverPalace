@@ -347,6 +347,12 @@ func (r *Router) handleOverlay(sess *platform.Session, bus *platform.InputBus, c
 	if cur == URIBootBilibiliLogin {
 		return dismissals, r.doSleep(sess, poll)
 	}
+	if cur == URIOverlayRefillModal {
+		if err := r.doTapKey(sess, bus, platform.VKEscape); err != nil {
+			return dismissals, err
+		}
+		return dismissals, r.doSleep(sess, poll)
+	}
 	if cur == URIBootMonthlyCard && matched != nil && !matched.Box.Empty() {
 		c := matched.Box.Center()
 		if err := r.doClickActual(sess, c.X, c.Y, false); err != nil {
@@ -503,7 +509,9 @@ func (r *Router) executeApproachEdge(eng *vision.Engine, bus *platform.InputBus,
 		stepMs = sess.Config().C3.Locomotion.StepHoldMs
 	}
 	mode := p.Mode
+	var skillSpec ApproachSkillSpec
 	if sk, ok := r.approach.Skills[skillName]; ok {
+		skillSpec = sk
 		terms = sk.Terms
 		if sk.StepMs > 0 {
 			stepMs = sk.StepMs
@@ -513,7 +521,7 @@ func (r *Router) executeApproachEdge(eng *vision.Engine, bus *platform.InputBus,
 		}
 	}
 	if mode == "straight_walk" {
-		return r.executeStraightWalkApproach(eng, bus, p, terms, stepMs)
+		return r.executeStraightWalkApproach(eng, bus, p, skillSpec, terms, stepMs)
 	}
 	lay := c3.DefaultLayout()
 	act := c3.NewActuators(bus, sess.Config().C3, lay)
@@ -524,8 +532,8 @@ func (r *Router) executeApproachEdge(eng *vision.Engine, bus *platform.InputBus,
 	})
 }
 
-// resolveStraightWalkConfig 解析直走接近的步长、交互按键与 [F] 交互提示 ROI。
-func (r *Router) resolveStraightWalkConfig(p TriggerParam, stepMs int) (int, contract.Rect, contract.AnchorMode, int) {
+// resolveStraightWalkConfig 解析直走接近的步长、交互按键、交互提示 ROI 与悬浮标 ROI。
+func (r *Router) resolveStraightWalkConfig(p TriggerParam, sk ApproachSkillSpec, stepMs int) (int, contract.Rect, contract.AnchorMode, contract.Rect, int) {
 	stepMs = min(max(stepMs, 500), 650)
 	interactROI := contract.Rect{X: 580, Y: 320, W: 260, H: 90}
 	interactAnchor := contract.AnchorCenter
@@ -535,13 +543,20 @@ func (r *Router) resolveStraightWalkConfig(p TriggerParam, stepMs int) (int, con
 			interactAnchor = r.approach.StraightWalkInteractROI.Anchor
 		}
 	}
+	if sk.InteractROI != nil && sk.InteractROI[2] > 0 && sk.InteractROI[3] > 0 {
+		interactROI = contract.RectFromArray(*sk.InteractROI)
+	}
+	floatingROI := contract.Rect{X: 360, Y: 70, W: 560, H: 260}
+	if sk.FloatingROI != nil && sk.FloatingROI[2] > 0 && sk.FloatingROI[3] > 0 {
+		floatingROI = contract.RectFromArray(*sk.FloatingROI)
+	}
 	interactVK := platform.VKF
 	if p.InteractKey != "" {
 		if vk, ok := platform.ResolveVK(p.InteractKey); ok {
 			interactVK = vk
 		}
 	}
-	return stepMs, interactROI, interactAnchor, interactVK
+	return stepMs, interactROI, interactAnchor, floatingROI, interactVK
 }
 
 // waitWorldHUDReady 等待大世界 HUD（功能轮盘）就绪；若落地即见 [F] 交互提示则标记已命中。
@@ -630,13 +645,12 @@ func (r *Router) tapStraightWalkInteract(sess *platform.Session, bus *platform.I
 	return r.doTapKey(sess, bus, interactVK)
 }
 
-// executeStraightWalkApproach 处理传送落地即正对目标的入口（如红藤秘弈 scarlet_gambit_entry）：
+// executeStraightWalkApproach 处理传送落地即正对目标的入口（如咖啡工坊 coffeehouse_entry、红藤秘弈 scarlet_gambit_entry）：
 // 校验大世界 HUD（功能轮盘）就绪后禁用离屏指示器与镜头大转，直走 W（500-650ms，最多 6 步）直到命中 [F] 提示，
 // 若落地轻度偏轴或路人 NPC/桌椅挡路，仅做 <=35° 小幅回正与第 3/5 步交替轻侧移绕障。
-// 注：[580,320,260,90] ROI 与 580ms×6 步长待实机近距抓帧校准。
-func (r *Router) executeStraightWalkApproach(eng *vision.Engine, bus *platform.InputBus, p TriggerParam, terms map[string][]string, stepMs int) (bool, error) {
+func (r *Router) executeStraightWalkApproach(eng *vision.Engine, bus *platform.InputBus, p TriggerParam, sk ApproachSkillSpec, terms map[string][]string, stepMs int) (bool, error) {
 	sess := eng.Session()
-	stepMs, interactROI, interactAnchor, interactVK := r.resolveStraightWalkConfig(p, stepMs)
+	stepMs, interactROI, interactAnchor, floatingROI, interactVK := r.resolveStraightWalkConfig(p, sk, stepMs)
 	var act *c3.Actuators
 	var servo *c3.CameraServo
 	if sess != nil {
@@ -654,7 +668,6 @@ func (r *Router) executeStraightWalkApproach(eng *vision.Engine, bus *platform.I
 		return false, nil
 	}
 
-	floatingROI := contract.Rect{X: 360, Y: 70, W: 560, H: 260}
 	const maxSteps = 6
 	var lastImg *image.RGBA
 	for step := range maxSteps {

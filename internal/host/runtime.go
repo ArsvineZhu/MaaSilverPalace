@@ -27,12 +27,13 @@ var initMu sync.Mutex
 // Runtime is the sole owner of MaaFramework library initialization, custom component wiring,
 // AgentServer lifecycle, and PI v2.7+ pretask execution.
 type Runtime struct {
-	Cfg           config.Snapshot
-	Paths         platform.Paths
-	Diag          *platform.DiagStream
-	Bus           *platform.InputBus
-	sgTracker     *scarletgambit.RuntimeTracker
-	bountyTracker *bounties.RuntimeTracker
+	Cfg            config.Snapshot
+	Paths          platform.Paths
+	Diag           *platform.DiagStream
+	Bus            *platform.InputBus
+	sgTracker      *scarletgambit.RuntimeTracker
+	bountyTracker  *bounties.RuntimeTracker
+	staminaTracker *combat.StaminaTracker
 
 	recognitions map[string]maa.CustomRecognitionRunner
 	actions      map[string]maa.CustomActionRunner
@@ -53,14 +54,16 @@ func NewRuntime(explicitInstallDir, explicitUserDir string) (*Runtime, error) {
 	bus := platform.NewInputBus(cfg.Input, ch.WindowClassRegex, ch.WindowTitleRegex)
 	tracker := scarletgambit.NewRuntimeTracker()
 	bountyTracker := bounties.NewRuntimeTracker()
+	staminaTracker := combat.NewStaminaTracker()
 
 	rt := &Runtime{
-		Cfg:           cfg,
-		Paths:         paths,
-		Diag:          diag,
-		Bus:           bus,
-		sgTracker:     tracker,
-		bountyTracker: bountyTracker,
+		Cfg:            cfg,
+		Paths:          paths,
+		Diag:           diag,
+		Bus:            bus,
+		sgTracker:      tracker,
+		bountyTracker:  bountyTracker,
+		staminaTracker: staminaTracker,
 	}
 	rt.buildComponentRegistry()
 	return rt, nil
@@ -75,6 +78,7 @@ func (rt *Runtime) buildComponentRegistry() {
 		"SP_Gifting_InspectSlot":   gifting.NewInspectSlotRecognition(rt.Cfg, rt.Paths, rt.Diag),
 		"SP_Gifting_MatchChar":     gifting.NewMatchCharRecognition(rt.Cfg, rt.Paths, rt.Diag),
 		"SP_TradePort_CheckBudget": tradeport.NewCheckBudgetRecognition(rt.Cfg, rt.Paths, rt.Diag),
+		"SP_Stamina_CheckBudget":   combat.NewCheckBudgetRecognition(rt.Cfg, rt.Paths, rt.Diag, rt.staminaTracker),
 		"SP_Bounty_SelectNode":     bounties.NewSelectNodeRecognition(rt.Cfg, rt.Paths, rt.Diag, rt.bountyTracker),
 	}
 	rt.actions = map[string]maa.CustomActionRunner{

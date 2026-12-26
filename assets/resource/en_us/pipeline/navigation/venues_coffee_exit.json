@@ -28,6 +28,36 @@
       }
     }
   },
+  "SP_Coffee_SettlementExit": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 1,
+        "all_of": [
+          {
+            "sub_name": "coffee_settlement_done_hdr",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "(?i)Business\\s*Complete|Completed",
+                "roi": [380, 95, 520, 155]
+              }
+            }
+          },
+          {
+            "sub_name": "coffee_settlement_exit_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "(?i)Exit|Leave",
+                "roi": [90, 615, 420, 95]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
   "SP_Coffee_ClickExitX": {
     "recognition": {
       "type": "OCR",

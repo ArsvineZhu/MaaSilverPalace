@@ -7,6 +7,7 @@ type StateURI string
 const (
 	URIBlank                StateURI = "about:blank"
 	URIOverlayRefillTrap    StateURI = "sp://overlay/refill_trap"
+	URIOverlayRefillModal   StateURI = "sp://overlay/refill_modal"
 	URIOverlayReward        StateURI = "sp://overlay/reward"
 	URIBootLogin            StateURI = "sp://boot/login"
 	URIBootBilibiliLogin    StateURI = "sp://boot/bilibili_login"

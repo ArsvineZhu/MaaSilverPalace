@@ -105,11 +105,19 @@ func TestRouterTwoSpeedObserveBlankWorldAndRedline(t *testing.T) {
 	}
 
 	redlineEng := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, r contract.Rect, _ bool) ([]vision.OCRLine, error) {
-		return []vision.OCRLine{{Text: "补充精力", Score: 0.99, Box: r}}, nil
+		return []vision.OCRLine{{Text: "哲人石 充值", Score: 0.99, Box: r}}, nil
 	})
 	_, redErr := router.Observe(redlineEng, lit, nil)
 	if !contract.IsRedline(redErr) {
-		t.Fatalf("expected stamina refill text to trigger SAFETY_REDLINE_BLOCKED, got %v", redErr)
+		t.Fatalf("expected payment redline text to trigger SAFETY_REDLINE_BLOCKED, got %v", redErr)
+	}
+
+	refillEng := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, r contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		return []vision.OCRLine{{Text: "空闲行程补充 选择空闲行程补充方式", Score: 0.99, Box: r}}, nil
+	})
+	gotRefill, refillErr := router.Observe(refillEng, lit, nil)
+	if refillErr != nil || gotRefill != URIOverlayRefillModal {
+		t.Fatalf("expected refill modal to be non-fatal overlay %q, got (%q, %v)", URIOverlayRefillModal, gotRefill, refillErr)
 	}
 }
 
@@ -675,5 +683,66 @@ func TestRouter_ScarletGambitStraightWalk_InterferenceRecovery(t *testing.T) {
 	}
 	if !hasSidestep || fTaps != 1 {
 		t.Fatalf("expected obstacle sidestep + 1 F tap, moves=%v fTaps=%d", moves, fTaps)
+	}
+}
+
+func TestRouter_CoffeehouseStraightWalkMode(t *testing.T) {
+	router, err := NewRouter(config.Default().Navigation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sk, ok := router.approach.Skills["coffeehouse_entry"]
+	if !ok || sk.Mode != "straight_walk" || sk.StepMs != 500 || sk.InteractROI == nil || *sk.InteractROI != [4]int{660, 345, 160, 60} {
+		t.Fatalf("coffeehouse_entry config unexpected: ok=%v spec=%+v", ok, sk)
+	}
+
+	step := 0
+	var walkDurs []time.Duration
+	var turns []float64
+	var fTaps int
+	router.captureFn = func() (*image.RGBA, error) {
+		v := uint8(180 + step*7)
+		return makeSolidRGBA(color.RGBA{R: v, G: v, B: v + 5, A: 255}), nil
+	}
+	router.holdMoveFn = func(vk int, dur time.Duration) error {
+		if vk != platform.VKW {
+			t.Fatalf("expected straight W walk, got vk=%d", vk)
+		}
+		walkDurs = append(walkDurs, dur)
+		step++
+		return nil
+	}
+	router.turnCameraFn = func(deg float64) error {
+		turns = append(turns, deg)
+		return nil
+	}
+	router.tapKeyFn = func(vk int) error {
+		if vk == platform.VKF {
+			fTaps++
+		}
+		return nil
+	}
+	router.sleepFn = func(_ time.Duration) error { return nil }
+
+	eng := vision.NewEngineWithOCR(nil, contract.LocaleZHCN, func(_ *image.RGBA, r contract.Rect, _ bool) ([]vision.OCRLine, error) {
+		if r.X == 1120 && r.Y == 665 {
+			return []vision.OCRLine{{Text: "功能轮盘", Score: 0.99, Box: r}}, nil
+		}
+		// 实机传送落地时悬浮标位于 [514, 315, 91, 28]（dx=-81px 处于死区内，不应转视角且不误触右侧 [F] 提示）。
+		if r == (contract.Rect{X: 320, Y: 120, W: 640, H: 240}) {
+			return []vision.OCRLine{{Text: "咖啡工坊", Score: 0.99, Box: contract.Rect{X: 514, Y: 315, W: 91, H: 28}}}, nil
+		}
+		if step >= 2 && r == (contract.Rect{X: 660, Y: 345, W: 160, H: 60}) {
+			return []vision.OCRLine{{Text: "咖啡工坊", Score: 0.99, Box: contract.Rect{X: 685, Y: 360, W: 70, H: 24}}}, nil
+		}
+		return nil, nil
+	})
+
+	reached, err := router.executeApproachEdge(eng, nil, TriggerParam{Skill: "coffeehouse_entry", InteractKey: "F"})
+	if err != nil || !reached {
+		t.Fatalf("coffeehouse straight_walk = (%v, %v), want (true, nil)", reached, err)
+	}
+	if len(turns) != 0 || len(walkDurs) != 2 || fTaps != 1 {
+		t.Fatalf("expected 0 camera turns + 2 W steps + 1 F tap, got turns=%v walks=%v fTaps=%d", turns, walkDurs, fTaps)
 	}
 }

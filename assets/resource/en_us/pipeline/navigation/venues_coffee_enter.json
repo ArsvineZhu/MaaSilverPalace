@@ -86,8 +86,8 @@
             "recognition": {
               "type": "OCR",
               "param": {
-                "expected": "Coffeehouse|Coffee Workshop",
-                "roi": [400, 170, 260, 170 ]
+                "expected": "(?i)Coffeehouse|Coffee\\s*Workshop",
+                "roi": [380, 160, 300, 200 ]
               }
             }
           }

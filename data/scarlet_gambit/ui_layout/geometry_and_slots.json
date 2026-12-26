@@ -83,7 +83,7 @@
     "shop_reroll_cost": [408, 634, 24, 26],
     "shop_informants_count": [160, 140, 120, 32],
     "shop_wax_seals_count": [1015, 280, 120, 35],
-    "lobby_free_time": [1075, 28, 80, 28],
+    "lobby_free_time": [1045, 22, 145, 38],
     "lobby_deck_info": [85, 200, 315, 130],
     "lobby_cleared": [1050, 650, 140, 25],
     "level_select_difficulty": [955, 85, 220, 50],

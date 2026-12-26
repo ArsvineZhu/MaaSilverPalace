@@ -121,8 +121,7 @@
       "label": "$resource.CN.label",
       "name": "CN",
       "path": [
-        "{PROJECT_DIR}/resource/base",
-        "{PROJECT_DIR}/resource/zh_cn"
+        "{PROJECT_DIR}/resource/base"
       ]
     },
     {
@@ -2967,8 +2966,17 @@
                 "refill_policy": "none"
               }
             },
+            "SP_Arena_NoStaminaPrompt_Cancel": {
+              "enabled": true
+            },
+            "SP_Arena_NoStaminaPrompt_Confirm": {
+              "enabled": false
+            },
             "SP_Arena_Victory_InsufficientExit": {
               "enabled": true
+            },
+            "SP_Stamina_RefillExchangeConfirm": {
+              "enabled": false
             },
             "SP_Stamina_RefillGuard": {
               "enabled": true
@@ -2987,8 +2995,17 @@
                 "refill_policy": "item_only"
               }
             },
+            "SP_Arena_NoStaminaPrompt_Cancel": {
+              "enabled": false
+            },
+            "SP_Arena_NoStaminaPrompt_Confirm": {
+              "enabled": true
+            },
             "SP_Arena_Victory_InsufficientExit": {
               "enabled": false
+            },
+            "SP_Stamina_RefillExchangeConfirm": {
+              "enabled": true
             },
             "SP_Stamina_RefillGuard": {
               "enabled": false
@@ -3028,7 +3045,7 @@
           "name": "x2_60",
           "pipeline_override": {
             "SP_Arena_Claim_1x": {
-              "enabled": false
+              "enabled": true
             },
             "SP_Arena_Claim_2x": {
               "enabled": true

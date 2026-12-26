@@ -72,6 +72,21 @@ func (a *CardAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 	}
 
 	dec := ChooseBestTurnAction(cards, rc, cat)
+	ranks := make([]int, len(cards))
+	for i, c := range cards {
+		ranks[i] = c.Rank
+	}
+	a.diag.Emit("scarletgambit", "turn_decision", map[string]any{
+		"round":         rc.RoundNum,
+		"plays_left":    rc.PlaysLeft,
+		"discards_left": rc.DiscardsLeft,
+		"hand_len":      len(cards),
+		"ranks":         ranks,
+		"action":        string(dec.Kind),
+		"indices":       dec.Indices,
+		"hand_type":     string(dec.Breakdown.HandType),
+		"expected_val":  dec.Expected,
+	})
 
 	wantSelected := map[int]bool{}
 	for _, idx := range dec.Indices {
@@ -109,7 +124,7 @@ func (a *CardAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 			for _, idx := range dec.Indices {
 				if idx >= 0 && idx < len(cards) && !cards[idx].Selected {
 					c := cards[idx]
-					if !isCardLifted(checkImg, c.ClickXY.X-36, 72, cat.UI.HandGeometry.LiftYRange, whiteMin) {
+					if !isCardLifted(checkImg, c.ClickXY.X-24, 48, cat.UI.HandGeometry.LiftYRange, whiteMin) {
 						_ = a.bus.ClickRef(sess, c.ClickXY.X, c.ClickXY.Y, contract.AnchorCenter, false)
 						_ = sess.SleepInterruptible(110 * time.Millisecond)
 						retried = true
@@ -154,8 +169,30 @@ func (a *CardAction) captureLegibleHand(sess *platform.Session, eng *vision.Engi
 		}
 		cards, rc = ReadBoardSnapshot(eng, nextImg, cat)
 	}
-	if !handSnapshotLegible(cards) || rc.PlaysLeft < 1 || (rc.TargetScore > 0 && rc.CurrentScore >= rc.TargetScore) {
+	if rc.PlaysLeft < 1 || (rc.TargetScore > 0 && rc.CurrentScore >= rc.TargetScore) {
 		return nil, RunContext{}, false
+	}
+	if !handSnapshotLegible(cards) {
+		legible := make([]Card, 0, len(cards))
+		for _, c := range cards {
+			if c.Rank >= 2 && c.Rank <= 14 {
+				legible = append(legible, c)
+			}
+		}
+		if len(legible) < 5 {
+			a.diag.Emit("scarletgambit", "hand_read_illegible", map[string]any{
+				"total_spans": len(cards),
+				"legible":     len(legible),
+				"plays_left":  rc.PlaysLeft,
+			})
+			return nil, RunContext{}, false
+		}
+		a.diag.Emit("scarletgambit", "hand_read_partial", map[string]any{
+			"total_spans": len(cards),
+			"legible":     len(legible),
+			"plays_left":  rc.PlaysLeft,
+		})
+		return legible, rc, true
 	}
 	return cards, rc, true
 }
@@ -178,12 +215,12 @@ func (a *CardAction) waitForSettledHand(sess *platform.Session, eng *vision.Engi
 	band := contract.RectFromArray(hg.ScanBandROI)
 	maxCards := max(hg.MaxHandCards, 12)
 
-	prevSpans := len(detectWhiteCardSpans(img, band, whiteMin, maxCards))
 	curHand, maxHand := readRoundPair(eng, img, cat.UI.ROIs["board_hand_count"])
-	if maxHand > 0 && prevSpans == maxHand && curHand == maxHand {
+	prevSpans := len(detectWhiteCardSpans(img, band, whiteMin, maxCards, curHand, hg.UnselectedCardW))
+	if curHand > 0 && prevSpans == curHand && (maxHand == 0 || curHand == maxHand || curHand >= 5) {
 		return img
 	}
-	// If hand looks partially dealt (e.g. 4-6 spans while maxHand is 8), wait briefly for remaining cards to land.
+	// If hand looks partially dealt (e.g. 4-6 spans while maxHand is 8/9), wait briefly for remaining cards to land.
 	for range 6 {
 		if sess.Stopping() {
 			return img
@@ -196,9 +233,9 @@ func (a *CardAction) waitForSettledHand(sess *platform.Session, eng *vision.Engi
 			return img
 		}
 		img = nextImg
-		nextSpans := len(detectWhiteCardSpans(img, band, whiteMin, maxCards))
 		curH, maxH := readRoundPair(eng, img, cat.UI.ROIs["board_hand_count"])
-		if maxH > 0 && nextSpans == maxH && curH == maxH {
+		nextSpans := len(detectWhiteCardSpans(img, band, whiteMin, maxCards, curH, hg.UnselectedCardW))
+		if curH > 0 && nextSpans == curH && (maxH == 0 || curH == maxH || curH >= 5) {
 			return img
 		}
 		if nextSpans == prevSpans && nextSpans >= 7 {
@@ -507,11 +544,67 @@ func matchesDifficultyHeader(eng *vision.Engine, img *image.RGBA, cat *Catalog, 
 	return false
 }
 
+// FullRewardFreeTimeCost 为红藤秘弈单局胜利满箱领奖（4 箱 × 5）所需空闲行程。
+const FullRewardFreeTimeCost = 20
+
+// ShouldSkipScarletEntry 依据领奖策略、补体策略与右上角空闲行程决定是否在进局前直接跳过红藤秘弈。
+// 启用领奖且不允许补体（或本轮道具已耗尽）时，空闲行程不足满箱（< 20）直接跳过且保留未完成残局。
+func ShouldSkipScarletEntry(scfg SessionConfig, freeTime int, hasFreeTime, refillBlocked bool) (bool, string) {
+	if !scfg.ClaimRewards {
+		return false, ""
+	}
+	if refillBlocked {
+		return true, "refill_exhausted"
+	}
+	if IsScheduleItemRefillAllowed(scfg) {
+		return false, ""
+	}
+	if hasFreeTime && freeTime < FullRewardFreeTimeCost {
+		return true, "insufficient_freetime"
+	}
+	return false, ""
+}
+
+func readTopRightFreeTime(eng *vision.Engine, img *image.RGBA, cat *Catalog) (int, bool) {
+	if eng == nil || img == nil || cat == nil {
+		return 0, false
+	}
+	roi, ok := cat.UI.ROIs["lobby_free_time"]
+	if !ok {
+		roi = [4]int{1045, 22, 145, 38}
+	}
+	cur, total := readRoundPair(eng, img, roi)
+	if total < 100 || total > 500 || cur < 0 {
+		return 0, false
+	}
+	return cur, true
+}
+
 func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, completed int, clickBtn func(string, bool)) {
 	// 二次核验当前确实仍在大厅（避免切入关卡选择页动画期间误入 lobby 逻辑、在关卡选择页右侧空点换人按钮）。
-	if preImg, preErr := sess.Capture(); preErr == nil && isLevelSelectTopLeft(eng, preImg, cat) {
+	preImg, preErr := sess.Capture()
+	if preErr == nil && isLevelSelectTopLeft(eng, preImg, cat) {
 		a.diag.Emit("scarletgambit", "lobby_abort_already_level_select", nil)
 		return
+	}
+	if preErr == nil {
+		ft, hasFT := readTopRightFreeTime(eng, preImg, cat)
+		if skip, reason := ShouldSkipScarletEntry(scfg, ft, hasFT, a.tracker.IsRefillBlocked()); skip {
+			a.diag.Emit("scarletgambit", "precheck_skip_insufficient_freetime", map[string]any{
+				"where":          "lobby",
+				"reason":         reason,
+				"free_time":      ft,
+				"required":       FullRewardFreeTimeCost,
+				"refill_policy":  scfg.FreeTimeRefill,
+				"refill_blocked": a.tracker.IsRefillBlocked(),
+				"completed":      completed,
+			})
+			a.tracker.StopProgression()
+			_ = sess.OverridePipeline(map[string]any{
+				"SG_State_Lobby": map[string]any{"next": []string{"SG_Stop"}},
+			})
+			return
+		}
 	}
 	if scfg.ProgressionMode == ProgressionSingle {
 		if completed >= scfg.Runs {
@@ -614,11 +707,29 @@ func (a *NavigationAction) handleLevelSelect(sess *platform.Session, eng *vision
 		return
 	}
 
-	// 残局续局优先：若关卡选择底栏已显示「继续游戏」，直接点击「继续游戏」(1168,661) 续打未完成对局。
+	// 开局前空闲行程预检（优先于残局续打与自动选关）：不足满箱（<20）且不补体时直接退回大厅并停机，保留未完成残局。
 	img, capErr := sess.Capture()
 	if capErr == nil {
 		barTxt, _ := eng.OCRText(img, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]), contract.AnchorCenter, false)
-		if hasSuspendedRunContinue(barTxt) {
+		hasSuspended := hasSuspendedRunContinue(barTxt)
+		ft, hasFT := readTopRightFreeTime(eng, img, cat)
+		if skip, reason := ShouldSkipScarletEntry(scfg, ft, hasFT, a.tracker.IsRefillBlocked()); skip {
+			a.diag.Emit("scarletgambit", "precheck_skip_insufficient_freetime", map[string]any{
+				"where":             "level_select",
+				"reason":            reason,
+				"free_time":         ft,
+				"required":          FullRewardFreeTimeCost,
+				"has_suspended_run": hasSuspended,
+				"refill_policy":     scfg.FreeTimeRefill,
+				"refill_blocked":    a.tracker.IsRefillBlocked(),
+			})
+			a.tracker.MarkRefillBlocked()
+			a.tracker.StopProgression()
+			clickBtn("level_select_back", true)
+			_ = sess.SleepInterruptible(650 * time.Millisecond)
+			return
+		}
+		if hasSuspended {
 			a.diag.Emit("scarletgambit", "level_select_resume", map[string]any{"source": "active_selection", "bar_text": barTxt})
 			clickBtn("level_select_continue", false)
 			_ = sess.SleepInterruptible(650 * time.Millisecond)
@@ -915,9 +1026,17 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 			})
 			return
 		}
-		hasMore := a.tracker.OnProgressionVictory()
+		if wantClaim {
+			a.tracker.MarkRefillBlocked()
+			a.tracker.StopProgression()
+		}
+		hasMore := false
+		if !scfg.ClaimRewards || !a.tracker.IsRefillBlocked() {
+			hasMore = a.tracker.OnProgressionVictory()
+		}
 		a.diag.Emit("scarletgambit", "progression_victory", map[string]any{
 			"claimed":         false,
+			"refill_blocked":  a.tracker.IsRefillBlocked(),
 			"next_difficulty": a.tracker.CurrentTargetDifficulty(),
 			"next_character":  a.tracker.CurrentTargetCharacter(),
 			"has_more":        hasMore,
@@ -934,14 +1053,17 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 	switch {
 	case wantClaim:
 		if !a.tryClaimRewardWithRefill(sess, eng, cat, scfg, clickBtn) {
-			if nowDone < scfg.Runs {
-				a.tracker.ResetRun(cat)
-				clickBtn("reward_try_again", false)
-			} else {
-				clickBtn("reward_skip_and_exit", false)
-			}
+			a.tracker.MarkRefillBlocked()
+			clickBtn("reward_skip_and_exit", false)
 			_ = sess.SleepInterruptible(600 * time.Millisecond)
 		}
+	case scfg.ClaimRewards && a.tracker.IsRefillBlocked():
+		if hasClaim {
+			clickBtn("reward_skip_and_exit", false)
+		} else {
+			clickBtn("defeat_exit", false)
+		}
+		_ = sess.SleepInterruptible(600 * time.Millisecond)
 	case !hasClaim && nowDone < scfg.Runs:
 		a.tracker.ResetRun(cat)
 		clickBtn("defeat_try_again", false)
@@ -1050,39 +1172,89 @@ func evaluateRefillScheduleModal(descTxt, statusTxt, confirmTxt, modalTxt string
 	return true, "schedule_item_ok"
 }
 
-func (a *NavigationAction) handleRefillModal(sess *platform.Session, eng *vision.Engine, _ *Catalog, scfg SessionConfig, clickBtn func(string, bool)) bool {
+func (a *NavigationAction) handleRefillModal(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, clickBtn func(string, bool)) bool {
+	btnBarROI := contract.Rect{X: 400, Y: 445, W: 470, H: 85}
+	descROI := contract.Rect{X: 440, Y: 338, W: 400, H: 76}
+	cancelModal := func(frame *image.RGBA) {
+		if frame != nil {
+			if line, _, ok := eng.MatchKeywords(frame, btnBarROI, contract.AnchorCenter, platform.LocaleTermsMap("common.cancel")); ok {
+				c := line.Box.Center()
+				_ = sess.ClickActual(c.X, c.Y, false)
+			} else {
+				clickBtn("refill_cancel", false)
+			}
+		} else {
+			clickBtn("refill_cancel", false)
+		}
+		_ = sess.SleepInterruptible(450 * time.Millisecond)
+		if postImg, err := sess.Capture(); err == nil && ClassifyFrameState(eng, postImg, cat) == StateRefillModal {
+			_ = a.bus.TapKey(sess, platform.VKEscape, 0)
+			_ = sess.SleepInterruptible(450 * time.Millisecond)
+		}
+	}
+
 	if !IsScheduleItemRefillAllowed(scfg) || a.tracker.IsRefillBlocked() {
 		a.tracker.MarkRefillBlocked()
-		clickBtn("refill_cancel", false)
-		_ = sess.SleepInterruptible(450 * time.Millisecond)
+		img, _ := sess.Capture()
+		cancelModal(img)
 		a.diag.Emit("scarletgambit", "refill_blocked", map[string]any{"policy": scfg.FreeTimeRefill, "reason": "policy_none"})
 		return false
 	}
-	// 点击左卡「行程计划表」(592,300) 并核验说明行、状态行与确认按钮（实证自 14d_freetime_refill_modal.png）
-	_ = a.bus.ClickRef(sess, 592, 300, contract.AnchorCenter, false)
-	_ = sess.SleepInterruptible(260 * time.Millisecond)
-	img, err := sess.Capture()
-	if err != nil {
-		a.tracker.MarkRefillBlocked()
-		clickBtn("refill_cancel", false)
-		_ = sess.SleepInterruptible(450 * time.Millisecond)
-		return false
-	}
-	descTxt, _ := eng.OCRText(img, contract.Rect{X: 480, Y: 365, W: 320, H: 36}, contract.AnchorCenter, false)
-	statusTxt, _ := eng.OCRText(img, contract.Rect{X: 540, Y: 430, W: 200, H: 40}, contract.AnchorCenter, false)
-	confirmTxt, _ := eng.OCRText(img, contract.Rect{X: 648, Y: 483, W: 210, H: 40}, contract.AnchorCenter, false)
-	modalTxt, _ := eng.OCRText(img, contract.Rect{X: 310, Y: 180, W: 560, H: 290}, contract.AnchorCenter, false)
 
-	allow, reason := evaluateRefillScheduleModal(descTxt, statusTxt, confirmTxt, modalTxt)
-	if !allow {
-		a.tracker.MarkRefillBlocked()
-		clickBtn("refill_cancel", false)
-		_ = sess.SleepInterruptible(450 * time.Millisecond)
-		a.diag.Emit("scarletgambit", "refill_blocked", map[string]any{"policy": scfg.FreeTimeRefill, "reason": reason})
-		return false
+	// 支持两段式「空闲行程补充」弹窗：步骤 1 选中左卡「行程计划表」点确认 (y≈503) -> 步骤 2「兑换次数：1」二次点确认 (y≈478)。
+	for step := range 2 {
+		img, err := sess.Capture()
+		if err != nil {
+			a.tracker.MarkRefillBlocked()
+			cancelModal(nil)
+			return false
+		}
+		if step > 0 && ClassifyFrameState(eng, img, cat) != StateRefillModal {
+			return true
+		}
+		descTxt, _ := eng.OCRText(img, descROI, contract.AnchorCenter, false)
+		_, isExchangeStep := eng.HasTerm(descTxt, "refill.exchange_count")
+		if step == 0 && !isExchangeStep {
+			_ = a.bus.ClickRef(sess, 592, 300, contract.AnchorCenter, false)
+			_ = sess.SleepInterruptible(260 * time.Millisecond)
+			img, err = sess.Capture()
+			if err != nil {
+				a.tracker.MarkRefillBlocked()
+				cancelModal(nil)
+				return false
+			}
+			descTxt, _ = eng.OCRText(img, descROI, contract.AnchorCenter, false)
+		}
+		statusTxt, _ := eng.OCRText(img, contract.Rect{X: 540, Y: 415, W: 200, H: 48}, contract.AnchorCenter, false)
+		confirmLine, _, hasConfirm := eng.MatchKeywords(img, btnBarROI, contract.AnchorCenter, platform.LocaleTermsMap("common.confirm"))
+		confirmTxt := ""
+		confirmEnabled := false
+		if hasConfirm {
+			confirmTxt = confirmLine.Text
+			c := confirmLine.Box.Center()
+			patch := contract.Rect{X: max(c.X-80, 0), Y: max(c.Y-14, 0), W: 160, H: 28}
+			confirmEnabled = vision.MeanLuma(img, patch) >= 120.0
+		}
+		modalTxt, _ := eng.OCRText(img, contract.Rect{X: 310, Y: 175, W: 560, H: 295}, contract.AnchorCenter, false)
+
+		allow, reason := evaluateRefillScheduleModal(descTxt, statusTxt, confirmTxt, modalTxt)
+		if allow && !confirmEnabled {
+			allow = false
+			reason = "confirm_disabled_zero_item"
+		}
+		if !allow {
+			a.tracker.MarkRefillBlocked()
+			cancelModal(img)
+			a.diag.Emit("scarletgambit", "refill_blocked", map[string]any{"policy": scfg.FreeTimeRefill, "step": step + 1, "reason": reason, "ocr": descTxt})
+			return false
+		}
+		c := confirmLine.Box.Center()
+		_ = sess.ClickActual(c.X, c.Y, false)
+		_ = sess.SleepInterruptible(650 * time.Millisecond)
+		a.diag.Emit("scarletgambit", "refill_schedule_item_confirmed", map[string]any{"policy": scfg.FreeTimeRefill, "step": step + 1, "exchange_step": isExchangeStep})
+		if isExchangeStep {
+			return true
+		}
 	}
-	_ = a.bus.ClickRef(sess, 754, 503, contract.AnchorCenter, false)
-	_ = sess.SleepInterruptible(600 * time.Millisecond)
-	a.diag.Emit("scarletgambit", "refill_schedule_item_confirmed", map[string]any{"policy": scfg.FreeTimeRefill})
 	return true
 }

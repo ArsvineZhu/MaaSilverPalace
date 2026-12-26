@@ -201,9 +201,13 @@ func ReadBoardSnapshot(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]Car
 	}
 	hg := cat.UI.HandGeometry
 	whiteMin := uint8(max(hg.WhiteRGBThreshold, 195))
-	spans := detectWhiteCardSpans(img, contract.RectFromArray(hg.ScanBandROI), whiteMin, max(hg.MaxHandCards, 12))
+	curHand, _ := readRoundPair(eng, img, cat.UI.ROIs["board_hand_count"])
+	spans := detectWhiteCardSpans(img, contract.RectFromArray(hg.ScanBandROI), whiteMin, max(hg.MaxHandCards, 12), curHand, hg.UnselectedCardW)
 	if len(spans) == 0 {
-		handCnt := clamp(readROIInt(eng, img, cat.UI.ROIs["board_hand_count"], 8), 1, max(hg.MaxHandCards, 12))
+		handCnt := clamp(curHand, 1, max(hg.MaxHandCards, 12))
+		if curHand <= 0 {
+			handCnt = 8
+		}
 		cardW := max(hg.UnselectedCardW, 60.0)
 		totalW := float64(handCnt) * cardW
 		startX := hg.HandCenterX - totalW*0.5
@@ -219,8 +223,8 @@ func ReadBoardSnapshot(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]Car
 
 	cards := make([]Card, 0, len(spans))
 	for i, sp := range spans {
-		x0, cw := sp[0], max(sp[1]-sp[0], 28)
-		selected := isCardLifted(img, x0, cw, hg.LiftYRange, whiteMin)
+		x0, exposedW := sp[0], max(sp[1]-sp[0], 28)
+		selected := isCardLifted(img, x0, exposedW, hg.LiftYRange, whiteMin)
 		yTop := hg.UnselectedCardY1
 		if selected {
 			yTop = hg.SelectedCardY1
@@ -231,17 +235,19 @@ func ReadBoardSnapshot(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]Car
 		}
 		if rank == 0 {
 			rankROI := contract.Rect{
-				X: x0 + hg.RankCropROI[0],
+				X: max(x0+hg.RankCropROI[0]-2, 0),
 				Y: yTop + hg.RankCropROI[1],
-				W: max(hg.RankCropROI[2], 24),
+				W: max(hg.RankCropROI[2]+3, 32),
 				H: max(hg.RankCropROI[3], 24),
 			}
 			rank = parseRankText(eng, img, rankROI)
 		}
+		suitX := x0 + hg.CenterSuitROI[0]
+		suitMaxW := max(sp[1]-1-suitX, 18)
 		suitROI := contract.Rect{
-			X: x0 + hg.CenterSuitROI[0],
+			X: suitX,
 			Y: yTop + hg.CenterSuitROI[1],
-			W: max(hg.CenterSuitROI[2], 28),
+			W: min(max(hg.CenterSuitROI[2], 24), suitMaxW),
 			H: max(hg.CenterSuitROI[3], 28),
 		}
 		suit := classifySuitRGB(img, suitROI, hg.SuitRGBPrototypes)
@@ -249,9 +255,10 @@ func ReadBoardSnapshot(eng *vision.Engine, img *image.RGBA, cat *Catalog) ([]Car
 			Rank:     rank,
 			Suit:     suit,
 			Selected: selected,
-			ClickXY:  contract.Point{X: x0 + cw/2, Y: hg.ClickY},
+			ClickXY:  contract.Point{X: x0 + exposedW/2, Y: hg.ClickY},
 		})
 	}
+	inferBracketedSortedRanks(cards)
 	return cards, rc
 }
 
@@ -272,36 +279,85 @@ func readBatchHandRanks(eng *vision.Engine, img *image.RGBA, spans [][2]int, hg 
 	if err != nil {
 		return out
 	}
+	bestSlotDist := make([]int, len(spans))
+	for i := range bestSlotDist {
+		bestSlotDist[i] = 1 << 20
+	}
 	for _, ln := range lines {
+		// 过滤卡面人物/花纹误检出的小噪点（真实点数高度为 22~27px）。
+		if ln.Box.H < 15 {
+			continue
+		}
 		r := parseRankString(ln.Text)
 		if r == 0 {
 			continue
 		}
 		cx := ln.Box.X + ln.Box.W/2
 		bestIdx := -1
-		bestDist := 42
+		bestDist := 1 << 20
 		for i, sp := range spans {
-			// Rank glyph sits in the left ~32px of each card span.
-			rankAnchorX := sp[0] + 14
+			exposedW := max(sp[1]-sp[0], 28)
+			maxDist := min(max(exposedW/2+4, 24), 34)
+			rankAnchorX := sp[0] + 13
 			d := cx - rankAnchorX
 			if d < 0 {
 				d = -d
 			}
-			if d < bestDist {
+			if d < maxDist && d < bestDist {
 				bestDist = d
 				bestIdx = i
 			}
 		}
-		if bestIdx >= 0 && out[bestIdx] == 0 {
+		if bestIdx >= 0 && bestDist < bestSlotDist[bestIdx] {
+			bestSlotDist[bestIdx] = bestDist
 			out[bestIdx] = r
 		}
 	}
 	return out
 }
 
-func detectWhiteCardSpans(img *image.RGBA, band contract.Rect, whiteMin uint8, maxCards int) [][2]int {
+// inferBracketedSortedRanks 在手牌按点数降序排列时，依据左右紧邻合法牌面补全被夹逼唯一的漏识牌（如 Q-?-10 必为 J，K-?-K 必为 K）。
+func inferBracketedSortedRanks(cards []Card) {
+	if len(cards) < 3 {
+		return
+	}
+	prevKnown := 0
+	knownCount := 0
+	for _, c := range cards {
+		if c.Rank < 2 || c.Rank > 14 {
+			continue
+		}
+		if prevKnown > 0 && c.Rank > prevKnown {
+			return // 非点数降序（如按花色排序），不做邻居推断
+		}
+		prevKnown = c.Rank
+		knownCount++
+	}
+	if knownCount < 4 {
+		return
+	}
+	for i := 1; i < len(cards)-1; i++ {
+		if cards[i].Rank != 0 {
+			continue
+		}
+		left, right := cards[i-1].Rank, cards[i+1].Rank
+		if left < 2 || right < 2 {
+			continue
+		}
+		if left == right {
+			cards[i].Rank = left
+		} else if left-right == 2 {
+			cards[i].Rank = left - 1
+		}
+	}
+}
+
+func detectWhiteCardSpans(img *image.RGBA, band contract.Rect, whiteMin uint8, maxCards, expectedCount int, cardW float64) [][2]int {
 	if img == nil || band.W <= 0 || band.H <= 0 {
 		return nil
+	}
+	if cardW <= 0 {
+		cardW = 74.0
 	}
 	b := img.Bounds()
 	x0, y0 := max(band.X, 0), max(band.Y, 0)
@@ -348,15 +404,48 @@ func detectWhiteCardSpans(img *image.RGBA, band contract.Rect, whiteMin uint8, m
 			raw = append(raw, [2]int{start, end})
 		}
 	}
+	mergedThreshold := int(math.Round(cardW * 1.45))
+	singles := 0
+	mergedCount := 0
+	for _, seg := range raw {
+		if seg[1]-seg[0] > mergedThreshold {
+			mergedCount++
+		} else {
+			singles++
+		}
+	}
 	var spans [][2]int
 	for _, seg := range raw {
 		segW := seg[1] - seg[0]
-		if segW > 115 {
-			n := max(int(math.Round(float64(segW)/74.0)), 2)
-			for i := range n {
-				sx := seg[0] + i*segW/n
-				ex := seg[0] + (i+1)*segW/n
-				spans = append(spans, [2]int{sx, ex})
+		if segW > mergedThreshold {
+			n := max(int(math.Round(float64(segW)/cardW)), 2)
+			// 优先采用手牌底部数量（如 9/9、10/10）结合叠牌几何步长 (segW-cardW)/(n-1)，
+			// 同时通过步长合理范围 [36, cardW*1.25] 过滤发牌中途尚未落齐的半幅残影。
+			if mergedCount == 1 && expectedCount > singles && expectedCount <= maxCards {
+				candN := expectedCount - singles
+				if candN >= 2 {
+					candStep := (float64(segW) - cardW) / float64(candN-1)
+					if candStep >= 36.0 && candStep <= cardW*1.25 {
+						n = candN
+					}
+				}
+			}
+			if float64(segW) <= float64(n)*cardW {
+				step := max(float64(segW)-cardW, 0) / float64(n-1)
+				for i := range n {
+					sx := seg[0] + int(math.Round(float64(i)*step))
+					ex := seg[1]
+					if i < n-1 {
+						ex = seg[0] + int(math.Round(float64(i+1)*step))
+					}
+					spans = append(spans, [2]int{sx, ex})
+				}
+			} else {
+				for i := range n {
+					sx := seg[0] + i*segW/n
+					ex := seg[0] + (i+1)*segW/n
+					spans = append(spans, [2]int{sx, ex})
+				}
 			}
 		} else {
 			spans = append(spans, seg)

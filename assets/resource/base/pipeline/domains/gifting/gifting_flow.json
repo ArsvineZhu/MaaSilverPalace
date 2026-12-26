@@ -564,7 +564,7 @@
       "[JumpBack]SP_PressEsc_Step"
     ],
     "focus": {
-      "Node.Action.Starting": "同谋赠礼结束，正在复位返回大世界 /world/idle"
+      "Node.Action.Starting": "同谋赠礼结束，正在返回大世界"
     }
   },
   "SP_Gifting_退出礼物抽屉": {

@@ -1,7 +1,9 @@
 package integration_test
 
 import (
+	"encoding/json"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"testing"
 
@@ -41,13 +43,13 @@ func TestLiveMaaFrameworkCPPEngineNewFeaturePipelinesDryRun(t *testing.T) {
 	}
 	for _, b := range []string{
 		filepath.Join(repoRoot, "assets", "resource", "base"),
-		filepath.Join(repoRoot, "assets", "resource", "zh_cn"),
 	} {
 		j, bErr := res.PostBundle(b)
 		if bErr != nil || !j.Wait().Success() {
 			t.Fatalf("PostBundle(%s) failed: %v", b, bErr)
 		}
 	}
+	assertEventsClaimExpectedMatchesPending(t, res)
 
 	sim := newInteractiveController("esc_p1")
 	ctrl, err := maa.NewCustomController(sim)
@@ -119,6 +121,51 @@ func TestLiveMaaFrameworkCPPEngineNewFeaturePipelinesDryRun(t *testing.T) {
 			exec := executedActions(t, job)
 			if !slices.Contains(exec, "SP_Newspaper_EscNextPage") || !slices.Contains(exec, "SP_Newspaper_ClickEscTile") {
 				t.Fatalf("R4.2 newspaper must flip to ESC page 2 before clicking tile; executed=%v", exec)
+			}
+		}
+	}
+}
+
+func assertEventsClaimExpectedMatchesPending(t *testing.T, res *maa.Resource) {
+	t.Helper()
+	type ocrNode struct {
+		Recognition struct {
+			Type  string `json:"type"`
+			Param struct {
+				Expected []string `json:"expected"`
+			} `json:"param"`
+		} `json:"recognition"`
+	}
+	for _, nodeName := range []string{"SP_Events_Claim14Day", "SP_Events_ClaimOpening"} {
+		raw, err := res.GetNodeJSON(nodeName)
+		if err != nil {
+			t.Fatalf("GetNodeJSON(%s) failed: %v", nodeName, err)
+		}
+		var doc ocrNode
+		if err := json.Unmarshal([]byte(raw), &doc); err != nil {
+			t.Fatalf("unmarshal %s JSON failed: %v (raw=%s)", nodeName, err, raw)
+		}
+		if doc.Recognition.Type != "OCR" || len(doc.Recognition.Param.Expected) == 0 {
+			t.Fatalf("%s missing OCR expected list: %s", nodeName, raw)
+		}
+		matches := func(text string) bool {
+			for _, pat := range doc.Recognition.Param.Expected {
+				re, rErr := regexp.Compile(pat)
+				if rErr != nil {
+					t.Fatalf("%s invalid regex %q: %v", nodeName, pat, rErr)
+				}
+				if re.MatchString(text) {
+					return true
+				}
+			}
+			return false
+		}
+		if !matches("待领取") {
+			t.Fatalf("%s must match 待领取; expected=%v", nodeName, doc.Recognition.Param.Expected)
+		}
+		for _, reject := range []string{"已领取", "待签到", "明日可领"} {
+			if matches(reject) {
+				t.Fatalf("%s must not match %q; expected=%v", nodeName, reject, doc.Recognition.Param.Expected)
 			}
 		}
 	}

@@ -155,3 +155,88 @@ func TestArenaCheckTerminalAlignment(t *testing.T) {
 		t.Fatalf("expected victory on weekly boss combat_objective 历练完成, got (%q, %v)", out, done)
 	}
 }
+
+func TestCombatStaminaBudgetAndDoubleDowngrade(t *testing.T) {
+	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "data"))
+	cat, err := LoadCatalog(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. 解析右上角自然精力计数器与副本最低单次消耗。
+	if cur, mx, ok := ParseStaminaCounter("74/240"); !ok || cur != 74 || mx != 240 {
+		t.Fatalf("ParseStaminaCounter(74/240) = (%d,%d,%v)", cur, mx, ok)
+	}
+	if cur, mx, ok := ParseStaminaCounter(" 112 / 240 +"); !ok || cur != 112 || mx != 240 {
+		t.Fatalf("ParseStaminaCounter(112/240) = (%d,%d,%v)", cur, mx, ok)
+	}
+	if _, _, ok := ParseStaminaCounter("1/3"); ok {
+		t.Fatal("ParseStaminaCounter must reject small ratios like 1/3")
+	}
+	if got := SingleRunMinStaminaCost(cat, "daily_prep", "fund_raising"); got != 30 {
+		t.Fatalf("SingleRunMinStaminaCost(daily_prep) = %d, want 30", got)
+	}
+	if got := SingleRunMinStaminaCost(cat, "major_case_review", "eternity_and_instant"); got != 60 {
+		t.Fatalf("SingleRunMinStaminaCost(major_case_review) = %d, want 60", got)
+	}
+
+	// 2. 进本前预检（常规本 30、周本 60、保留下限与补体策略）。
+	if !ShouldSkipTrialEntry(25, 30, 0, "none") {
+		t.Fatal("25 stamina with 30 cost and none refill must skip")
+	}
+	if ShouldSkipTrialEntry(45, 30, 0, "none") {
+		t.Fatal("45 stamina must enter normal 30-cost stage even if 2x is selected (auto-downgrades to 1x)")
+	}
+	if !ShouldSkipTrialEntry(45, 30, 30, "none") {
+		t.Fatal("45 stamina with 30 reserve (45-30=15 < 30) must skip")
+	}
+	if !ShouldSkipTrialEntry(45, 60, 0, "none") {
+		t.Fatal("45 stamina on 60-cost weekly boss must skip")
+	}
+	if ShouldSkipTrialEntry(10, 30, 0, "item_only") {
+		t.Fatal("item_only refill policy must not pre-skip")
+	}
+
+	// 3. 领奖弹窗双倍（60）自动降单倍（30）与周本禁用双倍。
+	if !ShouldClaimDoubleReward(60, 30, 0, "none") {
+		t.Fatal("60 stamina reserve=0 should claim 2x")
+	}
+	if ShouldClaimDoubleReward(45, 30, 0, "none") {
+		t.Fatal("45 stamina reserve=0 must downgrade 2x -> 1x")
+	}
+	if ShouldClaimDoubleReward(80, 30, 30, "none") {
+		t.Fatal("80 stamina reserve=30 (80-60=20 < 30) must downgrade 2x -> 1x")
+	}
+	if !ShouldClaimDoubleReward(90, 30, 30, "none") {
+		t.Fatal("90 stamina reserve=30 (90-60=30 >= 30) should claim 2x")
+	}
+	if ShouldClaimDoubleReward(180, 60, 0, "none") {
+		t.Fatal("60-cost weekly boss has no 2x option and must return false")
+	}
+	if !ShouldClaimDoubleReward(20, 30, 0, "item_only") {
+		t.Fatal("item_only policy should keep 2x for normal stages")
+	}
+
+	// 4. 胜利结算页保留下限停刷追踪器。
+	tr := NewStaminaTracker()
+	if _, ok := tr.Estimate(); ok {
+		t.Fatal("fresh StaminaTracker must not have estimate")
+	}
+	tr.RecordPostClaim(50)
+	if est, ok := tr.Estimate(); !ok || est != 50 {
+		t.Fatalf("Estimate() = (%d,%v), want (50,true)", est, ok)
+	}
+	if !ShouldStopRetryForReserve(50, 30, 30, "none") {
+		t.Fatal("50 remaining with reserve=30 (50-30=20 < 30) must stop retry")
+	}
+	if ShouldStopRetryForReserve(50, 30, 0, "none") {
+		t.Fatal("50 remaining with reserve=0 should allow next run")
+	}
+	if ShouldStopRetryForReserve(10, 30, 30, "item_only") {
+		t.Fatal("item_only must not stop retry on reserve")
+	}
+	tr.Reset()
+	if _, ok := tr.Estimate(); ok {
+		t.Fatal("Reset() must clear StaminaTracker estimate")
+	}
+}

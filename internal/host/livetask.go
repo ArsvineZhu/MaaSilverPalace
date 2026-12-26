@@ -220,8 +220,14 @@ func (rt *Runtime) RunLiveTask(req LiveTaskRequest) (LiveTaskResult, error) {
 	defer func() { _ = res.Destroy() }()
 
 	resRoot := rt.Paths.ResourceRoot()
-	for _, sub := range []string{"base", req.Locale} {
-		bundlePath := filepath.Join(resRoot, sub)
+	bundles := []string{filepath.Join(resRoot, "base")}
+	if req.Locale != "" && req.Locale != "base" {
+		overlay := filepath.Join(resRoot, req.Locale)
+		if info, statErr := os.Stat(overlay); statErr == nil && info.IsDir() {
+			bundles = append(bundles, overlay)
+		}
+	}
+	for _, bundlePath := range bundles {
 		job, bErr := res.PostBundle(bundlePath)
 		if bErr != nil {
 			return LiveTaskResult{}, contract.WrapFault(contract.ErrResourceInvalid, "post bundle "+bundlePath, bErr)

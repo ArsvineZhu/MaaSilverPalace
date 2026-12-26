@@ -41,6 +41,7 @@ type RunParams struct {
 	IncludeSkill              bool     `json:"include_skill"`
 	IncludeUltimate           bool     `json:"include_ultimate"`
 	RewardMultiplier          int      `json:"reward_multiplier"`
+	RefillPolicy              string   `json:"refill_policy"`
 	ClaimRewards              bool     `json:"claim_rewards"`
 	MainDPSSlot               int      `json:"main_dps_slot"`
 	DryRun                    bool     `json:"dry_run"`
@@ -67,6 +68,7 @@ func DefaultRunParams(safety config.SafetyConfig) RunParams {
 		IncludeSkill:          true,
 		IncludeUltimate:       true,
 		RewardMultiplier:      1,
+		RefillPolicy:          "none",
 		ClaimRewards:          true,
 		MainDPSSlot:           1,
 	}

@@ -30,6 +30,9 @@ func ClassifyState(img *image.RGBA, lay UILayout) State {
 	if IsExitConfirmModal(img, lay) {
 		return StateMatchEndConfirm
 	}
+	if IsLobbyPeak(img, lay) {
+		return StateLobbyPeak
+	}
 	if isMatchStepPanel(img, lay) {
 		step := lay.Match.StepDetector
 		row0 := vision.MeanLuma(img, contract.RectFromArray(step.Row0LabelROI))
@@ -119,22 +122,22 @@ func IsExitConfirmModal(img *image.RGBA, _ UILayout) bool {
 	return whitePx >= 60
 }
 
-// IsRefillGuardFrame 基于 14d_freetime_refill_modal.png 像素特征识别「空闲行程补充」弹窗：
-// 右下确认钮 [655,488,195,30] 为高饱和奶金色（>=1800 px，14d 实测 5214）、左下取消钮暗底（mean<=42，实测 16.8）、
-// 顶部「空闲行程补充」区存在白字（>=100 px，实测 473；退出弹窗 14g 三项均为 0）。
+// IsRefillGuardFrame 基于实机标定识别「空闲行程补充」弹窗（同时兼容步骤 1 选卡页 y≈503 与步骤 2 兑换次数确认页 y≈478）：
+// 右下确认钮为高饱和奶金色（>=1500 px）、左下取消钮暗底（mean<=42）、顶部「空闲行程补充」区存在白字（>=100 px）。
 func IsRefillGuardFrame(img *image.RGBA, _ UILayout) bool {
 	if img == nil {
 		return false
 	}
-	if countGoldClaimPixels(img, contract.Rect{X: 655, Y: 488, W: 195, H: 30}, 115) < 1800 {
-		return false
-	}
-	if vision.MeanLuma(img, contract.Rect{X: 425, Y: 488, W: 195, H: 30}) > 42.0 {
+	step1Btns := countGoldClaimPixels(img, contract.Rect{X: 655, Y: 488, W: 195, H: 30}, 115) >= 1500 &&
+		vision.MeanLuma(img, contract.Rect{X: 425, Y: 488, W: 195, H: 30}) <= 42.0
+	step2Btns := countGoldClaimPixels(img, contract.Rect{X: 655, Y: 463, W: 195, H: 30}, 115) >= 1500 &&
+		vision.MeanLuma(img, contract.Rect{X: 425, Y: 463, W: 195, H: 30}) <= 42.0
+	if !step1Btns && !step2Btns {
 		return false
 	}
 	b := img.Bounds()
-	x0, y0 := max(310, 0), max(180, 0)
-	x1, y1 := min(490, b.Dx()), min(222, b.Dy())
+	x0, y0 := max(310, 0), max(178, 0)
+	x1, y1 := min(530, b.Dx()), min(244, b.Dy())
 	var whitePx int
 	for y := y0; y < y1; y++ {
 		off := y * img.Stride
@@ -148,14 +151,11 @@ func IsRefillGuardFrame(img *image.RGBA, _ UILayout) bool {
 	return whitePx >= 100
 }
 
-// IsHeatQTEActive 检测「Step3 布粉/火候控制」QTE 界面：支持红条已蓄力升起，
-// 也支持 14_coffee_stage5.png 初始全黑未按住瞬间（黑竖槽 >=78% 且命中右侧「精确火候」暗底刻度标）。
+// IsHeatQTEActive 检测「Step3 布粉/火候控制」QTE 界面：
+// 要求命中右侧「精确火候」暗底刻度标，且竖槽 [205..520] 由纯黑空槽与暖黄/红色蓄力条组成（避免奶泡 QTE 红闪误串态，也避免暖黄条升过 22% 时误判退出）。
 func IsHeatQTEActive(img *image.RGBA, lay UILayout) bool {
 	if img == nil {
 		return false
-	}
-	if MeasureHeatRedRatio(img, lay) > 0.05 {
-		return true
 	}
 	if _, ok := DetectHeatMarkY(img, lay); !ok {
 		return false
@@ -163,31 +163,52 @@ func IsHeatQTEActive(img *image.RGBA, lay UILayout) bool {
 	b := img.Bounds()
 	x0 := max(lay.Match.QTE.Heat.BarXSlice[0], 0)
 	x1 := min(lay.Match.QTE.Heat.BarXSlice[1], b.Dx())
-	y0, y1 := max(205, 0), min(480, b.Dy())
+	y0, y1 := max(205, 0), min(520, b.Dy())
 	if x1 <= x0 || y1 <= y0 {
 		return false
 	}
-	var dark, total int
+	redMin := uint8(lay.Match.QTE.Heat.ReleaseRedMin)
+	var trackPx, darkPx, fillPx, total int
 	for y := y0; y < y1; y += 2 {
 		off := y * img.Stride
 		for x := x0 + 2; x < x1-2; x++ {
 			p := off + x*4
-			mx := max(img.Pix[p], max(img.Pix[p+1], img.Pix[p+2]))
-			if mx <= 35 {
-				dark++
+			r, g, bl := img.Pix[p], img.Pix[p+1], img.Pix[p+2]
+			mx := max(r, max(g, bl))
+			mn := min(r, min(g, bl))
+			switch {
+			case mx <= 45:
+				darkPx++
+				trackPx++
+			case isHeatFillPixel(r, g, bl, redMin) || isHeatMeniscusPixel(r, g, bl):
+				fillPx++
+				trackPx++
+			case mx-mn <= 22 && mx <= 185:
+				// 竖槽内与「精确火候」齐平的中性灰白刻度线。
+				trackPx++
 			}
 			total++
 		}
 	}
-	return total > 0 && float64(dark)/float64(total) >= 0.78
+	if total == 0 || float64(trackPx)/float64(total) < 0.72 {
+		return false
+	}
+	return float64(darkPx)/float64(total) >= 0.15 || float64(fillPx)/float64(total) >= 0.10
 }
 
 func isSettlementScreen(img *image.RGBA, lay UILayout) bool {
 	sd := lay.Match.SettlementDetector
-	mr, mg, mb := meanRGB(img, contract.RectFromArray(sd.GoldClaimROI))
 	skipMean := vision.MeanLuma(img, contract.RectFromArray(sd.SkipBtnROI))
-	return mr >= sd.GoldRMin && mg >= sd.GoldGMin && mb >= sd.GoldBMin &&
-		(sd.SkipMeanMax <= 0 || skipMean <= sd.SkipMeanMax)
+	if sd.SkipMeanMax > 0 && skipMean > sd.SkipMeanMax {
+		return false
+	}
+	mr, mg, mb := meanRGB(img, contract.RectFromArray(sd.GoldClaimROI))
+	if mr >= sd.GoldRMin && mg >= sd.GoldGMin && mb >= sd.GoldBMin {
+		return true
+	}
+	// 兼容 2 钮结算页（领取奖励居中 x≈803，跨 [695..910]）与 3 钮结算页（x≈865，跨 [755..975]），
+	// 按金像素总数判定，避免右侧暗背景或深色按钮文字拉低均值导致漏检。
+	return countGoldClaimPixels(img, contract.Rect{X: 705, Y: 640, W: 265, H: 38}, 115) >= 2000
 }
 
 // IsThreeButtonSettlement 区分 3 钮结算页（14w_check.png：跳过并退出 322 / 重新挑战 640 / 领取奖励 865）
@@ -249,10 +270,56 @@ func DetectHighestUnlockedStage(img *image.RGBA, lay UILayout) int {
 	return 0
 }
 
+// IsLobbyPeak 识别咖啡工坊「峰值营业」页签大厅（实机标定：峰值页签白底亮度 ~210、白像素 ~3900，日常页签暗底亮度 ~10）。
+func IsLobbyPeak(img *image.RGBA, lay UILayout) bool {
+	if img == nil {
+		return false
+	}
+	peakROI := rectOrDefault(lay.Lobby.TabPeakROI, contract.Rect{X: 210, Y: 62, W: 145, H: 36})
+	dailyROI := rectOrDefault(lay.Lobby.TabDailyROI, contract.Rect{X: 50, Y: 62, W: 145, H: 36})
+	if vision.MeanLuma(img, peakROI) < 150.0 || vision.MeanLuma(img, dailyROI) > 45.0 {
+		return false
+	}
+	b := img.Bounds()
+	x0, y0 := max(peakROI.X, 0), max(peakROI.Y, 0)
+	x1, y1 := min(peakROI.Right(), b.Dx()), min(peakROI.Bottom(), b.Dy())
+	var whitePx int
+	for y := y0; y < y1; y++ {
+		off := y * img.Stride
+		for x := x0; x < x1; x++ {
+			p := off + x*4
+			if img.Pix[p] >= 185 && img.Pix[p+1] >= 185 && img.Pix[p+2] >= 185 {
+				whitePx++
+			}
+		}
+	}
+	return whitePx >= 1500
+}
+
+// IsPeakStartUnlocked 判断峰值营业右下「开始制作」按钮是否为已解锁金色（实机标定：已解锁 ~4779 金色像素 vs 未解锁红底 ~136）。
+func IsPeakStartUnlocked(img *image.RGBA, lay UILayout) bool {
+	if img == nil {
+		return false
+	}
+	startPt, ok := lay.Lobby.Points["peak_start"]
+	if !ok {
+		startPt = [2]int{1097, 627}
+	}
+	goldROI := contract.Rect{X: startPt[0] - 75, Y: startPt[1] - 18, W: 150, H: 36}
+	return countGoldClaimPixels(img, goldROI, 115) >= 1200
+}
+
+func rectOrDefault(arr [4]int, def contract.Rect) contract.Rect {
+	if arr[2] > 0 && arr[3] > 0 {
+		return contract.RectFromArray(arr)
+	}
+	return def
+}
+
 // IsLobbyDaily identifies the coffeehouse daily lobby by verifying bright unlocked stage cards
 // and a golden bottom-right start button while excluding dark active-match panels.
 func IsLobbyDaily(img *image.RGBA, lay UILayout) bool {
-	if img == nil {
+	if img == nil || IsLobbyPeak(img, lay) {
 		return false
 	}
 	lb := lay.Lobby

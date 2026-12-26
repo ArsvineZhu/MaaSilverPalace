@@ -21,7 +21,11 @@
     { "uri": "about:blank", "kind": "blank", "roi": null, "anchor": "proportional", "keywords": { "zh_cn": [], "en_us": [] } },
     {
       "uri": "sp://overlay/refill_trap", "kind": "trap", "roi": [310, 170, 660, 380], "anchor": "center",
-      "keywords": { "zh_cn": ["空闲行程补充", "选择空闲行程补充方式", "行程计划表", "补充空闲行程", "补充精力", "精力不足", "购买精力", "充值", "兑换精力"], "en_us": ["Refill Stamina", "Insufficient Stamina", "Refill Free Time", "Insufficient Free Time", "Purchase", "Top Up"] }
+      "keywords": { "zh_cn": ["哲人石", "哲石炼取", "礼包中心", "晶体兑取", "请适度娱乐", "充值", "破幕1次", "破幕10次", "¥", "￥"], "en_us": ["Philosopher's Stone", "Gift Center", "Top Up", "Recharge", "Curtain Call", "Summon", "Gacha"] }
+    },
+    {
+      "uri": "sp://overlay/refill_modal", "kind": "overlay", "roi": [310, 170, 660, 380], "anchor": "center",
+      "keywords": { "zh_cn": ["空闲行程补充", "选择空闲行程补充方式", "补充空闲行程", "精力补充", "选择精力补充方式", "补充精力", "精力不足"], "en_us": ["Refill Stamina", "Insufficient Stamina", "Refill Free Time", "Insufficient Free Time"] }
     },
     {
       "uri": "sp://overlay/reward", "kind": "overlay", "roi": [360, 220, 560, 460], "anchor": "center",
@@ -362,7 +366,7 @@
     },
     {
       "from_uri": "sp://world/idle@coffeehouse", "to_uri": "sp://minigame/coffeehouse", "trigger_kind": "c3_approach", "cost_key": "cost_3c_approach",
-      "trigger_param": { "skill": "coffeehouse_entry", "interact_key": "F", "settle_ms": 2500 },
+      "trigger_param": { "skill": "coffeehouse_entry", "mode": "straight_walk", "interact_key": "F", "settle_ms": 1800 },
       "expected_uris": ["sp://minigame/coffeehouse"]
     },
     {
@@ -372,7 +376,7 @@
     },
     {
       "from_uri": "sp://world/idle@trial.fund_raising", "to_uri": "sp://combat/arena", "trigger_kind": "c3_approach", "cost_key": "cost_3c_approach",
-      "trigger_param": { "skill": "trial_fund_raising_entry", "interact_key": "F", "settle_ms": 2500 },
+      "trigger_param": { "skill": "trial_fund_raising_entry", "mode": "straight_walk", "interact_key": "F", "settle_ms": 2500 },
       "expected_uris": ["sp://combat/arena"]
     },
     {

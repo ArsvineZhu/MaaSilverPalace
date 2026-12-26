@@ -35,7 +35,7 @@ func (r *Router) ObserveScored(eng *vision.Engine, img *image.RGBA, expected []S
 			}
 			if ln, hit := r.matchNode(eng, img, n); hit {
 				if kind == NodeKindTrap {
-					return ObserveResult{URI: n.URI, Confidence: 1.0}, contract.NewFault(contract.ErrSafetyRedlineBlocked, "detected stamina refill/purchase trap modal")
+					return ObserveResult{URI: n.URI, Confidence: 1.0}, contract.NewFault(contract.ErrSafetyRedlineBlocked, "detected payment/gacha safety redline modal")
 				}
 				return ObserveResult{URI: n.URI, Confidence: 1.0, MatchedAnchor: &ln}, nil
 			}

@@ -26,6 +26,11 @@
     "selected_border_x_slice": [33, 39],
     "selected_border_y_half": 13,
     "selected_border_green_min": 230,
+    "tab_daily_roi": [50, 62, 145, 36],
+    "tab_peak_roi": [210, 62, 145, 36],
+    "free_time_roi": [1045, 22, 145, 36],
+    "daily_cost_pill_roi": [365, 150, 440, 40],
+    "peak_cost_pill_roi": [1135, 192, 110, 36],
     "points": {
       "tab_daily": [118, 81],
       "tab_peak": [280, 81],
@@ -175,7 +180,7 @@
       "refill_confirm": [754, 503]
     },
     "guards": {
-      "settlement_cost_red_roi": [825, 610, 82, 26],
+      "settlement_cost_red_roi": [740, 600, 195, 42],
       "red_channel_min": 150,
       "green_channel_max": 100,
       "red_min_pixels": 14
@@ -188,7 +193,7 @@
         "release_y_offsets": [12, 18],
         "release_red_min": 140,
         "release_ratio_min": 0.55,
-        "hold_timeout_s": 2.8,
+        "hold_timeout_s": 3.5,
         "key_vk": 32
       },
       "foam": {

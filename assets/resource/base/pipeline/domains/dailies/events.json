@@ -115,7 +115,7 @@
     }
   },
   "SP_Events_Claim14Day": {
-    "doc": "仅匹配待领取/可领取/立即签到/点击领取，绝不误点明日可领或待签到（实机 Day 08 校准为「待领取」）",
+    "doc": "仅匹配待领取/可领取/立即签到/点击领取，绝不误点明日可领或待签到（实机 Day 08/13 校准为「待领取」）",
     "recognition": {
       "type": "OCR",
       "param": {
@@ -128,7 +128,7 @@
     },
     "next": ["[JumpBack]SP_Overlay_Dismiss", "SP_NoOp" ],
     "post_delay": 1500,
-    "max_hit": 2,
+    "max_hit": 5,
     "focus": {
       "Node.Action.Succeeded": "已领取「十四日推演」奖励"
     }

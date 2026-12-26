@@ -3,7 +3,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "City Events|Events",
+        "expected": "(?i)City\\s*Events|Events",
         "roi": [200, 260, 160, 90 ]
       }
     }
@@ -12,7 +12,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "City Events|Events",
+        "expected": "(?i)City\\s*Events|Events",
         "roi": [40, 15, 160, 55 ]
       }
     }
@@ -21,7 +21,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "14-Day Deduction",
+        "expected": "(?i)14.?Day\\s*Deduction",
         "roi": [1020, 120, 220, 80 ]
       }
     }
@@ -30,7 +30,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "14-Day Deduction|14-Day",
+        "expected": "(?i)14.?Day\\s*Deduction|14.?Day",
         "roi": [30, 80, 210, 580 ]
       }
     }
@@ -39,7 +39,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "^(Claimable|Claim|Check In|Tap to Claim)$",
+        "expected": "(?i)^(Claimable|Claim|Check\\s*In|Tap\\s*to\\s*Claim)$",
         "roi": [620, 200, 620, 440 ]
       }
     }
@@ -48,7 +48,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "Opening Check-In|Opening Sign-In",
+        "expected": "(?i)Opening\\s*Check.?In|Opening\\s*Sign.?In",
         "roi": [30, 80, 210, 580 ]
       }
     }
@@ -57,7 +57,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "^(Claimable|Claim|Check In|Tap to Claim)$",
+        "expected": "(?i)^(Claimable|Claim|Check\\s*In|Tap\\s*to\\s*Claim)$",
         "roi": [340, 340, 900, 330 ]
       }
     }

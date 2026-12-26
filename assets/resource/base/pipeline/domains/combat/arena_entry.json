@@ -31,6 +31,7 @@
       "[JumpBack]SP_Scene_RedlineGuard",
       "SP_Stamina_RefillGuard",
       "SP_Stamina_RefillUseItem",
+      "SP_Stamina_RefillExchangeConfirm",
       "SP_Stamina_MapPin_FastTravel",
       "SP_Stamina_Weekly_EnterTrial",
       "[JumpBack]SP_StartGame_WaitLoading",
@@ -88,6 +89,7 @@
       "type": "Click"
     },
     "next": [
+      "SP_Arena_ClaimAbandon",
       "SP_Stamina_ReturnWorld"
     ],
     "focus": {
@@ -163,11 +165,12 @@
       }
     },
     "next": [
+      "SP_Arena_ClaimAbandon",
       "SP_Stamina_ReturnWorld"
     ]
   },
   "SP_Stamina_RefillCrystalOrPaidAbort": {
-    "doc": "安全护栏：若说明行出现反应釜晶体/哲人石/￥而非稳定剂，立即点击取消 (524,503) 并撤离",
+    "doc": "安全护栏：若说明行出现反应釜晶体/哲人石/￥而非稳定剂，立即按 ESC 关闭并撤离",
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 600,
@@ -175,16 +178,17 @@
       "type": "OCR",
       "param": {
         "expected": "反应釜晶体|哲人石|哲石炼取|¥|￥",
-        "roi": [500, 365, 280, 36]
+        "roi": [440, 338, 400, 76]
       }
     },
     "action": {
-      "type": "Click",
+      "type": "ClickKey",
       "param": {
-        "target": [514, 493, 20, 20]
+        "key": 27
       }
     },
     "next": [
+      "SP_Arena_ClaimAbandon",
       "SP_Stamina_ReturnWorld"
     ],
     "focus": {
@@ -192,7 +196,7 @@
     }
   },
   "SP_Stamina_RefillItemConfirm": {
-    "doc": "校验说明行包含「稳定剂」且出现「确认」按钮 (754,503) 后点击确认补充",
+    "doc": "步骤 1：校验说明行包含「稳定剂」、确认钮亮起（排除 0 个材料灰置）后点击确认，进入步骤 2 兑换次数确认或回到主流程",
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 700,
@@ -208,7 +212,7 @@
               "type": "OCR",
               "param": {
                 "expected": "稳定剂",
-                "roi": [500, 365, 280, 36]
+                "roi": [440, 338, 400, 76]
               }
             }
           },
@@ -218,7 +222,91 @@
               "type": "OCR",
               "param": {
                 "expected": "确认",
-                "roi": [648, 483, 210, 40]
+                "roi": [648, 455, 210, 72]
+              }
+            }
+          },
+          {
+            "sub_name": "refill_confirm_enabled",
+            "recognition": {
+              "type": "ColorMatch",
+              "param": {
+                "method": 6,
+                "lower": [150],
+                "upper": [255],
+                "roi": [655, 458, 195, 62],
+                "count": 1000
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Stamina_RefillCrystalOrPaidAbort",
+      "SP_Stamina_RefillExchangeConfirm",
+      "SP_Arena_Loop",
+      "SP_Stamina_RouteToArena"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已确认使用背包「稳定剂」补充精力"
+    }
+  },
+  "SP_Stamina_RefillExchangeConfirm": {
+    "doc": "步骤 2（实证自两段式补体弹窗）：识别「兑换次数」且命中「稳定剂」与亮起确认钮时点击二次确认 (y≈478)",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 750,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 2,
+        "all_of": [
+          {
+            "sub_name": "exchange_count_label",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "兑换次数",
+                "roi": [540, 370, 200, 44]
+              }
+            }
+          },
+          {
+            "sub_name": "exchange_stabilizer_label",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "稳定剂",
+                "roi": [440, 338, 400, 76]
+              }
+            }
+          },
+          {
+            "sub_name": "exchange_confirm_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "确认",
+                "roi": [648, 455, 210, 72]
+              }
+            }
+          },
+          {
+            "sub_name": "exchange_confirm_enabled",
+            "recognition": {
+              "type": "ColorMatch",
+              "param": {
+                "method": 6,
+                "lower": [150],
+                "upper": [255],
+                "roi": [655, 458, 195, 62],
+                "count": 1000
               }
             }
           }
@@ -233,11 +321,11 @@
       "SP_Stamina_RouteToArena"
     ],
     "focus": {
-      "Node.Action.Succeeded": "已使用背包「稳定剂」补充精力，继续历练流程"
+      "Node.Action.Succeeded": "已完成「稳定剂」兑换次数二次确认，继续历练流程"
     }
   },
   "SP_Stamina_RefillCancelExit": {
-    "doc": "未满足稳定剂确认条件时点击取消 (524,503) 并安全撤离",
+    "doc": "未满足稳定剂确认条件（含 0 稳定剂按钮灰置）时按 ESC 关闭补体弹窗，若有领奖弹窗则放弃奖励后安全撤离",
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 600,
@@ -245,14 +333,132 @@
       "type": "DirectHit"
     },
     "action": {
-      "type": "Click",
+      "type": "ClickKey",
       "param": {
-        "target": [514, 493, 20, 20]
+        "key": 27
       }
     },
     "next": [
+      "SP_Arena_ClaimAbandon",
       "SP_Stamina_ReturnWorld"
-    ]
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "背包无可用稳定剂或未通过校验，已关闭补体弹窗准备安全退出"
+    }
+  },
+  "SP_Arena_ClaimAbandon": {
+    "doc": "补体取消/耗尽返回领奖弹窗时点击「放弃奖励」，避免停留领奖框卡住",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 800,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "放弃奖励",
+        "roi": [430, 480, 200, 60]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Arena_Exit",
+      "SP_Stamina_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已点击「放弃奖励」，准备退出历练返回大世界"
+    }
+  },
+  "SP_Arena_NoStaminaPrompt_Cancel": {
+    "doc": "开战前精力不足提示框（「当前精力不足，结束后无法获得奖励，是否开启历练」）：策略为 none 时点击「取消」直接退出",
+    "enabled": true,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 600,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 1,
+        "all_of": [
+          {
+            "sub_name": "no_stamina_prompt_text",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "当前精力不足|结束后无法获得奖励|是否开启历练",
+                "roi": [240, 220, 800, 210]
+              }
+            }
+          },
+          {
+            "sub_name": "no_stamina_cancel_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "取消",
+                "roi": [280, 380, 340, 170]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Stamina_ReturnWorld"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "检测到开战前「当前精力不足」提示（策略 none），已取消并返回大世界"
+    }
+  },
+  "SP_Arena_NoStaminaPrompt_Confirm": {
+    "doc": "开战前精力不足提示框（「当前精力不足，结束后无法获得奖励，是否开启历练」）：策略为 item_only 时点击「确认」进战，待战后领奖触发稳定剂补充",
+    "enabled": false,
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 1500,
+    "max_hit": 2,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "box_index": 1,
+        "all_of": [
+          {
+            "sub_name": "no_stamina_prompt_text",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "当前精力不足|结束后无法获得奖励|是否开启历练",
+                "roi": [240, 220, 800, 210]
+              }
+            }
+          },
+          {
+            "sub_name": "no_stamina_confirm_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "expected": "确认",
+                "roi": [640, 380, 340, 170]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "next": [
+      "SP_Arena_PartyStartCombat",
+      "SP_Arena_CombatNode",
+      "SP_Arena_Loop"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已确认开战前精力不足提示（策略 item_only），进入历练并将在领奖时补充稳定剂"
+    }
   },
   "SP_Stamina_MapPin_FastTravel": {
     "doc": "常规 22 座历练副本：在世界地图右侧详情栏点击「快速移动」传送至副本入口（已在实机截图核实）",
@@ -317,10 +523,12 @@
       "[JumpBack]SP_Scene_RedlineGuard",
       "SP_Stamina_RefillGuard",
       "SP_Stamina_RefillUseItem",
+      "SP_Arena_NoStaminaPrompt_Cancel",
+      "SP_Arena_NoStaminaPrompt_Confirm",
       "SP_Arena_PartyStartCombat",
-      "SP_Arena_WorldReady",
-      "SP_Arena_CombatNode",
       "SP_Arena_StartInteract",
+      "SP_Arena_CombatNode",
+      "SP_Arena_WorldReady",
       "SP_Arena_RewardInteract",
       "SP_Arena_ClaimModal",
       "SP_Arena_VictoryScreen"
@@ -349,7 +557,7 @@
     ]
   },
   "SP_Arena_Loop": {
-    "doc": "纯 Pipeline 历练闭环状态机：开战逼近 -> SP_Arena_CombatKernel -> SP_Arena_RewardHoming -> 领奖弹窗 (x1/x2) -> 结算重开或退出",
+    "doc": "纯 Pipeline 历练战前循环：优先识别 [F] 开启历练，否则缓步直走 W 靠近沙漏信标 -> 阶数确认/搭档编队 -> 进入 SP_Arena_CombatNode；战前绝不调用战后奖励书寻路",
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 0,
@@ -364,16 +572,47 @@
       "[JumpBack]SP_Scene_RedlineGuard",
       "SP_Stamina_RefillGuard",
       "SP_Stamina_RefillUseItem",
+      "SP_Stamina_RefillExchangeConfirm",
+      "SP_Arena_NoStaminaPrompt_Cancel",
+      "SP_Arena_NoStaminaPrompt_Confirm",
+      "SP_Arena_VictoryScreen",
+      "SP_Arena_ClaimModal",
+      "SP_Arena_RewardInteract",
+      "SP_Arena_CombatNode",
+      "SP_Arena_PartyStartCombat",
+      "SP_Arena_EnterTrial",
+      "SP_Arena_StartInteract",
+      "SP_Arena_ApproachBeacon",
+      "[JumpBack]SP_StartGame_WaitLoading",
+      "[JumpBack]SP_Overlay_Dismiss"
+    ],
+    "on_error": [
+      "SP_Stamina_ReturnWorld"
+    ]
+  },
+  "SP_Arena_PostCombatLoop": {
+    "doc": "纯 Pipeline 历练战后领奖循环：仅在 SP_Arena_CombatNode 战斗结束后进入，处理奖励书寻路、领奖弹窗与结算页",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "timeout": 180000,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "[JumpBack]SP_Scene_RedlineGuard",
+      "SP_Stamina_RefillGuard",
+      "SP_Stamina_RefillUseItem",
+      "SP_Stamina_RefillExchangeConfirm",
       "SP_Arena_VictoryScreen",
       "SP_Arena_ClaimModal",
       "SP_Arena_RewardInteract",
       "SP_Arena_CombatNode",
       "SP_Arena_RewardHomingNode",
       "SP_Arena_WeeklyCompletedFallbackEsc",
-      "SP_Arena_PartyStartCombat",
-      "SP_Arena_EnterTrial",
-      "SP_Arena_StartInteract",
-      "SP_Arena_ApproachBeacon",
       "[JumpBack]SP_StartGame_WaitLoading",
       "[JumpBack]SP_Overlay_Dismiss"
     ],
@@ -456,6 +695,8 @@
     "next": [
       "SP_Stamina_RefillGuard",
       "SP_Stamina_RefillUseItem",
+      "SP_Arena_NoStaminaPrompt_Cancel",
+      "SP_Arena_NoStaminaPrompt_Confirm",
       "SP_Arena_PartyStartCombat",
       "SP_Arena_CombatNode",
       "SP_Arena_Loop"
@@ -485,6 +726,8 @@
     "next": [
       "SP_Stamina_RefillGuard",
       "SP_Stamina_RefillUseItem",
+      "SP_Arena_NoStaminaPrompt_Cancel",
+      "SP_Arena_NoStaminaPrompt_Confirm",
       "SP_Arena_CombatNode",
       "SP_Arena_Loop"
     ],
@@ -545,8 +788,9 @@
     "next": [
       "SP_Arena_ClaimModal",
       "SP_Arena_VictoryScreen",
+      "SP_Arena_RewardInteract",
       "SP_Arena_RewardHomingNode",
-      "SP_Arena_Loop"
+      "SP_Arena_PostCombatLoop"
     ],
     "focus": {
       "Node.Action.Starting": "进入 SP_Arena_CombatKernel 执行实时战斗"
@@ -595,7 +839,7 @@
       "SP_Arena_ClaimModal",
       "SP_Arena_RewardInteract",
       "SP_Arena_VictoryScreen",
-      "SP_Arena_Loop"
+      "SP_Arena_PostCombatLoop"
     ],
     "focus": {
       "Node.Action.Starting": "战后寻路领奖点 SP_Arena_RewardHoming"
@@ -663,7 +907,7 @@
     "next": [
       "SP_Arena_ClaimModal",
       "SP_Arena_VictoryScreen",
-      "SP_Arena_Loop"
+      "SP_Arena_PostCombatLoop"
     ]
   },
   "SP_Arena_WeeklyCompletedFallbackEsc": {
@@ -687,7 +931,7 @@
     },
     "next": [
       "SP_Arena_PauseConfirmExit",
-      "SP_Arena_Loop"
+      "SP_Arena_PostCombatLoop"
     ],
     "focus": {
       "Node.Action.Succeeded": "周本已处于「历练完成」终态，按 Esc 准备退出战斗"
@@ -780,13 +1024,19 @@
     ]
   },
   "SP_Arena_Claim_2x": {
-    "doc": "选中双倍 (x2, 60 精力) 单选框 (875,407)（已在实机截图 11_reward_x2_selected.png 核实，由 Stamina_RewardMultiplier=x2_60 开启）",
+    "doc": "选中双倍 (x2, 60 精力) 单选框 (875,407)（由 Stamina_RewardMultiplier=x2_60 开启）；精力不足双倍或低于保留下限时 SP_Stamina_CheckBudget 返回未命中，自动降级至 SP_Arena_Claim_1x",
     "enabled": false,
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 250,
     "recognition": {
-      "type": "DirectHit"
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SP_Stamina_CheckBudget",
+        "custom_recognition_param": {
+          "mode": "allow_2x_claim"
+        }
+      }
     },
     "action": {
       "type": "Click",
@@ -799,13 +1049,19 @@
     ]
   },
   "SP_Arena_Claim_1x": {
-    "doc": "选中单倍 (x1, 30 精力) 单选框 (875,317)（已在实机截图 10_reward_modal.png 核实，默认开启）",
+    "doc": "选中单倍 (x1, 30 精力) 单选框 (875,317)（始终开启，兼作双倍精力不足时的自动降级兜底并记录预计剩余精力）",
     "enabled": true,
     "rate_limit": 0,
     "pre_delay": 0,
     "post_delay": 250,
     "recognition": {
-      "type": "DirectHit"
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SP_Stamina_CheckBudget",
+        "custom_recognition_param": {
+          "mode": "record_1x_claim"
+        }
+      }
     },
     "action": {
       "type": "Click",
@@ -838,8 +1094,9 @@
     "next": [
       "SP_Stamina_RefillGuard",
       "SP_Stamina_RefillUseItem",
+      "SP_Stamina_RefillExchangeConfirm",
       "SP_Arena_VictoryScreen",
-      "SP_Arena_Loop"
+      "SP_Arena_PostCombatLoop"
     ],
     "focus": {
       "Node.Action.Succeeded": "已点击「领取奖励」结算历练收益"
@@ -882,6 +1139,7 @@
     },
     "next": [
       "SP_Arena_Victory_InsufficientExit",
+      "SP_Arena_Victory_ReserveExit",
       "SP_Arena_Retry",
       "SP_Arena_Exit"
     ]
@@ -912,6 +1170,30 @@
       "Node.PipelineNode.Succeeded": "剩余精力不足以继续挑战（消耗标红），准备安全退出历练"
     }
   },
+  "SP_Arena_Victory_ReserveExit": {
+    "doc": "多轮结算前按领奖弹窗记录的剩余精力校验保留下限：若策略为 none 且下一次消耗将低于 Stamina_MinReserve，直接退出历练",
+    "rate_limit": 0,
+    "pre_delay": 0,
+    "post_delay": 0,
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SP_Stamina_CheckBudget",
+        "custom_recognition_param": {
+          "mode": "stop_retry_if_reserve_reached"
+        }
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "SP_Arena_Exit"
+    ],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "剩余精力已触及保留下限，安全退出历练"
+    }
+  },
   "SP_Arena_Retry": {
     "doc": "点击「再来一次」(808,658) 开启下一轮（已在实机截图 12_wolf_victory.png 核实，默认 max_runs=1 禁用，由 Stamina_MaxRuns 覆写）",
     "enabled": false,
@@ -935,6 +1217,8 @@
     "next": [
       "SP_Stamina_RefillGuard",
       "SP_Stamina_RefillUseItem",
+      "SP_Arena_NoStaminaPrompt_Cancel",
+      "SP_Arena_NoStaminaPrompt_Confirm",
       "SP_Arena_Loop"
     ],
     "focus": {

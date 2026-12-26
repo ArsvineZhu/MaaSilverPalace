@@ -74,7 +74,7 @@ Top projects (`M9A`, `MaaEnd`) structure this as a **base + overlay** stack:
   {
     "name": "CN",
     "label": "$resource.cn",
-    "path": ["./resource/base", "./resource/zh_cn"]
+    "path": ["./resource/base"]
   }
 ]
 ```
