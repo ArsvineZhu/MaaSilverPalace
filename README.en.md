@@ -26,6 +26,9 @@ Free open-source automation assistant for Silver Palace — unzip and run dailie
 
 > **Works on Official CN, Bilibili CN, and Global**. Download, unzip, and run — handles dailies, Scarlet Gambit card solver, Coffeehouse, Trials stamina farming, Bounties, Hilbert Hotel, and Prologue story/combat assist on your schedule. Visual recognition only: never touches game memory, top-ups, or gacha.
 
+> [!IMPORTANT]
+> Before using MaaSP, please read the [User Agreement (Chinese)](./TERMS_OF_SERVICE.md) for account risks, community conduct, and third-party service responsibilities.
+
 ---
 
 ## Download
