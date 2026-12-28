@@ -1,6 +1,8 @@
 # 希尔伯特旅馆（Hilbert Hotel）领域模块
 
-隔离的 L3 领域插件（`internal/domain/hilbert/`），负责零精力消耗的有界肉鸽房间流程。所有坐标、ROI、层级/难度按钮与多语系 OCR 关键词均外置于 [data/hilbert/layout.json](../../../data/hilbert/layout.json)（由 [schemas/hilbert.schema.json](../../../schemas/hilbert.schema.json) 校验），完整交互状态拓扑与退出边见 [docs/game/topology/hilbert.md](../../game/topology/hilbert.md)。
+隔离的 L3 领域插件（`internal/domain/hilbert/`），负责零精力消耗的有界肉鸽房间流程。所有坐标、ROI、层级/难度按钮与多语系 OCR 关键词均外置于 [data/hilbert/layout.json](../../../data/hilbert/layout.json)（由 [schemas/hilbert.schema.json](../../../schemas/hilbert.schema.json) 校验），完整交互状态拓扑与退出边见 [docs/domains/topology/hilbert.md](../topology/hilbert.md)。
+
+Go 自定义节点（`internal/host/runtime.go`）：`RunHilbert_CheckQuota`、`RunHilbert_Init`、`RunHilbert_NavigateRoom`、`RunHilbert_SelectCard`、`RunHilbert_CombatKernel`。
 
 ## 四阶段 Pipeline 架构（`hilbert_flow.json`）
 
@@ -14,7 +16,7 @@
    - **落地无需移动**：实测传送后即在交互范围内，识别大世界 HUD 与 `[F] 希尔伯特旅馆`（`[560, 320, 340, 100]`）直接按 `F` 入馆。
    - 楼层大厅选择目标层级（`tier 1..3`），存在未完成残局优先点 `续订客房 (1150, 648)`，否则选难度后点 `登记入住 (1092, 662)` 进入房间。
 3. **阶段 2：局内主循环（`RunHilbert_RoomLoop`）**：
-   - 严格只处理房间内状态，顺序为：结算页离店 / 战败终止 / 确认结算 / 暂停保留进度 → 催化剂·礼宾卡·商店选择（`RunHilbert_SelectCard`）→ 房间战斗（`RunHilbert_CombatKernel`，无 `max_hit` 阻断）→ **配额达标按 ESC（`RunHilbert_CheckQuota`）** → 室内寻路穿门（`RunHilbert_NavigateRoom`）。
+   - 严格只处理房间内状态，顺序为：结算页离店 / 战败终止 / 确认结算 / 暂停保留进度 → 催化剂·礼宾卡·商店选择（`RunHilbert_SelectCard`，使用 `CloneROI` 隔离区域确认选卡状态后提交）→ 房间战斗（`RunHilbert_CombatKernel`，无 `max_hit` 阻断）→ **配额达标按 ESC（`RunHilbert_CheckQuota`）** → 室内寻路穿门（`RunHilbert_NavigateRoom`，基于悬浮房间标签与门洞几何绑定选择目标出口）。
    - `RunHilbert_CheckQuota` 仅在 `roomsCleared >= maxRooms` 且已领完战后选卡、处于安全脱战室内态时命中，按下 `ESC` 进入阶段 3；跨房间时 `RuntimeTracker.SyncRoomNumber` 自动重置室内寻路游标。
 4. **阶段 3 & 4：保留进度离店与返回大世界（`RunHilbert_SaveAndExit` -> `RunHilbert_ReturnWorld`）**：
    - 暂停菜单点击 **`保留进度`（`(118, 598)`）** 安全保存楼层进度（严禁误点下方「退出战斗」放弃进度）。
