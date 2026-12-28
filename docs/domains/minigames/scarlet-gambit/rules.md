@@ -4,15 +4,15 @@ Complete verified technical and gameplay specification for the **Scarlet Gambit 
 
 All coordinates and ROIs below are in the **1280×720** (`[x1, y1, x2, y2]` bounds or MaaFramework `[x, y, w, h]` ROI) coordinate space produced by `Win32Controller` with `display_short_side: 720`. Machine-readable catalogs and ROIs live in `data/scarlet_gambit/*.json` (validated by `schemas/*.schema.json`).
 
-- Platform Win32 / `UnrealWindow` / MaaFramework 6.0 invariants: [docs/playbook/PLAYBOOK.md](../../../playbook/PLAYBOOK.md)
-- Global navigation & entry path from `/world/idle` into `/minigames/scarlet-gambit/lobby`: [docs/game/navigation-topology.md](../../../game/navigation-topology.md)
+- Platform Win32 / `UnrealWindow` / MaaFramework 6.0 invariants: [docs/development/playbook.md](../../../development/playbook.md)
+- Global navigation & entry path from `/world/idle` into `/minigames/scarlet-gambit/lobby`: [docs/domains/navigation-topology.md](../../navigation-topology.md)
 - Scarlet Gambit-specific pitfalls, recipes, and performance profile: [gotchas.md](gotchas.md), [cookbook.md](cookbook.md), [performance.md](performance.md)
 
 ---
 
 ## 1. Action & Animation Timing Guidelines
 
-Platform capture/input defaults (`FramePool` + `SendMessageWithCursorPos`, temporary `Seize` only for Informant drag-reorder) are defined in [docs/playbook/PLAYBOOK.md](../../../playbook/PLAYBOOK.md). Prefer polling expected post-state UI anchors over fixed sleeps; minimum settlement delays observed inside Scarlet Gambit at `2.0x` game speed:
+Platform capture/input defaults (`FramePool` + `SendMessageWithCursorPos`, temporary `Seize` only for Informant drag-reorder) are defined in [docs/development/playbook.md](../../../development/playbook.md). Prefer polling expected post-state UI anchors over fixed sleeps; minimum settlement delays observed inside Scarlet Gambit at `2.0x` game speed:
 
 - **Modal open / close** (Rules, Hand Types, Deck View, Informant/Wax Seal tooltip, Tutorial): `0.4–0.8s`.
 - **Level Selection entry**: `>= 450ms` `pre_delay` before clicking difficulty; always verify right-panel `Difficulty <Roman>` via OCR before clicking `Begin`.
@@ -27,7 +27,7 @@ Platform capture/input defaults (`FramePool` + `SendMessageWithCursorPos`, tempo
 
 ## 2. Subtree State Machine (`/minigames/scarlet-gambit/*`) & 1280×720 ROIs
 
-Subtree Root Reset Anchor: **`/minigames/scarlet-gambit/lobby`** (`LOBBY`). Exiting via `(1230, 42)` unwinds back to Layer 1 global navigation (see [navigation-topology.md](../../../game/navigation-topology.md)).
+Subtree Root Reset Anchor: **`/minigames/scarlet-gambit/lobby`** (`LOBBY`). Exiting via `(1230, 42)` unwinds back to Layer 1 global navigation (see [navigation-topology.md](../../navigation-topology.md)).
 
 ### State Flow Overview
 
@@ -114,7 +114,7 @@ All canonical `[x, y, w, h]` ROIs, button coordinates, and bilingual `en_us` / `
 - **Left Informants Panel (`Informants: N/M`, where `M = 5` standard, `6` on `02 Alf`, `4` on `05 Argos`)**:
   - **Fixed `220px` vertical container** (`x ∈ [190, 263]`, `click_x = 226`, `y ∈ [106, 325]` on Board):
     - Standard `N <= 5` slots (`stride = 44px`): `y = [126, 170, 214, 258, 302]`.
-    - **Compressed `N = 6` slots (`02 Alf / 阿芙`, `docs/captures/zh_cn/14_alf_6_informants_board.png`)**: Stride compresses from `44px` to **`36.1px`** inside the same container — never extrapolate to `y = 346`. Exact 6-slot Board centers: `[[226, 125], [226, 161], [226, 197], [226, 234], [226, 270], [226, 306]]`.
+    - **Compressed `N = 6` slots (`02 Alf / 阿芙`, 实机 `1280×720` 框架抓帧（`PI_USER_DATA_DIR/debug/` 或 MSE 实时取帧）)**: Stride compresses from `44px` to **`36.1px`** inside the same container — never extrapolate to `y = 346`. Exact 6-slot Board centers: `[[226, 125], [226, 161], [226, 197], [226, 234], [226, 270], [226, 306]]`.
   - Clicking opens tooltip + `Sell` / `出售` (`+floor(cost/2)`). Vertical drag-reorder requires temporary `Seize` `post_swipe(226, src_y, 226, dst_y, 600)`.
 - **Right Wax Seals Panel (`Wax Seals: N/2`)**:
   - Slot 1 center `(1071, 178)` (with 2 seals: `(1038, 178)` and `(1104, 178)`). Popup `Sell` `(1071, 232)`, `Use` `(1071, 267)`.
@@ -147,7 +147,7 @@ All canonical `[x, y, w, h]` ROIs, button coordinates, and bilingual `en_us` / `
   - Slot 2 (Bottom-Left): box `[295, 338, 630, 483]`, purchase click `(573, 466)`.
   - Slot 3 (Bottom-Right): box `[655, 338, 990, 483]`, purchase click `(934, 466)`.
   - Sold slots display `"No items yet"` / `"暂无道具"`.
-- **Left Informants Panel (shifted down `+60px` vs Board, fixed `220px` container `y ∈ [166, 385]`)**: Header `[160, 140, 280, 172]`; standard `N <= 5` centers `x = 226`, `y = [185, 228, 272, 315, 358]`; compressed `N = 6` centers (`docs/captures/zh_cn/15_alf_6_informants_shop.png`, `stride = 36.1px`): `[[226, 185], [226, 221], [226, 257], [226, 294], [226, 330], [226, 366]]`.
+- **Left Informants Panel (shifted down `+60px` vs Board, fixed `220px` container `y ∈ [166, 385]`)**: Header `[160, 140, 280, 172]`; standard `N <= 5` centers `x = 226`, `y = [185, 228, 272, 315, 358]`; compressed `N = 6` centers (实机 `1280×720` 框架抓帧（`PI_USER_DATA_DIR/debug/` 或 MSE 实时取帧）, `stride = 36.1px`): `[[226, 185], [226, 221], [226, 257], [226, 294], [226, 330], [226, 366]]`.
 - **Bottom Controls**: `Reroll` / `更换` `(477, 647)` (cost ROI `[408, 634, 432, 660]`), `Next Round` / `下一回合` `(801, 647)`.
 
 #### 11. `PAUSED_MODAL` (`25`), `VICTORY_SUMMARY` (`26`, `38`), `REWARD_CLAIM` (`27`, `39`), `DEFEAT_*` (`30`, `31`)
@@ -161,7 +161,7 @@ All canonical `[x, y, w, h]` ROIs, button coordinates, and bilingual `en_us` / `
 
 ### Live-Verified Bilingual (`en_us` ↔ `zh_cn`) UI Anchors
 
-Verified directly across all 26 live `zh_cn` captures (`docs/captures/zh_cn/`) and synced in [ui_layout.json](../../../../data/scarlet_gambit/ui_layout):
+Verified directly across all 26 live `zh_cn` `1280×720` framework captures (`PI_USER_DATA_DIR/debug/` or MSE live frames) and synced in [ui_layout.json](../../../../data/scarlet_gambit/ui_layout):
 
 | UI Element / State | `en_us` (Verified)                                                                                                                            | `zh_cn` (Live-Verified)                                                                                                                                              |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -294,7 +294,7 @@ Verified from `40_lobby_after_diff5_unlocked.png` – `52_char05_argos_r1_board_
 
 ---
 
-## 5. Captured Reference Screenshots (`docs/captures/`)
+## 5. Captured Reference Frames (`1280×720` framework captures)
 
 | File(s)                                                                                   | Screen State / Content                                                                                                                       |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -332,9 +332,9 @@ Verified from `40_lobby_after_diff5_unlocked.png` – `52_char05_argos_r1_board_
 | `50_char03_lorin_r1_board.png`, `51_char03_lorin_deck_view.png`                           | `03 Lorin` Round 1/12 & Deck View proving 40-card no-face deck (`32/40`, `J=0, Q=0, K=0`)                                                    |
 | `52_char05_argos_r1_board_10cards.png`                                                    | `05 Argos` Round 1/12 (`Informants: 0/4`, `10/10` overlapping hand in `x ∈ [345, 947]`, deck `42/52`)                                        |
 
-Additional live Simplified Chinese (`zh_cn`) verification captures (26 files) live in `docs/captures/zh_cn/`:
+Additional live Simplified Chinese (`zh_cn`) verification frames (26 samples, captured via `PI_USER_DATA_DIR/debug/` or MSE live frames):
 
-| File(s) (`docs/captures/zh_cn/`)                                                        | Screen State / Content                                                                                                       |
+| Reference Frame ID (`zh_cn`)                                                            | Screen State / Content                                                                                                       |
 | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `01_lobby_char01.png` – `06_lobby_char06.png`                                           | All 6 `zh_cn` Character Lobby screens (`01 红蔷薇`, `02 阿芙`, `03 劳伦`, `04 边沁`, `05 尔阁`, `06 库拉蒂`)                 |
 | `07_level_select_diff6.png`, `07b_level_select_diff7.png`, `07c_level_select_diff8.png` | `zh_cn` Level Selection for Difficulties VI (`丝绒耳室`), VII (`烛照之台`, `弃牌次数-1`), VIII (`红藤深处`)                  |
