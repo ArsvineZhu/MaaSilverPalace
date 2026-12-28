@@ -2,7 +2,7 @@
 
 本文记录红藤秘弈（`SG_*`）模块在《白银之城》中实机复现并解决的专属 UI、动画、布局与玩法识别陷阱。
 
-Windows UAC/UIPI、`UnrealWindow` 标题空格、150% DPI、Win32 输入模式、`maafw==6.0.0` 与 `ppocr_v6/small` 等平台通用坑点，请查阅 [docs/playbook/PLAYBOOK.md](../../../playbook/PLAYBOOK.md)。
+Windows UAC/UIPI、`UnrealWindow` 标题空格、150% DPI、Win32 输入模式、`maafw==6.0.0` 与 `ppocr_v6/small` 等平台通用坑点，请查阅 [docs/development/playbook.md](../../../development/playbook.md)。
 
 ---
 
@@ -32,7 +32,7 @@ Windows UAC/UIPI、`UnrealWindow` 标题空格、150% DPI、Win32 输入模式�
 ## 4. `02 阿芙 / Alf` 6 槽知情者面板是固定高度压缩容器
 
 - **现象**：常规角色 5 个知情者槽位垂直步进为 `44px`（牌桌 `y=126..302`，商店 `y=185..358`）。若对 `02 阿芙 / Alf`（上限 6 槽）直接向下外推第 6 槽至 `y=346` / `401`，拖拽重排与点击查看会全部落空。
-- **根因**：实机 6 槽截图（`docs/captures/zh_cn/14_alf_6_informants_board.png` 与 `15_alf_6_informants_shop.png`）证实左侧知情者面板是固定 `220px` 高容器（`x ∈ [190, 263]`，`click_x = 226`，牌桌 `y ∈ [106, 325]`，商店 `y ∈ [166, 385]`）；满 6 槽时垂直步进自动压缩至 **`36.1px`**。
+- **根因**：实机 6 槽截图（实机 `1280×720` 框架抓帧：`PI_USER_DATA_DIR/debug/` 或 MSE 实时取帧）证实左侧知情者面板是固定 `220px` 高容器（`x ∈ [190, 263]`，`click_x = 226`，牌桌 `y ∈ [106, 325]`，商店 `y ∈ [166, 385]`）；满 6 槽时垂直步进自动压缩至 **`36.1px`**。
 - **解法**：根据当前槽位数动态计算纵坐标 `y(i) = y_first + i * min(44, (y_last - y_first) / max(1, N - 1))`，6 槽精确中心为牌桌 `y=[125, 161, 197, 234, 270, 306]`、商店 `y=[185, 221, 257, 294, 330, 366]`（已外置在 `data/scarlet_gambit/ui_layout/`）。
 
 ---
@@ -73,7 +73,7 @@ Windows UAC/UIPI、`UnrealWindow` 标题空格、150% DPI、Win32 输入模式�
   - 开启 GUI 选项 `SG_ReorderInformants`（`reorder_informants: true`）垂直拖拽排序左侧知情者槽位时，默认后台 `SendMessageWithCursorPos` 无法触发 Unreal 拖拽状态机。
 - **解法**：
   - 结算页动作按当前按钮集合区分未领奖与已领奖退出坐标（`post_claim_exit: (471, 659)`），默认全程保持零体力消耗不点击 `Claim Rewards`。
-  - 知情者垂直拖拽排序仅在显式开启 `SG_ReorderInformants`（`reorder_informants: true`）时临时切换 `Seize` 执行 `post_swipe`，完成后立即调用 `post_inactive()` 释放前台焦点（底层机制见 [docs/playbook/PLAYBOOK.md](../../../playbook/PLAYBOOK.md)）。
+  - 知情者垂直拖拽排序仅在显式开启 `SG_ReorderInformants`（`reorder_informants: true`）时临时切换 `Seize` 执行 `post_swipe`，完成后立即调用 `post_inactive()` 释放前台焦点（底层机制见 [docs/development/playbook.md](../../../development/playbook.md)）。
 
 ---
 

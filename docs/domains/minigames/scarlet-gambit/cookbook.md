@@ -2,7 +2,7 @@
 
 本文收录红藤秘弈（`SG_*`）模块的专属维护配方：零 Go 代码改动增补桌边服务商店词条、离线回归排查与扩展本模块的 JSON 数据目录。
 
-平台级通用配方（可选语系叠加层、`Resource` + `AgentServer` 双端注册、Pipeline v2 规范、`MaaDebugger` / `MaaSupport`）见 [docs/playbook/cookbook.md](../../../playbook/cookbook.md)。
+平台级通用配方（可选语系叠加层、`Resource` + `AgentServer` 双端注册、Pipeline v2 规范、`MaaDebugger` / `MaaSupport`）见 [docs/development/playbook.md](../../../development/playbook.md)。
 
 ---
 
@@ -88,7 +88,7 @@ go run ./cmd/maasp minigame scarlet-gambit --difficulty 1 --runs 1 --dry-run --j
 
 ### 2. 用 `maa.NewCustomController` 编写离线 C++ 引擎回归单测
 
-将故障帧固化进 `docs/captures/` 后，在 `tests/` 或 `internal/domain/scarletgambit/scarletgambit_test.go` 中通过 `host.NewRuntime` 与 `maa.NewCustomController` 驱动真实 `MaaFramework` 引擎执行离线帧回放测试。
+通过实机 `1280×720` 框架抓帧（`PI_USER_DATA_DIR/debug/` 或 MSE 实时取帧）采集故障帧后，在 `tests/` 或 `internal/domain/scarletgambit/scarletgambit_test.go` 中通过 `host.NewRuntime` 与 `maa.NewCustomController` 驱动真实 `MaaFramework` 引擎执行离线帧回放测试。
 
 ---
 

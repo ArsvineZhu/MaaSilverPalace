@@ -2,7 +2,7 @@
 
 本文汇总红藤秘弈（`SG_*`）模块的求解器微基准、全 58 张离线截图回放基准、专属热点诊断及红藤秘弈专属容错护栏矩阵。
 
-通用 OCR 模型（CPU vs DirectML）基准、通用瓶颈分类以及 `StuckStateTracker` / `RunTelemetry` 平台底座设计见 [docs/playbook/performance.md](../../../playbook/performance.md)。
+通用 OCR 模型（CPU vs DirectML）基准、通用瓶颈分类以及 `StuckStateTracker` / `RunTelemetry` 平台底座设计见 [docs/development/playbook.md](../../../development/playbook.md)。
 
 ---
 
@@ -18,7 +18,7 @@
 
 ## 2. 全 58 张实机截图离线基准
 
-对 `docs/captures/` 全部 58 张 `1280×720` 红藤秘弈实机截图（`unknown=0`、`boards=13`、`shops=6`、`lobbies=7`）的离线 OCR 耗时对照：
+对全部 58 张实机 `1280×720` 框架抓帧（`PI_USER_DATA_DIR/debug/` 或 MSE 实时取帧）红藤秘弈样本（`unknown=0`、`boards=13`、`shops=6`、`lobbies=7`）的离线 OCR 耗时对照：
 
 | 阶段指标            | 样本数 |      CPU `p50 / p95 / max` (ms) | DirectML (Py 3.14.11) `p50 / p95 / max` (ms) | DirectML vs CPU                                 |
 | :------------------ | -----: | ------------------------------: | -------------------------------------------: | :---------------------------------------------- |
