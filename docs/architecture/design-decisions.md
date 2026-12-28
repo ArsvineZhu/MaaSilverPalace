@@ -1,156 +1,59 @@
 # MaaSilverPalace 架构与工程决策解析（Why）
 
-本文面向新加入的贡献者与自动化研发人员，解释 **MaaSilverPalace (MaaSP)** 当前架构背后的工程判断、实机实证依据与演进方向——无需通读 Go/Python 源码，即可理解每一项核心设计「为什么这样做」。
+本文记录 **MaaSilverPalace (MaaSP)** 当前核心架构背后的工程权衡与实机依据，说明关键设计「为什么这样做」。
 
 ---
 
-## 1. Pipeline 与原生核的职责边界 & `SceneManager` 双层门面
+## 1. 纯手写 JSONC PIv2 + `@nekosu/maa-tools`（无自研代码生成）
 
-### 1.1 为什么 2D 界面全面采用 Pipeline JSON，仅将核心难点留给 Go？
-
-在 MAA 生态中，自动化代码的长期维护成本主要来自游戏 UI 改版与偶发弹窗干扰。将 2D 界面流程（菜单跳转、选关、弹窗关闭、加载等待、领奖结算）全部写进 Go 状态机，会带来三个直接后果：
-
-1. **可观测性塌缩**：十几个界面的跳转在 `maafw.log`、VS Code **Maa Pipeline Support (MSE)** 与 **MaaDebugger** 中会退化为单个黑盒 `CustomAction` 节点，无法单步回放、无法查看每一步的识别框与耗时分布。
-2. **硬延迟与竞态频发**：在 Go 代码中手写 `Sleep` 等待转场或动画淡入，加载快时白等、加载慢时超时；而 MaaFramework 的 `next` 列表本身就是持续轮询状态机，能随着画面就绪自然推进。
-3. **热重载失效**：修改一个按钮 ROI 或 OCR 关键词被迫重编 Go 二进制；而放在 `assets/resource/base/pipeline/` 中可在热开发工作区或调试器里秒级重载。
-
-因此，MaaSP 遵循第一性边界原则：**Pipeline 管流程，原生算法核管难点**。Go 代码仅收敛于四类 Pipeline 难以表达的高频实时或算法问题：
-
-- **3C 空间导航与镜头控制**（`internal/c3`、`internal/vision`、`internal/ariadne`）
-- **高频实时战斗内核**（`CombatKernel`、`QTESensor`、`RadarSensor`）
-- **咖啡工坊局内多单配料与 QTE**（`internal/domain/coffeehouse`）
-- **红藤秘弈读牌与期望搜索求解**（`internal/domain/scarletgambit`）
-- 以及少量极薄的原子识别/守卫原语（如悬赏线索准星 `RunBounties_ObserveClues`、同谋礼物槽位挑选 `GiftAccomplices_InspectSlot`、商港预算守卫 `TradePortBuy_CheckBudget`）。
-
-### 1.2 为什么引入 `SceneManager` 双层门面（`Scene_*` + `__ScenePrivate*`）？
-
-传统扁平 Pipeline 中，每个业务模块各自写一套「返回大世界 / 打开 ESC 菜单 / 点掉月卡弹窗 / 等待加载」节点，既重复又容易在弹窗顺序不一致时互相踩踏。参考 MaaEnd 的 `SceneManager` 模式，MaaSP 在 `assets/resource/base/pipeline/navigation/scene/scene.json` 中建立双层门面：
-
-- **公共门面节点（`Scene_MainWorld`、`Scene_MenuPage1`、`Scene_MenuPage2`、`Scene_TodoMenu`）**：对外暴露稳定的意图入口，内部挂载标准 `[JumpBack]` 复位链与 `Scene_RedlineGuard` 安全守卫。
-- **私有动作/中断子树（`__ScenePrivate_*`）**：收敛具体的原子判定与恢复动作（如 `__ScenePrivateClaimMonthlyCard`、`__ScenePrivateDismissPopup`、`__ScenePrivateWaitLoading`、`__ScenePrivateReturnHome`），确保只有已实证存在右上角主页图标的页面才会点击 `(1180, 42)`，避免在发报等无主页图标页面误点关闭或触发其他按钮。
-
-同时，所有纯识别/分发节点显式设置 `rate_limit: 0`、`pre_delay: 0`、`post_delay: 0`，消除 MaaFramework 协议默认的 `1000ms + 200ms + 200ms` 隐式慢轮询；禁止在 `DoNothing` 上挂 `post_wait_freezes`，`pre_wait_freezes` 必须显式指定稳定 `target` 区域。
+- **现状选择**：`assets/interface.json` 与纯 ASCII `assets/tasks/**/*.json` 直接作为人工维护的唯一声明式真源，配合官方 JSON Schema（`tools/validate_schema.py` + `tools/schema/`）、`npm run check`（`maa-tools check`）与 Prettier（`@nekosu/prettier-plugin-maafw-sort`）完成校验和排序。
+- **权衡理由**：
+  1. **降低协作门槛**：社区开发者与 MSE（VS Code Maa Support Extension）可直接编辑、跳转并校验原生 PIv2 JSONC，无需先学习项目私有的中间层 DSL 或代码生成命令；
+  2. **消除双份真源漂移**：取消「先改中间配置再生成 `interface.json`」的间接层，避免构建产物与源码不一致；
+  3. **复用官方生态**：原生支持 `cases[].option` 级联选项、`global_option` + `setting`、`type: "hotkey"` 等最新 PIv2 特性。
 
 ---
 
-## 2. 为什么 3D 实时战斗采用纯键鼠（KBM）而非虚拟手柄？
+## 2. `SceneManager` 双层门面与 `Ariadne` 2D Dijkstra 路由
 
-### 2.1 为什么不默认启用虚拟手柄？
-
-项目在 `docs/research/2026-12-24-gamepad-control-feasibility.md` 中对 `ViGEmBus` + `MaaGamepadController` 做过完整实机验证。尽管手柄可以在后台非聚焦状态摇杆移动与转视角，但将其用于默认交互与战斗存在两类硬伤：
-
-1. **手柄焦点态破坏 2D 界面坐标稳定性**：手柄输入会立刻把游戏 HUD 切换为手柄模式——顶栏图标发生偏移（`设置` 齿轮因 `≡` 徽标出现而左移），同时隐藏键鼠快捷键角标（`H`/`J`/`Tab`/`Alt`），直接破坏发报拖拽、咖啡工坊网格点击、大地图点选、同谋与商港的固定坐标体系。
-2. **后台手柄在实机战斗中存在稳定性缺陷**：实战连续切换角色、受击僵直与高频率 QTE 响应下，后台手柄路径更容易出现按键吞吐异常与状态不同步。
-
-因此当前将虚拟手柄明确收口为**非战斗 3D 移动与视角的实验研究路径**（`internal/config/config.go` 中 `input.gamepad_3d_mode = "off"` 默认关闭），**实时战斗全链路回归前台纯键鼠（`WithKBMLease`）**。
-
-### 2.2 纯键鼠战斗内核的七大工程设计
-
-| 设计点                                              | 具体做法与实机依据                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 解决的痛点                                                                                                                                                 |
-| :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **简化模式连贯长按 `LMB` 与内置大招协同**           | `CombatModeSimplifiedAssist` 使用 `BeginAttackHold` 无光标移动持续长按左键（化解/闪避/处决/切人/退战前自动释放），并将大招完全委派给游戏简化模式自带的「自动释放大招 = 开」；`ClassicRotation` 仍按 `data/characters/profiles.json` 执行两段大招延迟（如厄什栗 `12s` 强化态 `10.5s` 后再结算）。                                                                                                                                                                                                                                                                           | 彻底消除孤立点按加同步 OCR 导致的普攻断连卡顿，并防止 Go 端在游戏自动进态后重复按 `Q` 导致厄什栗等两段大招角色提前引爆终结技。                             |
-| **《白银之城》音画融合预警（`BattleAlertSensor`）** | 借鉴事件驱动状态树思路，但 100% 基于《白银之城》938 帧实机音画标定：① 视觉检测《白银之城》独有的**全屏正交十字闪光**（水平全幅亮束 `>=72%` + 垂直全高亮束 `>=65%` + 光晕金/红色度分类，单向红斩 0 误报）；② L0 纯 Go `WASAPI Process Loopback`（`ProcessAudioTap`，零麦克风占用）定向采样游戏进程 48kHz 音频，检测 `7.8–10.2kHz` 金属预警瞬态（跃升 `>=45×` 且纯度 `>=0.45`）；③ 中央 `[RMB] 化解` 优先扫描实测固定区 `(632,458)`（正样本 `0.90–0.95` vs 负样本 `<=0.63`），单帧零去抖触发；④ 命中十字金光或预警声立刻解除普攻锁定进入高频重采样武装窗，十字红光立即闪避。 | 弥补 DXGI 截图帧率与普攻动画前摇带来的延迟，在不照搬他游模型的前提下大幅提高化解/闪避命中率；并预留 `FlashClassifier` 接口供后续平滑接入 ONNX 模型。       |
-| **事件驱动分层状态树（`battle_state.go`）**         | 将单帧感知汇聚为不可变 `BattleFrameContext`，按 `P0 防反/音画预警/QTE → P1 生存保命与骤降闪避 → P2 贴近与闭环锁敌 → P3 模式与角色连招策略` 分层调度。                                                                                                                                                                                                                                                                                                                                                                                                                      | 避免防御与输出逻辑耦合在一张巨型循环中，每帧 `diag.jsonl` 清晰记录触发源与延迟。                                                                           |
-| **非阻塞扫描码移动（仅用 `W`，禁用 `Shift`）**      | `WithKBMLease` 获取短暂前台后，通过 `SendOSScancodeDown/Up` 注入 `W` 进行 `160ms` 贴近，并利用 `60px` 量子分步相对鼠标移动抑制 UE5 鼠标速度平滑漂移；**拉近距离严禁按 `Shift`**。                                                                                                                                                                                                                                                                                                                                                                                          | 《白银之城》中 `Shift` 同时绑定「冲刺」与「闪避」，战斗中按 `Shift` 跑近会意外耗尽闪避并在敌人面前罚站；扫描码非阻塞按下允许主循环在移动间隙继续采样 QTE。 |
-| **左下轮盘暗圆盘门控与护盾血条融合**                | `CombatHUDSensor.HasRadialWheel` 校验左下轮盘中央暗圆盘 `(138, 595)`，彻底过滤大招全屏橙金火光过场（实测过场暗像素为 `0`，正常战斗 `120–149/149`）；`ReadHPPercent` 兼容受击暖边（`S <= 62, V >= 175`）与金色护盾覆盖层（`RGB(242, 208, 140)`）。                                                                                                                                                                                                                                                                                                                          | 防止大招全屏火光被误判为战斗活跃帧而触发虚假音画预警，也防止套盾/受击暖边被误判为空血。                                                                    |
-| **贴身 `d < 4.5px` 雷达防丢锁 & 红/黄弧严格分离**   | `RadarSensor` 内圈屏蔽半径收缩至 `min(InnerExcludeRadiusPx, 4.5)`；外圈严格区分**红色弧（攻击预警 → 触发闪避）**、**橙色弧（化解预警 → 触发化解）**与**黄色点/弧（仅方位指示，绝不触发闪避/化解）**。                                                                                                                                                                                                                                                                                                                                                                      | 解决贴脸敌人被内圈屏蔽丢锁及外圈黄弧误闪避问题。                                                                                                           |
-| **`12s` 保命保护窗与战后莫比乌斯环 `∞` 归中寻路**   | 触发低血保命切人后开启 `12s` `lowHPProtectedUntil` 保护窗，阵亡槽弹出复苏窗自动按 `ESC` 脱困并标记 `downedSlots`；战后领奖寻路支持在无指示器时直接检测近/中/远距（`46×9px`）白色 `∞` 莫比乌斯环公告牌，若角色离场地中心过远超出渲染距离则每完成 `360°` 扫描向场地内侧推进一步触发显现。                                                                                                                                                                                                                                                                                    | 彻底解决残血主 C 反复切回暴毙与历练结束后离中心过远找不到 `∞` 领奖信标卡死的问题。                                                                         |
+- **Pipeline 与 Go/C++ 的分工**：2D 界面跳转、弹窗处理、加载等待与结算流程完整暴露在 Pipeline JSONC 节点图中（`Interface/Scene.json`、`Interface/InScene.json`、`SceneManager/SceneCommon.json`），保持在 MSE / `MaaDebugger` 中可单步回放、可热重载。
+- **双层门面**：公共入口（`Interface_Scene_*`、`Scene_MainWorld`、`Scene_EnsureMainWorld`、`Scene_AnyEnterWorld`）对外提供稳定语义；私有恢复节点（`__ScenePrivateClaimMonthlyCard`、`__ScenePrivateConfirmScarletGambitIntro`、`__ScenePrivateDismissPopup`、`__ScenePrivateWaitLoading`）收敛具体中断处理。
+- **诚实失败语义**：`on_error` 严禁吞掉失败假报成功，致命兜底路径统一执行 `Action_ReturnFalse`（`StopTask` 保持失败状态）。
+- **结合 `Ariadne` 2D 最短路**：在复杂多级跨场景切换（如 `ESC` 多页签、大地图快速传送与异常复位）中，由 `ariadne.Router` 基于加权 Dijkstra 规划 2D 优先路径（暴露 `Scene_NavigateToTarget`），兼具声明式可观测性与最短路自愈能力。
 
 ---
 
-## 3. 为什么红藤采用传送直走，而 3C 与希尔伯特采用空间滤波与几何导航？
+## 3. 前台 `InputBus` + 17 目标 `Keymap.json` -> `c3.ResolveLayout`
 
-### 3.1 为什么红藤秘弈入口采用「传送直走」？
-
-红藤秘弈大世界入口（`assets/resource/base/pipeline/navigation/venues_sg.json`）在经由 `ESC -> 城中动向 -> 万能事务 -> 快速移动` 传送后，游戏引擎会将角色固定放置在牌桌正后方的直通走廊上。实机验证表明，传送落地后走廊两侧天然限位，只需识别「红藤秘弈」悬浮字并按 `W` 直走（或在悬浮字瞬时消失时沿通道 `ScarletGambit_PostTeleportWalk` 直走 `580ms`），即可稳定触发 `[F] 红藤秘弈`。采用传送直走而非通用 3D 转向寻路，避免了在城内复杂街道与行人中引入不必要的 3C 偏航风险。
-
-### 3.2 为什么 3C 采用 6D 信念滤波（`BeliefFilter6D`）与在途转向扣除（`ControlHistory`）？
-
-传统「截图 → 识别 → 发鼠标增量 → 休眠等待 → 再截图」循环存在两类系统性误差：
-
-1. **OOSM（乱序/延迟观测）超调**：从截图采集到指令下发之间存在数十毫秒流水线延迟，上一帧的残余转动尚未完全反映在当前帧上，闭环舵机容易反复过冲震荡。`ControlHistory`（64 槽环形缓冲区）记录最近 `600ms` 内已下发但尚未被观测窗口消化的 `PendingYawSince(frameTime)`，在计算误差时予以扣除，消除来回点头。
-2. **非静止期盲目校准污染**：`MotionCalibrator` + `ExcitationCalibrator` 仅在角色静止且累计水平鼠标激励 `|dx| >= 100`、视角变化位于合理区间（`6°..165°`）时才按 `0.25` 权重在线微调 `k_yaw`，遇到过冲反号自动把比例增益减半阻尼，避免跑动过程中的游戏自动镜头修正污染灵敏度基线。
-3. **6D 满秩状态表示**：`BeliefFilter6D` 维护 `[px, py, vx, vy, yaw_c, pitch_c]` 最小动力学状态，融合小地图视锥角观测（按峰旁比 PSR 赋权）与移速模型，使 3D 接近过程平滑可控。
-
-### 3.3 为什么希尔伯特旅馆采用双分块切图、钩索锚点与门洞几何（及 ONNX 演进方向）？
-
-希尔伯特旅馆探索阶段**没有左上角小地图**，且房间内出口门是**朝室内（朝玩家方向）打开的实体木门扇**。实机中遇到了三个典型物理难题：
-
-- 远距离 `16:9` 宽门牌横跨画面，整图送入 OCR 会因缩放变糊漏字；
-- 门扇背后地板会漏出金色光雾，单纯按金色像素质心追门会把角色顶死在门扇背面；
-- 角色建模位于画面偏左（`x ≈ 440–500`），把门心对准屏幕正中 `640` 直走必然撞上左门框。
-
-为此，`internal/domain/hilbert/navigation.go` 与 `internal/vision/scene_geom.go` 组合了四项几何与视觉机制：
-
-1. **水平重叠双分块（`DualTileROIs`）**：将门墙扫描带拆为 `(0..0.54)` 与 `(0.46..1.0)` 两块送入 OCR，保证远距门牌文字清晰可读。
-2. **钩索优先定位（`[F] 钩索`）**：门墙上方常挂有钩索锚点，出现时优先交互瞬间飞越客厅直抵门前区，大幅缩短无地图盲搜时间。
-3. **前景自遮罩暗核 + 金雾门洞融合（`DetectDoorways`）**：先用 `DefaultAvatarMask`（`[180..540, 160..720]`）屏蔽玩家自身角色（彻底消除角色橙金色发光头发 `97.8%` 的误检），再结合门槛底部暖金光雾与正上方低饱和暗核矩形确认真实门洞；近距采用与距离耦合的**过肩偏心瞄准** `u*(Z) = cx - fx * B / Z` 对准门洞中心，进入 `< 3.5m` 后锁死偏航仅用 `W` 垂直穿门。
-4. **外围光流防卡门（`EstimatePeripheralFlow`）**：避开自遮罩区域后采样左右墙面与右下地面光流扩张（FOE），连续行走 `>= 8` 步仍无明显位移扩张时判定撞门扇/柱子，自动倒退 `950ms` + 侧移 `650ms` + 偏转 `±35°` 重对准。
-
-**前瞻演进方向**：纯经典几何启发式在无文字标识的「随机事件房」家具遮挡下仍有上限。由于 MaaFramework 6.0 `maafw/` 已原生捆绑 `onnxruntime_maa` 与 `DirectML`，后续演进规划将把轻量化 ONNX 目标检测（通过原生 `NeuralNetworkDetect` 直接识别门洞、门扇、事件台与障碍物检测框并按框宽高反推距离）接入 `internal/vision`，零额外运行时依赖即可突破无小地图室内复杂障碍导航上限。
+- **为何不做「伪后台 3D 控制」或虚拟手柄依赖**：
+  1. 《白银之城》UE5 窗口在后台非聚焦状态下无法稳定响应 3D 相对视角旋转与高频战斗闪避；
+  2. 虚拟手柄会立即切换游戏 HUD 布局并隐藏键鼠快捷键角标，破坏 2D 界面固定坐标体系，且给玩家增加额外的内核驱动安装成本。
+- **当前方案**：
+  - **诚实控制器声明**：仅纯 2D 任务挂载后台 `SendMessageWithWindowPos`（`Win32-Background`）；全部 6 个 3D 视角/移动任务仅声明前台控制器，通过 `platform.InputBus` 严格校验前台 HWND/PID 并通过 `ReleaseOwned()` 精确释放自身按下的键位。
+  - **原生键位映射**：`assets/tasks/setting/Keymap.json` 使用 PI v2 原生 `"type": "hotkey"` 覆盖 `Interface/AutoFight.json` 中 17 个扁平 `ClickKey` 目标节点；Go 侧统一经 `c3.ResolveLayout(sess)` 解析运行期 VK 键位，零硬编码。
 
 ---
 
-## 4. 业务域实证设计：咖啡工坊、同谋赠礼、每日发报与银河商港
+## 4. C++20 `sp_native` 实时核 + Go 协调层
 
-### 4.1 咖啡工坊：自模板提取、Step 1/2 消歧与动态撤回坐标
+将「高实时算力与系统音频」与「并发状态编排」清晰解耦：
 
-咖啡工坊没有沿用繁琐的人工裁切图标库，而是在 `internal/domain/coffeehouse/` 中实现了**完全自举的零外置图集识别**：
-
-- **`0.50` 缩放自模板匹配**：每一帧直接从当前右侧可选配料格子裁剪模板、缩放至 `0.50`（约 `22×23` 有效内核）并去边归一化，融合 3 通道 RGB NCC 与 2D HSV 直方图与左上角顾客订单栏实时比对（单帧耗时 `< 5ms`）。同时利用暗背景居中白锁图标特征（`bodyWhite >= 24 && ringBright <= 360`）屏蔽未解锁格子。
-- **Step 1 模板留存消除 Step 2 槽位歧义**：Step 1（选豆子/杯型）结束后，Step 2（加奶/糖浆/雪顶）中订单栏仍保留着第 1 步的咖啡豆和杯型图标。如果不做隔离，Step 2 的某些饮品基底会误匹配 Step 1 的豆子/杯子槽位。因此引擎在 Step 1 阶段主动缓存 `Step1Templates` 与 `CupSlot`，进入 Step 2 后直接跳过 `BeanSlot`/`CupSlot` 并用 `Step1Templates` 对残余槽位做竞争抑止；且仅在 Step 1（或尚无基线）执行 `OrderStripSignature` 2 帧稳态指纹门控，防止 Step 2 制作动画的雾气/手臂遮挡误判换单。
-- **动态撤回按钮坐标 `reset_undo_xs`**：实机发现咖啡工坊底部的重置按钮 `(↺)` 会随当前订单占槽数量右移（`[231, 319, 407], y = 645`）。`FindResetUndoPoint` 根据 `totalOccupiedSlots` 结合局部明暗像素特征动态定位 `(↺)`；当 `RefineMatchDecision` 检测到某步骤有占槽却零命中或同一格连点 `>= 3` 次卡死时，先拦截「下一步」出餐并点击 `(↺)` 重置，确保不胡乱出餐掉连击。
-
-### 4.2 同谋赠礼：落地滚轮切换与 `targetCommitted` 不顺延铁律
-
-- **落地滚轮切「对话」**：点击「赠礼」传送回事务所后，`[F]` 交互菜单默认停在第一行「互动」，直接按 `F` 会误打开「互动动作」面板。因此 `gifting_flow.json` 检测到上行「互动」时发送向下滚轮 `dy = -120` 切至下行「对话」，并通过 `And(OCR("对话"), ColorMatch(金色高亮框))` 双重确认后再按 `F`；若意外进入「互动动作」面板则立即点击右上 `X` 退出重试。
-- **`targetCommitted` 锁定不顺延**：一旦 `GiftAccomplices_MatchCharacter`（结合角色名 OCR 与多时装圆形头像 `AvatarMatcher`）命中并点击「赠礼」进入传送等待阶段（`GiftAccomplices_TargetCommittedWait`），无论传送或加载是否超时，**绝不允许回退按 `E` 顺延切换下一位角色**——宁可清晰报错中止返回大世界，也绝不把玩家指定或已锁定的礼物错送给其他角色。
-- **底部礼物栏三态判定**：`InspectGiftSlot` 对照实机亮度与底部 6px 稀有度色条均值区分空槽、忌口暗槽（自动过滤）、普通紫色槽、高稀有金色槽与左上角红心喜爱槽，按用户选择的 `Gifting_Tier` 策略投喂，并在无符合条件礼物时直接停止（不触发任何买礼物行为）。
-
-### 4.3 每日发报：ESC 第 2 页入口、`暂无讯息` 停拖与「离开印版」退出
-
-- **入口与退出路径实证**：实机取证表明「发报」瓷砖位于 **ESC 主菜单第 2 页**左下角（需先在第 1 页点右侧箭头翻页），且「发报」界面右上角**没有大世界主页图标**，仅有一枚关闭星 `X (1231, 40)`。因此绝不能复用通用的主页图标回城节点。
-- **L 形 4 栏拖拽与 `暂无讯息` 终止**：`newspaper_flow.json` 从右上待选卡首位 `(1110, 145)` 依次拖入 4 个排版栏位；每拖完一栏先检查右侧是否已出现 `暂无讯息`（`[1030, 370, 180, 60]`），一旦无稿件可拖立刻停止并点击右上 `X`；若版面未填满弹出「离开印版」确认窗，则自动点「确认」安全离场返回 `/world/idle`。
-
-### 4.4 银河商港：弹窗下余额右移适配与预算底线守卫
-
-- **银币余额 ROI 动态偏移**：在银河商港列表页时，右上角银币余额位于 `silver_balance`；一旦点击商品弹出「道具详情」模态框，右上角主页与关闭图标隐藏，**银币数字会整体向右移动**至 `silver_balance_modal ([1155, 22, 105, 38])`。`CheckBudgetRecognition` 优先读取弹窗态 ROI 并兼容千分位逗号解析。
-- **四重放行校验**：点击「确认」购买前必须同时满足：① `paid_redline` 无付费词命中；② 商品名称命中用户勾选的白名单分类（`reactor_crystals` / `keys` / `exp_books` / `gifts`）；③ 限购剩余数量 `rem > 0`；④ `balance - cost >= min_silver_reserve`（默认保留 `100,000` 银币）。
+- **C++20 `native/sp_native`（仅在 `internal/platform/native_bridge.go` 绑定）**：
+  - **`SilverCue` 音画融合预警**：保持与 `SilverCueKit` 数学定义完全一致，通过 WASAPI Process Loopback 按 `5 ms`（240 样本）帧跳采样游戏进程音频并与 60 Hz 视觉光束融合（实测 `AV=62/62`），由引擎堆上状态与确定性线程 join 管理生命周期。
+  - **`LocateMinimapLCN`**：基于 4 槽 LRU 底图 LCN 特征缓存与粗到精金字塔匹配，将小地图定位压至 `~5.9 ms`，满足 3D 闭环伺服节拍。
+- **Go 协调层（`internal/c3`）**：
+  - **`SingleConsumerArbiter`**：保证同一预警事件只有一个消费者，杜绝多处重复触发闪避/化解；
+  - **`PreemptiveExecutor`**：按优先级抢占普攻连招并在取消/切换时精确释放已按下按键；
+  - **`ExitGuard`**：活跃战斗 HUD 期间将退战 OCR 节流至 `5 s`，HUD 隐藏时立即检 `pause_exit_nodes`，准确区分周本生存、转阶段、结算横幅与领奖信标；
+  - **`FindNavigator`**：以 `FIND + TRIGGER` 驱动常驻副本、周本与希尔伯特旅馆的 3D 接近与交互。
 
 ---
 
-## 5. 多语系可选覆盖层与国际服渠道适配
+## 5. 单账号 `LocalStateStore` 与语义化 `Scene_RedlineGuard`
 
-### 5.1 为什么取消强制多语系镜像，改为按需可选覆盖层？
-
-早期如果强制要求 `zh_cn` 与 `en_us` 为每个 Pipeline JSON 维护一对一镜像文件，只会导致大量空壳重复文件、维护负担翻倍且极易漂移。当前设计采用**单层 `base` + 按需增量覆盖层**：
-
-- `assets/resource/base/` 承载全部通用几何、状态图流转与模板；
-- `assets/resource/<locale>/` 仅在确实存在语系文本/标签差异的节点上提供增量覆盖，且保持与 `base` 一致的 `roi`（多语系文本宽度变化优先用 `roi_offset` 放宽，英文采用 `(?i)` 与 `\s*` 宽松正则）；
-- Go 端 `vision.LocaleChain` 按「当前语系 → `zh_cn` → `en_us`」确定性优先级合并关键词，配合 `NormalizeText` 忽略空白、大小写与标点。
-
-### 5.2 国际服与 B 服渠道发现设计
-
-渠道差异严格收敛在 **L0 客户端发现（`internal/platform/client.go`）** 与 **L2 登录期分支**，严禁在 L3 日常/战斗/小游戏代码中出现渠道 `if/else`：
-
-- **特征文件与路径多级回溯**：国服 B 服通过目录及 `Win64` / `Plugins` 下的 `PCGameSDK.dll` / `BLPlatform64.dll` 与 `Silver Palace BiliBili` 特征路径自动识别；国际服（`global`）针对部分启动器将客户端放在版本号子目录（如 `E:\SilverPalaceLauncherGlobal\1.2.8.2345`）以及中文目录名（如 `白银之城Global`）的场景，`hasGlobalMarkers` 向上逐级回溯 4 层目录并结合 `app.conf.dat` 与双架构卸载注册表定位真实客户端。
-- **B 服与托盘化启动器强制走 Launcher IPC**：检测到 `has_bilibili_sdk` 或系统托盘已有最小化的 Qt 启动器时，`LaunchOrAttach` 自动切换为 `LaunchViaLauncher`，借助 `ShellExecuteW` 唤醒托盘窗口、执行 `RestoreAndMoveToPrimary` 消除副屏异构 DPI 缩放偏移后点击「开始游戏」，避免绕过 B 服登录态直接起进程导致鉴权失败。
-
----
-
-## 6. 唯一安全红线与常规可配置消耗策略
-
-### 6.1 为什么「不付费，不抽卡」是全仓唯一硬红线？
-
-为了防止自动化误点导致玩家账号产生不可逆的真实资金损失或抽卡资源清空，项目在 **Pipeline + Go 运行时 + 测试门禁**三层设定了不可逾越的物理与语义防线：
-
-1. **右上角硬禁点区**：`1280×720` 右上角 `280×65` 矩形为 `Session` 级硬禁区（除经实机验证且显式声明 `allowRedline=true` 的主页按钮 `(1179, 42)` 与关闭 `X (1230, 40)` 外），任何未授权点击直接抛出 `SAFETY_REDLINE_BLOCKED`（CLI 退出码 `4`）并调用非阻塞 `PostStop()` 熔断任务。
-2. **实证付费/抽卡词库守卫（`Scene_RedlineGuard`）**：基于《白银之城》商城与抽卡页实机截图建立词库（`哲人石`、`哲石炼取`、`礼包中心`、`当期特选`、`思绪兑换`、`破幕`、`破幕1次`、`破幕10次`、`¥`、`￥` 等），在场景跳转与商港购买前全屏/分区巡检，命中立即按 `ESC` 撤离。
-
-### 6.2 为什么体力、空闲行程与常规货币兑换采用「可配置 + 零默认消耗」？
-
-自然恢复的体力、空闲行程道具、银币与背包礼物属于游戏内常规养成资源——不同玩家希望在挂机时自动清体力、吃日程道具冲刺或按白名单用多余银币买晶体钥匙，因此不应一刀切封死；但为了保证新用户开箱即用时绝对安全，所有消耗类能力在 `assets/tasks/` 与 `assets/interface.json` 中严格遵守**默认零消耗（Opt-in）**契约：
-
-- 消耗型任务（`CombatStamina`、`ScarletGambit`、`Coffeehouse`、`GiftAccomplices`、`TradePortBuy`）默认不勾选（`default_check: false`），在 `DailyRoutine` 预设中按需开启或保留稳妥档位；
-- 补充开关默认封闭：`Stamina_RefillPolicy = "none"`、`SG_FreeTimeRefill = "none"`、`Coffee_FreeTimeRefill = "none"`，均默认拦截「补充」弹窗而不使用消耗品；
-- `maasp` CLI 执行实际消耗命令时，必须显式传入授权标志（`--allow-stamina` / `--allow-free-time` / `--allow-gifts` / `--allow-silver`），否则直接以退出码 `4`（`SAFETY_REDLINE_BLOCKED`）拒绝执行。
+- **固定单账号 `LocalStateStore`（无日常跳过账本）**：
+  - 持久化于 `<PI_USER_DATA_DIR>/state/local_state.json`（带原子写入与 PID/TTL 陈旧锁恢复），仅存储技术标定参数、经验证的游戏设置快照（退出还原时同步清理）、已确认的 4 人队伍与已解锁难度提示（仅作为初始搜索提示，不作为永久上限）。
+  - 不做多账号切换、不做每日自动跳过账本、不做体力时间外推，避免本地状态与游戏真实状态漂移。
+- **语义化 `Scene_RedlineGuard`（不设右上角像素封禁）**：
+  - 唯一硬性安全红线是**不付费、不抽卡**。通过识别 `哲人石`、`哲石炼取`、`礼包中心`、`破幕1次/10次`、`¥/￥` 等支付/抽卡语义词进行拦截，不再使用粗暴的右上角像素区域封禁，使剧情「跳过」、主页与设置返回按钮均能自然工作。
+  - 涉及体力、空闲行程、礼物或银币消耗的能力均采用**默认关闭（Opt-in）**策略，CLI 须显式传入 `--allow-*` 标志，否则返回退出码 `4`。
