@@ -27,7 +27,9 @@
 
 与 `combat` 一致：ESC 菜单与万事公契栏 2D 操作走 `SendMessageWithCursorPos` 后台零抢焦点；3D 接近与简化战斗经 `InputBus.WithForegroundLease` 前台 `Seize` + `SendInput` 硬件扫描码执行，并在退出时经 `AttachThreadInput` 恢复原窗口且调用 `SetWindowPos(HWND_NOTOPMOST)`。
 
-## 4. 命令行与 GUI 入口
+## 4. 自定义节点与命令行 / GUI 入口
+
+Go 自定义节点（`internal/host/runtime.go`）：`RunBounties_Init`、`RunBounties_SelectNode`、`RunBounties_WalkToBoard`、`RunBounties_NavigateAndFight`、`RunBounties_ObserveClues`、`RunBounties_ExecuteNode`。
 
 ```sh
 go run ./cmd/maasp combat bounties --dry-run --json
@@ -35,4 +37,4 @@ go run ./cmd/maasp combat bounties --max-bounties 1 --dry-run --json
 go run ./cmd/maasp combat bounties --small-only --max-bounties 1 --dry-run --json
 ```
 
-GUI 任务名：`RunBounties`（位于 `daily` 分组 `ClaimTodo` 之前，默认不勾选，选项 `Bounty_Scope`: `all` / `small_only`）。
+GUI 任务名：`RunBounties`（`assets/tasks/RunBounties.json`，位于 `daily` 分组 `ClaimTodo` 之前，默认不勾选，选项 `Bounty_Scope`: `all` / `small_only`）。

@@ -18,7 +18,7 @@
 
 `CombatConfig` 与 `assets/resource/base/pipeline/domains/combat/` 双层强制零体力基线：
 
-1. **显式开启（`default_check: false` 默认）**：`assets/interface.json` 中 `CombatStamina.default_check` 默认为 `false`、`Stamina_RefillPolicy` 默认为 `"none"`；CLI `maasp combat run` 未显式传入 `--allow-stamina` 时直接以退出码 `4`（`SAFETY_REDLINE_BLOCKED`）拦截并零操作退出。
+1. **显式开启（`default_check: false` 默认）**：`assets/tasks/CombatStamina.json`（经 `assets/interface.json` 汇总）中 `CombatStamina.default_check` 默认为 `false`、`Stamina_RefillPolicy` 默认为 `"none"`；`Stamina_Category` 提供 6 个分类（`build_target`、`daily_prep`、`potential_explore`、`equipment_prep`、`skill_accum`、`major_case_review`）并级联对应的 `Stamina_Stage_*` 副本选项；CLI `maasp combat run` 未显式传入 `--allow-stamina` 时直接以退出码 `4`（`SAFETY_REDLINE_BLOCKED`）拦截并零操作退出。
 2. **自然精力保留下限（`min_stamina_reserve`）**：每次开战前与胜利结算后决定点击 `再次挑战` 还是 `退出` 前，均执行 `can_afford_next_run(current, cost, reserve)` 检查，确保 `current - cost >= min_stamina_reserve`。
 3. **补体弹窗硬熔断（`REFILL_GUARD`）**：一旦在 Pipeline（`CombatStamina_RefillGuard`）或战斗状态机（`ArenaState.REFILL_GUARD`）识别到 `补充精力` / `精力不足` / `恢复精力` 弹窗，立即按 `ESC` 关闭并以 `REFILL_PROMPT_ABORTED` 中止，严禁点击确认或消耗道具/货币。
 4. **周本奖励次数护栏**：`重案回顾`（`major_case_review`）每周共享 `3` 次领奖；当 `weekly_attempts_remaining == 0` 且 `allow_weekly_without_rewards=False` 时安全跳过，避免白耗 `60` 精力。
@@ -62,8 +62,8 @@ flowchart TD
 
 ### 与 L1 `c3` 与 L2 `SettingsGuard` 的协作
 
-- 进入战斗前通过 `SettingsGuard` 确保 `设置 -> 战斗 -> 操作模式 = 简化模式` 且 `设置 -> 其他 -> 小地图锁定 = 锁定方向`；无论正常结束、超时、卡死还是任务取消，退出时均确定性还原用户原设置。
-- 战斗循环委托 L1 `internal/c3/` `CombatKernel` 执行锁敌、连招、闪避/化解/处决 QTE、主 C 回切与大招释放，并在每次轮询周期检查超时与 `Session.Stopping()`。
+- 进入战斗前通过 `SettingsGuard` 确保 `设置 -> 战斗 -> 操作模式 = 简化模式` 且 `设置 -> 其他 -> 小地图锁定 = 锁定方向`；无论正常结束、超时、卡死还是任务取消，退出时均确定性还原用户原设置，并将 `VerifiedSettings` 同步至 `platform.LocalStateStore`。
+- 战斗循环委托 L1 `internal/c3/` `CombatKernel`（加载 `data/combat/schemes/` 下的 `ComboScheme` 配队手法方案）执行锁敌、连招、基于 `SingleConsumerArbiter` + `PreemptiveExecutor` 的抢占式闪避/化解/处决 QTE、主 C 回切与大招释放，并由 `ExitGuard` 节流退出/暂停状态识别。
 
 ---
 
