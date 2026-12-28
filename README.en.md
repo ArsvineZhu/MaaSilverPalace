@@ -116,22 +116,22 @@ Each framed badge marks a Silver Palace game phase supported by MaaSilverPalace.
 
 ## FAQ & Disclaimer
 
-- **Will it spend paid currency, pull gacha, or burn refill items?** No. Top-ups, Philosopher's Stone, bundles, gacha, and the top-right `+` zone are blocked; stamina and Free Time refills are off by default and only use owned bag items when enabled.
+- **Will it spend paid currency, pull gacha, or burn refill items?** No. Top-ups, Philosopher's Stone, bundles, and gacha screens are semantically intercepted and exited immediately by `Scene_RedlineGuard`; stamina and Free Time refills are off by default and only use owned bag items when enabled.
 - **Can I use my PC while it runs?** Menus, dailies, Scarlet Gambit, and Coffeehouse run in the background; 3D combat briefly focuses the game window and returns focus afterward.
 - **Disclaimer**: Visual recognition and simulated input only — never reads or modifies game memory and is not affiliated with Silver Palace.
 
 ## Feedback & Contributing
 
 - **Players**: Open an [Issue](https://github.com/ArsvineZhu/MaaSilverPalace/issues/new/choose) with a screenshot or `debug/` log if anything gets stuck.
-- **Contributors**: PRs (including AI-assisted / Vibe Coding) are welcome — simply note the model and reasoning effort at the end of your PR description (e.g. `Assisted by: Gemini 4 Neon (high)`). Licensed under `AGPL-3.0` (submissions involving Anthropic or Claude are not accepted).
+- **Contributors**: Active development lives on the **`dev`** branch — please target all feature/fix PRs to `base: dev` (AI-assisted / Vibe Coding welcome; note the model and reasoning effort at the end of your PR description, e.g. `Assisted by: Gemini 4 Neon (high)`). Licensed under `AGPL-3.0` (submissions involving Anthropic or Claude are not accepted).
 
 <details>
 <summary><strong>Developer & Engineering Docs (expand)</strong></summary>
 
 - **Changelog & Contributing**: [CHANGELOG.md](./CHANGELOG.md) · [CONTRIBUTING.md](./CONTRIBUTING.md)
-- **Modular UI Topology (Ariadne)**: [docs/game/topology/README.md](./docs/game/topology/README.md)
-- **Tooling, MSE & CLI**: [docs/architecture/tooling.md](./docs/architecture/tooling.md) · [docs/cli-and-agent.md](./docs/cli-and-agent.md)
-- **Playbook & Architecture**: [docs/playbook/PLAYBOOK.md](./docs/playbook/PLAYBOOK.md) · [docs/INDEX.md](./docs/INDEX.md)
+- **Modular UI Topology (Ariadne)**: [docs/domains/topology/README.md](./docs/domains/topology/README.md)
+- **Tooling, MSE & CLI**: [docs/development/tooling.md](./docs/development/tooling.md) · [docs/development/cli-and-agent.md](./docs/development/cli-and-agent.md)
+- **Architecture & Playbook**: [docs/architecture/design-decisions.md](./docs/architecture/design-decisions.md) · [docs/development/playbook.md](./docs/development/playbook.md) · [docs/README.md](./docs/README.md)
 - **Rules & Notices**: [AGENTS.md](./AGENTS.md) · [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
 
 </details>

@@ -116,7 +116,7 @@
 
 ## 常见问题与说明
 
-- **会不会乱花钱、抽卡或吃药？** 不会。充值、哲人石、礼包、破幕抽卡与右上角 `+` 区域均已拦截；补体力与补空闲行程默认关闭，手动开启后也只使用背包里的稳定剂和行程计划表。
+- **会不会乱花钱、抽卡或吃药？** 不会。充值、哲人石、礼包与破幕抽卡界面均由全局安全红线（`Scene_RedlineGuard`）实时语义拦截并自动撤离；补体力与补空闲行程默认关闭，手动开启后也只使用背包里的稳定剂和行程计划表。
 - **为什么 Windows 要管理员权限？** 游戏本体以较高权限运行，软件需要同等权限才能后台发送键鼠操作。
 - **挂机时还能用电脑吗？** 菜单日常、红藤与咖啡工坊全程后台运行不抢鼠标；进入 3D 战斗或跑图时会短暂切到前台，结束后立刻归还焦点。
 - **杀毒软件提示拦截？** 开源免费工具无数字签名偶尔会被误报，将解压文件夹加入信任区即可。
@@ -127,16 +127,16 @@
 ## 反馈与参与贡献
 
 - **玩家反馈**：遇到卡住、没点上、B 服/国际服界面差异或想要新功能，欢迎进 QQ 群 **`1125166753`** 或提 [GitHub Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues/new/choose)，随手附张截图和 `debug/` 日志就能帮上大忙。
-- **开发者贡献**：欢迎提交 PR（含 AI 辅助开发 / Vibe Coding，只需在 PR 末尾注明所用模型与推理强度，如 `Assisted by: Gemini 4 Neon (high)`；仓库采用 `AGPL-3.0`，不接受 Anthropic / Claude 相关方参与生成的提交）。
+- **开发者贡献**：日常开发默认在 **`dev`** 分支进行，欢迎提交 PR 到 `base: dev`（含 AI 辅助开发 / Vibe Coding，只需在 PR 末尾注明所用模型与推理强度，如 `Assisted by: Gemini 4 Neon (high)`；仓库采用 `AGPL-3.0`，不接受 Anthropic / Claude 相关方参与生成的提交）。
 
 <details>
 <summary><strong>开发者与工程文档（点击展开）</strong></summary>
 
 - **更新日志与贡献指南**：[CHANGELOG.md](./CHANGELOG.md) · [CONTRIBUTING.md](./CONTRIBUTING.md)
-- **模块化游戏交互拓扑（Ariadne）**：[docs/game/topology/README.md](./docs/game/topology/README.md)
-- **工具链与 VS Code MSE 联调手册**：[docs/architecture/tooling.md](./docs/architecture/tooling.md) · [docs/cli-and-agent.md](./docs/cli-and-agent.md)
-- **架构决策与工程避坑手册**：[docs/architecture/design-decisions.md](./docs/architecture/design-decisions.md) · [docs/playbook/PLAYBOOK.md](./docs/playbook/PLAYBOOK.md)
-- **文档索引、包图谱与协作规范**：[docs/INDEX.md](./docs/INDEX.md) · [AGENTS.md](./AGENTS.md) · [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
+- **模块化游戏交互拓扑（Ariadne）**：[docs/domains/topology/README.md](./docs/domains/topology/README.md)
+- **工具链与 VS Code MSE 联调手册**：[docs/development/tooling.md](./docs/development/tooling.md) · [docs/development/cli-and-agent.md](./docs/development/cli-and-agent.md)
+- **架构决策与工程避坑手册**：[docs/architecture/design-decisions.md](./docs/architecture/design-decisions.md) · [docs/development/playbook.md](./docs/development/playbook.md)
+- **文档索引与协作规范**：[docs/README.md](./docs/README.md) · [AGENTS.md](./AGENTS.md) · [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
 
 </details>
 

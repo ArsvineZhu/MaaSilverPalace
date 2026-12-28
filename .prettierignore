@@ -24,3 +24,6 @@ go.sum
 # GitHub Workflows
 .github/workflows/*.yml
 .github/workflows/*.yaml
+
+# Upstream MaaFramework skills (preserve verbatim upstream formatting)
+.agents/skills/maafw-*/

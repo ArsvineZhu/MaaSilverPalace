@@ -1,39 +1,57 @@
 ---
 name: pipeline-guide
-description: MaaSilverPalace Pipeline JSON 编写指南。基于 MaaFramework 6.0 协议与 MaaEnd 工程实践，提供识别-操作-再识别、next 轮询、wait_freezes、OCR 完整文本与英文正则、语系覆盖层与场景跳转规范。在编写、修改或审查 assets/resource/**/pipeline/**/*.json 时加载使用。
+description: MaaSilverPalace Pipeline JSON 项目增量规范。建立在上位通用协议层 maafw-pipeline 之上，补充《白银之城》720p 基准、复用场景节点、17 个按键热键表、英文正则与薄覆盖层、语义安全红线及校验命令。编写或修改 assets/resource/**/pipeline/**/*.json 时与 maafw-pipeline 叠加读取。
 ---
 
-# MaaSilverPalace Pipeline 编写指南
+# MaaSilverPalace Pipeline 项目增量规范
 
-协议字段查 [MaaFramework 任务流水线协议](https://github.com/MaaXYZ/MaaFramework/blob/main/docs/zh_cn/3.1-%E4%BB%BB%E5%8A%A1%E6%B5%81%E6%B0%B4%E7%BA%BF%E5%8D%8F%E8%AE%AE.md)，完整理由见 [docs/coding-standards.md](../../../docs/coding-standards.md)。
+> **双层关系**：本文件是《白银之城》**项目增量层**，通用执行模型、节点字段语义、`next` 轮询与 `wait_freezes` 规则以 [maafw-pipeline](../maafw-pipeline/SKILL.md) 为准，本文不重复通用协议。
 
-## 流程铁律
+## 注释与字段对齐（严格对齐 `maafw-pipeline`）
 
-- **识别 → 操作 → 再识别**：每次点击都基于识别结果，点完通过下一节点识别确认画面已切换；不假设点击必然成功，不连点多个未确认目标。
-- **必须基于真实截图**：写节点前先核对 `docs/captures/` 或实机抓帧中的 `roi`、按钮文本和前后页面关系，严禁凭空编造坐标或文本。
-- **善用 `next` 轮询**：`next` 只列出当前步骤有证据的正常去向与可处理的弹窗/加载节点，不盲目塞无关全局兜底；不要在动作后的 `next` 里混入 `DirectHit` 破坏轮询，也不要多层嵌套 `DirectHit + DoNothing` 空壳。
-- **禁止硬延迟与盲目 `max_hit` / `on_error`**：不用动辄数秒的 `post_delay`、`max_hit` 或 `on_error` 掩盖识别不稳定；修根因（补识别条件、用 `wait_freezes` 或挂载 `[JumpBack]` 加载/弹窗节点）。
-- **显式零等待**：协议默认 `rate_limit=1000ms`、`pre_delay/post_delay=200ms`。不需要等待的识别/分发节点显式设 `rate_limit: 0`、`pre_delay: 0`、`post_delay: 0`。
+- 管线注释统一使用 **JSONC `//` 行注释**或 `"desc"` / `"_desc"` 字段。
+- 禁止使用 `"doc"` 字段；字段顺序与格式由 Prettier 插件统一维护。
+- 完整规范见 [docs/development/coding-standards.md](../../../docs/development/coding-standards.md)。
 
-## `wait_freezes` 规则
+## 720p 基准与真实抓帧来源
 
-- 仅在画面未稳定会导致误识别/误点击时使用。
-- **`pre_wait_freezes` 必须显式写 `target`**：默认回退 `reco.box` 会退化为纯延迟；`DirectHit` 或 `inverse: true` 节点 `reco.box` 为空，不写 `target` 会被静默跳过。
-- **`post_wait_freezes` 仅用于实际动作之后**（如 `Swipe`/`Scroll` 后接列表识别），禁止加在 `DoNothing` 节点上。
+- 所有坐标、`roi`、模板图统一以 **`1280×720`** 为基准；截帧前必须关闭 HDR 与游戏滤镜。
+- 测量坐标、OCR 文本与模板图必须来自 **MaaFramework / MSE / MaaDebugger** 抓帧链路或 `PI_USER_DATA_DIR/debug/` 现场留存帧，严禁凭记忆猜词猜数或依赖外部截图工具。
 
-## OCR、颜色与多语言覆盖层
+## 公共场景与中断节点复用（`cfafc4d`）
 
-- 坐标、ROI、模板图统一以 **1280×720** 为基准；颜色匹配用 HSV（`method: 40`）或灰度（`method: 6`），不卡死精确 RGB。
-- OCR `expected` 写完整文本，仅在引擎对特殊符号识别不稳定时截断并在 `doc` 中留存原文。
-- 英文条目统一写忽略大小写的宽松正则：以 `(?i)` 开头、空格替换为 `\\s*`、标点用 `.?`（例如 `"(?i)Bounty\\s*Records"`、`"(?i)Beginner.?s\\s*Guide"`）。
-- 多语言文本更长时用 `roi_offset: [dx, dy, dw, dh]` 扩宽（第三项 `dw` 是宽度增量，不是右边界）。
-- `assets/resource/{zh_cn,en_us}/pipeline/` 按需可选覆盖，保持与 `base` 一致的 `roi`，不强制多语系镜像空壳。
+优先复用以下已注册公共节点，避免各域重复造轮子：
 
-## 复用与校验
+- **场景锚点与中断（`Interface/Scene.json`、`Interface/InScene.json`）**：
+  - `Interface_Scene_MainWorld`、`Interface_Scene_EscMenuPage1`、`Interface_Scene_EscMenuPage2`、`Interface_Scene_Todo`
+  - `Interface_InScene_Interrupts`
+- **跨场景导航与门面（`navigation/world.json`、`navigation/scene/scene.json`）**：
+  - `navigation/world.json`：`Scene_EnsureMainWorld`、`Scene_AnyEnterWorld`、`Scene_NavigateToTarget`
+  - `navigation/scene/scene.json`：`Scene_MainWorld`、`Scene_MenuPage1`、`Scene_MenuPage2`、`Scene_TodoMenu`
+- **全局中断、红线与失败汇点（`SceneManager/SceneCommon.json`）**：
+  - `Action_ReturnFalse`（`StopTask` 统一失败汇点，同时在 Go 侧注册同名 `FalseAction` 诊断落点）
+  - `Scene_RedlineGuard`（语义化付费/抽卡红线拦截）
+  - `__ScenePrivateClaimMonthlyCard`（首登月卡，已设 `max_hit: 1, pre_delay: 1200`）
 
-- 优先复用 `navigation/world.json` 与 `navigation/scene/scene.json` 中的 `Scene_EnsureMainWorld`、`Scene_AnyEnterWorld`、`Popup_Dismiss`、`Scene_FromMainWorld`、`Scene_Page2Back`、`Scene_*` 及 `lifecycle/boot.json` 中的 `Wait_LoadingExit`。
-- 资源子目录禁止以 `_` 开头；不得在 `next` 与 `on_error` 中出现重复路由。
-- 改动后优先在 **MSE / MaaDebugger** 逐节点调试，并运行：
-  ```bash
-  uv run python scripts/verify_repo.py resgate schemas pipelines
-  ```
+## 按键热键槽位（17 个扁平 `ClickKey` 目标）
+
+`Interface/AutoFight.json` 统一声明 17 个扁平 `ClickKey` 热键目标供 Go 侧运行时动态解析（禁止在业务逻辑里硬编码虚拟键码）：
+
+- 战斗：`__AutoFightActionSkill`、`__AutoFightActionUlt`、`__AutoFightActionDodge`、`__AutoFightActionInteract`、`__AutoFightActionSwitch1`..`4`
+- 移动与交互：`__NavActionMoveForward`、`__NavActionMoveBackward`、`__NavActionMoveLeft`、`__NavActionMoveRight`、`__NavActionInteract`、`__NavActionSprint`、`__NavActionMount`、`__NavActionMap`、`__NavActionJump`
+
+## 英文正则与薄覆盖层
+
+- 英文 OCR `expected` 统一写成忽略大小写的宽松正则：以 `(?i)` 开头、空格替换为 `\\s*`（必要时标点用 `.?`），例如 `"(?i)Bounty\\s*Records"`。
+- `assets/resource/en_us/` 与 `assets/resource_adb/` 仅作**薄覆盖层**按需覆盖差异节点，保持与 `base` 一致的 `roi` 坐标系，不维护无意义的镜像空壳。
+- 资源子目录禁止以 `_` 开头；`next` 与 `on_error` 禁止出现重复路由。
+
+## 格式化与校验命令
+
+修改 Pipeline JSON 后，依次运行：
+
+```bash
+npm run format
+npm run check
+uv run python scripts/verify_repo.py --fast
+```
