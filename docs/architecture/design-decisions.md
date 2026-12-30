@@ -18,7 +18,7 @@
 
 - **Pipeline 与 Go/C++ 的分工**：2D 界面跳转、弹窗处理、加载等待与结算流程完整暴露在 Pipeline JSONC 节点图中（`Interface/Scene.json`、`Interface/InScene.json`、`SceneManager/SceneCommon.json`），保持在 MSE / `MaaDebugger` 中可单步回放、可热重载。
 - **双层门面**：公共入口（`Interface_Scene_*`、`Scene_MainWorld`、`Scene_EnsureMainWorld`、`Scene_AnyEnterWorld`）对外提供稳定语义；私有恢复节点（`__ScenePrivateClaimMonthlyCard`、`__ScenePrivateConfirmScarletGambitIntro`、`__ScenePrivateDismissPopup`、`__ScenePrivateWaitLoading`）收敛具体中断处理。
-- **诚实失败语义**：`on_error` 严禁吞掉失败假报成功，致命兜底路径统一执行 `Action_ReturnFalse`（`StopTask` 保持失败状态）。
+- **诚实失败语义**：`on_error` 严禁吞掉失败假报成功，致命兜底路径统一执行 `Action_ReturnFalse`（自定义动作返回 false）。
 - **结合 `Ariadne` 2D 最短路**：在复杂多级跨场景切换（如 `ESC` 多页签、大地图快速传送与异常复位）中，由 `ariadne.Router` 基于加权 Dijkstra 规划 2D 优先路径（暴露 `Scene_NavigateToTarget`），兼具声明式可观测性与最短路自愈能力。
 
 ---

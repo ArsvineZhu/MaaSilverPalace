@@ -10,7 +10,8 @@
         "GiftAccomplices_InspectSlot",
         "GiftAccomplices_MatchCharacter",
         "RunHilbert_CheckQuota",
-        "CombatStamina_CheckBudget"
+        "CombatStamina_CheckBudget",
+        "CombatStamina_CanRestoreSettings"
       ]
     },
     "custom_recognition_param": {},

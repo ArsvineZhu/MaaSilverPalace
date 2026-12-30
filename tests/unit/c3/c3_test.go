@@ -154,8 +154,12 @@ func TestStepScreenTrackingWithDist_NoPitchCreepAndAnalyzeSquad(t *testing.T) {
 		t.Fatalf("偏离中心的信标（errX=200）应原地水平转向且俯仰累计为 0: aligned=%v pitch=%d err=%v", alignedFar, servo.PitchAccumPx(), err)
 	}
 	alignedClose, err := servo.StepScreenTrackingWithDist(nil, contract.Point{X: 690, Y: 150}, contract.Point{X: 610, Y: 310}, -1, false, time.Time{}, def.C3.Calibration)
+	if err != nil || alignedClose || servo.PitchAccumPx() != 0 {
+		t.Fatalf("偏离中心 80 像素时应继续转向: aligned=%v pitch=%d err=%v", alignedClose, servo.PitchAccumPx(), err)
+	}
+	alignedClose, err = servo.StepScreenTrackingWithDist(nil, contract.Point{X: 618, Y: 150}, contract.Point{X: 610, Y: 310}, -1, false, time.Time{}, def.C3.Calibration)
 	if err != nil || !alignedClose || servo.PitchAccumPx() != 0 {
-		t.Fatalf("居中的信标（errX=80）应返回 aligned=true 且俯仰累计为 0: aligned=%v pitch=%d err=%v", alignedClose, servo.PitchAccumPx(), err)
+		t.Fatalf("居中的信标应返回 aligned=true 且俯仰累计为 0: aligned=%v pitch=%d err=%v", alignedClose, servo.PitchAccumPx(), err)
 	}
 	plan := c3.AnalyzeSquad([4]vision.AvatarMatch{
 		{CharID: "gratia", Hit: true}, {CharID: "ashley", Hit: true}, {CharID: "tinsley", Hit: true},

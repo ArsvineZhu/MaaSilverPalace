@@ -19,7 +19,7 @@ on:
           - stable
         default: beta
       build_label:
-        description: "Optional custom version (beta default: <next_patch>-beta.<YYYYMMDD>.<NNNN>; stable: N.N.N)"
+        description: "Optional custom version (beta default: <target_version>-beta.<YYYYMMDD>.<NNNN>; stable: N.N.N)"
         required: false
         default: ""
 
@@ -189,10 +189,9 @@ jobs:
         shell: pwsh
         run: |
           $archive = Join-Path "dist/release" "${{ steps.meta.outputs.win_full }}"
-          $smokeRoot = Join-Path "${{ runner.temp }}" "maasp-smoke-full"
-          if (Test-Path $smokeRoot) { Remove-Item -Recurse -Force $smokeRoot }
-          Expand-Archive -Path $archive -DestinationPath $smokeRoot -Force
-          $pkg = Join-Path $smokeRoot "MaaSilverPalace-win-x86_64-${{ steps.meta.outputs.build_version }}"
+          $pkg = Join-Path "${{ runner.temp }}" "maasp-smoke-full"
+          if (Test-Path $pkg) { Remove-Item -Recurse -Force $pkg }
+          Expand-Archive -Path $archive -DestinationPath $pkg -Force
 
           foreach ($rel in @("BUILD_INFO.json", "LICENSE", "interface.json", "MaaSilverPalace.exe", "agent\maasp.exe", "agent\sp_native.dll", "maafw\MaaFramework.dll", "locales\logo.png", "resource")) {
             if (-not (Test-Path (Join-Path $pkg $rel))) {
@@ -216,17 +215,16 @@ jobs:
             }
           } finally {
             $env:PATH = $oldPath
-            Remove-Item -Recurse -Force $smokeRoot -ErrorAction SilentlyContinue
+            Remove-Item -Recurse -Force $pkg -ErrorAction SilentlyContinue
           }
 
       - name: Smoke-test Windows online bootstrapper bundle under clean PATH
         shell: pwsh
         run: |
           $archive = Join-Path "dist/release" "${{ steps.meta.outputs.win_online }}"
-          $smokeRoot = Join-Path "${{ runner.temp }}" "maasp-smoke-online"
-          if (Test-Path $smokeRoot) { Remove-Item -Recurse -Force $smokeRoot }
-          Expand-Archive -Path $archive -DestinationPath $smokeRoot -Force
-          $pkg = Join-Path $smokeRoot "MaaSilverPalace-win-x86_64-${{ steps.meta.outputs.build_version }}-online"
+          $pkg = Join-Path "${{ runner.temp }}" "maasp-smoke-online"
+          if (Test-Path $pkg) { Remove-Item -Recurse -Force $pkg }
+          Expand-Archive -Path $archive -DestinationPath $pkg -Force
 
           $launcher = Join-Path $pkg "MaaSilverPalace.exe"
           & $launcher --check
@@ -247,7 +245,7 @@ jobs:
             }
           } finally {
             $env:PATH = $oldPath
-            Remove-Item -Recurse -Force $smokeRoot -ErrorAction SilentlyContinue
+            Remove-Item -Recurse -Force $pkg -ErrorAction SilentlyContinue
           }
 
       - name: Upload core bundles and release notes

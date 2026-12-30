@@ -39,6 +39,33 @@ func TestCatalogShardsCompletenessAndStandardDecks(t *testing.T) {
 	}
 }
 
+func TestResolveLobbyCharacterFromLiveOCR(t *testing.T) {
+	cat := loadTestCatalog(t)
+	for _, tc := range []struct {
+		want string
+		text []string
+	}{
+		{"04_bentham", []string{"牌次数，获得对应数量的秘密线", "回合结束时，根据剩余出牌与弃"}},
+		{"05_argos", []string{"手牌上限+2，可收买知情者的数", "量上限-1", "备", "1"}},
+		{"06_gratia", []string{"开局时，牌组中有26张月亮牌和", "26张羽毛牌"}},
+		{"01_red_rose", []string{"开局时，额外获得10则秘密线索", "红蔷薇"}},
+		{"02_alf", []string{"可收买知情者的数量上限+1，每", "回合出牌次数-1"}},
+		{"03_lorin", []string{"03劳伦5", "开局时，牌组中没有人物传闻"}},
+		{"04_bentham", []string{"Total remaining plays and discards"}},
+		{"02_alf", []string{"Increases the max number of", "recruitable Informants by"}},
+		{"", []string{"recruitable Informants by"}},
+		{"", []string{"1", "开局时"}},
+	} {
+		var lines []vision.OCRLine
+		for _, text := range tc.text {
+			lines = append(lines, vision.OCRLine{Text: text})
+		}
+		if got := cat.ResolveLobbyCharacter(lines); got != tc.want {
+			t.Errorf("OCR %q: got %q, want %q", tc.text, got, tc.want)
+		}
+	}
+}
+
 func TestHandClassificationModifiersAndInsignias(t *testing.T) {
 	cat := loadTestCatalog(t)
 

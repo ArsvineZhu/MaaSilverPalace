@@ -404,7 +404,8 @@ def _zip_directory(src_dir: Path, archive_path: Path, *, unix_exec: bool = False
         for file_path in sorted(src_dir.rglob("*")):
             if not file_path.is_file():
                 continue
-            arcname = f"{src_dir.name}/{file_path.relative_to(src_dir).as_posix()}"
+            # MXU overlays extraction-root entries onto the existing installation.
+            arcname = file_path.relative_to(src_dir).as_posix()
             if not unix_exec:
                 zf.write(file_path, arcname)
                 continue

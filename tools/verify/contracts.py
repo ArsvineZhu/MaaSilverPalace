@@ -41,9 +41,9 @@ def _check_maa_tools(root: Path) -> CheckResult:
 
 
 def run_contracts(root: Path) -> list[CheckResult]:
-    """并发运行 PI v2 Schema、CHANGELOG 与 maa-tools check。"""
+    """并发运行 PI v2 Schema、CHANGELOG、发布包布局与 maa-tools check。"""
     py = sys.executable
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         piv2_fut = pool.submit(
             run_cmd,
             "contracts/piv2-schema",
@@ -56,5 +56,11 @@ def run_contracts(root: Path) -> list[CheckResult]:
             [py, "scripts/render_release_notes.py", "--check-changelog"],
             root,
         )
+        release_fut = pool.submit(
+            run_cmd,
+            "contracts/release-layout",
+            [py, "-m", "unittest", "discover", "-s", "tests/unit/release"],
+            root,
+        )
         maa_fut = pool.submit(_check_maa_tools, root)
-        return [piv2_fut.result(), changelog_fut.result(), maa_fut.result()]
+        return [piv2_fut.result(), changelog_fut.result(), release_fut.result(), maa_fut.result()]

@@ -31,6 +31,12 @@ func (ck *CombatKernel) observeBattleFrame(img *image.RGBA, vp viewportMapper, k
 	} else if ck.qte != nil {
 		cue = ck.qte.Detect(img)
 	}
+	// 大招红屏或战斗 HUD 暂时消失时，中央闪避模板容易误匹配，不能当成真正的闪避提示。
+	if cue == QTEDodge || cue == QTEDodgePreAlert {
+		if !inHUD || combatRedOverlay(img) {
+			cue = QTENone
+		}
+	}
 	var silverEvs []platform.SilverCueEvent
 	if len(st.pendingWakeCues) > 0 {
 		silverEvs = append(silverEvs, st.pendingWakeCues...)
@@ -75,6 +81,34 @@ func (ck *CombatKernel) dispatchBattleState(sess *platform.Session, fc BattleFra
 	ck.ensureAttackAction(sess, mode, fc.HoldMs, st)
 	_ = ck.execSleep(sess, st, fc.Poll)
 	return "attack"
+}
+
+// combatRedOverlay 检测大招等全屏红染：战斗可视区里大面积像素变成红通道明显占优。
+// 真正的 [Shift] 提示只占中央一小块，不会让整片战场变红。
+func combatRedOverlay(img *image.RGBA) bool {
+	if img == nil {
+		return false
+	}
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if w < 320 || h < 180 {
+		return false
+	}
+	x0, x1 := w*160/1280, w*1120/1280
+	y0, y1 := h*90/720, h*620/720
+	var red, total int
+	for y := y0; y < y1; y += 8 {
+		off := y * img.Stride
+		for x := x0; x < x1; x += 8 {
+			p := off + x*4
+			r, g, bl := img.Pix[p], img.Pix[p+1], img.Pix[p+2]
+			total++
+			if r >= 140 && int(r) > int(g)+40 && int(r) > int(bl)+40 {
+				red++
+			}
+		}
+	}
+	return total > 0 && red*100 >= total*32
 }
 
 func (ck *CombatKernel) handleP0Defensive(sess *platform.Session, fc BattleFrameContext, kcfg CombatKernelConfig, diag *platform.DiagStream, st *combatTickState) (bool, string) {
@@ -179,12 +213,8 @@ func (ck *CombatKernel) handleP1ForwardAndSurvival(sess *platform.Session, fc Ba
 	if st.holdingForward {
 		if fc.Now.After(st.holdForwardUntil) || fc.Radar.InMelee || !fc.Radar.HasEnemy {
 			ck.stopMoveHold(sess, st)
-		} else {
-			if (sess != nil || ck.lockOnFn != nil) && !ck.isLockedOn(fc.Img, fc.VP) && fc.Now.Sub(st.lastLockAttempt) >= 900*time.Millisecond {
-				ck.execLockOn(sess, st)
-			}
-			_ = ck.execSleep(sess, st, min(max(fc.Poll, 10*time.Millisecond), 20*time.Millisecond))
-			return true
+		} else if (sess != nil || ck.lockOnFn != nil) && !ck.isLockedOn(fc.Img, fc.VP) && fc.Now.Sub(st.lastLockAttempt) >= 900*time.Millisecond {
+			ck.execLockOn(sess, st)
 		}
 	}
 	return ck.checkSurvivalAndEmergencyDodge(sess, fc.Img, fc.VP, kcfg, st)

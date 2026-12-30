@@ -156,6 +156,32 @@ func (s *CombatHUDSensor) ReadHPPercent(img *image.RGBA, vp viewportMapper) (flo
 	return float64(filledCols) / float64(validCols), true
 }
 
+// HPBarRedTinted 判断底部血条是否被大招红屏整体染色。正常白条/金盾不会整条发红。
+func (s *CombatHUDSensor) HPBarRedTinted(img *image.RGBA, vp viewportMapper) bool {
+	if img == nil {
+		return false
+	}
+	x0, y0, x1, y1 := s.mapROI(img, vp, s.spec.HPBarROI, contract.AnchorCenter)
+	if x1 <= x0 || y1 <= y0 {
+		return false
+	}
+	var red, total int
+	for y := y0; y < y1; y++ {
+		off := y * img.Stride
+		for x := x0; x < x1; x++ {
+			p := off + x*4
+			r, g, bl := img.Pix[p], img.Pix[p+1], img.Pix[p+2]
+			total++
+			if r >= 120 && int(r) > int(g)+35 && int(r) > int(bl)+35 {
+				red++
+			}
+		}
+	}
+	return total > 0 && red*100 >= total*45
+}
+
+// hasHPBarDarkFrame rejects bright solid 2D menu panels crossing y=668..674 (ESC menu, shop, pass, city trends):
+// real HP bars always sit inside a thin dark frame 2-3px above/below [y0..y1) (real combat >=12%, bright menus 0%).
 func hasHPBarDarkFrame(img *image.RGBA, x0, y0, x1, y1, igMin, igMax int) bool {
 	h := img.Bounds().Dy()
 	var borderDark, borderTotal int

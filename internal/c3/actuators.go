@@ -178,12 +178,20 @@ func (a *Actuators) EndAttackHold(sess *platform.Session) error {
 }
 
 func (a *Actuators) RotateCamera(sess *platform.Session, dx, dy int) error {
-	return a.bus.WithForegroundLease(sess, func() error {
+	_, _, err := a.rotateCameraTimed(sess, dx, dy)
+	return err
+}
+
+func (a *Actuators) rotateCameraTimed(sess *platform.Session, dx, dy int) (start, end time.Time, err error) {
+	err = a.bus.WithForegroundLease(sess, func() error {
+		start = time.Now()
 		if err := a.bus.RotateCameraDelta(sess, dx, dy); err != nil {
 			return err
 		}
+		end = time.Now()
 		return sess.SleepInterruptible(time.Duration(a.layout.Timing.TurnSettleS * float64(time.Second)))
 	})
+	return
 }
 
 func (a *Actuators) vkForDir(dir MoveDir) int {

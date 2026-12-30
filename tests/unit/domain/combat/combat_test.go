@@ -43,6 +43,14 @@ func TestDefaultRunParamsSafetyReservesAndDryRun(t *testing.T) {
 	if !params.UseSettingsGuard || !params.RestoreSettingsOnExit {
 		t.Fatalf("SettingsGuard should default to true with restore on exit: %+v", params)
 	}
+	if !params.WantsSimplifiedGameMode() {
+		t.Fatal("default simplified_assist should request simplified game mode")
+	}
+	params.CombatMode = string(c3.CombatModeClassicRotation)
+	params.SimplifiedCombat = true
+	if params.WantsSimplifiedGameMode() {
+		t.Fatal("classic_rotation must override leftover simplified_combat=true")
+	}
 
 	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "..", "data"))
 	cat, err := combat.LoadCatalog(dataDir)
@@ -271,5 +279,20 @@ func TestCombatStaminaBudgetAndDoubleDowngrade(t *testing.T) {
 	tr.Reset()
 	if _, ok := tr.Estimate(); ok {
 		t.Fatal("Reset() must clear StaminaTracker estimate")
+	}
+}
+
+func TestRestoreGateRequiresWorldWithoutCombatMarkers(t *testing.T) {
+	if !combat.RestoreGateHit(true, false, false) {
+		t.Fatal("world HUD without combat markers must allow restore")
+	}
+	if combat.RestoreGateHit(true, true, false) {
+		t.Fatal("combat HUD must block restore even when world HUD is visible")
+	}
+	if combat.RestoreGateHit(true, false, true) {
+		t.Fatal("combat objective must block restore")
+	}
+	if combat.RestoreGateHit(false, false, false) {
+		t.Fatal("missing world HUD must block restore")
 	}
 }

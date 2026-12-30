@@ -15,6 +15,8 @@ import (
 
 type MoveMode string
 
+const defaultYawDegPerPx = 0.0554
+
 const (
 	MoveWalk        MoveMode = "walk"
 	MoveRun         MoveMode = "run"
@@ -25,12 +27,14 @@ const (
 
 // MotionProfile persists calibrated yaw sensitivity and global + per-character locomotion speeds in UserDataDir.
 type MotionProfile struct {
-	LayoutDigest string                          `json:"layout_digest"`
-	YawDegPerPx  float64                         `json:"yaw_deg_per_px"`
-	Speeds       map[MoveMode]float64            `json:"speeds"`
-	ByCharacter  map[string]map[MoveMode]float64 `json:"by_character,omitempty"`
-	Samples      map[MoveMode]int                `json:"samples"`
-	Calibrated   bool                            `json:"calibrated"`
+	LayoutDigest  string                          `json:"layout_digest"`
+	YawDegPerPx   float64                         `json:"yaw_deg_per_px"`
+	Speeds        map[MoveMode]float64            `json:"speeds"`
+	ByCharacter   map[string]map[MoveMode]float64 `json:"by_character,omitempty"`
+	Samples       map[MoveMode]int                `json:"samples"`
+	Calibrated    bool                            `json:"calibrated"`
+	YawMeasuredAt time.Time                       `json:"yaw_measured_at,omitzero"`
+	YawSession    string                          `json:"yaw_session,omitempty"`
 }
 
 // MotionCalibrator tracks and persists character locomotion velocity and camera yaw calibration.
@@ -53,7 +57,7 @@ func NewMotionCalibrator(userDataDir string, cfg config.C3CalibrationConfig) *Mo
 		cfg: cfg,
 		profile: MotionProfile{
 			LayoutDigest: DefaultLayout().Digest,
-			YawDegPerPx:  nonZeroOr(cfg.DefaultYawDegPerPx, 0.0445),
+			YawDegPerPx:  nonZeroOr(cfg.DefaultYawDegPerPx, defaultYawDegPerPx),
 			Speeds: map[MoveMode]float64{
 				MoveWalk:        nonZeroOr(cfg.WalkMPS, 1.67),
 				MoveRun:         nonZeroOr(cfg.RunMPS, 4.67),
@@ -155,6 +159,7 @@ func (mc *MotionCalibrator) load() {
 	}
 	if rec.YawDegPerPx > 0.005 && rec.YawDegPerPx < 2.0 {
 		mc.profile.YawDegPerPx, mc.profile.Calibrated = rec.YawDegPerPx, rec.Calibrated
+		mc.profile.YawMeasuredAt, mc.profile.YawSession = rec.YawMeasuredAt, rec.YawSession
 	}
 	copyValidSpeeds := func(src, dst map[MoveMode]float64) {
 		for k, v := range src {

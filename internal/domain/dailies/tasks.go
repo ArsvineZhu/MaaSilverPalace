@@ -14,9 +14,10 @@ type TaskSpec struct {
 	Aliases        []string `json:"aliases"`
 }
 
-// BuiltinTasks mirrors the 17 user-facing tasks declared in assets/interface.json
+// BuiltinTasks mirrors the user-facing tasks imported by assets/interface.json
 // without importing L4 internal/catalog (AG-01).
 var BuiltinTasks = []TaskSpec{
+	{Key: "camera_calibration", TaskName: "CameraCalibration", Entry: "Camera_CalibrationStart", Summary: "Measure and save the camera turn rate in the open world", DefaultEnabled: false, ZeroStamina: true, Aliases: []string{"camera", "calibrate"}},
 	{Key: "start", TaskName: "StartGame", Entry: "StartGame_Start", Summary: "Enter main world from title screen", DefaultEnabled: true, ZeroStamina: true, Aliases: []string{"startgame", "start"}},
 	{Key: "mail", TaskName: "ClaimMail", Entry: "ClaimMail_Start", Summary: "Claim unread mail attachments (never deletes)", DefaultEnabled: true, ZeroStamina: true, Aliases: []string{"mail", "claimmail"}},
 	{Key: "estate", TaskName: "ClaimEstate", Entry: "ClaimEstate_Start", Summary: "Collect Estate daily income (0 stamina)", DefaultEnabled: true, ZeroStamina: true, Aliases: []string{"estate", "claimestate"}},

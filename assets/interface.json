@@ -9,9 +9,9 @@
   "mirrorchyan_rid": "MaaSilverPalace",
   "mirrorchyan_multiplatform": true,
   "github": "https://github.com/ArsvineZhu/MaaSilverPalace",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "contact": "$project.contact",
-  "license": "AGPL-3.0",
+  "license": "[AGPL-3.0](https://github.com/ArsvineZhu/MaaSilverPalace/blob/main/LICENSE)",
   "welcome": [
     "$project.welcome"
   ],
@@ -167,6 +167,7 @@
     "tasks/pretasks/LaunchGamePC.json",
     "tasks/setting/Keymap.json",
     "tasks/setting/Combat.json",
+    "tasks/setting/Camera.json",
     "tasks/StartGame.json",
     "tasks/ClaimMail.json",
     "tasks/ClaimEstate.json",

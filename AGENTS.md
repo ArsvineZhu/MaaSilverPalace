@@ -45,7 +45,7 @@ uv run python scripts/verify_repo.py --final  # 发版/合入前全仓终态验�
 ## 4. 不可妥协的工程与游戏安全不变量
 
 - **Pipeline 优先与证据优先**：2D 界面跳转、菜单选关、弹窗与领奖优先用纯 Pipeline 表达。所有坐标、`roi`、OCR `expected` 与阈值必须基于 `1280×720`（关闭 HDR 与滤镜）真实 MaaFramework / MSE / MaaDebugger 抓帧或 `PI_USER_DATA_DIR/debug/`，禁止凭空猜词猜数。
-- **管线写法硬约束**：注释统一用 JSONC `//` 或 `"desc"` / `"_desc"`，禁止使用 `"doc"`。失败路径统一走 `Action_ReturnFalse`（`StopTask` 汇点）；禁止堆砌盲目 `post_delay`、`max_hit` 或 `on_error` 掩盖识别根因。
+- **管线写法硬约束**：注释统一用 JSONC `//` 或 `"desc"` / `"_desc"`，禁止使用 `"doc"`。失败路径统一走 `Action_ReturnFalse`（返回 false 的动作）；禁止堆砌盲目 `post_delay`、`max_hit` 或 `on_error` 掩盖识别根因。
 - **语义游戏安全红线：不付费、不抽卡**：`Scene_RedlineGuard` 语义拦截充值、付费直购与抽卡/唤灵/招募界面；消耗体力、空闲行程、银币或礼物的选项默认必须为 `false` / `"none"`。
 - **Go / C++ 句柄与并发安全**：
   - `GetController()` / `GetResource()` 全仓仅限 `internal/platform/session.go` 创建 `platform.Session` 时各调用一次（`AG-03`）。

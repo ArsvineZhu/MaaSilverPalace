@@ -1,15 +1,75 @@
 {
+  "__ScenePrivateMonthlyCardTitle": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          520,
+          180,
+          240,
+          60
+        ],
+        "expected": "剩余天数"
+      }
+    }
+  },
+  "__ScenePrivateMonthlyCardConfirm": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          540,
+          520,
+          200,
+          80
+        ],
+        "expected": "点击领取"
+      }
+    }
+  },
+  "__ScenePrivateScarletIntroTitle": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          260,
+          70,
+          760,
+          120
+        ],
+        "expected": [
+          "红藤秘弈",
+          "内幕交换"
+        ]
+      }
+    }
+  },
+  "__ScenePrivateScarletIntroConfirm": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          500,
+          620,
+          280,
+          80
+        ],
+        "expected": "确定"
+      }
+    }
+  },
   "Action_ReturnFalse": {
-    "desc": "统一失败汇点节点：通过 StopTask 确保 on_error 失败路径不会静默上报成功",
+    "desc": "统一失败汇点：动作返回 false，任务以失败状态结束",
     "recognition": {
       "type": "DirectHit"
     },
     "action": {
-      "type": "StopTask"
+      "type": "Custom",
+      "param": {"custom_action": "Action_ReturnFalse"}
     },
     "focus": {
       "Node.Action.Starting": {
-        "content": "流程失败，已安全中止任务（FalseAction）",
+        "content": "任务失败，已停止执行",
         "display": [
           "log",
           "toast",
@@ -25,36 +85,8 @@
       "type": "And",
       "param": {
         "all_of": [
-          {
-            "sub_name": "monthly_days_remaining",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  520,
-                  180,
-                  240,
-                  60
-                ],
-                "expected": "剩余天数"
-              }
-            }
-          },
-          {
-            "sub_name": "monthly_tap_claim",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  540,
-                  520,
-                  200,
-                  80
-                ],
-                "expected": "点击领取"
-              }
-            }
-          }
+          "__ScenePrivateMonthlyCardTitle",
+          "__ScenePrivateMonthlyCardConfirm"
         ],
         "box_index": 1
       }
@@ -73,39 +105,8 @@
       "type": "And",
       "param": {
         "all_of": [
-          {
-            "sub_name": "sg_intro_title",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  260,
-                  70,
-                  760,
-                  120
-                ],
-                "expected": [
-                  "红藤秘弈",
-                  "内幕交换"
-                ]
-              }
-            }
-          },
-          {
-            "sub_name": "sg_intro_confirm",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  500,
-                  620,
-                  280,
-                  80
-                ],
-                "expected": "确定"
-              }
-            }
-          }
+          "__ScenePrivateScarletIntroTitle",
+          "__ScenePrivateScarletIntroConfirm"
         ],
         "box_index": 1
       }

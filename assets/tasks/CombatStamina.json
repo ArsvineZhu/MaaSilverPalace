@@ -236,6 +236,12 @@
             },
             "CombatStamina_CatMajorCaseReview": {
               "enabled": true
+            },
+            "CombatStamina_EnsureCamera": {
+              "next": ["CombatStamina_PrepareWeeklySettings"]
+            },
+            "CombatStamina_StageAutoDefault": {
+              "next": ["CombatStamina_WaitWeeklyEntry"]
             }
           }
         }
@@ -870,6 +876,12 @@
             "CombatStamina_Claim2x": {
               "enabled": false
             },
+            "CombatStamina_LeftoverClaim1x": {
+              "enabled": true
+            },
+            "CombatStamina_LeftoverClaim2x": {
+              "enabled": false
+            },
             "CombatStamina_CombatNode": {
               "attach": {
                 "reward_multiplier": 1
@@ -891,6 +903,12 @@
             "CombatStamina_Claim2x": {
               "enabled": true
             },
+            "CombatStamina_LeftoverClaim1x": {
+              "enabled": true
+            },
+            "CombatStamina_LeftoverClaim2x": {
+              "enabled": true
+            },
             "CombatStamina_CombatNode": {
               "attach": {
                 "reward_multiplier": 2
@@ -907,6 +925,22 @@
             },
             "CombatStamina_Claim2x": {
               "enabled": false
+            },
+            "CombatStamina_LeftoverClaim1x": {
+              "enabled": false
+            },
+            "CombatStamina_LeftoverClaim2x": {
+              "enabled": false
+            },
+            "CombatStamina_ClaimModal": {
+              "next": [
+                "CombatStamina_ClaimAbandon"
+              ]
+            },
+            "CombatStamina_LeftoverClaimModal": {
+              "next": [
+                "CombatStamina_LeftoverClaimAbandon"
+              ]
             },
             "CombatStamina_CombatNode": {
               "attach": {

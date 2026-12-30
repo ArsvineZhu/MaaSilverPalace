@@ -36,7 +36,7 @@
 | :------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------- |
 | `Interface/Scene.json`           | `Interface_Scene_MainWorld`、`Interface_Scene_EscMenuPage1`、`Interface_Scene_EscMenuPage2`、`Interface_Scene_Todo`                                                                | 公共场景入口与检测                                                   |
 | `Interface/InScene.json`         | `Interface_InScene_Interrupts`                                                                                                                                                     | 场景内通用中断（弹窗、加载等）挂载点                                 |
-| `SceneManager/SceneCommon.json`  | `Action_ReturnFalse`、`Scene_RedlineGuard`、`__ScenePrivateClaimMonthlyCard`、`__ScenePrivateConfirmScarletGambitIntro`、`__ScenePrivateDismissPopup`、`__ScenePrivateWaitLoading` | 失败汇聚（`StopTask` 保持失败语义）、语义付费/抽卡红线与私有恢复动作 |
+| `SceneManager/SceneCommon.json`  | `Action_ReturnFalse`、`Scene_RedlineGuard`、`__ScenePrivateClaimMonthlyCard`、`__ScenePrivateConfirmScarletGambitIntro`、`__ScenePrivateDismissPopup`、`__ScenePrivateWaitLoading` | 失败汇聚（自定义动作返回 false）、语义付费/抽卡红线与私有恢复动作 |
 | `navigation/scene/scene.json` 等 | `Scene_MainWorld`、`Scene_MenuPage1`、`Scene_MenuPage2`、`Scene_TodoMenu`、`Scene_AnyEnterWorld`、`Popup_Dismiss`、`Scene_PressEsc`、`Scene_Page1Ready` | 核心声明式场景流转与全局基础锚点（0 引用节点由 `pipelines/dag` 机械拦截） |
 
 - **`Action_ReturnFalse` 失败诚实性**：`on_error` 绝不得把任务失败吞回主循环假报成功；致命兜底路径必须走 `Action_ReturnFalse` 保留任务失败状态。

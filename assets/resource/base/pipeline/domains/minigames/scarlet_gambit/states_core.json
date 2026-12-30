@@ -59,7 +59,13 @@
       "rate_limit": 100,
       "timeout": 1200
     },
-    "next": ["ScarletGambit_StateLoop"]
+    "next": ["ScarletGambit_StateLoop"],
+    "focus": {
+      "Node.Action.Failed": {"content": "无法完成角色选择，请检查红藤秘弈大厅画面。", "display": [
+          "log",
+          "toast"
+        ]}
+    }
   },
   "ScarletGambit_StateLevelSelect": {
     "desc": "红藤秘弈关卡选择页（原生 And OCR 识别，排在红藤尽头之前以防残局「结算」碰撞）：动作保留 SGNavigationAction(level_select) 以执行绿勾跳过、Auto MAX 探测与切人回退",

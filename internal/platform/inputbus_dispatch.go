@@ -230,6 +230,8 @@ func (b *InputBus) RotateCameraDelta(sess *Session, dx, dy int) error {
 		if moveRelFn != nil && moveRelFn(dx, dy, quantum) {
 			return nil
 		}
+		b.ReleaseOwned()
+		return contract.NewFault(contract.ErrControllerFailed, "relative mouse input failed; check game and agent privilege levels")
 	}
 	if sess == nil {
 		return nil

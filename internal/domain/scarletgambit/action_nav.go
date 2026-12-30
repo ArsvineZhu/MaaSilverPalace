@@ -86,7 +86,7 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 
 	switch cmdParam.Command {
 	case "lobby":
-		a.handleLobby(sess, eng, cat, scfg, completed, clickBtn)
+		return a.handleLobby(sess, eng, cat, scfg, completed, clickBtn)
 
 	case "level_select":
 		a.handleLevelSelect(sess, eng, cat, scfg, clickBtn)
@@ -107,26 +107,12 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 	return true
 }
 
-func (a *NavigationAction) detectAndRecordCharacter(eng *vision.Engine, img *image.RGBA, cat *Catalog) {
-	roi, ok := cat.UI.ROIs["lobby_deck_info"]
-	if !ok {
-		return
-	}
-	txt, err := eng.OCRText(img, contract.RectFromArray(roi), contract.AnchorLeft, false)
+func readLobbyCharacter(eng *vision.Engine, img *image.RGBA, cat *Catalog) string {
+	lines, err := eng.OCR(img, contract.RectFromArray(cat.UI.ROIs["lobby_deck_info"]), contract.AnchorLeft, false)
 	if err != nil {
-		return
+		return ""
 	}
-	for id, spec := range cat.Characters {
-		var kws []string
-		for _, v := range spec.Names {
-			kws = append(kws, v)
-		}
-		kws = append(kws, spec.Aliases...)
-		if _, hit := vision.ContainsAnyNormalized(txt, kws); hit {
-			a.tracker.SetDetectedCharacter(id)
-			return
-		}
-	}
+	return cat.ResolveLobbyCharacter(lines)
 }
 
 var romanNumerals = []string{"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"}
@@ -207,12 +193,17 @@ func readTopRightFreeTime(eng *vision.Engine, img *image.RGBA, cat *Catalog) (in
 	return cur, ok
 }
 
-func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, completed int, clickBtn func(string, bool)) {
-	// 二次核验当前确实仍在大厅（避免切入关卡选择页动画期间误入 lobby 逻辑、在关卡选择页右侧空点换人按钮）。
+func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, completed int, clickBtn func(string, bool)) bool {
+	stop := func() bool {
+		return sess.OverridePipeline(map[string]any{
+			"ScarletGambit_StateLobby": map[string]any{"next": []string{"ScarletGambit_Stop"}},
+		}) == nil
+	}
+	// 切入关卡选择页后交回 Pipeline，避免误点换人按钮。
 	preImg, preErr := sess.Capture()
 	if preErr == nil && IsLevelSelectTopLeft(eng, preImg, cat) {
 		a.diag.Emit("scarletgambit", "lobby_abort_already_level_select", nil)
-		return
+		return true
 	}
 	if preErr == nil {
 		ft, hasFT := readTopRightFreeTime(eng, preImg, cat)
@@ -227,97 +218,62 @@ func (a *NavigationAction) handleLobby(sess *platform.Session, eng *vision.Engin
 				"completed":      completed,
 			})
 			a.tracker.StopProgression()
-			_ = sess.OverridePipeline(map[string]any{
-				"ScarletGambit_StateLobby": map[string]any{"next": []string{"ScarletGambit_Stop"}},
-			})
-			return
+			return stop()
 		}
 	}
-	if scfg.ProgressionMode == ProgressionSingle {
-		if completed >= scfg.Runs {
-			_ = sess.OverridePipeline(map[string]any{
-				"ScarletGambit_StateLobby": map[string]any{"next": []string{"ScarletGambit_Stop"}},
-			})
-			return
-		}
-		if scfg.Character != "" && scfg.Character != "auto" {
-			_, stillLobby := a.selectLobbyCharacter(sess, eng, cat, scfg.Character)
-			if !stillLobby {
-				return
-			}
-			if img, cErr := sess.Capture(); cErr == nil {
-				if cleared, total, ok := readLobbyClearedProgress(eng, img, cat); ok {
-					a.tracker.SetLobbyClearedProgress(cleared, total)
-				}
-			}
-		} else if img, cErr := sess.Capture(); cErr == nil {
-			a.detectAndRecordCharacter(eng, img, cat)
-			if cleared, total, ok := readLobbyClearedProgress(eng, img, cat); ok {
-				a.tracker.SetLobbyClearedProgress(cleared, total)
-			}
-		}
-		a.tracker.MarkCharacterSwitchCompleted()
-		clickBtn("lobby_challenge", false)
-		_ = sess.SleepInterruptible(750 * time.Millisecond)
-		return
+	if scfg.ProgressionMode == ProgressionSingle && completed >= scfg.Runs {
+		return stop()
 	}
 
-	// 连续推图模式（单角色推难度 / 全角色推难度）：自动读取「已通关 N/M」与角色解锁态，跳过已全通或未解锁角色。
-	for range 7 {
-		if a.tracker.IsProgressionDone() {
-			_ = sess.OverridePipeline(map[string]any{
-				"ScarletGambit_StateLobby": map[string]any{"next": []string{"ScarletGambit_Stop"}},
-			})
-			return
-		}
+	// 所有模式共享选角与挑战入口；只有连续推图时才跳过已确认全通或锁定的角色。
+	for !a.tracker.IsProgressionDone() {
 		targetChar := a.tracker.CurrentTargetCharacter()
 		if targetChar != "" {
 			found, stillLobby := a.selectLobbyCharacter(sess, eng, cat, targetChar)
 			if !stillLobby {
-				a.diag.Emit("scarletgambit", "lobby_left_during_char_switch", map[string]any{"character": targetChar})
-				return
+				return true
 			}
 			if !found {
-				a.diag.Emit("scarletgambit", "character_not_found_skip", map[string]any{"character": targetChar})
-				if !a.tracker.FinishCurrentCharacter() {
-					_ = sess.OverridePipeline(map[string]any{"ScarletGambit_StateLobby": map[string]any{"next": []string{"ScarletGambit_Stop"}}})
-					return
-				}
-				continue
+				a.diag.Emit("scarletgambit", "character_recognition_failed", map[string]any{"character": targetChar})
+				return false
 			}
 		}
-		img, cErr := sess.Capture()
-		if cErr == nil {
-			if IsLevelSelectTopLeft(eng, img, cat) {
-				return
+		img, err := sess.Capture()
+		if err != nil {
+			return false
+		}
+		if IsLevelSelectTopLeft(eng, img, cat) {
+			return true
+		}
+		if targetChar == "" {
+			current := readLobbyCharacter(eng, img, cat)
+			if current == "" {
+				a.diag.Emit("scarletgambit", "character_recognition_failed", map[string]any{"character": "auto"})
+				return false
 			}
-			if targetChar == "" {
-				a.detectAndRecordCharacter(eng, img, cat)
-			}
-			if isLobbyChallengeLocked(eng, img) {
-				a.diag.Emit("scarletgambit", "character_locked_skip", map[string]any{"character": targetChar})
-				if !a.tracker.FinishCurrentCharacter() {
-					_ = sess.OverridePipeline(map[string]any{"ScarletGambit_StateLobby": map[string]any{"next": []string{"ScarletGambit_Stop"}}})
-					return
-				}
-				continue
-			}
-			if cleared, total, ok := readLobbyClearedProgress(eng, img, cat); ok {
-				a.tracker.SetLobbyClearedProgress(cleared, total)
-				if scfg.SkipCleared && cleared >= total {
+			a.tracker.SetDetectedCharacter(current)
+		}
+		cleared, total, hasProgress := readLobbyClearedProgress(eng, img, cat)
+		if hasProgress {
+			a.tracker.SetLobbyClearedProgress(cleared, total)
+		}
+		if scfg.ProgressionMode != ProgressionSingle {
+			locked := isLobbyChallengeLocked(eng, img)
+			if locked || (scfg.SkipCleared && hasProgress && cleared >= total) {
+				if locked {
+					a.diag.Emit("scarletgambit", "character_locked_skip", map[string]any{"character": targetChar})
+				} else {
 					a.diag.Emit("scarletgambit", "character_all_cleared_skip", map[string]any{"character": targetChar, "cleared": cleared, "total": total})
-					if !a.tracker.FinishCurrentCharacter() {
-						_ = sess.OverridePipeline(map[string]any{"ScarletGambit_StateLobby": map[string]any{"next": []string{"ScarletGambit_Stop"}}})
-						return
-					}
+				}
+				if a.tracker.FinishCurrentCharacter() {
 					continue
 				}
+				return stop()
 			}
 		}
 		a.tracker.MarkCharacterSwitchCompleted()
 		clickBtn("lobby_challenge", false)
-		_ = sess.SleepInterruptible(750 * time.Millisecond)
-		return
+		return sess.SleepInterruptible(750*time.Millisecond) == nil
 	}
-	_ = sess.OverridePipeline(map[string]any{"ScarletGambit_StateLobby": map[string]any{"next": []string{"ScarletGambit_Stop"}}})
+	return stop()
 }

@@ -74,6 +74,7 @@ type CombatKernelConfig struct {
 	Scheme             *ComboScheme
 	Diag               *platform.DiagStream
 	CheckTerminal      func(img *image.RGBA, tick int) (CombatOutcome, bool)
+	DetectPause        func(img *image.RGBA) (resume func() error, paused bool)
 	FastTerminalCheck  bool
 	AllowSingleCharHUD bool
 }
@@ -209,6 +210,8 @@ type combatTickState struct {
 	lastHP              float64
 	hasLastHP           bool
 	roleIdx             int
+	lastPauseCheck      time.Time
+	paused              bool
 }
 
 // Run 执行单场战斗主循环直至命中终态（胜利/失败/暂停/停止）或超时。
@@ -301,6 +304,10 @@ func (ck *CombatKernel) Run(sess *platform.Session, kcfg CombatKernelConfig) (Co
 			}
 			ck.refreshActiveChar(img, vp, tick, kcfg, &st)
 			ck.observeHUD(img, vp, kcfg, &st)
+			if ck.resumeIfPaused(sess, img, tick, kcfg, poll, diag, &st) {
+				tickSpan.End("pause_resumed")
+				continue
+			}
 			if out, done := ck.checkTerminalDue(sess, img, tick, kcfg, diag, &st); done {
 				tickSpan.End(string(out))
 				outcome = out
@@ -347,7 +354,7 @@ func (ck *CombatKernel) checkTerminalDue(sess *platform.Session, img *image.RGBA
 	if allowBypass {
 		if kcfg.FastTerminalCheck {
 			if out, done := kcfg.CheckTerminal(img, tick); done {
-				return out, true
+				return ck.finishTerminalHit(img, kcfg, diag, out)
 			}
 			return "", false
 		}
@@ -355,7 +362,7 @@ func (ck *CombatKernel) checkTerminalDue(sess *platform.Session, img *image.RGBA
 		ocrSpan.AddOCR(1)
 		if out, done := kcfg.CheckTerminal(img, tick); done {
 			ocrSpan.End(string(out))
-			return out, true
+			return ck.finishTerminalHit(img, kcfg, diag, out)
 		}
 		ocrSpan.End("continue")
 		return "", false
@@ -399,11 +406,74 @@ func (ck *CombatKernel) checkTerminalDue(sess *platform.Session, img *image.RGBA
 		},
 	)
 	if terminalHit {
-		return terminalOut, true
+		return ck.finishTerminalHit(img, kcfg, diag, terminalOut)
 	}
 	if dec.PauseLockTimer {
 		ck.stopAttackHold(sess, st)
 		ck.stopMoveHold(sess, st)
 	}
 	return "", false
+}
+
+// resumeIfPaused 在 HUD 连续消失时识别暂停菜单并点击「继续」，避免把暂停当成战斗结束。
+func (ck *CombatKernel) resumeIfPaused(sess *platform.Session, img *image.RGBA, tick int, kcfg CombatKernelConfig, poll time.Duration, diag *platform.DiagStream, st *combatTickState) bool {
+	if st.hudMissStreak == 0 {
+		st.paused = false
+		return false
+	}
+	if st.hudMissStreak < 3 || kcfg.DetectPause == nil {
+		return st.paused
+	}
+	now := ck.now()
+	if !st.lastPauseCheck.IsZero() && now.Sub(st.lastPauseCheck) < time.Second {
+		return st.paused
+	}
+	st.lastPauseCheck = now
+	resume, paused := kcfg.DetectPause(img)
+	st.paused = paused
+	if !paused {
+		return false
+	}
+	ck.stopAttackHold(sess, st)
+	ck.stopMoveHold(sess, st)
+	st.hasLastHP = false
+	resumeErr := error(nil)
+	if resume != nil {
+		resumeErr = resume()
+	}
+	errText := ""
+	if resumeErr != nil {
+		errText = resumeErr.Error()
+	}
+	if diag != nil {
+		diag.Emit("combat", "pause_resumed", map[string]any{"tick": tick, "err": errText})
+	}
+	_ = ck.execSleep(sess, st, poll)
+	return true
+}
+
+func (ck *CombatKernel) finishTerminalHit(img *image.RGBA, kcfg CombatKernelConfig, diag *platform.DiagStream, out CombatOutcome) (CombatOutcome, bool) {
+	if out == CombatPaused && ck.resumePausedCombat(img, kcfg, diag) {
+		return "", false
+	}
+	return out, true
+}
+
+func (ck *CombatKernel) resumePausedCombat(img *image.RGBA, kcfg CombatKernelConfig, diag *platform.DiagStream) bool {
+	if kcfg.DetectPause == nil {
+		return false
+	}
+	resume, paused := kcfg.DetectPause(img)
+	if !paused || resume == nil {
+		return false
+	}
+	err := resume()
+	if diag != nil {
+		errText := ""
+		if err != nil {
+			errText = err.Error()
+		}
+		diag.Emit("combat", "pause_resumed", map[string]any{"err": errText})
+	}
+	return true
 }

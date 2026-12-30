@@ -168,7 +168,7 @@
       "type": "DoNothing"
     },
     "post_delay": 0,
-    "timeout": 90000,
+    "timeout": 30000,
     "rate_limit": 0,
     "next": [
       "[JumpBack]Interface_InScene_Interrupts",
@@ -869,7 +869,7 @@
       "type": "DoNothing"
     },
     "post_delay": 0,
-    "timeout": 900000,
+    "timeout": 120000,
     "rate_limit": 0,
     "next": [
       "[JumpBack]Wait_LoadingExit",

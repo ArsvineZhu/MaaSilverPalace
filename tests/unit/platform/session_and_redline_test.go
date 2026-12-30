@@ -14,6 +14,26 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
 )
 
+func TestInspectInstallSpecRecognizesGlobalNestedClient(t *testing.T) {
+	cfg := config.Default()
+	spec, ok := cfg.ChannelByID(string(contract.ChannelOfficialCN))
+	if !ok {
+		t.Fatal("缺少官服渠道配置")
+	}
+	dir := filepath.Join(t.TempDir(), "SilverPalaceLauncherGlobal", "Game", "Silver Palace", "SilverPalace", "Binaries", "Win64")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(dir, "SilverPalace.exe")
+	if err := os.WriteFile(exe, []byte("MZ"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	info := platform.InspectInstallSpec(spec, cfg, platform.ClientInspection{Channel: contract.ChannelOfficialCN}, exe)
+	if info.Channel != contract.ChannelGlobal || info.HasBilibiliSDK || info.ClientPath != exe {
+		t.Fatalf("国际服嵌套客户端识别错误：%+v", info)
+	}
+}
+
 // TestDiscoverPathsReadWriteSplitAndLocaleEnv 校验只读安装目录与可写用户数据目录分离及 PI 环境变量解析。
 func TestDiscoverPathsReadWriteSplitAndLocaleEnv(t *testing.T) {
 	installDir := t.TempDir()
@@ -140,9 +160,6 @@ func TestLocalStateAtomicUpdateAndPartialTeamGuard(t *testing.T) {
 
 	bTrue := true
 	_, err := store.Update(func(st *platform.LocalState) error {
-		st.Calibration.YawGainByRes["1280x720"] = 0.055
-		st.Calibration.WalkSpeedMps = 1.7
-		st.Calibration.SprintSpeedMps = 7.1
 		st.VerifiedSettings.NorthLocked = &bTrue
 		st.VerifiedSettings.SimplifiedCombat = &bTrue
 		return nil

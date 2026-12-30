@@ -15,6 +15,32 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
+func TestYawCalibrationDue(t *testing.T) {
+	loc := time.FixedZone("local", 8*60*60)
+	measured := time.Date(2026, 12, 28, 23, 50, 0, 0, loc)
+	nextDay := measured.Add(20 * time.Minute)
+	nextWeek := measured.AddDate(0, 0, 7)
+	for _, tc := range []struct {
+		policy, session string
+		now             time.Time
+		want            bool
+	}{
+		{"startup", "game:1", nextDay, false},
+		{"startup", "game:2", measured, true},
+		{"daily", "game:1", nextDay, true},
+		{"weekly", "game:1", nextDay, false},
+		{"weekly", "game:1", nextWeek, true},
+		{"once", "game:2", nextWeek, false},
+	} {
+		if got := c3.YawCalibrationDue(tc.policy, measured, "game:1", tc.session, tc.now); got != tc.want {
+			t.Errorf("%s %s: due=%v, want %v", tc.policy, tc.session, got, tc.want)
+		}
+	}
+	if !c3.YawCalibrationDue("once", time.Time{}, "", "game:1", measured) {
+		t.Fatal("首次使用应执行标定")
+	}
+}
+
 func makeFlowTestFrame(shiftY int) *image.RGBA {
 	const w, h = 640, 360
 	img := image.NewRGBA(image.Rect(0, 0, w, h))

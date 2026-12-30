@@ -47,7 +47,6 @@ type C3CameraConfig struct {
 	ServoGain           float64 `toml:"servo_gain" json:"servo_gain"`
 	ServoDeadbandPx     int     `toml:"servo_deadband_px" json:"servo_deadband_px"`
 	ServoMaxStepDx      int     `toml:"servo_max_step_dx" json:"servo_max_step_dx"`
-	ServoMaxTurnStreak  int     `toml:"servo_max_turn_streak" json:"servo_max_turn_streak"`
 	MarkerMinConfidence float64 `toml:"marker_min_confidence" json:"marker_min_confidence"`
 }
 
@@ -173,7 +172,6 @@ func Default() Snapshot {
 				ServoGain:           0.72,
 				ServoDeadbandPx:     125,
 				ServoMaxStepDx:      420,
-				ServoMaxTurnStreak:  2,
 				MarkerMinConfidence: 0.6,
 			},
 			Locomotion: C3LocomotionConfig{
@@ -205,7 +203,7 @@ func Default() Snapshot {
 				EWMAAlpha:          0.25,
 				PitchClampDownPx:   1500,
 				PitchClampUpPx:     -2000,
-				MouseStepQuantumPx: 60,
+				MouseStepQuantumPx: 20,
 			},
 		},
 		Navigation: NavigationConfig{

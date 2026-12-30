@@ -112,20 +112,25 @@ def find_previous_tag(root: Path, *, current_version: str, channel: str) -> str 
         stable.sort(reverse=True)
         return stable[0][1]
 
-    if betas:
-        betas.sort(reverse=True)
+    betas.sort(reverse=True)
+    stable.sort(reverse=True)
+    # A formal release supersedes all Beta builds of that version or earlier.
+    if betas and (not stable or betas[0][0][:3] > stable[0][0]):
         return betas[0][1]
     if stable:
-        stable.sort(reverse=True)
         return stable[0][1]
     return None
 
 
 def compute_next_version(root: Path) -> str:
-    """生成兼容 MXU 自动更新与 MirrorChyan / SemVer 2.0.0 规范的测试版版本号：<next_patch>-beta.<YYYYMMDD>.<4位递增尾号>。"""
+    """生成兼容 MXU 自动更新与 MirrorChyan / SemVer 2.0.0 规范的测试版版本号：<待发布版本>-beta.<YYYYMMDD>.<4位递增尾号>。"""
+    tags = _git_tags(root)
     base = read_latest_semver(root)
     bm = STABLE_SEMVER_RE.match(base)
-    if bm:
+    if bm and base not in tags and f"v{base}" not in tags:
+        # pyproject already declares the pending release; do not advance it again.
+        next_base = base
+    elif bm:
         major, minor, patch = int(bm.group(1)), int(bm.group(2)), int(bm.group(3))
         next_base = "1.0.0" if major < 1 else f"{major}.{minor}.{patch + 1}"
     else:
@@ -138,7 +143,7 @@ def compute_next_version(root: Path) -> str:
     tail = 1000 + secs_today // 10
 
     pattern = re.compile(rf"^{re.escape(next_base)}-beta\.{ymd}\.(\d{{4}})$")
-    for tag in _git_tags(root):
+    for tag in tags:
         m = pattern.match(tag)
         if m:
             tail = max(tail, int(m.group(1)) + 1)

@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
@@ -29,6 +31,7 @@ type CharacterSpec struct {
 	ID                       string            `json:"id"`
 	DeckNumber               int               `json:"deck_number"`
 	Names                    map[string]string `json:"names"`
+	Descriptions             map[string]string `json:"descriptions"`
 	Aliases                  []string          `json:"aliases"`
 	StartingInsiderInfoBonus int               `json:"starting_insider_info_bonus"`
 	StartingPlaysDelta       int               `json:"starting_plays_delta"`
@@ -367,6 +370,54 @@ func indexNames(dst map[string]string, id string, names map[string]string, alias
 			dst[n] = id
 		}
 	}
+}
+
+// ResolveLobbyCharacter identifies a deck from its title or distinctive lines of its
+// localized trait description. OCR can omit the stylized title and split or reorder
+// the trait text, so compare individual lines against the catalog descriptions.
+// Prefer the unique best-supported description; shared fragments alone are ambiguous.
+func (cat *Catalog) ResolveLobbyCharacter(lines []vision.OCRLine) string {
+	var names []string
+	bestTrait, bestScore := "", 0
+	for id, spec := range cat.Characters {
+		terms := slices.Clone(spec.Aliases)
+		for _, name := range spec.Names {
+			terms = append(terms, name)
+		}
+		nameHit, score := false, 0
+		for _, line := range lines {
+			if _, hit := vision.ContainsAnyNormalized(line.Text, terms); hit {
+				nameHit = true
+			}
+			text := vision.NormalizeText(line.Text)
+			// Short fragments (such as numbers or common opening phrases) cannot identify a deck.
+			length := utf8.RuneCountInString(text)
+			if length < 8 {
+				continue
+			}
+			for _, desc := range spec.Descriptions {
+				if normalized := vision.NormalizeText(desc); normalized != "" && strings.Contains(normalized, text) {
+					score += length
+					break
+				}
+			}
+		}
+		if nameHit {
+			names = append(names, id)
+		}
+		if score > bestScore {
+			bestTrait, bestScore = id, score
+		} else if score == bestScore && score != 0 {
+			bestTrait = ""
+		}
+	}
+	if bestTrait != "" {
+		return bestTrait
+	}
+	if len(names) == 1 {
+		return names[0]
+	}
+	return ""
 }
 
 func readJSON(path string, dst any) error {

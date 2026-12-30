@@ -14,16 +14,9 @@ import (
 // LocalState is the fixed-account persistent runtime state stored at
 // <UserDataDir>/state/local_state.json.
 type LocalState struct {
-	Calibration      CalibrationState      `json:"calibration"`
 	VerifiedSettings VerifiedSettingsState `json:"verified_settings"`
 	ConfirmedTeam    ConfirmedTeamState    `json:"confirmed_team"`
 	UnlockedHints    UnlockedHintsState    `json:"unlocked_hints"`
-}
-
-type CalibrationState struct {
-	YawGainByRes   map[string]float64 `json:"yaw_gain_by_res,omitempty"`
-	WalkSpeedMps   float64            `json:"walk_speed_mps,omitempty"`
-	SprintSpeedMps float64            `json:"sprint_speed_mps,omitempty"`
 }
 
 type VerifiedSettingsState struct {
@@ -90,9 +83,6 @@ func (s *LocalStateStore) loadUnlocked() (LocalState, error) {
 }
 
 func normalizeLocalState(st LocalState) LocalState {
-	if st.Calibration.YawGainByRes == nil {
-		st.Calibration.YawGainByRes = map[string]float64{}
-	}
 	if st.UnlockedHints.TrialTier == nil {
 		st.UnlockedHints.TrialTier = map[string]int{}
 	}

@@ -7,12 +7,32 @@
     "action": {
       "type": "DoNothing"
     },
+    "anchor": {"CombatStamina_ExitOutcome": "NoOp"},
+    "timeout": 30000,
     "next": [
-      "CombatStamina_EnterTrialsLoop"
+      "CombatStamina_EnsureCamera",
+      "[JumpBack]Interface_Scene_MainWorld"
     ],
+    "on_error": ["Action_ReturnFalse"],
     "focus": {
       "Node.Action.Starting": "开始执行「历练清体力」"
     }
+  },
+  "CombatStamina_EnsureCamera": {
+    "desc": "进入历练前按配置周期校验并测定镜头灵敏度",
+    "recognition": {
+      "type": "Or",
+      "param": {"any_of": ["Scene_AnyEnterWorld"]}
+    },
+    "pre_delay": 0,
+    "action": {
+      "type": "Custom",
+      "param": {"custom_action": "Camera_Calibrate"}
+    },
+    "post_delay": 0,
+    "rate_limit": 0,
+    "next": ["CombatStamina_EnterTrialsLoop"],
+    "on_error": ["Action_ReturnFalse"]
   },
   "CombatStamina_EnterTrialsLoop": {
     "desc": "确保通过公共场景接口打开待办事项并切换至「历练」顶层页签",
@@ -30,7 +50,7 @@
       "[JumpBack]Interface_Scene_Todo"
     ],
     "on_error": [
-      "Action_ReturnFalse"
+      "CombatStamina_Abort"
     ]
   },
   "CombatStamina_SwitchToTrialsTab": {
@@ -71,7 +91,7 @@
       "[JumpBack]Interface_InScene_Interrupts"
     ],
     "on_error": [
-      "CombatStamina_EnterTrialsLoop"
+      "CombatStamina_Abort"
     ]
   },
   "CombatStamina_TrialsReady": {
@@ -98,6 +118,7 @@
       "CombatStamina_SkipInsufficient",
       "CombatStamina_SelectCategory"
     ],
+    "on_error": ["CombatStamina_Abort"],
     "focus": {
       "Node.PipelineNode.Succeeded": "已进入「待办事项 -> 历练」界面"
     }
@@ -122,6 +143,7 @@
     "next": [
       "CombatStamina_ReturnWorld"
     ],
+    "on_error": ["CombatStamina_Abort"],
     "focus": {
       "Node.PipelineNode.Succeeded": {
         "content": "当前精力不足以支付单次消耗或低于保留下限，跳过历练清体力",
@@ -132,6 +154,71 @@
       }
     }
   },
+  "CombatStamina_PrepareCombatSettings": {
+    "desc": "确认传送落地后设置战斗模式与辅助功能，退出设置回到当前位置再开启历练",
+    "recognition": {
+      "type": "Or",
+      "param": {"any_of": ["Scene_AnyEnterWorld"]}
+    },
+    "pre_delay": 0,
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "Arena_PrepareSettings"
+      }
+    },
+    "post_delay": 0,
+    "rate_limit": 0,
+    "next": [
+      "CombatStamina_SettingsClosed"
+    ],
+    "on_error": [
+      "CombatStamina_Abort"
+    ],
+    "focus": {
+      "Node.Action.Starting": "正在设置进战前的战斗模式与辅助功能"
+    }
+  },
+  "CombatStamina_SettingsClosed": {
+    "desc": "确认战斗设置已退出并回到副本位置，再开始历练",
+    "recognition": {
+      "type": "Or",
+      "param": {"any_of": ["Scene_AnyEnterWorld"]}
+    },
+    "action": {"type": "DoNothing"},
+    "timeout": 15000,
+    "next": ["CombatStamina_Loop"],
+    "on_error": ["CombatStamina_Abort"]
+  },
+  "CombatStamina_Abort": {
+    "desc": "异常退出复用同一历练退场流程，指定恢复设置后的失败出口",
+    "recognition": {"type": "DirectHit"},
+    "action": {"type": "DoNothing"},
+    "anchor": {"CombatStamina_ExitOutcome": "Action_ReturnFalse"},
+    "next": ["CombatStamina_ReturnWorld"]
+  },
+  "CombatStamina_RestoreCombatSettings": {
+    "desc": "历练结束回到大世界后还原进战前的游戏设置；副本内「功能轮盘」仍在时不还原，避免误开战斗暂停",
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "CombatStamina_CanRestoreSettings"
+      }
+    },
+    "pre_delay": 0,
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "Arena_RestoreSettings"
+      }
+    },
+    "post_delay": 0,
+    "rate_limit": 0,
+    "next": ["[Anchor]CombatStamina_ExitOutcome"],
+    "focus": {
+      "Node.PipelineNode.Succeeded": "已返回大世界并还原进战前设置"
+    }
+  },
   "CombatStamina_SelectCategory": {
     "desc": "按配置激活的左侧历练分类开关节点进入对应副本列表（默认日常筹备，由 interface.json 覆写）",
     "recognition": {
@@ -140,15 +227,16 @@
     "action": {
       "type": "DoNothing"
     },
+    "timeout": 15000,
     "next": [
       "CombatStamina_BuildTargetEntry",
       "CombatStamina_CatDailyPrep",
       "CombatStamina_CatPotentialExplore",
       "CombatStamina_CatEquipmentPrep",
       "CombatStamina_CatSkillAccum",
-      "CombatStamina_CatMajorCaseReview",
-      "CombatStamina_ReturnWorld"
-    ]
+      "CombatStamina_CatMajorCaseReview"
+    ],
+    "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_CatDailyPrep": {
     "desc": "左侧分类：日常筹备（3 座副本，30 精力）",
@@ -171,7 +259,8 @@
     "post_delay": 900,
     "next": [
       "CombatStamina_DailyPrepReady"
-    ]
+    ],
+    "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_CatPotentialExplore": {
     "desc": "左侧分类：潜质探索（7 座副本，30 精力）",
@@ -194,7 +283,8 @@
     "post_delay": 900,
     "next": [
       "CombatStamina_PotentialReady"
-    ]
+    ],
+    "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_CatEquipmentPrep": {
     "desc": "左侧分类：行装整顿（6 座副本，30 精力）",
@@ -217,7 +307,8 @@
     "post_delay": 900,
     "next": [
       "CombatStamina_EquipmentReady"
-    ]
+    ],
+    "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_CatSkillAccum": {
     "desc": "左侧分类：手法积累（6 座副本，30 精力）",
@@ -240,7 +331,8 @@
     "post_delay": 900,
     "next": [
       "CombatStamina_SkillReady"
-    ]
+    ],
+    "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_CatMajorCaseReview": {
     "desc": "左侧分类：重案回顾（2 座周本，60 精力，每周共享 3 次领奖）",
@@ -263,7 +355,8 @@
     "post_delay": 900,
     "next": [
       "CombatStamina_WeeklyReady"
-    ]
+    ],
+    "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_DailyPrepReady": {
     "desc": "校验日常筹备右侧卡片区已就绪",
@@ -284,7 +377,8 @@
     },
     "next": [
       "CombatStamina_EnterTargetStage"
-    ]
+    ],
+    "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_PotentialReady": {
     "desc": "校验潜质探索右侧网格区已就绪",
@@ -305,7 +399,8 @@
     },
     "next": [
       "CombatStamina_EnterTargetStage"
-    ]
+    ],
+    "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_EquipmentReady": {
     "desc": "校验行装整顿横向卡片区已就绪",
@@ -326,7 +421,8 @@
     },
     "next": [
       "CombatStamina_EnterTargetStage"
-    ]
+    ],
+    "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_SkillReady": {
     "desc": "校验手法积累右侧网格区已就绪",
@@ -347,7 +443,8 @@
     },
     "next": [
       "CombatStamina_EnterTargetStage"
-    ]
+    ],
+    "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_WeeklyReady": {
     "desc": "校验重案回顾周本卡片区已就绪",
@@ -368,7 +465,8 @@
     },
     "next": [
       "CombatStamina_EnterTargetStage"
-    ]
+    ],
+    "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_ReturnWorld": {
     "desc": "历练结束或异常退场：优先处理战斗暂停退出确认中断，随后统一交棒公共场景接口 Interface_Scene_MainWorld 复位返回大世界",
@@ -380,9 +478,12 @@
     },
     "timeout": 25000,
     "next": [
-      "[JumpBack]CombatStamina_PauseConfirmExit",
+      "CombatStamina_RestoreCombatSettings",
+      "CombatStamina_ClaimAbandonConfirm",
+      "CombatStamina_PauseConfirmExit",
       "CombatStamina_Exit",
-      "Interface_Scene_MainWorld"
+      "CombatStamina_WaitRestore",
+      "[JumpBack]Interface_Scene_MainWorld"
     ],
     "on_error": [
       "Action_ReturnFalse"
@@ -390,5 +491,13 @@
     "focus": {
       "Node.Action.Starting": "历练流程结束，正在复位返回大世界 /world/idle"
     }
+  },
+  "CombatStamina_WaitRestore": {
+    "desc": "已出现大世界 HUD，等待战斗标记消失后再还原设置；不重复调用场景复位",
+    "recognition": {"type": "Or", "param": {"any_of": ["Scene_AnyEnterWorld"]}},
+    "action": {"type": "DoNothing"},
+    "timeout": 25000,
+    "next": ["CombatStamina_RestoreCombatSettings"],
+    "on_error": ["Action_ReturnFalse"]
   }
 }

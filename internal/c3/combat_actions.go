@@ -36,6 +36,10 @@ func (ck *CombatKernel) pickSurvivalSwapSlot(kcfg CombatKernelConfig, st *combat
 // checkSurvivalAndEmergencyDodge 监测血量骤降与低血阈值：优先切出存活辅助/备用槽位保命，
 // 若切人处于冷却或无可用替补则主动 Shift 闪避脱离连续受击，防止站桩挨打致死。
 func (ck *CombatKernel) checkSurvivalAndEmergencyDodge(sess *platform.Session, img *image.RGBA, vp viewportMapper, kcfg CombatKernelConfig, st *combatTickState) bool {
+	// 大招红屏会把血条染红，读数会突然掉下去；此时不能据此切人或闪避。
+	if combatRedOverlay(img) || ck.hud.HPBarRedTinted(img, vp) {
+		return false
+	}
 	hp, ok := ck.hud.ReadHPPercent(img, vp)
 	if !ok {
 		return false

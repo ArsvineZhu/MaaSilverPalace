@@ -195,18 +195,8 @@ func IsLevelSelectTopLeft(eng *vision.Engine, img *image.RGBA, cat *Catalog) boo
 }
 
 func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vision.Engine, cat *Catalog, target string) (found bool, stillInLobby bool) {
-	spec, hasSpec := cat.Characters[target]
-	var kws []string
-	kws = append(kws, target)
-	if hasSpec {
-		for _, v := range spec.Names {
-			kws = append(kws, v)
-		}
-		kws = append(kws, spec.Aliases...)
-	}
-	roi := contract.RectFromArray(cat.UI.ROIs["lobby_deck_info"])
 	nextXY, hasNext := cat.UI.Buttons["lobby_next_deck"]
-	for range 6 {
+	for i := range len(cat.Characters) {
 		img, err := sess.Capture()
 		if err != nil {
 			return false, true
@@ -214,16 +204,19 @@ func (a *NavigationAction) selectLobbyCharacter(sess *platform.Session, eng *vis
 		if IsLevelSelectTopLeft(eng, img, cat) {
 			return false, false
 		}
-		txt, _ := eng.OCRText(img, roi, contract.AnchorLeft, false)
-		if _, hit := vision.ContainsAnyNormalized(txt, kws); hit {
+		if readLobbyCharacter(eng, img, cat) == target {
 			a.tracker.SetDetectedCharacter(target)
 			return true, true
 		}
-		if !hasNext {
-			return false, true
+		if !hasNext || i+1 == len(cat.Characters) {
+			break
 		}
-		_ = a.bus.ClickRef(sess, nextXY[0], nextXY[1], contract.AnchorCenter, false)
-		_ = sess.SleepInterruptible(320 * time.Millisecond)
+		if err := a.bus.ClickRef(sess, nextXY[0], nextXY[1], contract.AnchorCenter, false); err != nil {
+			break
+		}
+		if err := sess.SleepInterruptible(320 * time.Millisecond); err != nil {
+			break
+		}
 	}
 	return false, true
 }

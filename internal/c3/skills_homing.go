@@ -2,7 +2,6 @@ package c3
 
 import (
 	"image"
-	"math"
 	"regexp"
 	"strconv"
 	"time"
@@ -17,19 +16,20 @@ var reDistanceMeters = regexp.MustCompile(`(\d{1,3})\s*(?:米|[mM](?:[^a-zA-Z]|$
 
 // HomingOptions 配置 3D 悬浮路标趋近的模板、交互判定、步长与莫比乌斯环兜底参数。
 type HomingOptions struct {
-	MarkerTemplateRel       string
-	InteractROI             contract.Rect
-	InteractAnchor          contract.AnchorMode
-	InteractTerms           map[string][]string
-	FloatingROI             contract.Rect
-	StepHoldMs, MaxSteps    int
-	MaxConsecutiveMisses    int
-	RequireGoldRing         bool
-	SearchYawOnMiss         bool
-	EngageAttackClose       bool
-	DisableVault            bool
-	AllowMount              bool
-	FallbackMobiusBillboard bool
+	MarkerTemplateRel    string
+	InteractROI          contract.Rect
+	InteractAnchor       contract.AnchorMode
+	InteractTerms        map[string][]string
+	FloatingROI          contract.Rect
+	StepHoldMs, MaxSteps int
+	MaxConsecutiveMisses int
+	RequireGoldRing      bool
+	SearchYawOnMiss      bool
+	EngageAttackClose    bool
+	DisableVault         bool
+	AllowMount           bool
+	CenterTarget         bool
+	MarkerOnly           bool
 }
 
 // WorldMarkerHomingSkill 结合标定步速、镜头伺服与光流卡死检测，引导角色趋近并交互 3D 悬浮路标。
@@ -50,7 +50,7 @@ func NewWorldMarkerHomingSkill(eng *vision.Engine, act *Actuators, servo *Camera
 		userDir = eng.Session().Paths().UserDataDir
 	}
 	cal := NewMotionCalibrator(userDir, cfg.Calibration)
-	if servo != nil {
+	if servo != nil && cal.Profile().Calibrated {
 		servo.SetDegPerPx(cal.Profile().YawDegPerPx)
 	}
 	return &WorldMarkerHomingSkill{
@@ -63,6 +63,10 @@ func NewWorldMarkerHomingSkill(eng *vision.Engine, act *Actuators, servo *Camera
 
 // Run 执行闭环路标趋近，到达并按下交互键后返回 true。
 func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions) (bool, error) {
+	if _, err := EnsureYawCalibration(sess, h.eng, h.act, h.servo, h.calibrator, false); err != nil {
+		sess.Diag().Emit("camera", "calibration_deferred", map[string]any{"err": err.Error()})
+		return false, err
+	}
 	h.unstuck.Reset()
 	h.estimator.Reset()
 	if h.servo != nil {
@@ -91,6 +95,7 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 	var prevFrame *image.RGBA
 	var lastStepMode MoveMode
 	var lastStepDur time.Duration
+	var lastInteractCheck time.Time
 	prevDistM := -1
 
 	loopErr := h.act.WithLease(sess, func() error {
@@ -109,10 +114,6 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 				return err
 			}
 			captureAt := time.Now()
-			if _, _, hit := h.eng.MatchKeywords(img, opts.InteractROI, opts.InteractAnchor, opts.InteractTerms); hit {
-				interacted = true
-				return h.act.TapInteract(sess)
-			}
 			if step == 0 {
 				walking, isMounted := DetectWalkAndMount(h.eng, img, h.act.Layout())
 				mounted = isMounted
@@ -122,10 +123,22 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 			}
 
 			targetPt, distM, found, clampedOrbit := h.locateHomingTarget(sess, img, markerTpl, opts, hudExcludes)
+			checkInteract := !opts.CenterTarget || !found || absInt(targetPt.X-frameW/2) <= frameW*24/1280
+			if checkInteract && (lastInteractCheck.IsZero() || time.Since(lastInteractCheck) >= time.Second) {
+				lastInteractCheck = time.Now()
+				if _, _, hit := h.eng.MatchKeywords(img, opts.InteractROI, opts.InteractAnchor, opts.InteractTerms); hit {
+					interacted = true
+					return h.act.TapInteract(sess)
+				}
+			}
 			if !found {
 				consecutiveMisses++
 				justSteppedForward, prevFrame, prevDistM = false, nil, -1
-				if h.handleMissSearch(sess, opts, consecutiveMisses, maxMisses, &blindPitchReset) {
+				done, searchErr := h.handleMissSearch(sess, opts, consecutiveMisses, maxMisses, &blindPitchReset)
+				if searchErr != nil {
+					return searchErr
+				}
+				if done {
 					return nil
 				}
 				continue
@@ -157,13 +170,7 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 					return recErr
 				}
 			}
-			if handled, err := h.handleEdgeOrOvershoot(sess, targetPt, frameW, frameH, opts.SearchYawOnMiss, &justSteppedForward); err != nil {
-				return err
-			} else if handled {
-				prevFrame, prevDistM = nil, -1
-				continue
-			}
-			if aligned, err := h.servo.StepScreenTrackingWithDist(sess, targetPt, contract.Point{X: frameW * 610 / 1280, Y: frameH * 310 / 720}, float64(distM), false, captureAt, h.cfg.Calibration); err != nil {
+			if aligned, err := h.alignHomingTarget(sess, opts, targetPt, distM, frameW, frameH, captureAt, &justSteppedForward); err != nil {
 				return err
 			} else if !aligned {
 				justSteppedForward, prevFrame, prevDistM = false, nil, -1
@@ -184,6 +191,20 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 	return interacted, loopErr
 }
 
+func (h *WorldMarkerHomingSkill) alignHomingTarget(sess *platform.Session, opts HomingOptions, target contract.Point, distM, w, height int, captured time.Time, stepped *bool) (bool, error) {
+	if !opts.CenterTarget {
+		if handled, err := h.handleEdgeOrOvershoot(sess, target, w, height, opts.SearchYawOnMiss, stepped); err != nil || handled {
+			return false, err
+		}
+	}
+	aim := contract.Point{X: w * 610 / 1280, Y: height * 310 / 720}
+	aimDist := float64(distM)
+	if opts.CenterTarget {
+		aim.X, aimDist = w/2, -1
+	}
+	return h.servo.StepScreenTrackingWithDist(sess, target, aim, aimDist, false, captured, h.cfg.Calibration)
+}
+
 func (h *WorldMarkerHomingSkill) maybeReverseOnDistIncrease(sess *platform.Session, pt contract.Point, w, fh, distM, prevDistM int, stepped bool) bool {
 	if !stepped || distM <= 0 || prevDistM <= 0 || distM < prevDistM+1 {
 		return false
@@ -191,7 +212,7 @@ func (h *WorldMarkerHomingSkill) maybeReverseOnDistIncrease(sess *platform.Sessi
 	if h.servo != nil && (pt.Y < fh*220/720 || pt.Y > fh*490/720) {
 		_ = h.servo.LevelPitch(sess, signedTurn(fh/2, pt.Y, 260), h.cfg.Calibration)
 	}
-	_ = h.act.RotateCamera(sess, signedTurn(pt.X, w/2, h.turnPx(165)), 0)
+	_ = h.servo.rotateTracked(sess, signedTurn(pt.X, w/2, h.turnPx(165)), 0)
 	return true
 }
 
@@ -203,69 +224,39 @@ func (h *WorldMarkerHomingSkill) execMoveStep(sess *platform.Session, mode MoveM
 }
 
 func (h *WorldMarkerHomingSkill) turnPx(deg float64) int {
-	if h.servo != nil {
-		return max(int(math.Abs(float64(h.servo.PxForDeg(deg)))), 300)
-	}
-	return int(math.Round(deg / 0.0445))
+	return max(absInt(h.servo.PxForDeg(deg)), 300)
 }
 
-func (h *WorldMarkerHomingSkill) rotateAndObserveYaw(sess *platform.Session, dx, dy int) error {
-	absDx := int(math.Abs(float64(dx)))
-	if h.calibrator == nil || h.servo == nil || h.servo.compass == nil || absDx < 260 {
-		return h.act.RotateCamera(sess, dx, dy)
-	}
-	img0, _ := sess.Capture()
-	if err := h.act.RotateCamera(sess, dx, dy); err != nil {
-		return err
-	}
-	y0, _, ok0 := h.servo.compass.ReadYaw(img0, sess.Viewport())
-	img1, _ := sess.Capture()
-	if y1, _, ok1 := h.servo.compass.ReadYaw(img1, sess.Viewport()); ok0 && ok1 {
-		dYaw := math.Abs(ShortestAngleDiff(y0, y1))
-		if h.servo.excCal != nil {
-			if rate, updated := h.servo.excCal.TryUpdateYawGain(dx, true, dYaw, h.servo.DegPerPx()); updated {
-				h.calibrator.SetYawDegPerPx(rate)
-				h.servo.SetDegPerPx(rate)
-			}
-		}
-	}
-	return nil
-}
-
-func (h *WorldMarkerHomingSkill) handleMissSearch(sess *platform.Session, opts HomingOptions, misses, maxMisses int, blindPitchReset *bool) bool {
+func (h *WorldMarkerHomingSkill) handleMissSearch(sess *platform.Session, opts HomingOptions, misses, maxMisses int, blindPitchReset *bool) (bool, error) {
 	if opts.SearchYawOnMiss && h.servo != nil && misses < maxMisses {
-		if opts.FallbackMobiusBillboard && misses > 0 && misses%3 == 0 {
-			_ = h.act.StepMove(sess, MoveForward, 1100)
-			_ = sess.SleepInterruptible(120 * time.Millisecond)
-			return false
-		}
 		dy := 0
 		if !*blindPitchReset && misses == 2 {
 			*blindPitchReset, dy = true, -240
 		} else if misses == 5 {
 			dy = 260
 		}
-		_ = h.rotateAndObserveYaw(sess, h.turnPx(120), dy)
-		_ = sess.SleepInterruptible(90 * time.Millisecond)
-		return false
+		if err := h.servo.rotateTracked(sess, h.turnPx(120), dy); err != nil {
+			return false, err
+		}
+		return false, sess.SleepInterruptible(90 * time.Millisecond)
 	}
 	if misses < maxMisses {
-		_ = sess.SleepInterruptible(160 * time.Millisecond)
+		return false, sess.SleepInterruptible(160 * time.Millisecond)
 	}
-	return misses >= maxMisses
+	return true, nil
 }
 
 func (h *WorldMarkerHomingSkill) handleEdgeOrOvershoot(sess *platform.Session, targetPt contract.Point, frameW, frameH int, allowTopBehind bool, justStepped *bool) (bool, error) {
 	if targetPt.X < frameW*180/1280 || targetPt.X > frameW*1100/1280 {
 		*justStepped = false
-		return true, h.rotateAndObserveYaw(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(82)), 0)
+		return true, h.servo.rotateTracked(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(82)), 0)
 	}
 	if allowTopBehind && targetPt.Y < frameH*92/720 {
 		*justStepped = false
 		if h.servo != nil {
 			_ = h.servo.LevelPitch(sess, 260, h.cfg.Calibration)
 		}
-		return true, h.rotateAndObserveYaw(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(125)), 0)
+		return true, h.servo.rotateTracked(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(125)), 0)
 	}
 	if targetPt.Y > frameH*545/720 {
 		if *justStepped {
@@ -278,7 +269,7 @@ func (h *WorldMarkerHomingSkill) handleEdgeOrOvershoot(sess *platform.Session, t
 		if h.servo != nil {
 			_ = h.servo.LevelPitch(sess, -260, h.cfg.Calibration)
 		}
-		return true, h.rotateAndObserveYaw(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(125)), 0)
+		return true, h.servo.rotateTracked(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(125)), 0)
 	}
 	return false, nil
 }
@@ -357,20 +348,25 @@ func (h *WorldMarkerHomingSkill) locateHomingTarget(sess *platform.Session, img 
 		searchROI = contract.Rect{X: 0, Y: 0, W: b.Dx(), H: b.Dy()}
 	}
 	if markerTpl != nil && markerTpl.Valid {
-		res := vision.MatchTemplateNCC(img, searchROI, markerTpl, h.cfg.Camera.MarkerMinConfidence, exclude, 1)
+		res := vision.MatchTemplateNCC(img, searchROI, markerTpl, h.cfg.Camera.MarkerMinConfidence, exclude, 2)
 		if res.Hit {
 			if !opts.RequireGoldRing || countGoldPixels(img, res.Center, 28) >= 6 {
 				distM := -1
-				if d, _, ok := h.ocrDistanceMarkerExcluding(img, contract.Rect{X: res.Center.X - 45, Y: res.Center.Y + 6, W: 90, H: 34}, 60, nil); ok {
-					distM = d
-					if distM <= 4 && opts.EngageAttackClose {
-						_ = h.act.TapAttack(sess, h.cfg.Combat.BurstClickHoldMs)
+				if !opts.MarkerOnly {
+					if d, _, ok := h.ocrDistanceMarkerExcluding(img, contract.Rect{X: res.Center.X - 45, Y: res.Center.Y + 6, W: 90, H: 34}, 60, nil); ok {
+						distM = d
+						if distM <= 4 && opts.EngageAttackClose {
+							_ = h.act.TapAttack(sess, h.cfg.Combat.BurstClickHoldMs)
+						}
 					}
 				}
 				return res.Center, distM, true, false
 			}
 			return res.Center, -1, true, true
 		}
+	}
+	if opts.MarkerOnly {
+		return contract.Point{}, -1, false, false
 	}
 	el := h.act.Layout().OffscreenEllipse
 	if off := vision.DetectOffscreenIndicator(img, vision.OffscreenEllipseSpec{
@@ -385,11 +381,6 @@ func (h *WorldMarkerHomingSkill) locateHomingTarget(sess *platform.Session, img 
 			_ = h.act.TapAttack(sess, h.cfg.Combat.BurstClickHoldMs)
 		}
 		return pt, distM, true, false
-	}
-	if opts.FallbackMobiusBillboard {
-		if mb := vision.DetectMobiusRewardBillboard(img, exclude); mb.Hit {
-			return mb.Center, -1, true, false
-		}
 	}
 	if len(opts.InteractTerms) > 0 {
 		if ln, _, ok := h.eng.MatchKeywords(img, searchROI, contract.AnchorCenter, opts.InteractTerms); ok {

@@ -36,6 +36,15 @@
           }
         ]
       }
+    },
+    "focus": {
+      "Node.Action.Failed": {
+        "content": "Could not select a character. Check the Scarlet Gambit lobby.",
+        "display": [
+          "log",
+          "toast"
+        ]
+      }
     }
   },
   "ScarletGambit_StateLevelSelect": {

@@ -1043,3 +1043,39 @@ func TestCombatKernel_CutscenePauseLockReleasesAttackAndMoveHold(t *testing.T) {
 			moveBegun, moveEnded, releasedAtTick)
 	}
 }
+
+func TestCheckTerminalDue_PauseClicksContinueInsteadOfEnding(t *testing.T) {
+	def := config.Default()
+	lay := c3.DefaultLayout()
+	bus := platform.NewInputBus(def.Input, "", "")
+	act := c3.NewActuators(bus, def.C3, lay)
+	k := c3.NewCombatKernel(act, c3.NewQTESensor(nil, lay), c3.NewRadarSensor(lay), nil, def.C3.Combat)
+	resumed := 0
+	img := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	k.SetHooks(c3.CombatKernelHooks{
+		Capture: func() (*image.RGBA, error) { return img, nil },
+		QTE:     func(_ *image.RGBA) c3.QTEKind { return c3.QTENone },
+	})
+	out, err := k.Run(nil, c3.CombatKernelConfig{
+		Timeout:           80 * time.Millisecond,
+		FastTerminalCheck: true,
+		CheckTerminal: func(_ *image.RGBA, _ int) (c3.CombatOutcome, bool) {
+			return c3.CombatPaused, true
+		},
+		DetectPause: func(_ *image.RGBA) (func() error, bool) {
+			return func() error {
+				resumed++
+				return nil
+			}, true
+		},
+	})
+	if err != nil {
+		t.Fatalf("paused combat resume returned error: %v", err)
+	}
+	if out == c3.CombatPaused {
+		t.Fatal("paused combat should click continue instead of ending")
+	}
+	if resumed < 1 {
+		t.Fatalf("expected continue click at least once, got %d", resumed)
+	}
+}

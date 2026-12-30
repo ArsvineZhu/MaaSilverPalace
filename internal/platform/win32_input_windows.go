@@ -361,7 +361,7 @@ func sendOSRelativeMouseMove(dx, dy, quantum int) bool {
 			ok = false
 		}
 		if idx < steps {
-			time.Sleep(2 * time.Millisecond)
+			time.Sleep(5 * time.Millisecond)
 		}
 	}
 	return ok

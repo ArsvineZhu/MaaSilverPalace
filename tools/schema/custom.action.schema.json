@@ -5,11 +5,15 @@
   "properties": {
     "custom_action": {
       "enum": [
+        "Action_ReturnFalse",
+        "Camera_Calibrate",
         "SGCardAction",
         "SGNavigationAction",
         "SGShopAction",
         "Arena_ClaimSettled",
         "Arena_CombatKernel",
+        "Arena_PrepareSettings",
+        "Arena_RestoreSettings",
         "Arena_RewardHoming",
         "RunBounties_ObserveClues",
         "RunBounties_Init",
@@ -23,7 +27,8 @@
         "RunHilbert_NavigateRoom",
         "RunHilbert_SelectCard",
         "PrologueAssist_Run",
-        "TradePortBuy_Exchange"
+        "TradePortBuy_Exchange",
+        "Arena_Interact"
       ]
     },
     "custom_action_param": {}

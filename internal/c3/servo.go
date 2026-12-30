@@ -9,11 +9,11 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
 )
 
-// ControlEvent records an issued camera rotation for OOSM / in-flight latency compensation.
+// ControlEvent 记录一次实际发送的水平转向及发送时间。
 type ControlEvent struct {
-	At            time.Time
-	YawDeltaDeg   float64
-	PitchDeltaDeg float64
+	Start       time.Time
+	End         time.Time
+	YawDeltaDeg float64
 }
 
 // ControlHistory is a fixed 64-slot ring buffer of issued camera deltas.
@@ -27,61 +27,84 @@ func (h *ControlHistory) Reset() {
 	h.head, h.count = 0, 0
 }
 
-func (h *ControlHistory) Record(at time.Time, yawDeg, pitchDeg float64) {
-	if at.IsZero() {
-		at = time.Now()
+func (h *ControlHistory) Record(start, end time.Time, yawDeg float64) {
+	if start.IsZero() || end.IsZero() || end.Before(start) {
+		return
 	}
-	h.ring[h.head] = ControlEvent{At: at, YawDeltaDeg: yawDeg, PitchDeltaDeg: pitchDeg}
+	h.ring[h.head] = ControlEvent{Start: start, End: end, YawDeltaDeg: yawDeg}
 	h.head = (h.head + 1) % len(h.ring)
 	if h.count < len(h.ring) {
 		h.count++
 	}
 }
 
-// PendingYawSince returns the cumulative yaw rotation already dispatched after frameTime
-// (bounded to the last 600ms so stale commands never over-compensate).
-func (h *ControlHistory) PendingYawSince(frameTime time.Time) float64 {
+// RemainingYawAt 估计截图时刻之后，已发送指令尚未体现的转角。
+func (h *ControlHistory) RemainingYawAt(frameTime time.Time, quantum int) float64 {
 	if frameTime.IsZero() || h.count == 0 {
 		return 0
-	}
-	cutoff := time.Now().Add(-600 * time.Millisecond)
-	if frameTime.After(cutoff) {
-		cutoff = frameTime
 	}
 	var sum float64
 	for i := range h.count {
 		idx := (h.head - 1 - i + len(h.ring)) % len(h.ring)
 		ev := h.ring[idx]
-		if !ev.At.After(cutoff) {
+		if frameTime.Sub(ev.End) > 2*time.Second {
 			break
 		}
-		sum += ev.YawDeltaDeg
+		duration := ev.End.Sub(ev.Start).Seconds()
+		elapsed := frameTime.Sub(ev.End).Seconds()
+		sum += ev.YawDeltaDeg * (1 - yawResponseFraction(elapsed, duration, quantum))
 	}
 	return sum
 }
 
-// ExcitationCalibrator updates k_yaw only when cumulative stationary mouse excitation > 100 counts
-// and applies overshoot damping whenever consecutive servo errors flip sign.
-type ExcitationCalibrator struct {
-	cumDxAbs   int
+// yawResponseFraction 是匀速输入经延迟和一阶响应后的已完成比例。
+// 参数由灵敏度 10 的实机时序样本拟合，包含截图链路的观测延迟。
+func yawResponseFraction(elapsed, duration float64, quantum int) float64 {
+	q := float64(quantum)
+	if q <= 0 {
+		q = 20
+	}
+	q = clampFloat(q, 10, 40)
+	var tau, delay float64
+	if q <= 20 {
+		k := (q - 10) / 10
+		tau, delay = 0.0868+k*(0.0650-0.0868), 0.1505+k*(0.1226-0.1505)
+	} else {
+		k := (q - 20) / 20
+		tau, delay = 0.0650+k*(0.0567-0.0650), 0.1226+k*(0.1591-0.1226)
+	}
+	response := func(t float64) float64 {
+		if t <= 0 {
+			return 0
+		}
+		return t + tau*math.Expm1(-t/tau)
+	}
+	if duration <= 1e-6 {
+		t := max(elapsed-delay, 0)
+		return 1 - math.Exp(-t/tau)
+	}
+	return clampFloat((response(elapsed+duration-delay)-response(elapsed-delay))/duration, 0, 1)
+}
+
+// ServoDamping 在连续转向误差反向时抑制过冲。
+type ServoDamping struct {
 	prevErrDeg float64
 	hasPrevErr bool
 	gainScale  float64
 }
 
-func NewExcitationCalibrator() *ExcitationCalibrator {
-	return &ExcitationCalibrator{gainScale: 1.0}
+func NewServoDamping() *ServoDamping {
+	return &ServoDamping{gainScale: 1.0}
 }
 
-func (ec *ExcitationCalibrator) Reset() {
-	ec.cumDxAbs = 0
+func (ec *ServoDamping) Reset() {
 	ec.prevErrDeg = 0
 	ec.hasPrevErr = false
 	ec.gainScale = 1.0
 }
 
 // ObserveServoError halves transient proportional gain on sign-flip overshoot and recovers smoothly.
-func (ec *ExcitationCalibrator) ObserveServoError(errDeg float64) float64 {
+func (ec *ServoDamping) ObserveServoError(errDeg float64) float64 {
 	if ec.gainScale <= 0 {
 		ec.gainScale = 1.0
 	}
@@ -97,24 +120,6 @@ func (ec *ExcitationCalibrator) ObserveServoError(errDeg float64) float64 {
 	return ec.gainScale
 }
 
-// TryUpdateYawGain gates online k_yaw updates on stationary excitation (|dx| >= 100 counts).
-func (ec *ExcitationCalibrator) TryUpdateYawGain(dx int, stationary bool, observedDYawDeg, curRate float64) (float64, bool) {
-	if !stationary || dx == 0 {
-		return curRate, false
-	}
-	absDx := absInt(dx)
-	ec.cumDxAbs += absDx
-	if ec.cumDxAbs < 100 || math.Abs(observedDYawDeg) < 6.0 || math.Abs(observedDYawDeg) > 165.0 {
-		return curRate, false
-	}
-	sample := math.Abs(observedDYawDeg) / float64(absDx)
-	if sample <= 0.008 || sample >= 1.0 {
-		return curRate, false
-	}
-	ec.cumDxAbs = 0
-	return 0.75*curRate + 0.25*sample, true
-}
-
 // CameraServo converts yaw errors and 2D screen offsets into exact pinhole perspective turns
 // with over-shoulder aim compensation u*(Z), in-flight pending-turn deduction, overshoot damping,
 // and 150/120 deg behind-target hysteresis latching.
@@ -128,19 +133,19 @@ type CameraServo struct {
 	fracPx       float64
 	behindLatch  int // -1 = committed left, +1 = committed right, 0 = unlocked
 	history      ControlHistory
-	excCal       *ExcitationCalibrator
+	damping      *ServoDamping
 }
 
 func (cs *CameraServo) ResetTracking() {
 	cs.pitchAccumPx, cs.fracPx, cs.behindLatch = 0, 0, 0
 	cs.history.Reset()
-	if cs.excCal != nil {
-		cs.excCal.Reset()
+	if cs.damping != nil {
+		cs.damping.Reset()
 	}
 }
 
 func NewCameraServo(act *Actuators, compass *CompassSensor, cfg config.C3CameraConfig, userDataDir string) *CameraServo {
-	defRate := 0.0554
+	defRate := defaultYawDegPerPx
 	if act != nil && act.cfg.Calibration.DefaultYawDegPerPx > 0 {
 		defRate = act.cfg.Calibration.DefaultYawDegPerPx
 	}
@@ -149,7 +154,7 @@ func NewCameraServo(act *Actuators, compass *CompassSensor, cfg config.C3CameraC
 		compass:  compass,
 		cfg:      cfg,
 		degPerPx: defRate,
-		excCal:   NewExcitationCalibrator(),
+		damping:  NewServoDamping(),
 	}
 	if userDataDir != "" {
 		cs.loadCached(userDataDir)
@@ -207,12 +212,19 @@ func (cs *CameraServo) TurnByDeg(sess *platform.Session, deg float64) error {
 	if sess == nil || math.Abs(deg) < 0.5 {
 		return nil
 	}
-	cs.history.Record(time.Now(), deg, 0)
 	dx := cs.PxForDeg(deg)
 	if dx == 0 {
 		return nil
 	}
-	return cs.act.RotateCamera(sess, dx, 0)
+	return cs.rotateTracked(sess, dx, 0)
+}
+
+func (cs *CameraServo) rotateTracked(sess *platform.Session, dx, dy int) error {
+	start, end, err := cs.act.rotateCameraTimed(sess, dx, dy)
+	if !end.IsZero() {
+		cs.history.Record(start, end, float64(dx)*cs.degPerPx)
+	}
+	return err
 }
 
 // LevelPitch gently nudges camera pitch toward neutral when recovering from top/bottom edge-pinned markers.
@@ -232,16 +244,25 @@ func (cs *CameraServo) RotateToYaw(sess *platform.Session, targetYawDeg float64)
 		if err != nil {
 			return false
 		}
+		captureAt := time.Now()
 		cur, _, ok := cs.compass.ReadYaw(img, sess.Viewport())
 		if !ok {
 			return false
 		}
 		errDeg := ShortestAngleDiff(cur, targetYawDeg)
-		if math.Abs(errDeg) <= cs.cfg.YawToleranceDeg {
+		pending := cs.history.RemainingYawAt(captureAt, sess.Config().C3.Calibration.MouseStepQuantumPx)
+		remaining := errDeg - pending
+		if math.Abs(errDeg) <= cs.cfg.YawToleranceDeg && math.Abs(remaining) <= cs.cfg.YawToleranceDeg {
 			return true
 		}
-		dx := clampStep(int(math.Round((errDeg/max(cs.degPerPx, 0.008))*cs.cfg.ServoGain)), maxStep)
-		if cs.act.RotateCamera(sess, dx, 0) != nil {
+		if math.Abs(remaining) <= cs.cfg.YawToleranceDeg || (math.Abs(pending) > 2 && errDeg*remaining <= 0) {
+			if sess.SleepInterruptible(40*time.Millisecond) != nil {
+				return false
+			}
+			continue
+		}
+		dx := clampStep(int(math.Round((remaining/max(cs.degPerPx, 0.008))*cs.cfg.ServoGain)), maxStep)
+		if cs.rotateTracked(sess, dx, 0) != nil {
 			return false
 		}
 	}
@@ -269,14 +290,11 @@ func (cs *CameraServo) StepScreenTrackingWithDist(
 		aimX = cs.OverShoulderAimX(w, h, distM)
 	}
 	errPx := float64(targetPt.X) - aimX
-	deadband := float64(max(min(cs.cfg.ServoDeadbandPx, 65), 55)) * (float64(w) / 1280.0)
+	// Forward movement requires the observed marker to be close to the aim line.
+	deadband := 12.0 * float64(w) / 1280.0
 	fx := cs.FocalPx(h)
 	errDeg := math.Atan2(errPx, fx) * 180.0 / math.Pi
 
-	if !clamped && math.Abs(errPx) <= deadband {
-		cs.behindLatch = 0
-		return true, nil
-	}
 	// Apply 150/120 deg hysteresis latch when clamped or near rear pole to eliminate left-right oscillation.
 	latchEnter := 150.0
 	latchExit := 120.0
@@ -301,24 +319,37 @@ func (cs *CameraServo) StepScreenTrackingWithDist(
 		cs.behindLatch = 0
 	}
 
-	// Deduct in-flight yaw already dispatched after captureAt so frame latency does not cause overshoot.
-	pending := cs.history.PendingYawSince(captureAt)
-	effDeg := errDeg - clampFloat(pending, min(0, errDeg), max(0, errDeg))
-	gainScale := 1.0
-	if cs.excCal != nil {
-		gainScale = cs.excCal.ObserveServoError(effDeg)
+	quantum := 20
+	if sess != nil {
+		quantum = sess.Config().C3.Calibration.MouseStepQuantumPx
 	}
-	cmdDeg := clampFloat(effDeg*0.92*gainScale, -115, 115)
-	aligned := !clamped && math.Abs(errPx) <= float64(w)*95.0/1280.0
+	pending := cs.history.RemainingYawAt(captureAt, quantum)
+	effDeg := errDeg - pending
+	deadbandDeg := math.Atan2(deadband, fx) * 180 / math.Pi
+	if !clamped && math.Abs(errDeg) <= deadbandDeg && math.Abs(pending) <= deadbandDeg {
+		cs.behindLatch = 0
+		return true, nil
+	}
+	if math.Abs(pending) > deadbandDeg && (errDeg*effDeg <= 0 || math.Abs(effDeg) <= deadbandDeg || math.Abs(errDeg) <= deadbandDeg) {
+		if sess != nil {
+			return false, sess.SleepInterruptible(40 * time.Millisecond)
+		}
+		return false, nil
+	}
+	gainScale := 1.0
+	if cs.damping != nil {
+		gainScale = cs.damping.ObserveServoError(effDeg)
+	}
+	cmdDeg := clampFloat(effDeg*0.95*max(gainScale, 0.8), -115, 115)
+	aligned := false
 	if sess == nil {
 		return aligned, nil
 	}
-	cs.history.Record(time.Now(), cmdDeg, 0)
 	dx := cs.ComputeDeltaXFromDeg(cmdDeg)
 	if dx == 0 {
 		return aligned, nil
 	}
-	return aligned, cs.act.RotateCamera(sess, dx, 0)
+	return aligned, cs.rotateTracked(sess, dx, 0)
 }
 
 // ComputeDeltaXFromDeg 按当前标定增益与亚像素误差累积，将偏航角度换算为整数鼠标位移。

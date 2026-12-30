@@ -1,0 +1,28 @@
+{
+  "Camera_CalibrationStart": {
+    "desc": "返回普通大世界后手动重新标定镜头",
+    "recognition": {"type": "DirectHit"},
+    "action": {"type": "DoNothing"},
+    "timeout": 30000,
+    "next": [
+      "Camera_Calibrate",
+      "[JumpBack]Interface_Scene_MainWorld"
+    ],
+    "on_error": ["Action_ReturnFalse"]
+  },
+  "Camera_Calibrate": {
+    "desc": "手动重新测定当前游戏的镜头灵敏度",
+    "recognition": {"type": "Or", "param": {"any_of": ["Scene_AnyEnterWorld"]}},
+    "pre_delay": 0,
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "Camera_Calibrate",
+        "custom_action_param": {"force": true}
+      }
+    },
+    "post_delay": 0,
+    "rate_limit": 0,
+    "attach": {"yaw_schedule": "once"}
+  }
+}

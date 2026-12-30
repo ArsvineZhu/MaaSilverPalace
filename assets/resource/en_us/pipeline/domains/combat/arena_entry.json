@@ -1,4 +1,144 @@
 {
+  "CombatStamina_RecoStartLower": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          560,
+          388,
+          340,
+          42
+        ],
+        "expected": "(?i)Start\\s*Gauntlet|Start\\s*Trial"
+      }
+    }
+  },
+  "CombatStamina_RecoRewardUpper": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          560,
+          328,
+          340,
+          60
+        ],
+        "expected": "(?i)Claim\\s*Rewards?"
+      }
+    }
+  },
+  "CombatStamina_RecoRewardWorldHUD": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          1120,
+          665,
+          155,
+          45
+        ],
+        "expected": "(?i)Function\\s*Wheel"
+      }
+    }
+  },
+  "CombatStamina_RecoRewardWeeklyHUD": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          20,
+          155,
+          220,
+          50
+        ],
+        "expected": "(?i)Gauntlet\\s*Complete|Trial\\s*Complete"
+      }
+    }
+  },
+  "CombatStamina_RecoRewardPrompt": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          560,
+          320,
+          340,
+          100
+        ],
+        "expected": "(?i)Claim\\s*Rewards?"
+      }
+    }
+  },
+  "CombatStamina_RecoClaimHeader": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          280,
+          175,
+          450,
+          85
+        ],
+        "expected": "(?i)Claim\\s*Rewards?|spend\\s*Vitality\\s*to\\s*claim"
+      }
+    }
+  },
+  "CombatStamina_RecoForfeitDialog": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          470,
+          325,
+          340,
+          50
+        ],
+        "expected": "(?i)Forfeit.*Reward|exit.*Gauntlet|Are\\s*you\\s*sure"
+      }
+    }
+  },
+  "CombatStamina_RecoForfeitConfirm": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          700,
+          400,
+          90,
+          50
+        ],
+        "expected": "(?i)^Confirm$|^OK$"
+      }
+    }
+  },
+  "CombatStamina_RecoVictoryBanner": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          310,
+          120,
+          660,
+          140
+        ],
+        "expected": "(?i)Gauntlet\\s*Complete"
+      }
+    }
+  },
+  "CombatStamina_RecoRetryButton": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          700,
+          635,
+          220,
+          48
+        ],
+        "expected": "(?i)Try\\s*Again"
+      }
+    }
+  },
   "CombatStamina_Stage_CombatTraining": {
     "recognition": {
       "type": "And",
@@ -963,6 +1103,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          355,
+          190,
+          765,
+          360
+        ],
         "expected": "(?i)Experimentum\\s*Ignis|Experimentum\\s*Glaciei|Experimentum\\s*Fulminis|Experimentum\\s*Gravitatis|Experimentum\\s*Radiationis|Experimentum\\s*Albi"
       }
     }
@@ -971,6 +1117,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          355,
+          190,
+          765,
+          80
+        ],
         "expected": "(?i)Wolf\\s*King.?s\\s*Hunt|Superintendence|Rebels.?\\s*Turmoil|Stonefall\\s*Artillery"
       }
     }
@@ -979,6 +1131,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          355,
+          190,
+          765,
+          405
+        ],
         "expected": "(?i)Go"
       }
     }
@@ -1127,6 +1285,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          440,
+          338,
+          400,
+          76
+        ],
         "expected": "(?i)Reactor\\s*Crystal|Philosopher.?s\\s*Stone|Alchemical\\s*Transmutation|¥|￥|\\$"
       }
     },
@@ -1295,11 +1459,120 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          430,
+          480,
+          200,
+          60
+        ],
         "expected": "(?i)Forfeit\\s*Rewards?"
       }
     },
     "focus": {
       "Node.Action.Succeeded": "Clicked Forfeit Rewards; exiting Gauntlet back to world"
+    }
+  },
+  "CombatStamina_ClaimAbandonConfirm": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          "CombatStamina_RecoForfeitDialog",
+          "CombatStamina_RecoForfeitConfirm"
+        ],
+        "box_index": 1
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Confirmed forfeiting rewards and exiting the current Gauntlet"
+    }
+  },
+  "CombatStamina_LeftoverClaimAbandon": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          430,
+          480,
+          200,
+          60
+        ],
+        "expected": "(?i)Forfeit\\s*Rewards?"
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Clicked Forfeit Rewards on leftover claim dialog; waiting for confirmation"
+    }
+  },
+  "CombatStamina_LeftoverClaimAbandonConfirm": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          "CombatStamina_RecoForfeitDialog",
+          "CombatStamina_RecoForfeitConfirm"
+        ],
+        "box_index": 1
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Confirmed leftover reward forfeit; re-entering Gauntlet"
+    }
+  },
+  "CombatStamina_LeftoverClaimModal": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          "CombatStamina_RecoClaimHeader",
+          "CombatStamina_ClaimAbandon"
+        ]
+      }
+    }
+  },
+  "CombatStamina_LeftoverClaimConfirm": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          675,
+          485,
+          160,
+          48
+        ],
+        "expected": "(?i)Claim\\s*Rewards?"
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Claimed leftover rewards; waiting to settle and re-enter Gauntlet"
+    }
+  },
+  "CombatStamina_LeftoverVictoryScreen": {
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          "CombatStamina_RecoVictoryBanner",
+          "CombatStamina_RecoRetryButton"
+        ]
+      }
+    }
+  },
+  "CombatStamina_LeftoverExit": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          360,
+          635,
+          220,
+          48
+        ],
+        "expected": "(?i)Exit\\s*Gauntlet"
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Settled leftover rewards and exited Gauntlet; re-entering to start combat"
     }
   },
   "CombatStamina_NoStaminaPromptCancel": {
@@ -1392,6 +1665,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          1000,
+          635,
+          160,
+          42
+        ],
         "expected": "(?i)Fast\\s*Travel"
       }
     },
@@ -1403,6 +1682,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          1020,
+          635,
+          180,
+          42
+        ],
         "expected": "(?i)Enter\\s*Gauntlet"
       }
     },
@@ -1414,6 +1699,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          1120,
+          665,
+          155,
+          45
+        ],
         "expected": "(?i)Function\\s*Wheel"
       }
     }
@@ -1422,14 +1713,142 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          1120,
+          665,
+          155,
+          45
+        ],
         "expected": "(?i)Function\\s*Wheel"
       }
+    }
+  },
+  "CombatStamina_CloseEscMenu": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          980,
+          420,
+          130,
+          50
+        ],
+        "expected": "(?i)Unstuck"
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Closed leftover ESC menu after reward homing failure"
+    }
+  },
+  "CombatStamina_StartInteract_SelectWhenRewardListed": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          "CombatStamina_RecoStartLower",
+          "CombatStamina_RecoRewardUpper",
+          {
+            "sub_name": "f_key_on_reward_row",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  600,
+                  330,
+                  50,
+                  36
+                ],
+                "expected": "F"
+              }
+            }
+          }
+        ],
+        "box_index": 0
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Claim Rewards was on the upper row; scrolled to Start Gauntlet"
+    }
+  },
+  "CombatStamina_StartInteract_AfterScroll": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          "CombatStamina_RecoStartLower",
+          "CombatStamina_RecoRewardUpper",
+          {
+            "sub_name": "f_key_on_start_row",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  600,
+                  378,
+                  50,
+                  40
+                ],
+                "expected": "F"
+              }
+            }
+          }
+        ],
+        "box_index": 0
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Pressed [F] on Start Gauntlet after scrolling"
+    }
+  },
+  "CombatStamina_LeftoverRewardInteract": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "in_world_hud",
+            "recognition": {
+              "type": "Or",
+              "param": {
+                "any_of": [
+                  "CombatStamina_RecoRewardWorldHUD",
+                  {
+                    "sub_name": "weekly_completed_hud",
+                    "recognition": {
+                      "type": "OCR",
+                      "param": {
+                        "roi": [
+                          20,
+                          155,
+                          220,
+                          50
+                        ],
+                        "expected": "(?i)Gauntlet\\s*Complete"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "CombatStamina_RecoRewardPrompt"
+        ]
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Found leftover Claim Rewards before combat; pressed F to open the claim dialog"
     }
   },
   "CombatStamina_StartInteract": {
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          560,
+          328,
+          340,
+          60
+        ],
         "expected": "(?i)Start\\s*Gauntlet|Start\\s*Trial"
       }
     },
@@ -1441,6 +1860,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          1020,
+          635,
+          180,
+          42
+        ],
         "expected": "(?i)Enter\\s*Gauntlet"
       }
     },
@@ -1452,6 +1877,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          1010,
+          632,
+          210,
+          48
+        ],
         "expected": "(?i)Start\\s*Battle|Start\\s*Combat"
       }
     },
@@ -1554,55 +1985,13 @@
               "type": "Or",
               "param": {
                 "any_of": [
-                  {
-                    "sub_name": "world_hud_tab",
-                    "recognition": {
-                      "type": "OCR",
-                      "param": {
-                        "roi": [
-                          1120,
-                          665,
-                          155,
-                          45
-                        ],
-                        "expected": "(?i)Function\\s*Wheel"
-                      }
-                    }
-                  },
-                  {
-                    "sub_name": "weekly_completed_hud",
-                    "recognition": {
-                      "type": "OCR",
-                      "param": {
-                        "roi": [
-                          20,
-                          155,
-                          220,
-                          50
-                        ],
-                        "expected": "(?i)Gauntlet\\s*Complete|Trial\\s*Complete"
-                      }
-                    }
-                  }
+                  "CombatStamina_RecoRewardWorldHUD",
+                  "CombatStamina_RecoRewardWeeklyHUD"
                 ]
               }
             }
           },
-          {
-            "sub_name": "reward_f_prompt",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  560,
-                  320,
-                  340,
-                  100
-                ],
-                "expected": "(?i)Claim\\s*Rewards?"
-              }
-            }
-          }
+          "CombatStamina_RecoRewardPrompt"
         ]
       }
     }
@@ -1611,6 +2000,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          20,
+          155,
+          220,
+          50
+        ],
         "expected": "(?i)Gauntlet\\s*Complete|Trial\\s*Complete"
       }
     },
@@ -1666,36 +2061,8 @@
       "type": "And",
       "param": {
         "all_of": [
-          {
-            "sub_name": "claim_modal_header",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  280,
-                  175,
-                  450,
-                  85
-                ],
-                "expected": "(?i)Claim\\s*Rewards?|spend\\s*Vitality\\s*to\\s*claim"
-              }
-            }
-          },
-          {
-            "sub_name": "claim_abandon_btn",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  430,
-                  480,
-                  200,
-                  60
-                ],
-                "expected": "(?i)Forfeit\\s*Rewards?"
-              }
-            }
-          }
+          "CombatStamina_RecoClaimHeader",
+          "CombatStamina_ClaimAbandon"
         ]
       }
     }
@@ -1704,6 +2071,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          675,
+          485,
+          160,
+          48
+        ],
         "expected": "(?i)Claim\\s*Rewards?"
       }
     },
@@ -1716,36 +2089,8 @@
       "type": "Or",
       "param": {
         "any_of": [
-          {
-            "sub_name": "victory_banner",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  310,
-                  120,
-                  660,
-                  140
-                ],
-                "expected": "(?i)Gauntlet\\s*Complete"
-              }
-            }
-          },
-          {
-            "sub_name": "retry_button",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  700,
-                  635,
-                  220,
-                  48
-                ],
-                "expected": "(?i)Try\\s*Again"
-              }
-            }
-          }
+          "CombatStamina_RecoVictoryBanner",
+          "CombatStamina_RecoRetryButton"
         ]
       }
     }
@@ -1776,6 +2121,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          700,
+          635,
+          220,
+          48
+        ],
         "expected": "(?i)Try\\s*Again"
       }
     },
@@ -1787,6 +2138,12 @@
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          360,
+          635,
+          220,
+          48
+        ],
         "expected": "(?i)Exit\\s*Gauntlet"
       }
     },
@@ -1794,11 +2151,98 @@
       "Node.Action.Succeeded": "Clicked Exit Gauntlet; returning to world"
     }
   },
+  "CombatStamina_FailedCombatLoop": {
+    "focus": {
+      "Node.Action.Starting": "Combat did not finish; exiting battle and restoring settings"
+    }
+  },
+  "CombatStamina_FailedCombat_ExitPause": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "pause_continue",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  30,
+                  510,
+                  280,
+                  175
+                ],
+                "expected": "(?i)^Continue$|^Resume$"
+              }
+            }
+          },
+          {
+            "sub_name": "pause_exit",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  30,
+                  510,
+                  280,
+                  175
+                ],
+                "expected": "(?i)Exit\\s*Battle|Leave\\s*Battle"
+              }
+            }
+          }
+        ],
+        "box_index": 1
+      }
+    }
+  },
+  "CombatStamina_FailedCombat_OpenPause": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          20,
+          155,
+          220,
+          50
+        ],
+        "expected": "(?i)Defeat\\s*all\\s*enemies"
+      }
+    }
+  },
+  "CombatStamina_FailedCombat_World": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          1120,
+          665,
+          155,
+          45
+        ],
+        "expected": "(?i)Function\\s*Wheel"
+      }
+    }
+  },
   "Arena_BossCompleteBanner": {
     "recognition": {
       "type": "OCR",
       "param": {
+        "roi": [
+          20,
+          120,
+          1240,
+          140
+        ],
         "expected": "(?i)Gauntlet\\s*Complete|Gauntlet\\s*Succeeded|Trial\\s*Complete|Victory"
+      }
+    }
+  },
+  "CombatStamina_RewardIfNoStartPrompt": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "(?i)Start\\s*Gauntlet|Start\\s*Trial"
       }
     }
   }

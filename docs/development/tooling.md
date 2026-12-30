@@ -123,6 +123,8 @@ uv run python scripts/render_release_notes.py --check-changelog
 uv run python scripts/render_release_notes.py --version 1.1.0 --dist-dir dist/release --out dist/release/RELEASE_NOTES.md
 ```
 
+发布 ZIP 根目录直接包含 `interface.json`、启动器与资源目录，不额外套版本号目录，以便 MXU 自动更新直接覆盖安装目录。手动安装时先创建独立目录，再将 ZIP 内容解压到该目录。
+
 主要参数（`scripts/bundle_release.py`）：
 
 - `--platform`：`win-x86_64`（默认）、`linux-x86_64`、`macos-arm64`；

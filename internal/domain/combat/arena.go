@@ -4,12 +4,10 @@ import (
 	"fmt"
 	"image"
 	"path/filepath"
-	"sync"
 	"time"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 
-	"github.com/ArsvineZhu/MaaSilverPalace/internal/ariadne"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/c3"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
@@ -44,6 +42,15 @@ type RunParams struct {
 	DryRun                    bool     `json:"dry_run"`
 	InitialStamina            *int     `json:"initial_stamina,omitempty"`
 	WeeklyAttemptsRemaining   *int     `json:"weekly_attempts_remaining,omitempty"`
+}
+
+// WantsSimplifiedGameMode 判断进战前是否要把游戏操作模式切到简化模式。
+// 经典轮切选项只覆写 combat_mode，simplified_combat 仍可能保持默认 true，因此经典模式优先。
+func (p RunParams) WantsSimplifiedGameMode() bool {
+	if p.CombatMode == string(c3.CombatModeClassicRotation) {
+		return false
+	}
+	return p.SimplifiedCombat
 }
 
 func DefaultRunParams(safety config.SafetyConfig) RunParams {
@@ -180,6 +187,9 @@ func runArenaCombatKernel(sess *platform.Session, eng *vision.Engine, kernel *c3
 		IncludeUltimate: p.IncludeUltimate,
 		SilverCue:       cue,
 		Diag:            diag,
+		DetectPause: func(frame *image.RGBA) (func() error, bool) {
+			return detectArenaPause(sess, eng, frame)
+		},
 		CheckTerminal: func(frame *image.RGBA, _ int) (c3.CombatOutcome, bool) {
 			return CheckArenaTerminal(eng, frame, arenaUI)
 		},
@@ -190,76 +200,6 @@ func runArenaCombatKernel(sess *platform.Session, eng *vision.Engine, kernel *c3
 	}
 	span.End(resLabel)
 	return out, err
-}
-
-func maybeDetectSquad(eng *vision.Engine, img *image.RGBA, matcher *vision.AvatarMatcher, reg *ProfileRegistry, lay c3.Layout, arenaUI ArenaUISpec, p *RunParams, squadRoles *[]c3.SquadSlotRole, mainDPSCharID *string) {
-	if matcher == nil {
-		return
-	}
-	if !hasAnyTermAt(eng, img, arenaUI.ROIs["world_hud"], contract.AnchorRight, arenaUI.Keywords("world_idle")) &&
-		!hasAnyTermAt(eng, img, arenaUI.ROIs["combat_hud"], contract.AnchorRight, arenaUI.Keywords("combat_active")) {
-		return
-	}
-	matches := c3.ScanSquadWheel(img, matcher, lay)
-	var prios map[string]int
-	if reg != nil {
-		prios = reg.CarryPriorities()
-	}
-	plan := c3.AnalyzeSquad(matches, prios)
-	if p.MainDPSSlot <= 0 && plan.MainDPSSlot >= 1 && plan.MainDPSSlot <= 4 {
-		p.MainDPSSlot = plan.MainDPSSlot
-	}
-	if p.MainDPSSlot >= 1 && p.MainDPSSlot <= 4 && matches[p.MainDPSSlot-1].Hit {
-		*mainDPSCharID = matches[p.MainDPSSlot-1].CharID
-	} else if plan.MainDPSCharID != "" {
-		*mainDPSCharID = plan.MainDPSCharID
-	}
-	var slots4 [4]string
-	hitCnt := 0
-	for i, m := range matches {
-		if i < 4 && m.Hit && m.CharID != "" {
-			slots4[i] = m.CharID
-			hitCnt++
-		}
-	}
-	if eng != nil && eng.Session() != nil && eng.Session().Paths().UserDataDir != "" {
-		store := platform.NewLocalStateStore(eng.Session().Paths().UserDataDir)
-		if hitCnt == 4 {
-			_ = store.SetConfirmedTeam(slots4, p.MainDPSSlot)
-		} else if st, lErr := store.Load(); lErr == nil && st.ConfirmedTeam.Slots[0] != "" {
-			slots4 = st.ConfirmedTeam.Slots
-			hitCnt = 4
-		}
-	}
-	if len(*squadRoles) == 0 && reg != nil {
-		ids := make([]string, 0, 4)
-		for _, id := range slots4 {
-			if id != "" {
-				ids = append(ids, id)
-			}
-		}
-		if len(ids) > 0 {
-			*squadRoles = reg.BuildSquadRoles(ids)
-			if p.LowHPSwapSlot <= 0 {
-				p.LowHPSwapSlot = FirstSustainSlot(*squadRoles)
-			}
-		}
-	}
-}
-
-func isClaimRewardsModal(eng *vision.Engine, img *image.RGBA, arenaUI ArenaUISpec) bool {
-	if !hasAnyTerm(eng, img, arenaUI.ROIs["settlement_actions"], arenaUI.Keywords("claim_rewards")) {
-		return false
-	}
-	if hasAnyTerm(eng, img, arenaUI.ROIs["interact_prompt"], arenaUI.Keywords("reward_beacon_interact")) {
-		return false
-	}
-	if txt, err := eng.OCRText(img, contract.RectFromArray(arenaUI.ROIs["reward_modal_stamina"]), contract.AnchorRight, false); err == nil {
-		if _, _, hasModalStam := ParseStaminaCounter(txt); hasModalStam {
-			return true
-		}
-	}
-	return hasAnyTerm(eng, img, arenaUI.ROIs["settlement_actions"], arenaUI.Keywords("claim_exclude"))
 }
 
 func hasAnyTerm(eng *vision.Engine, img *image.RGBA, roi [4]int, terms []string) bool {
@@ -280,56 +220,62 @@ func hasAnyTermAt(eng *vision.Engine, img *image.RGBA, roi [4]int, anchor contra
 
 func runRewardBookHomingOnce(sess *platform.Session, _ *vision.Engine, homing *c3.WorldMarkerHomingSkill, arenaUI ArenaUISpec) (bool, error) {
 	return homing.Run(sess, c3.HomingOptions{
-		MarkerTemplateRel:       rewardBookMarkerRel,
-		InteractROI:             contract.RectFromArray(arenaUI.ROIs["interact_prompt"]),
-		InteractAnchor:          contract.AnchorCenter,
-		InteractTerms:           arenaUI.OCRKeywords["reward_beacon_interact"],
-		FloatingROI:             contract.Rect{},
-		StepHoldMs:              360,
-		MaxSteps:                42,
-		MaxConsecutiveMisses:    12,
-		RequireGoldRing:         false,
-		SearchYawOnMiss:         true,
-		DisableVault:            true,
-		FallbackMobiusBillboard: true,
+		MarkerTemplateRel:    rewardBookMarkerRel,
+		InteractROI:          contract.RectFromArray(arenaUI.ROIs["interact_prompt"]),
+		InteractAnchor:       contract.AnchorCenter,
+		InteractTerms:        arenaUI.OCRKeywords["reward_beacon_interact"],
+		FloatingROI:          contract.Rect{},
+		StepHoldMs:           360,
+		MaxSteps:             42,
+		MaxConsecutiveMisses: 18,
+		RequireGoldRing:      false,
+		SearchYawOnMiss:      true,
+		DisableVault:         true,
+		CenterTarget:         true,
+		MarkerOnly:           true,
 	})
 }
 
 // ArenaCombatKernelAction 为纯 Pipeline 历练流程提供 Arena_CombatKernel 自定义动作入口。
 type ArenaCombatKernelAction struct {
-	cfg             config.Snapshot
-	paths           platform.Paths
-	diag            *platform.DiagStream
-	bus             *platform.InputBus
-	sgMu            sync.Mutex
-	sgVerifiedUntil time.Time
-	sgLockNorth     bool
-	sgSimplified    bool
-	sgCombatMode    string
+	cfg      config.Snapshot
+	paths    platform.Paths
+	diag     *platform.DiagStream
+	bus      *platform.InputBus
+	settings *ArenaSettings
 }
 
 func NewArenaCombatKernelAction(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream, bus *platform.InputBus) *ArenaCombatKernelAction {
 	return &ArenaCombatKernelAction{cfg: cfg, paths: paths, diag: diag, bus: bus}
 }
 
-var _ maa.CustomActionRunner = (*ArenaCombatKernelAction)(nil)
-
-func (a *ArenaCombatKernelAction) isSettingsGuardRecentlyVerified(now time.Time, lockNorth, simplified bool, combatMode string) bool {
-	a.sgMu.Lock()
-	defer a.sgMu.Unlock()
-	return now.Before(a.sgVerifiedUntil) &&
-		a.sgLockNorth == lockNorth &&
-		a.sgSimplified == simplified &&
-		a.sgCombatMode == combatMode
+func (a *ArenaCombatKernelAction) BindSettings(settings *ArenaSettings) {
+	a.settings = settings
 }
 
-func (a *ArenaCombatKernelAction) markSettingsGuardVerified(now time.Time, lockNorth, simplified bool, combatMode string) {
-	a.sgMu.Lock()
-	defer a.sgMu.Unlock()
-	a.sgVerifiedUntil = now.Add(5 * time.Minute)
-	a.sgLockNorth = lockNorth
-	a.sgSimplified = simplified
-	a.sgCombatMode = combatMode
+var _ maa.CustomActionRunner = (*ArenaCombatKernelAction)(nil)
+
+// 胜利开启新一轮结算，限次节点在轮内保留重试预算。
+var arenaRoundHitCounts = [...]string{
+	"CombatStamina_ApproachBeacon",
+	"CombatStamina_StartInteract_SelectWhenRewardListed",
+	"CombatStamina_StartInteract_AfterScroll",
+	"CombatStamina_StartInteract",
+	"CombatStamina_LeftoverRewardInteract",
+	"CombatStamina_RewardHomingNode",
+	"CombatStamina_RewardInteract",
+	"CombatStamina_CloseEscMenu",
+	"CombatStamina_WeeklyCompletedFallbackEsc",
+	"CombatStamina_Retry",
+}
+
+func resetArenaRoundHitCounts(ctx *maa.Context) error {
+	for _, name := range arenaRoundHitCounts {
+		if err := ctx.ClearHitCount(name); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *ArenaCombatKernelAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
@@ -341,6 +287,10 @@ func (a *ArenaCombatKernelAction) Run(ctx *maa.Context, arg *maa.CustomActionArg
 	_ = sess.DecodeActionParams(arg, &params)
 	if params.DryRun {
 		return true
+	}
+	if arg == nil || !a.settings.Prepared(arg.TaskID) {
+		a.diag.Emit("combat", "settings_not_prepared", nil)
+		return false
 	}
 	cat, err := LoadCatalog(a.paths.DataPath())
 	if err != nil {
@@ -354,30 +304,6 @@ func (a *ArenaCombatKernelAction) Run(ctx *maa.Context, arg *maa.CustomActionArg
 	if captured, capErr := sess.Capture(); capErr == nil {
 		frame = captured
 	}
-
-	var sg *ariadne.SettingsGuard
-	var snap ariadne.SettingsSnapshot
-	sgApplied := false
-	if params.UseSettingsGuard && frame != nil &&
-		!a.isSettingsGuardRecentlyVerified(time.Now(), params.MinimapLockNorth, params.SimplifiedCombat, params.CombatMode) &&
-		hasAnyTermAt(eng, frame, arenaUI.ROIs["world_hud"], contract.AnchorRight, arenaUI.Keywords("world_idle")) {
-		sg, _ = ariadne.NewSettingsGuard()
-		if sg != nil {
-			snap, _ = sg.Apply(eng, a.bus, params.MinimapLockNorth, params.SimplifiedCombat, params.CombatMode)
-			sgApplied = true
-			if snap.Captured && !snap.MinimapChanged && !snap.CombatChanged && len(snap.AssistsWereOff) == 0 {
-				a.markSettingsGuardVerified(time.Now(), params.MinimapLockNorth, params.SimplifiedCombat, params.CombatMode)
-			}
-			if refreshed, capErr := sess.Capture(); capErr == nil {
-				frame = refreshed
-			}
-		}
-	}
-	defer func() {
-		if sgApplied && params.RestoreSettingsOnExit && sg != nil {
-			sg.Restore(eng, a.bus, snap, params.MinimapLockNorth, params.SimplifiedCombat)
-		}
-	}()
 
 	lay := c3.ResolveLayout(sess)
 	act := c3.NewActuators(a.bus, sess.Config().C3, lay)
@@ -406,7 +332,15 @@ func (a *ArenaCombatKernelAction) Run(ctx *maa.Context, arg *maa.CustomActionArg
 		"outcome": outcome,
 		"err":     errMsg(kErr),
 	})
-	return kErr == nil && outcome == c3.CombatVictory
+	if kErr != nil || outcome != c3.CombatVictory {
+		return false
+	}
+	if err := resetArenaRoundHitCounts(ctx); err != nil {
+		a.diag.Emit("combat", "arena_round_reset_failed", map[string]any{"err": err.Error()})
+		return false
+	}
+	a.diag.Emit("combat", "arena_round_counts_reset", nil)
+	return true
 }
 
 // ArenaRewardHomingAction 为战后 3D 奖励书寻路交互提供 Arena_RewardHoming 自定义动作入口。
@@ -458,25 +392,55 @@ func (a *ArenaRewardHomingAction) Run(ctx *maa.Context, arg *maa.CustomActionArg
 				return true
 			}
 			if hasAnyTerm(eng, img, arenaUI.ROIs["interact_prompt"], arenaUI.Keywords("reward_beacon_interact")) {
-				_ = act.TapInteract(sess)
-				_ = sess.SleepInterruptible(900 * time.Millisecond)
+				if err := act.TapInteract(sess); err != nil {
+					span.End("interact_failed", map[string]any{"attempt": attempt, "err": err.Error()})
+					return false
+				}
+				if err := sess.SleepInterruptible(900 * time.Millisecond); err != nil {
+					span.End("stopped")
+					return false
+				}
 				span.End("interacted_direct", map[string]any{"attempt": attempt})
 				return true
+			}
+			if detectEscMenu(eng, img) {
+				if !closeEscMenu(a.bus, sess) {
+					span.End("esc_menu_close_failed", map[string]any{"attempt": attempt})
+					return false
+				}
+				a.diag.Emit("combat", "reward_homing_closed_menu", map[string]any{"attempt": attempt})
+				continue
 			}
 		}
 		homed, hErr := runRewardBookHomingOnce(sess, eng, homing, arenaUI)
 		if hErr != nil {
-			span.End("error", map[string]any{"attempt": attempt})
+			if sess.Stopping() {
+				span.End("stopped")
+				return false
+			}
+			if img, cErr := sess.Capture(); cErr == nil && detectEscMenu(eng, img) {
+				if closeEscMenu(a.bus, sess) {
+					a.diag.Emit("combat", "reward_homing_closed_menu", map[string]any{"attempt": attempt, "after_error": true})
+					continue
+				}
+			}
+			a.diag.Emit("combat", "reward_homing_failed", map[string]any{"attempt": attempt, "err": hErr.Error()})
+			span.End("error", map[string]any{"attempt": attempt, "err": hErr.Error()})
 			return false
 		}
 		if homed {
-			_ = sess.SleepInterruptible(900 * time.Millisecond)
+			if err := sess.SleepInterruptible(900 * time.Millisecond); err != nil {
+				span.End("stopped")
+				return false
+			}
 			span.End("homed", map[string]any{"attempt": attempt})
 			a.diag.Emit("combat", "reward_homing_finished", map[string]any{"homed": true, "attempts": attempt + 1})
 			return true
 		}
-		_ = act.TapInteract(sess)
-		_ = sess.SleepInterruptible(500 * time.Millisecond)
+		if err := sess.SleepInterruptible(500 * time.Millisecond); err != nil {
+			span.End("stopped")
+			return false
+		}
 	}
 	span.End("exhausted")
 	a.diag.Emit("combat", "reward_homing_finished", map[string]any{"homed": false})

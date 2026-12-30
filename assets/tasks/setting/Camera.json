@@ -1,0 +1,62 @@
+{
+  "task": [
+    {
+      "name": "CameraCalibration",
+      "label": "$task.CameraCalibration.label",
+      "entry": "Camera_CalibrationStart",
+      "default_check": false,
+      "description": "$task.CameraCalibration.description",
+      "group": ["tools"],
+      "resource": [
+        "CN",
+        "Global-EN"
+      ],
+      "controller": [
+        "Win32-Front",
+        "Linux-Gamescope",
+        "Linux-ScreenCast",
+        "MacOS-Front"
+      ]
+    }
+  ],
+  "option": {
+    "Camera_CalibrationSchedule": {
+      "type": "select",
+      "label": "$option.Camera_CalibrationSchedule.label",
+      "description": "$option.Camera_CalibrationSchedule.description",
+      "cases": [
+        {
+          "name": "once",
+          "label": "$case.Camera_CalibrationSchedule.once.label",
+          "pipeline_override": {"Camera_Calibrate": {"attach": {"yaw_schedule": "once"}}}
+        },
+        {
+          "name": "startup",
+          "label": "$case.Camera_CalibrationSchedule.startup.label",
+          "pipeline_override": {"Camera_Calibrate": {"attach": {"yaw_schedule": "startup"}}}
+        },
+        {
+          "name": "daily",
+          "label": "$case.Camera_CalibrationSchedule.daily.label",
+          "pipeline_override": {"Camera_Calibrate": {"attach": {"yaw_schedule": "daily"}}}
+        },
+        {
+          "name": "weekly",
+          "label": "$case.Camera_CalibrationSchedule.weekly.label",
+          "pipeline_override": {"Camera_Calibrate": {"attach": {"yaw_schedule": "weekly"}}}
+        }
+      ],
+      "default_case": "once"
+    }
+  },
+  "global_option": ["Camera_CalibrationSchedule"],
+  "setting": [
+    {
+      "name": "setting_camera",
+      "label": "$setting.camera.label",
+      "description": "$setting.camera.description",
+      "option": ["Camera_CalibrationSchedule"],
+      "default_expand": false
+    }
+  ]
+}

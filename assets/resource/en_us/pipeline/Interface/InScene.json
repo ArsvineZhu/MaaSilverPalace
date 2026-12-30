@@ -19,132 +19,16 @@
               "type": "Or",
               "param": {
                 "any_of": [
-                  {
-                    "sub_name": "redline_nav",
-                    "recognition": {
-                      "type": "OCR",
-                      "param": {
-                        "roi": [
-                          20,
-                          15,
-                          220,
-                          340
-                        ],
-                        "expected": "(?i)Curated\\s*Bundles|Mind\\s*Shard\\s*Exchange|Philosophy\\s*Shop|Guiding\\s*Moonlight|Beacon\\s*of\\s*Truth|Luna.?s\\s*Grace|Purchase\\s*Levels|Philosopher.?s\\s*Stone|Revelation|¥|￥|\\$"
-                      }
-                    }
-                  },
-                  {
-                    "sub_name": "redline_cards",
-                    "recognition": {
-                      "type": "OCR",
-                      "param": {
-                        "roi": [
-                          200,
-                          120,
-                          1060,
-                          570
-                        ],
-                        "expected": "(?i)Curated\\s*Bundles|Mind\\s*Shard\\s*Exchange|Philosophy\\s*Shop|Guiding\\s*Moonlight|Beacon\\s*of\\s*Truth|Luna.?s\\s*Grace|Purchase\\s*Levels|Philosopher.?s\\s*Stone|spend\\s*responsibly|play\\s*in\\s*moderation|Double\\s*\\(Once\\s*Only\\)|¥|￥|\\$"
-                      }
-                    }
-                  },
-                  {
-                    "sub_name": "redline_gacha_btns",
-                    "recognition": {
-                      "type": "OCR",
-                      "param": {
-                        "roi": [
-                          740,
-                          620,
-                          520,
-                          85
-                        ],
-                        "expected": "(?i)Revelation\\s*[×x]\\s*(1|10)"
-                      }
-                    }
-                  },
-                  {
-                    "sub_name": "loading_connecting",
-                    "recognition": {
-                      "type": "OCR",
-                      "param": {
-                        "roi": [
-                          540,
-                          70,
-                          200,
-                          70
-                        ],
-                        "expected": "(?i)Connecting"
-                      }
-                    }
-                  },
-                  {
-                    "sub_name": "loading_lore",
-                    "recognition": {
-                      "type": "OCR",
-                      "param": {
-                        "roi": [
-                          0,
-                          560,
-                          260,
-                          140
-                        ],
-                        "expected": "(?i)Back\\s*to\\s*Silvernia|Silvernia"
-                      }
-                    }
-                  },
-                  {
-                    "sub_name": "loading_pct",
-                    "recognition": {
-                      "type": "OCR",
-                      "param": {
-                        "roi": [
-                          1195,
-                          630,
-                          75,
-                          55
-                        ],
-                        "expected": "\\d+%"
-                      }
-                    }
-                  },
+                  "Scene_RedlineGuard",
+                  "__ScenePrivateWaitLoading",
                   {
                     "sub_name": "monthly_card_gate",
                     "recognition": {
                       "type": "And",
                       "param": {
                         "all_of": [
-                          {
-                            "sub_name": "monthly_days_remaining",
-                            "recognition": {
-                              "type": "OCR",
-                              "param": {
-                                "roi": [
-                                  520,
-                                  180,
-                                  240,
-                                  60
-                                ],
-                                "expected": "(?i)Days\\s*Remaining"
-                              }
-                            }
-                          },
-                          {
-                            "sub_name": "monthly_tap_claim",
-                            "recognition": {
-                              "type": "OCR",
-                              "param": {
-                                "roi": [
-                                  540,
-                                  520,
-                                  200,
-                                  80
-                                ],
-                                "expected": "(?i)Claim|Tap\\s*to\\s*Claim"
-                              }
-                            }
-                          }
+                          "__ScenePrivateMonthlyCardTitle",
+                          "__ScenePrivateMonthlyCardConfirm"
                         ]
                       }
                     }
@@ -155,39 +39,8 @@
                       "type": "And",
                       "param": {
                         "all_of": [
-                          {
-                            "sub_name": "sg_intro_title",
-                            "recognition": {
-                              "type": "OCR",
-                              "param": {
-                                "roi": [
-                                  260,
-                                  70,
-                                  760,
-                                  120
-                                ],
-                                "expected": [
-                                  "(?i)Scarlet\\s*Gambit",
-                                  "(?i)Curio\\s*Exchange"
-                                ]
-                              }
-                            }
-                          },
-                          {
-                            "sub_name": "sg_intro_confirm",
-                            "recognition": {
-                              "type": "OCR",
-                              "param": {
-                                "roi": [
-                                  500,
-                                  620,
-                                  280,
-                                  80
-                                ],
-                                "expected": "(?i)Confirm|OK"
-                              }
-                            }
-                          }
+                          "__ScenePrivateScarletIntroTitle",
+                          "__ScenePrivateScarletIntroConfirm"
                         ]
                       }
                     }

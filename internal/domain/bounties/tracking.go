@@ -157,7 +157,9 @@ func (a *WorldHomingAndEngageAction) Run(ctx *maa.Context, arg *maa.CustomAction
 	}
 	defer func() {
 		if sgApplied && p.RestoreSettingsOnExit && sg != nil {
-			sg.Restore(eng, a.bus, snap, true, true)
+			if err := sg.Restore(eng, a.bus, snap, true, true); err != nil {
+				a.diag.Emit("bounties", "settings_restore_failed", map[string]any{"err": err.Error()})
+			}
 		}
 	}()
 
