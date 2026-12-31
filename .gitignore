@@ -25,6 +25,7 @@ local.toml
 /assets/config/
 /captures/
 /docs/captures/
+/docs/superpowers/
 /logs/
 /state/
 

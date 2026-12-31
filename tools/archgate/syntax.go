@@ -12,8 +12,8 @@ import (
 func checkSyntaxRules(rootDir, modPath string, pkg *packages.Package, from pkgClass) []Violation {
 	var violations []Violation
 	isProd := productionLayers[from.layer]
-	allowSysCap := from.layer == "platform" || from.layer == "launcher" || (from.layer == "cmd" && from.name == "launcher") || from.layer == "tools"
-	allowGoroutines := from.layer == "platform" || from.layer == "host" || from.layer == "launcher" || (from.layer == "cmd" && from.name == "launcher") || from.layer == "tools"
+	allowSysCap := from.layer == "platform" || from.layer == "setup" || (from.layer == "cmd" && from.name == "setup") || from.layer == "tools"
+	allowGoroutines := from.layer == "platform" || from.layer == "host" || from.layer == "setup" || (from.layer == "cmd" && from.name == "setup") || from.layer == "tools"
 
 	for _, file := range pkg.Syntax {
 		relFile := relNodeFile(rootDir, pkg.Fset, file.Pos())
@@ -45,7 +45,7 @@ func checkFileImports(rootDir, modPath string, pkg *packages.Package, from pkgCl
 		// AG-02：限制系统调用能力的使用范围。
 		if !allowSysCap && (impPath == "syscall" || impPath == "unsafe" || impPath == "os/exec" || strings.HasPrefix(impPath, "golang.org/x/sys")) {
 			violations = append(violations, posViolation(rootDir, pkg.Fset, imp.Pos(), "AG-02",
-				fmt.Sprintf("import %q is confined to internal/platform, internal/launcher, cmd/launcher, and tools/ (found in %s)", impPath, from.rel)))
+				fmt.Sprintf("import %q is confined to internal/platform, internal/setup, cmd/setup, and tools/ (found in %s)", impPath, from.rel)))
 			continue
 		}
 		if impPath != modPath && !strings.HasPrefix(impPath, modPath+"/") {

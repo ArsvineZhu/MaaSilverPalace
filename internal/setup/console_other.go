@@ -1,6 +1,6 @@
 //go:build !windows
 
-package launcher
+package setup
 
 import "os"
 
@@ -10,7 +10,6 @@ func initConsole() bool {
 	return err == nil && st.Mode()&os.ModeCharDevice != 0
 }
 
-// isInteractiveStdin 判断非 Windows 终端标准输入是否为 TTY。
 func isInteractiveStdin() bool {
 	st, err := os.Stdin.Stat()
 	return err == nil && st.Mode()&os.ModeCharDevice != 0

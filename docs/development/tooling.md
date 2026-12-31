@@ -38,7 +38,7 @@ uv run setup-workspace
 
 1. 拉取并缓存 `MaaFramework`、`MXU` 与 `ppocr_v6/small`（`det.onnx` / `rec.onnx`）到工作区；
 2. 挂接资源目录（含 `resource_adb`、多语系 `locales` 与 `data`），并部署独立 `install/interface.json` 与 `sp_native` 动态库；
-3. 编译 `maasp`（`cmd/maasp`）与 `MaaSilverPalace`（`cmd/launcher`）并部署至 `install/agent/maasp(.exe)`。
+3. 安装 MXU 主程序为 `install/MaaSilverPalace(.exe)`，编译 `cmd/maasp` 至 `install/agent/maasp(.exe)`。
 
 **Windows 注意**：运行 `install/MaaSilverPalace.exe` 需**以管理员身份启动**（避免 UIPI 拦截键鼠消息）；重编报文件占用时先关闭 GUI 与残留 `maasp.exe`。
 
@@ -91,7 +91,7 @@ uv run python scripts/verify_repo.py [SCOPE ...] [--jobs 4] [--root .] [--json] 
 | `archgate`   | `go run ./tools/archgate`（`AG-01..04, AG-06`）                                          | `--dev` / `--final`            |
 | `lint`       | `gofmt -l`、`go vet ./...`、`golangci-lint`（若安装）、`ruff`、`basedpyright`            | `--dev` / `--final`            |
 | `tests-fast` | `MAASP_DISABLE_OS_INPUT=1 go test -short ./...`                                          | `--dev`                        |
-| `build`      | 交叉编译 `cmd/maasp` 与 `cmd/launcher`（`linux/amd64`、`windows/amd64`、`darwin/arm64`） | `--final`                      |
+| `build`      | 交叉编译 `cmd/maasp` 与 `cmd/setup`（`linux/amd64`、`windows/amd64`、`darwin/arm64`） | `--final`                      |
 | `tests`      | `MAASP_DISABLE_OS_INPUT=1 go test -count=1 ./...`（含 MaaFW C++ 引擎集成测试）           | `--final`                      |
 
 ### 4.2 静态架构门禁（`tools/archgate`）
@@ -101,7 +101,7 @@ go run ./tools/archgate [--root .]
 ```
 
 - **`AG-01`**：强制五层单向 DAG（`L0 ← L1 ← L2 ← L3 ← L4 ← L5`），L3 兄弟域零横向导入，生产代码禁止导入 `tests/` 或 `tools/`。
-- **`AG-02`**：`syscall`、`unsafe`、`os/exec` 与 `golang.org/x/sys/*` 仅限 `internal/platform`、`cmd/launcher` 与 `tools/`。
+- **`AG-02`**：`syscall`、`unsafe`、`os/exec` 与 `golang.org/x/sys/*` 仅限 `internal/platform`、`internal/setup`、`cmd/setup` 与 `tools/`。
 - **`AG-03`**：`maa.Init` / `maa.AgentServer*` 仅限 `internal/host`；`GetController()` / `GetResource()` 仅限 `internal/platform/session.go`。
 - **`AG-04`**：`vision`、`c3`、`ariadne`、`domain/*` 严禁裸起 `go func()` 并发访问会话。
 - **`AG-06`**：`internal/` 非 CLI 生产代码禁止调用 `fmt.Print*` / `log.*`，统一使用 `diag.Emit`。

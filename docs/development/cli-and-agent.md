@@ -1,9 +1,10 @@
-# `maasp` CLI、原生启动器与无头调试指南
+# `maasp` CLI、在线安装器与无头调试指南
 
-桌面玩家请直接使用 [README.md](../../README.md) 中的 `MaaSilverPalace(.exe)` 图形界面启动器。开发与脚本调用使用两个原生二进制：
+桌面玩家请直接使用 [README.md](../../README.md) 中的 `MaaSilverPalace(.exe)` 图形界面。开发与脚本调用使用独立的 Agent 和 Windows 在线安装器：
 
 - **`maasp`（`cmd/maasp` + `internal/cli`）**：统一后端，承担 `AgentServer` IPC 守护、PI v2 `Pretask` 启动与命令行无头调试。
-- **`MaaSilverPalace`（`cmd/launcher`）**：桌面便携版与在线引导包的启动器，负责运行库完整性自检与拉起图形界面。
+- **`MaaSilverPalace`**：完整包根目录的 MXU 图形界面，负责读取配置、执行任务和更新。
+- **`MaaSilverPalace-Setup.exe`（`cmd/setup`）**：Windows 在线安装器，下载并校验同版完整包。
 
 ---
 
@@ -13,7 +14,7 @@
 
 ```bash
 go build -o install/agent/maasp ./cmd/maasp
-go build -o install/MaaSilverPalace ./cmd/launcher
+go build -o install/MaaSilverPalace-Setup.exe ./cmd/setup
 go run ./cmd/maasp --help
 ```
 
@@ -23,10 +24,9 @@ go run ./cmd/maasp --help
 
 | 退出码  | 常量                 | 说明                                                                                              |
 | :-----: | :------------------- | :------------------------------------------------------------------------------------------------ |
-| **`0`** | `ExitOK`             | 执行成功；`MaaSilverPalace --check` 中表示运行库完备                                              |
+| **`0`** | `ExitOK`             | 执行成功                                                                                          |
 | **`1`** | `ExitRuntime`        | 运行时失败（窗口未找到、识别/导航超时、解压错误等）                                               |
 | **`2`** | `ExitUsage`          | CLI 参数错误、配置解析失败或任务被用户取消                                                        |
-| **`3`** | `ExitMissingRuntime` | 仅 `MaaSilverPalace --check` 使用，表示缺少运行时或模型文件                                       |
 | **`4`** | `ExitRedline`        | **安全红线或 UIPI 提权拦截**：未传 `--allow-*` 授权、命中付费/抽卡红线，或 Windows 未以管理员运行 |
 
 ### 1.3 核心环境变量与 `PI_USER_DATA_DIR` 目录布局
@@ -104,17 +104,15 @@ maasp dev diag --user-dir install --limit 30 --json
 
 ---
 
-## 3. 原生图形启动器（`MaaSilverPalace`）
+## 3. 在线安装器与图形入口
 
 | 参数              | 默认值             | 说明                                                               |
 | :---------------- | :----------------- | :----------------------------------------------------------------- |
 | `--app-dir <dir>` | 可执行文件所在目录 | 覆盖应用根目录                                                     |
-| `--check`         | `false`            | 仅检查运行库完备性：齐全返回 `0`，缺失返回 `3`                     |
-| `--repair`        | `false`            | 强制按 `setup/bootstrap_manifest.json` 校验并修复运行时与 OCR 模型 |
 | `--no-mirror`     | `false`            | 跳过镜像加速，直连 GitHub 官方源                                   |
 | `--no-launch`     | `false`            | 仅准备运行库，不拉起图形界面                                       |
 
-已保存的任务队列可直接通过 `MaaSilverPalace.exe -- --autostart -i "日常一条龙" -q` 自动执行并在完成后退出。
+已保存的任务队列可直接通过 `MaaSilverPalace.exe --autostart -i "日常一条龙" --quit-after-run` 自动执行。退出码由 MXU 的自动执行契约决定。
 
 ---
 

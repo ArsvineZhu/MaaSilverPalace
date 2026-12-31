@@ -162,7 +162,7 @@ jobs:
             "channel=$channel"
             "build_version=$buildVersion"
             "win_full=MaaSilverPalace-win-x86_64-$buildVersion.zip"
-            "win_online=MaaSilverPalace-win-x86_64-$buildVersion-online.zip"
+            "win_online=MaaSilverPalace-Setup-win-x86_64-$buildVersion.zip"
             "linux_full=MaaSilverPalace-linux-x86_64-$buildVersion.zip"
           ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
@@ -205,10 +205,11 @@ jobs:
           $oldPath = $env:PATH
           $env:PATH = "C:\Windows\System32;C:\Windows"
           try {
-            & (Join-Path $pkg "MaaSilverPalace.exe") --check
-            if ($LASTEXITCODE -ne 0) {
-              throw "MaaSilverPalace.exe --check failed with $LASTEXITCODE"
+            $gui = Start-Process -FilePath (Join-Path $pkg "MaaSilverPalace.exe") -ArgumentList "--help" -WorkingDirectory $pkg -Wait -PassThru
+            if ($gui.ExitCode -ne 0) {
+              throw "MaaSilverPalace.exe --help failed with $($gui.ExitCode)"
             }
+            if (Test-Path (Join-Path $pkg "mxu.exe")) { throw "Unexpected duplicate MXU entry" }
             & (Join-Path $pkg "agent\maasp.exe") daily plan --json | Out-Null
             if ($LASTEXITCODE -ne 0) {
               throw "agent/maasp.exe daily plan --json failed with $LASTEXITCODE"
@@ -226,24 +227,25 @@ jobs:
           if (Test-Path $pkg) { Remove-Item -Recurse -Force $pkg }
           Expand-Archive -Path $archive -DestinationPath $pkg -Force
 
-          $launcher = Join-Path $pkg "MaaSilverPalace.exe"
-          & $launcher --check
-          if ($LASTEXITCODE -ne 3) {
-            throw "Expected launcher --check exit code 3 before bootstrap, got $LASTEXITCODE"
-          }
+          $launcher = Join-Path $pkg "MaaSilverPalace-Setup.exe"
+          $manifestPath = Join-Path $pkg "setup/bootstrap_manifest.json"
+          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          $manifest.urls = @("http://127.0.0.1:18765/$($manifest.name)")
+          $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM $manifestPath
+          $server = Start-Process -FilePath "python" -ArgumentList @("-m", "http.server", "18765", "--bind", "127.0.0.1") -WorkingDirectory (Resolve-Path "dist/release") -WindowStyle Hidden -PassThru
 
           $oldPath = $env:PATH
           $env:PATH = "C:\Windows\System32;C:\Windows"
           try {
-            & $launcher --no-launch --no-mirror
+            & $launcher --no-launch
             if ($LASTEXITCODE -ne 0) {
               throw "Launcher online bootstrap failed with $LASTEXITCODE"
             }
-            & $launcher --check
-            if ($LASTEXITCODE -ne 0) {
-              throw "Expected launcher --check exit code 0 after bootstrap, got $LASTEXITCODE"
+            foreach ($rel in @("MaaSilverPalace.exe", "interface.json", "agent/maasp.exe", "agent/sp_native.dll", "maafw/MaaFramework.dll", "resource/base/model/ocr/det.onnx")) {
+              if (-not (Test-Path (Join-Path $pkg $rel))) { throw "Missing installed entry: $rel" }
             }
           } finally {
+            Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
             $env:PATH = $oldPath
             Remove-Item -Recurse -Force $pkg -ErrorAction SilentlyContinue
           }

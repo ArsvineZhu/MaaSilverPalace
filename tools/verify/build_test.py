@@ -22,7 +22,7 @@ def _check_cross_builds(root: Path) -> list[CheckResult]:
         specs: list[CmdSpec] = []
         for goos, goarch, ext in targets:
             out_maasp = tmp_dir / f"maasp-{goos}-{goarch}{ext}"
-            out_launcher = tmp_dir / f"launcher-{goos}-{goarch}{ext}"
+            out_setup = tmp_dir / f"setup-{goos}-{goarch}{ext}"
             env = {"GOOS": goos, "GOARCH": goarch, "CGO_ENABLED": "0"}
             specs.append(
                 (
@@ -33,8 +33,8 @@ def _check_cross_builds(root: Path) -> list[CheckResult]:
             )
             specs.append(
                 (
-                    f"build/launcher-{goos}-{goarch}",
-                    ["go", "build", "-trimpath", "-o", str(out_launcher), "./cmd/launcher"],
+                    f"build/setup-{goos}-{goarch}",
+                    ["go", "build", "-trimpath", "-o", str(out_setup), "./cmd/setup"],
                     env,
                 )
             )

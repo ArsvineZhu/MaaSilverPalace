@@ -36,7 +36,7 @@ type pkgClass struct {
 }
 
 var (
-	productionLayers = toSet("contract", "config", "platform", "vision", "c3", "ariadne", "domain", "catalog", "host", "cli", "launcher", "cmd")
+	productionLayers = toSet("contract", "config", "platform", "vision", "c3", "ariadne", "domain", "catalog", "host", "cli", "setup", "cmd")
 
 	layerImports = map[string][]string{
 		"contract": {"contract"},
@@ -49,8 +49,8 @@ var (
 		"catalog":  {"contract", "config", "catalog"},
 		"host":     {"contract", "config", "platform", "vision", "c3", "ariadne", "domain", "catalog", "host"},
 		"cli":      {"contract", "config", "platform", "vision", "c3", "ariadne", "domain", "catalog", "host", "cli"},
-		"launcher": {"contract", "launcher"},
-		"cmd":      {"contract", "config", "platform", "catalog", "host", "cli", "launcher", "cmd"},
+		"setup":    {"setup"},
+		"cmd":      {"contract", "config", "platform", "catalog", "host", "cli", "setup", "cmd"},
 	}
 )
 
@@ -134,7 +134,7 @@ func classifyPackage(pkgPath, modPath string) (pkgClass, bool) {
 		}
 	case "internal":
 		if len(parts) >= 2 {
-			if slices.Contains([]string{"contract", "config", "platform", "vision", "c3", "ariadne", "catalog", "host", "cli", "launcher"}, parts[1]) {
+			if slices.Contains([]string{"contract", "config", "platform", "vision", "c3", "ariadne", "catalog", "host", "cli", "setup"}, parts[1]) {
 				return pkgClass{layer: parts[1], rel: rel}, true
 			}
 			if parts[1] == "domain" && len(parts) >= 3 {
