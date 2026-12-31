@@ -149,7 +149,9 @@
     "action": {
       "type": "DoNothing"
     },
-    "next": ["ScarletGambit_Init"]
+    "next": [
+      "ScarletGambit_Init"
+    ]
   },
   "ScarletGambit_PostExit": {
     "desc": "对局完成后自动退出红藤秘弈返回大世界（由 ScarletGambit.json 的 SG_AutoNavigate 覆写 enabled）",
@@ -160,7 +162,9 @@
     "action": {
       "type": "DoNothing"
     },
-    "next": ["Scene_ExitScarletGambit"]
+    "next": [
+      "Scene_ExitScarletGambit"
+    ]
   },
   "ScarletGambit_End": {
     "desc": "红藤秘弈自包含任务结束（关闭自动退出时停留在红藤大厅）",
@@ -191,7 +195,9 @@
       }
     },
     "post_delay": 0,
-    "next": ["ScarletGambit_StateLoop"],
+    "next": [
+      "ScarletGambit_StateLoop"
+    ],
     "attach": {
       "auto_max_difficulty": true,
       "difficulty": 0,

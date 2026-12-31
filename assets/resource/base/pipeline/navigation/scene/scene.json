@@ -20,8 +20,7 @@
       "[JumpBack]__ScenePrivateReturnHome"
     ],
     "on_error": [
-      "__ScenePrivateEscRecoverToWorld",
-      "Action_ReturnFalse"
+      "__ScenePrivateEscRecoverToWorld"
     ]
   },
   "Scene_MenuPage1": {
@@ -43,8 +42,7 @@
       "[JumpBack]__ScenePrivatePressEscInWorld"
     ],
     "on_error": [
-      "__ScenePrivateEscRecoverToMenuPage1",
-      "Action_ReturnFalse"
+      "__ScenePrivateEscRecoverToMenuPage1"
     ]
   },
   "Scene_MenuPage2": {
@@ -66,8 +64,7 @@
       "[JumpBack]__ScenePrivatePressEscInWorld"
     ],
     "on_error": [
-      "__ScenePrivateEscRecoverToMenuPage2",
-      "Action_ReturnFalse"
+      "__ScenePrivateEscRecoverToMenuPage2"
     ]
   },
   "Scene_TodoMenu": {
@@ -90,8 +87,7 @@
       "[JumpBack]__ScenePrivatePressEscInWorld"
     ],
     "on_error": [
-      "__ScenePrivateEscRecoverToTodo",
-      "Action_ReturnFalse"
+      "__ScenePrivateEscRecoverToTodo"
     ]
   },
   "__ScenePrivateMenuPage2Ready": {
@@ -394,9 +390,6 @@
     "rate_limit": 0,
     "next": [
       "Scene_MainWorld"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "__ScenePrivateEscRecoverToMenuPage1": {
@@ -428,9 +421,6 @@
     "rate_limit": 0,
     "next": [
       "Scene_MenuPage1"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "__ScenePrivateEscRecoverToMenuPage2": {
@@ -462,9 +452,6 @@
     "rate_limit": 0,
     "next": [
       "Scene_MenuPage2"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "__ScenePrivateEscRecoverToTodo": {
@@ -496,9 +483,6 @@
     "rate_limit": 0,
     "next": [
       "Scene_TodoMenu"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "__ScenePrivateCloseStarX": {

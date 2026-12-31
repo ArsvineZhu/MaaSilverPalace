@@ -22,7 +22,8 @@
       "option": [
         "Hilbert_Tier",
         "Hilbert_Difficulty",
-        "Hilbert_MaxRooms"
+        "Hilbert_MaxRooms",
+        "Hilbert_Continuous"
       ]
     }
   ],
@@ -246,6 +247,164 @@
         }
       ],
       "default_case": "1"
+    },
+    "Hilbert_Continuous": {
+      "type": "switch",
+      "label": "$option.Hilbert_Continuous.label",
+      "description": "$option.Hilbert_Continuous.description",
+      "cases": [
+        {
+          "name": "No",
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "continuous": false
+              }
+            }
+          }
+        },
+        {
+          "name": "Yes",
+          "option": [
+            "Hilbert_Runs",
+            "Hilbert_MaxMinutes"
+          ],
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "continuous": true
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "No"
+    },
+    "Hilbert_Runs": {
+      "type": "select",
+      "label": "$option.Hilbert_Runs.label",
+      "description": "$option.Hilbert_Runs.description",
+      "cases": [
+        {
+          "name": "2",
+          "label": "$case.Hilbert_Runs.2.label",
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "runs": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "3",
+          "label": "$case.Hilbert_Runs.3.label",
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "runs": 3
+              }
+            }
+          }
+        },
+        {
+          "name": "5",
+          "label": "$case.Hilbert_Runs.5.label",
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "runs": 5
+              }
+            }
+          }
+        },
+        {
+          "name": "10",
+          "label": "$case.Hilbert_Runs.10.label",
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "runs": 10
+              }
+            }
+          }
+        },
+        {
+          "name": "20",
+          "label": "$case.Hilbert_Runs.20.label",
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "runs": 20
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "2"
+    },
+    "Hilbert_MaxMinutes": {
+      "type": "select",
+      "label": "$option.Hilbert_MaxMinutes.label",
+      "description": "$option.Hilbert_MaxMinutes.description",
+      "cases": [
+        {
+          "name": "0",
+          "label": "$case.Hilbert_MaxMinutes.0.label",
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "max_minutes": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "30",
+          "label": "$case.Hilbert_MaxMinutes.30.label",
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "max_minutes": 30
+              }
+            }
+          }
+        },
+        {
+          "name": "60",
+          "label": "$case.Hilbert_MaxMinutes.60.label",
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "max_minutes": 60
+              }
+            }
+          }
+        },
+        {
+          "name": "120",
+          "label": "$case.Hilbert_MaxMinutes.120.label",
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "max_minutes": 120
+              }
+            }
+          }
+        },
+        {
+          "name": "180",
+          "label": "$case.Hilbert_MaxMinutes.180.label",
+          "pipeline_override": {
+            "RunHilbert_Run": {
+              "attach": {
+                "max_minutes": 180
+              }
+            }
+          }
+        }
+      ],
+      "default_case": "0"
     }
   }
 }

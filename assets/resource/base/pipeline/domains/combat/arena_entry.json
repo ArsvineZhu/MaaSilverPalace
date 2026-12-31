@@ -2919,20 +2919,16 @@
     }
   },
   "CombatStamina_RewardIfNoStartPrompt": {
-    "desc": "未出现开启历练提示时，等待确认残留领奖；未知画面超时后停止。",
+    "desc": "仅在仍见副本自由视角 HUD（「功能轮盘」）或「历练完成」时，等待确认残留领奖。战斗加载与开战画面没有该 HUD，不得因未见「开启历练」就进入本节点。Issue #17：反向 OCR 会把进战画面当成残留领奖，3 秒后 Abort。",
     "recognition": {
-      "type": "OCR",
+      "type": "Or",
       "param": {
-        "roi": [
-          560,
-          320,
-          340,
-          120
-        ],
-        "expected": "开启历练"
+        "any_of": [
+          "CombatStamina_RecoRewardWorldHUD",
+          "CombatStamina_RecoRewardWeeklyHUD"
+        ]
       }
     },
-    "inverse": true,
     "pre_delay": 0,
     "action": {
       "type": "DoNothing"
@@ -2941,6 +2937,7 @@
     "timeout": 3000,
     "rate_limit": 0,
     "next": [
+      "CombatStamina_CombatNode",
       "CombatStamina_LeftoverRewardInteract",
       "CombatStamina_ApproachBeacon"
     ],

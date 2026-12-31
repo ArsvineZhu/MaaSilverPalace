@@ -38,9 +38,6 @@
           "name": "1",
           "label": "$case.Gifting_Count.1.label",
           "pipeline_override": {
-            "GiftAccomplices_AnotherGift": {
-              "enabled": false
-            },
             "GiftAccomplices_Run": {
               "attach": {
                 "count": 1
@@ -49,31 +46,23 @@
           }
         },
         {
-          "name": "3",
-          "label": "$case.Gifting_Count.3.label",
+          "name": "2",
+          "label": "$case.Gifting_Count.2.label",
           "pipeline_override": {
-            "GiftAccomplices_AnotherGift": {
-              "enabled": true,
-              "max_hit": 2
-            },
             "GiftAccomplices_Run": {
               "attach": {
-                "count": 3
+                "count": 2
               }
             }
           }
         },
         {
-          "name": "5",
-          "label": "$case.Gifting_Count.5.label",
+          "name": "3",
+          "label": "$case.Gifting_Count.3.label",
           "pipeline_override": {
-            "GiftAccomplices_AnotherGift": {
-              "enabled": true,
-              "max_hit": 4
-            },
             "GiftAccomplices_Run": {
               "attach": {
-                "count": 5
+                "count": 3
               }
             }
           }

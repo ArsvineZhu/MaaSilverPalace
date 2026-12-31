@@ -120,4 +120,9 @@ func TestDetectOffscreenIndicator_AsymmetricEllipse(t *testing.T) {
 	if !ind.Hit || !ind.Clamped || math.Abs(float64(ind.Center.X-1110)) > 16 {
 		t.Fatalf("DetectOffscreenIndicator = %+v, want Hit near (1110,360)", ind)
 	}
+	spec := vision.DefaultOffscreenEllipseSpec()
+	spec.Exclude = []contract.Rect{{X: 1080, Y: 320, W: 80, H: 80}}
+	if got := vision.DetectOffscreenIndicator(img, spec); got.Hit {
+		t.Fatalf("excluded indicator = %+v, want no hit", got)
+	}
 }

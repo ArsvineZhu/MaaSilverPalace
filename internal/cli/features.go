@@ -62,34 +62,18 @@ func runNewspaperNoun(args []string, stdout, stderr io.Writer) int {
 	}, nil)
 }
 
-// BuildGiftingChoicesAndPatch 将同谋赠礼 CLI 参数映射为任务选项与管线补丁。
-func BuildGiftingChoicesAndPatch(count int, tier, target string) (map[string]any, map[string]any) {
-	n := max(count, 1)
-	choices := map[string]any{
+// BuildGiftingChoices 将同谋赠礼 CLI 参数映射为任务选项。
+func BuildGiftingChoices(count int, tier, target string) map[string]any {
+	return map[string]any{
+		"Gifting_Count":  strconv.Itoa(min(max(count, 1), 3)),
 		"Gifting_Tier":   strings.TrimSpace(tier),
 		"Gifting_Target": strings.TrimSpace(target),
 	}
-	var patch map[string]any
-	if n == 1 || n == 3 || n == 5 {
-		choices["Gifting_Count"] = strconv.Itoa(n)
-	} else {
-		choices["Gifting_Count"] = "1"
-		patch = map[string]any{
-			"GiftAccomplices_AnotherGift": map[string]any{
-				"enabled": n > 1,
-				"max_hit": max(0, n-1),
-			},
-			"GiftAccomplices_Run": map[string]any{
-				"attach": map[string]any{"count": n},
-			},
-		}
-	}
-	return choices, patch
 }
 
 func runGiftingNoun(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("gifting", flag.ContinueOnError)
-	count := fs.Int("count", 1, "gifts to send")
+	count := fs.Int("count", 1, "gifts to send (1, 2, or 3)")
 	tier := fs.String("tier", "prefer_liked", "prefer_liked | low_only | high_only | any")
 	target := fs.String("target", "any_liked", "any_liked | character id (e.g. ashley, cynthia_ii)")
 	allowGifts := fs.Bool("allow-gifts", false, "authorize consuming bag gifts")
@@ -97,6 +81,10 @@ func runGiftingNoun(args []string, stdout, stderr io.Writer) int {
 	asJSON := fs.Bool("json", false, "output JSON envelope")
 	if err := fs.Parse(args); err != nil {
 		return contract.ExitUsage
+	}
+	if *count < 1 || *count > 3 {
+		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "gifting", nil,
+			contract.NewFault(contract.ErrConfigInvalid, "gifting count must be 1, 2, or 3"))
 	}
 	if !*allowGifts && !*dryRun {
 		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "gifting", nil,
@@ -114,8 +102,8 @@ func runGiftingNoun(args []string, stdout, stderr io.Writer) int {
 		return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "gifting", nil, rErr)
 	}
 	if !*dryRun {
-		choices, patch := BuildGiftingChoicesAndPatch(*count, *tier, *target)
-		req, e := ProjectTask(rt, "GiftAccomplices", choices, patch)
+		choices := BuildGiftingChoices(*count, *tier, *target)
+		req, e := ProjectTask(rt, "GiftAccomplices", choices, nil)
 		if e != nil {
 			return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "gifting", nil, e)
 		}

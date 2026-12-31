@@ -34,7 +34,6 @@
       "cases": [
         {
           "name": "No",
-          "label": "$case.CloseGameCloseLauncher.No.label",
           "pipeline_override": {
             "CloseGame_Cfg": {
               "attach": {
@@ -45,7 +44,6 @@
         },
         {
           "name": "Yes",
-          "label": "$case.CloseGameCloseLauncher.Yes.label",
           "pipeline_override": {
             "CloseGame_Cfg": {
               "attach": {

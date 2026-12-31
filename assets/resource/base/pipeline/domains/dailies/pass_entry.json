@@ -31,9 +31,6 @@
       "[JumpBack]StartGame_ClickToStart",
       "[JumpBack]StartGame_TitleIdleWake",
       "[JumpBack]Interface_Scene_EscMenuPage1"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "ClaimPass_EnterFromMenu": {
@@ -159,9 +156,6 @@
     },
     "next": [
       "Interface_Scene_MainWorld"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ],
     "focus": {
       "Node.Action.Starting": "侦探行令检查完成，正在返回大世界"

@@ -12,6 +12,20 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/gifting"
 )
 
+func TestPlanGiftsUsesEligibleStacksInOrder(t *testing.T) {
+	slots := []gifting.GiftSlotInfo{
+		{Index: 0, Preference: gifting.PrefLiked, Rarity: gifting.RarityHigh},
+		{Index: 1, Preference: gifting.PrefLiked, Rarity: gifting.RarityLow},
+		{Index: 2, Preference: gifting.PrefLiked, Rarity: gifting.RarityHigh},
+		{Index: 3, Preference: gifting.PrefDisliked, Rarity: gifting.RarityHigh},
+	}
+	candidates := gifting.SelectGiftCandidates(slots, "high_only")
+	plan := gifting.PlanGifts(candidates, map[int]int{0: 1, 1: 5, 2: 4, 3: 9}, 3)
+	if len(plan) != 3 || plan[0].Index != 0 || plan[1].Index != 2 || plan[2].Index != 2 {
+		t.Fatalf("unexpected gift allocation: %+v", plan)
+	}
+}
+
 func fillRect(img *image.RGBA, x0, y0, w, h int, col color.RGBA) {
 	for y := y0; y < y0+h; y++ {
 		for x := x0; x < x0+w; x++ {

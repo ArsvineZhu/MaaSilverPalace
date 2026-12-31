@@ -75,7 +75,6 @@
       "cases": [
         {
           "name": "No",
-          "label": "$case.ClaimPass_Toggle.No.label",
           "pipeline_override": {
             "ClaimPass_Start": {
               "enabled": false
@@ -84,7 +83,6 @@
         },
         {
           "name": "Yes",
-          "label": "$case.ClaimPass_Toggle.Yes.label",
           "pipeline_override": {
             "ClaimPass_Start": {
               "enabled": true

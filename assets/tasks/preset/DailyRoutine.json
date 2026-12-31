@@ -87,10 +87,6 @@
           }
         },
         {
-          "name": "RunHilbert",
-          "enabled": false
-        },
-        {
           "name": "ClaimTodo",
           "enabled": true,
           "option": {
@@ -102,16 +98,11 @@
           }
         },
         {
-          "name": "CloseGame",
-          "enabled": false
-        },
-        {
           "name": "ClaimMilestones",
           "enabled": false,
           "option": {
             "Milestones_Scopes": [
               "reputation",
-              "exploration",
               "stage_plan",
               "achievements"
             ]
@@ -127,6 +118,14 @@
         },
         {
           "name": "TradePortBuy",
+          "enabled": false
+        },
+        {
+          "name": "RunHilbert",
+          "enabled": false
+        },
+        {
+          "name": "CloseGame",
           "enabled": false
         }
       ]

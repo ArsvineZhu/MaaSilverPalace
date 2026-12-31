@@ -2237,13 +2237,5 @@
         "expected": "(?i)Gauntlet\\s*Complete|Gauntlet\\s*Succeeded|Trial\\s*Complete|Victory"
       }
     }
-  },
-  "CombatStamina_RewardIfNoStartPrompt": {
-    "recognition": {
-      "type": "OCR",
-      "param": {
-        "expected": "(?i)Start\\s*Gauntlet|Start\\s*Trial"
-      }
-    }
   }
 }

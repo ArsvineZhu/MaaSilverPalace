@@ -80,7 +80,7 @@ var sceneClickRules = []clickTransition{
 	{[]string{"cf_exit_confirm"}, 730, 775, 405, 445, "world_idle"},
 	{[]string{"esc_p1"}, 925, 965, 195, 235, "mail"},
 	{[]string{"esc_p1"}, 860, 950, 345, 425, "estate"},
-	{[]string{"esc_p1"}, 200, 360, 260, 350, "events"},
+	{[]string{"esc_p1"}, 200, 335, 260, 350, "events"},
 	{[]string{"esc_p1"}, 925, 1035, 265, 345, "pass_page"},
 	{[]string{"esc_p1"}, 245, 320, 375, 415, "city_trends"},
 	{[]string{"esc_p1"}, 350, 395, 285, 325, "todo_roam"},

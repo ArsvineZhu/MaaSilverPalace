@@ -9,6 +9,7 @@
         "RunBounties_SelectNode",
         "GiftAccomplices_InspectSlot",
         "GiftAccomplices_MatchCharacter",
+        "GiftAccomplices_OfficeTarget",
         "RunHilbert_CheckQuota",
         "CombatStamina_CheckBudget",
         "CombatStamina_CanRestoreSettings"

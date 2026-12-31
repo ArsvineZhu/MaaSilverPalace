@@ -77,7 +77,7 @@ go run ./cmd/maasp dev diag --limit 25 --json
 | `SG_AutoNavigate`    | `auto_enter_exit`, `auto_enter_stay`, `lobby_only`     | `auto_enter_exit` | 自动进出红藤秘弈并返回大世界                     |
 | `SG_ProgressionMode` | `single`, `climb_difficulties`, `climb_all_characters` | `single`          | 单关重复 / 单角色连续推难度 / 全角色连续推难度   |
 | `SG_SkipCleared`     | `skip`, `replay`                                       | `skip`            | 连续推图时跳过已通关绿勾难度或从所选难度逐级重打 |
-| `SG_RetryOnDefeat`   | `0`, `2`, `3`, `5`                                     | `0`               | 失败后原地连续重试上限（不计入局数）             |
+| `SG_RetryOnDefeat`   | `0`, `1`, `2`, `3`                                     | `0`               | 失败后原地连续重试上限（不计入局数）             |
 | `SG_Difficulty`      | `1`..`8`                                               | `1`               | 目标难度或连续推图起始难度                       |
 | `SG_Character`       | `auto`, `01_red_rose`..`06_gratia`                     | `auto`            | 目标角色卡组或全角色推图起始角色                 |
 | `SG_Runs`            | `1`, `2`, `3`, `5`, `10`                               | `1`               | 单关重复模式下的连续完成局数                     |

@@ -64,9 +64,15 @@ func handleSmartCardPick(sess *platform.Session, bus *platform.InputBus, eng *vi
 	}
 	// 轮询确认按钮点亮状态（灰态 -> 亮态），替代固定盲等后二次点击。
 	confirmActive := false
+	titles := lay.Keywords("catalyst_pick")
+	if !isCatalyst {
+		titles = append(lay.Keywords("courtesy_pick"), lay.Keywords("souvenir_pick")...)
+	}
 	for range 5 {
 		if fresh, err := sess.Capture(); err == nil && IsCardConfirmActive(fresh, lay) {
-			confirmActive = true
+			// A bright background during the room transition can resemble
+			// the confirm button. Verify the card screen before clicking.
+			confirmActive = matchKW(eng, fresh, lay.ROIs["modal_title"], titles)
 			break
 		}
 		_ = sess.SleepInterruptible(100 * time.Millisecond)
@@ -166,5 +172,8 @@ func (a *SelectCardAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 		}
 		return true
 	}
-	return false
+	// The pipeline recognized the card screen before this action captured
+	// again. Let the room loop classify the current frame after a transition.
+	a.diag.Emit("hilbert", "card_screen_changed", nil)
+	return true
 }

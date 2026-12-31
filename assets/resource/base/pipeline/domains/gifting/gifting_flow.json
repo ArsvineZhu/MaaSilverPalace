@@ -8,6 +8,13 @@
     "action": {
       "type": "DoNothing"
     },
+    "anchor": {
+      "OfficeSpot": "",
+      "OfficeRestore": "",
+      "OfficeResume": "",
+      "OfficeInviteMode": "",
+      "OfficeDirect": ""
+    },
     "post_delay": 0,
     "timeout": 25000,
     "rate_limit": 0,
@@ -16,9 +23,6 @@
       "GiftAccomplices_ClickEscTile",
       "[JumpBack]Interface_InScene_Interrupts",
       "[JumpBack]Interface_Scene_EscMenuPage1"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ],
     "focus": {
       "Node.Action.Starting": "开始执行「同谋赠礼」"
@@ -61,9 +65,6 @@
     "next": [
       "GiftAccomplices_AccomplicesReady",
       "[JumpBack]Interface_InScene_Interrupts"
-    ],
-    "on_error": [
-      "GiftAccomplices_Start"
     ]
   },
   "GiftAccomplices_AccomplicesReady": {
@@ -87,6 +88,7 @@
     "post_delay": 0,
     "rate_limit": 0,
     "next": [
+      "[Anchor]OfficeResume",
       "GiftAccomplices_Run"
     ],
     "focus": {
@@ -209,11 +211,13 @@
     "next": [
       "GiftAccomplices_GiftDrawerReady",
       "GiftAccomplices_BlockPaidAction",
+      "[Anchor]OfficeDirect",
+      "GiftAccomplices_ManageAssigned",
       "[JumpBack]GiftAccomplices_SelectGiftInDialogue",
       "[JumpBack]GiftAccomplices_AdvanceDialogue",
       "[JumpBack]GiftAccomplices_ExitInteraction",
-      "[JumpBack]GiftAccomplices_InteractWithOffice",
       "[JumpBack]GiftAccomplices_ScrollToDialogue",
+      "[JumpBack]GiftAccomplices_InteractWithOffice",
       "[JumpBack]GiftAccomplices_ConfirmTravel",
       "[JumpBack]Wait_LoadingExit"
     ],
@@ -238,7 +242,7 @@
                   440,
                   70
                 ],
-                "expected": "是否返回事务所|赠送礼物"
+                "expected": "暂未被邀请来访"
               }
             }
           },
@@ -300,15 +304,43 @@
   "GiftAccomplices_ScrollToDialogue": {
     "desc": "事务所落地时若 [F] 位于上行「互动」（13d_office.png），向下滚轮 dy=-120 切到下行「对话」（13d3_after_scroll.png）",
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "roi": [
-          660,
-          330,
-          140,
-          48
-        ],
-        "expected": "互动"
+        "all_of": [
+          {
+            "sub_name": "row_text",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  660,
+                  330,
+                  140,
+                  48
+                ],
+                "expected": "^互动$"
+              }
+            }
+          },
+          {
+            "sub_name": "selected_key",
+            "recognition": {
+              "type": "TemplateMatch",
+              "param": {
+                "roi": [
+                  610,
+                  330,
+                  40,
+                  40
+                ],
+                "template": [
+                  "gifting/office_interact_key.png"
+                ],
+                "threshold": 0.8
+              }
+            }
+          }
+        ]
       }
     },
     "pre_delay": 0,
@@ -328,7 +360,7 @@
       "param": {
         "all_of": [
           {
-            "sub_name": "talk_row_text",
+            "sub_name": "row_text",
             "recognition": {
               "type": "OCR",
               "param": {
@@ -338,33 +370,25 @@
                   160,
                   50
                 ],
-                "expected": "对话"
+                "expected": "^对话$"
               }
             }
           },
           {
-            "sub_name": "talk_row_highlighted",
+            "sub_name": "selected_key",
             "recognition": {
-              "type": "ColorMatch",
+              "type": "TemplateMatch",
               "param": {
                 "roi": [
-                  625,
-                  388,
-                  245,
-                  42
+                  610,
+                  380,
+                  40,
+                  45
                 ],
-                "method": 40,
-                "lower": [
-                  15,
-                  65,
-                  130
+                "template": [
+                  "gifting/office_interact_key.png"
                 ],
-                "upper": [
-                  35,
-                  255,
-                  255
-                ],
-                "count": 60
+                "threshold": 0.8
               }
             }
           }
@@ -553,11 +577,14 @@
     }
   },
   "GiftAccomplices_SelectGiftSlot": {
-    "desc": "调用 GiftAccomplices_InspectSlot 识别最优非忌口礼物槽位并点击选中（实证自 13g_gift_drawer.png / 13h_gift_selected.png）",
+    "desc": "根据礼物库存、角色余量和偏好分配本次赠礼，选择第一份",
     "recognition": {
       "type": "Custom",
       "param": {
-        "custom_recognition": "GiftAccomplices_InspectSlot"
+        "custom_recognition": "GiftAccomplices_InspectSlot",
+        "custom_recognition_param": {
+          "ordinal": 1
+        }
       }
     },
     "pre_delay": 0,
@@ -568,8 +595,53 @@
     "rate_limit": 0,
     "next": [
       "GiftAccomplices_BlockPaidAction",
-      "GiftAccomplices_SendGift",
-      "GiftAccomplices_NoSelectableGift"
+      "GiftAccomplices_SelectSecondGift",
+      "GiftAccomplices_SendGift"
+    ]
+  },
+  "GiftAccomplices_SelectSecondGift": {
+    "desc": "选择分配结果中的第二份礼物",
+    "max_hit": 1,
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "GiftAccomplices_InspectSlot",
+        "custom_recognition_param": {
+          "ordinal": 2
+        }
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 500,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_BlockPaidAction",
+      "GiftAccomplices_SelectThirdGift",
+      "GiftAccomplices_SendGift"
+    ]
+  },
+  "GiftAccomplices_SelectThirdGift": {
+    "desc": "选择分配结果中的第三份礼物",
+    "max_hit": 1,
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "GiftAccomplices_InspectSlot",
+        "custom_recognition_param": {
+          "ordinal": 3
+        }
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 500,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_BlockPaidAction",
+      "GiftAccomplices_SendGift"
     ]
   },
   "GiftAccomplices_SwipeGiftListLeft": {
@@ -627,11 +699,11 @@
       "GiftAccomplices_SettleGiftSent"
     ],
     "focus": {
-      "Node.Action.Succeeded": "已送出 1 份礼物"
+      "Node.Action.Succeeded": "已确认赠送所选礼物"
     }
   },
   "GiftAccomplices_SettleGiftSent": {
-    "desc": "处理奖励提示弹窗后按 Gifting_Count 决定继续送礼或退出",
+    "desc": "处理赠礼结果后返回大世界",
     "recognition": {
       "type": "DirectHit"
     },
@@ -643,25 +715,7 @@
     "rate_limit": 0,
     "next": [
       "[JumpBack]Popup_Dismiss",
-      "GiftAccomplices_AnotherGift",
       "GiftAccomplices_ReturnWorld"
-    ]
-  },
-  "GiftAccomplices_AnotherGift": {
-    "desc": "多份赠礼次数控制（count=1 时禁用；count=3 时 max_hit=2；count=5 时 max_hit=4，由 interface.json 覆写）",
-    "enabled": false,
-    "max_hit": 1,
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "DoNothing"
-    },
-    "post_delay": 0,
-    "rate_limit": 0,
-    "next": [
-      "GiftAccomplices_DrawerLoop"
     ]
   },
   "GiftAccomplices_NoSelectableGift": {
@@ -696,10 +750,8 @@
     "rate_limit": 0,
     "next": [
       "[JumpBack]GiftAccomplices_CloseGiftDrawer",
+      "[Anchor]OfficeRestore",
       "Interface_Scene_MainWorld"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ],
     "focus": {
       "Node.Action.Starting": "同谋赠礼结束，正在返回大世界"
@@ -733,5 +785,794 @@
     },
     "post_delay": 600,
     "rate_limit": 0
+  },
+  "GiftAccomplices_ManageAssigned": {
+    "desc": "已受邀角色先取消赠礼传送，保存原邀请位置后撤下",
+    "max_hit": 1,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "assigned_prompt",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  420,
+                  320,
+                  440,
+                  70
+                ],
+                "expected": "是否返回事务所"
+              }
+            }
+          },
+          {
+            "sub_name": "cancel",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  420,
+                  395,
+                  210,
+                  60
+                ],
+                "expected": "^取消$"
+              }
+            }
+          }
+        ],
+        "box_index": 1
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "anchor": {
+      "OfficeInviteMode": "GiftAccomplices_FindCurrentGuest"
+    },
+    "post_delay": 450,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_RememberProfile"
+    ]
+  },
+  "GiftAccomplices_RememberProfile": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "GiftAccomplices_OfficeTarget",
+        "custom_recognition_param": {
+          "mode": "remember"
+        }
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "post_delay": 0,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_InviteMenu"
+    ]
+  },
+  "GiftAccomplices_InviteMenu": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "^邀请来访$"
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 450,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_InviteReady"
+    ]
+  },
+  "GiftAccomplices_InviteReady": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          40,
+          15,
+          160,
+          52
+        ],
+        "expected": "邀请来访"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "post_delay": 0,
+    "rate_limit": 0,
+    "next": [
+      "[Anchor]OfficeInviteMode"
+    ]
+  },
+  "GiftAccomplices_FindGuestFloor2": {
+    "desc": "记录二层已邀请角色的位置，撤下后用于恢复",
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "active_floor",
+            "recognition": {
+              "type": "ColorMatch",
+              "param": {
+                "roi": [
+                  360,
+                  651,
+                  155,
+                  21
+                ],
+                "method": 4,
+                "lower": [
+                  130,
+                  130,
+                  130
+                ],
+                "upper": [
+                  255,
+                  255,
+                  255
+                ],
+                "count": 1000
+              }
+            }
+          },
+          {
+            "sub_name": "remembered_guest",
+            "recognition": {
+              "type": "Custom",
+              "param": {
+                "custom_recognition": "GiftAccomplices_OfficeTarget",
+                "custom_recognition_param": {
+                  "mode": "find"
+                }
+              }
+            }
+          }
+        ],
+        "box_index": 1
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "anchor": {
+      "OfficeSpot": "GiftAccomplices_FindGuestFloor2",
+      "OfficeRestore": "GiftAccomplices_RestoreStart"
+    },
+    "post_delay": 0,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_RemoveGuest"
+    ]
+  },
+  "GiftAccomplices_RestoreFloor2": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          145,
+          640,
+          590,
+          45
+        ],
+        "expected": "二层"
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 450,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_RestoreSpot"
+    ]
+  },
+  "GiftAccomplices_RemoveGuest": {
+    "recognition": {
+      "type": "TemplateMatch",
+      "param": {
+        "roi": [
+          938,
+          210,
+          35,
+          35
+        ],
+        "template": [
+          "gifting/remove_guest.png"
+        ],
+        "threshold": 0.85
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 450,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_ConfirmRemoval"
+    ],
+    "on_error": [
+      "GiftAccomplices_RestoreStart"
+    ]
+  },
+  "GiftAccomplices_ConfirmRemoval": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          920,
+          635,
+          290,
+          50
+        ],
+        "expected": "^确认$"
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 450,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_CloseAfterRemoval"
+    ],
+    "on_error": [
+      "GiftAccomplices_RestoreStart"
+    ]
+  },
+  "GiftAccomplices_CloseAfterRemoval": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          40,
+          15,
+          160,
+          52
+        ],
+        "expected": "邀请来访"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          1170,
+          32,
+          20,
+          20
+        ]
+      }
+    },
+    "post_delay": 450,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_ResumeGiftStart"
+    ],
+    "on_error": [
+      "GiftAccomplices_RestoreStart"
+    ]
+  },
+  "GiftAccomplices_ResumeGiftStart": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "anchor": {
+      "OfficeResume": "GiftAccomplices_ResumeGiftLoop"
+    },
+    "post_delay": 0,
+    "timeout": 25000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_AccomplicesReady",
+      "GiftAccomplices_ClickEscTile",
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]Interface_Scene_EscMenuPage1"
+    ],
+    "on_error": [
+      "GiftAccomplices_ReturnWorld"
+    ]
+  },
+  "GiftAccomplices_ResumeGiftLoop": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "post_delay": 0,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_ResumeGiftTarget",
+      "GiftAccomplices_ResumeNextE",
+      "GiftAccomplices_RestoreStart"
+    ]
+  },
+  "GiftAccomplices_ResumeGiftTarget": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "GiftAccomplices_OfficeTarget",
+        "custom_recognition_param": {
+          "mode": "resume"
+        }
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 600,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_TargetCommittedWait"
+    ],
+    "on_error": [
+      "GiftAccomplices_ReturnWorld"
+    ]
+  },
+  "GiftAccomplices_ResumeNextE": {
+    "max_hit": 48,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 69
+      }
+    },
+    "post_delay": 450,
+    "rate_limit": 0,
+    "next": [
+      "[Anchor]OfficeResume"
+    ],
+    "on_error": [
+      "GiftAccomplices_RestoreStart"
+    ]
+  },
+  "GiftAccomplices_RestoreStart": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "anchor": {
+      "OfficeResume": "GiftAccomplices_RestoreLoop",
+      "OfficeInviteMode": "GiftAccomplices_RestoreFloor2"
+    },
+    "post_delay": 0,
+    "timeout": 25000,
+    "rate_limit": 0,
+    "next": [
+      "[JumpBack]GiftAccomplices_CloseInviteForRestore",
+      "GiftAccomplices_AccomplicesReady",
+      "GiftAccomplices_ClickEscTile",
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]Interface_Scene_EscMenuPage1"
+    ]
+  },
+  "GiftAccomplices_CloseInviteForRestore": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          40,
+          15,
+          160,
+          52
+        ],
+        "expected": "邀请来访"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          1170,
+          32,
+          20,
+          20
+        ]
+      }
+    },
+    "post_delay": 600,
+    "rate_limit": 0
+  },
+  "GiftAccomplices_RestoreLoop": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "post_delay": 0,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_RestoreTarget",
+      "GiftAccomplices_ResumeNextE"
+    ]
+  },
+  "GiftAccomplices_RestoreTarget": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "GiftAccomplices_OfficeTarget",
+        "custom_recognition_param": {
+          "mode": "resume"
+        }
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "post_delay": 0,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_InviteMenu"
+    ]
+  },
+  "GiftAccomplices_RestoreSpot": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": "[Anchor]OfficeSpot"
+      }
+    },
+    "post_delay": 450,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_RestoreLocateGuest",
+      "GiftAccomplices_ScrollRestoreGuests"
+    ]
+  },
+  "GiftAccomplices_RestoreAlreadyAssigned": {
+    "recognition": {
+      "type": "TemplateMatch",
+      "param": {
+        "roi": "[Anchor]OfficeGuestPortrait",
+        "roi_offset": [
+          -2,
+          -10,
+          16,
+          8
+        ],
+        "template": [
+          "gifting/remove_guest.png"
+        ],
+        "threshold": 0.85
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "post_delay": 0,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_RestoreFinish"
+    ]
+  },
+  "GiftAccomplices_RestoreGuest": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": "[Anchor]OfficeGuestPortrait"
+      }
+    },
+    "post_delay": 450,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_ConfirmRestore"
+    ]
+  },
+  "GiftAccomplices_ConfirmRestore": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          920,
+          635,
+          290,
+          50
+        ],
+        "expected": "^确认$"
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 450,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_RestoreConfirmed"
+    ]
+  },
+  "GiftAccomplices_RestoreConfirmed": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          880,
+          165,
+          360,
+          40
+        ],
+        "expected": "已被邀请至此处"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "post_delay": 0,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_RestoreFinish"
+    ]
+  },
+  "GiftAccomplices_RestoreFinish": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          40,
+          15,
+          160,
+          52
+        ],
+        "expected": "邀请来访"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          1170,
+          32,
+          20,
+          20
+        ]
+      }
+    },
+    "anchor": {
+      "OfficeSpot": "",
+      "OfficeRestore": "",
+      "OfficeResume": "",
+      "OfficeInviteMode": ""
+    },
+    "post_delay": 450,
+    "rate_limit": 0,
+    "next": [
+      "Interface_Scene_MainWorld"
+    ]
+  },
+  "GiftAccomplices_FindCurrentGuest": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "post_delay": 0,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_FindGuestFloor2",
+      "GiftAccomplices_DirectReturnToProfile"
+    ],
+    "on_error": [
+      "GiftAccomplices_ReturnWorld"
+    ]
+  },
+  "GiftAccomplices_RestoreLocateGuest": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "GiftAccomplices_OfficeTarget",
+        "custom_recognition_param": {
+          "mode": "portrait"
+        }
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "anchor": "OfficeGuestPortrait",
+    "post_delay": 0,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_RestoreAlreadyAssigned",
+      "GiftAccomplices_RestoreGuest"
+    ]
+  },
+  "GiftAccomplices_ScrollRestoreGuests": {
+    "max_hit": 12,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Scroll",
+      "param": {
+        "target": [
+          1100,
+          470,
+          100,
+          100
+        ],
+        "dy": -120
+      }
+    },
+    "post_delay": 450,
+    "rate_limit": 0,
+    "next": [
+      "GiftAccomplices_RestoreLocateGuest",
+      "GiftAccomplices_ScrollRestoreGuests"
+    ]
+  },
+  "GiftAccomplices_DirectReturnToProfile": {
+    "desc": "其他楼层直接返回角色页继续赠礼",
+    "recognition": {
+      "type": "Or",
+      "param": {
+        "any_of": [
+          {
+            "sub_name": "floor_1",
+            "recognition": {
+              "type": "ColorMatch",
+              "param": {
+                "roi": [
+                  165,
+                  651,
+                  155,
+                  21
+                ],
+                "method": 4,
+                "lower": [
+                  130,
+                  130,
+                  130
+                ],
+                "upper": [
+                  255,
+                  255,
+                  255
+                ],
+                "count": 1000
+              }
+            }
+          },
+          {
+            "sub_name": "floor_3",
+            "recognition": {
+              "type": "ColorMatch",
+              "param": {
+                "roi": [
+                  550,
+                  651,
+                  155,
+                  21
+                ],
+                "method": 4,
+                "lower": [
+                  130,
+                  130,
+                  130
+                ],
+                "upper": [
+                  255,
+                  255,
+                  255
+                ],
+                "count": 1000
+              }
+            }
+          }
+        ]
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          1170,
+          32,
+          20,
+          20
+        ]
+      }
+    },
+    "anchor": {
+      "OfficeResume": "GiftAccomplices_ResumeGiftLoop",
+      "OfficeDirect": "GiftAccomplices_ConfirmAssignedTravel",
+      "OfficeInviteMode": ""
+    },
+    "post_delay": 600,
+    "next": [
+      "GiftAccomplices_ResumeGiftStart"
+    ],
+    "on_error": [
+      "GiftAccomplices_ReturnWorld"
+    ]
+  },
+  "GiftAccomplices_ConfirmAssignedTravel": {
+    "desc": "其他楼层已邀请角色确认传送赠礼",
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "assigned_prompt",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  420,
+                  320,
+                  440,
+                  70
+                ],
+                "expected": "是否返回事务所"
+              }
+            }
+          },
+          {
+            "sub_name": "confirm",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  650,
+                  395,
+                  210,
+                  60
+                ],
+                "expected": "^确认$"
+              }
+            }
+          }
+        ],
+        "box_index": 1
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "anchor": {
+      "OfficeDirect": ""
+    },
+    "post_delay": 1000,
+    "next": [
+      "GiftAccomplices_TargetCommittedWait"
+    ]
   }
 }

@@ -31,9 +31,6 @@
       "[JumpBack]StartGame_ClickToStart",
       "[JumpBack]StartGame_TitleIdleWake",
       "[JumpBack]Interface_Scene_Todo"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "ClaimTodo_SwitchToRoamTab": {
@@ -429,9 +426,6 @@
     "next": [
       "ClaimTodo_ReturnWorldForPass"
     ],
-    "on_error": [
-      "Action_ReturnFalse"
-    ],
     "focus": {
       "Node.Action.Starting": "城中漫游检查完成，正在复位返回大世界"
     }
@@ -453,9 +447,6 @@
       "[JumpBack]__ScenePrivateCloseStarX",
       "[JumpBack]__ScenePrivateExitMenuToWorld",
       "[JumpBack]__ScenePrivateReturnHome"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "ClaimTodo_WorldReady": {

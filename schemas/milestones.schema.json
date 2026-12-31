@@ -12,8 +12,6 @@
     "box_glow_half_px",
     "box_glow_mean_v_min",
     "max_districts",
-    "achievement_pillar_count",
-    "max_claims_per_page",
     "click_points",
     "timings_ms",
     "ocr_keywords"
@@ -52,8 +50,6 @@
     "box_glow_half_px": { "type": "integer", "minimum": 4, "maximum": 40 },
     "box_glow_mean_v_min": { "type": "number", "minimum": 0, "maximum": 255 },
     "max_districts": { "type": "integer", "minimum": 1, "maximum": 20 },
-    "achievement_pillar_count": { "type": "integer", "minimum": 1, "maximum": 12 },
-    "max_claims_per_page": { "type": "integer", "minimum": 1, "maximum": 30 },
     "click_points": {
       "type": "object",
       "additionalProperties": {

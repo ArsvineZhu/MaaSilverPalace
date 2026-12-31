@@ -671,7 +671,7 @@ func TestCombatHUDSensor_AndRadar_LiveCaptures(t *testing.T) {
 		}
 	}
 
-	if img15 := loadLiveRGBA(t, "c3_combat_study/burst_015.png"); img15 != nil {
+	if img15 := loadLiveRGBA(t, "c3_combat_study/burst/burst_015.png"); img15 != nil {
 		if _, ok := hud.ReadHPPercent(img15, vp); ok {
 			t.Fatal("burst_015 绝技过场帧应返回 ReadHPPercent ok=false")
 		}

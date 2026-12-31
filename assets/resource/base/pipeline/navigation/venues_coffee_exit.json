@@ -17,9 +17,6 @@
       "[JumpBack]Wait_LoadingExit",
       "Interface_Scene_MainWorld"
     ],
-    "on_error": [
-      "Action_ReturnFalse"
-    ],
     "focus": {
       "Node.Action.Starting": "准备退出「咖啡工坊」返回大世界"
     }

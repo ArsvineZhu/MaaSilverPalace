@@ -132,7 +132,6 @@
       "cases": [
         {
           "name": "Yes",
-          "label": "$case.SG_SkipCleared.Yes.label",
           "pipeline_override": {
             "ScarletGambit_Init": {
               "attach": {
@@ -143,7 +142,6 @@
         },
         {
           "name": "No",
-          "label": "$case.SG_SkipCleared.No.label",
           "pipeline_override": {
             "ScarletGambit_Init": {
               "attach": {
@@ -172,6 +170,17 @@
           }
         },
         {
+          "name": "1",
+          "label": "$case.SG_RetryOnDefeat.1.label",
+          "pipeline_override": {
+            "ScarletGambit_Init": {
+              "attach": {
+                "max_retries_on_defeat": 1
+              }
+            }
+          }
+        },
+        {
           "name": "2",
           "label": "$case.SG_RetryOnDefeat.2.label",
           "pipeline_override": {
@@ -189,17 +198,6 @@
             "ScarletGambit_Init": {
               "attach": {
                 "max_retries_on_defeat": 3
-              }
-            }
-          }
-        },
-        {
-          "name": "5",
-          "label": "$case.SG_RetryOnDefeat.5.label",
-          "pipeline_override": {
-            "ScarletGambit_Init": {
-              "attach": {
-                "max_retries_on_defeat": 5
               }
             }
           }
@@ -531,7 +529,6 @@
       "cases": [
         {
           "name": "No",
-          "label": "$case.SG_ClaimRewards.No.label",
           "pipeline_override": {
             "ScarletGambit_Init": {
               "attach": {
@@ -548,7 +545,6 @@
         },
         {
           "name": "Yes",
-          "label": "$case.SG_ClaimRewards.Yes.label",
           "option": [
             "SG_FreeTimeRefill"
           ],
@@ -576,7 +572,6 @@
       "cases": [
         {
           "name": "No",
-          "label": "$case.SG_FreeTimeRefill.No.label",
           "pipeline_override": {
             "ScarletGambit_Init": {
               "attach": {
@@ -593,7 +588,6 @@
         },
         {
           "name": "Yes",
-          "label": "$case.SG_FreeTimeRefill.Yes.label",
           "pipeline_override": {
             "ScarletGambit_Init": {
               "attach": {
@@ -617,12 +611,10 @@
       "description": "$option.SG_Advanced.description",
       "cases": [
         {
-          "name": "No",
-          "label": "$case.SG_Advanced.No.label"
+          "name": "No"
         },
         {
           "name": "Yes",
-          "label": "$case.SG_Advanced.Yes.label",
           "option": [
             "SG_AutoNavigate",
             "SG_RetryOnDefeat"

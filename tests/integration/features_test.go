@@ -247,22 +247,22 @@ func TestLiveHilbertPauseAndSettlementRecognition(t *testing.T) {
 	_ = tasker.BindResource(res)
 	_ = tasker.BindController(ctrl)
 
-	// 1. 验证 14_hilbert_esc.png：RunHilbert_PauseAndKeepProgress 准确命中「保留进度」。
+	// 1. 验证 14_hilbert_esc.png 中用于结算的「退出战斗」。
 	sim.setState("hilbert_pause")
-	pauseJob, err := tasker.PostTask("RunHilbert_PauseAndKeepProgress", map[string]map[string]any{
-		"RunHilbert_PauseAndKeepProgress": {"next": []string{}, "post_delay": 0},
+	pauseJob, err := tasker.PostTask("RunHilbert_PauseAndSettle", map[string]map[string]any{
+		"RunHilbert_PauseAndSettle": {"next": []string{}, "post_delay": 0},
 	})
 	if err != nil || !pauseJob.Wait().Success() {
-		t.Fatalf("RunHilbert_PauseAndKeepProgress failed on 14_hilbert_esc.png: %v", err)
+		t.Fatalf("RunHilbert_PauseAndSettle failed on 14_hilbert_esc.png: %v", err)
 	}
 	if td, dErr := pauseJob.GetDetail(); dErr == nil && td != nil && len(td.Nodes) > 0 {
 		nd, _ := td.Nodes[0].GetDetail()
 		if nd == nil || nd.Recognition == nil || !nd.Recognition.Hit {
-			t.Fatalf("expected RunHilbert_PauseAndKeepProgress recognition hit on 14_hilbert_esc.png")
+			t.Fatalf("expected RunHilbert_PauseAndSettle recognition hit on 14_hilbert_esc.png")
 		}
 		box := nd.Recognition.Box
-		if box.X() < 40 || box.X() > 240 || box.Y() < 560 || box.Y() > 635 {
-			t.Fatalf("RunHilbert_PauseAndKeepProgress box out of 保留进度 ROI: %+v", box)
+		if box.X() < 40 || box.X() > 240 || box.Y() < 630 || box.Y() > 685 {
+			t.Fatalf("RunHilbert_PauseAndSettle box out of 退出战斗 ROI: %+v", box)
 		}
 	}
 

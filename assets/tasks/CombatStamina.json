@@ -1011,7 +1011,6 @@
       "cases": [
         {
           "name": "No",
-          "label": "$case.Stamina_RefillPolicy.No.label",
           "pipeline_override": {
             "CombatStamina_CombatNode": {
               "attach": {
@@ -1040,7 +1039,6 @@
         },
         {
           "name": "Yes",
-          "label": "$case.Stamina_RefillPolicy.Yes.label",
           "pipeline_override": {
             "CombatStamina_CombatNode": {
               "attach": {
@@ -1076,12 +1074,10 @@
       "description": "$option.Combat_TaskOverride.description",
       "cases": [
         {
-          "name": "No",
-          "label": "$case.Combat_TaskOverride.No.label"
+          "name": "No"
         },
         {
           "name": "Yes",
-          "label": "$case.Combat_TaskOverride.Yes.label",
           "option": [
             "Combat_OverrideMode",
             "Combat_OverrideMainDpsSlot",

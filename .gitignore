@@ -32,6 +32,7 @@ local.toml
 /.agents/*
 !/.agents/skills/
 /.agents/skills/*
+!/.agents/skills/maa-*/
 !/.agents/skills/README.md
 !/.agents/skills/maallmwiki/
 !/.agents/skills/maafw-pipeline/
@@ -42,6 +43,7 @@ local.toml
 !/.agents/skills/go-agent-guide/
 .winc/
 /.vscode/mse_config.json
+/.codex/.everything-maa.json
 
 /install/
 /assets/agent/

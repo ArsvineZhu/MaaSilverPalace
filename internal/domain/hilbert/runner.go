@@ -51,6 +51,9 @@ type RunParams struct {
 	Tier               int     `json:"tier"`
 	Difficulty         int     `json:"difficulty"`
 	MaxRooms           int     `json:"max_rooms"`
+	Continuous         bool    `json:"continuous"`
+	Runs               int     `json:"runs"`
+	MaxMinutes         int     `json:"max_minutes"`
 	MainDPSSlot        int     `json:"main_dps_slot"`
 	PreferredCardIndex int     `json:"preferred_card_index"`
 	RouteStrategy      string  `json:"route_strategy"` // "balanced" | "fast_safe" | "combat_max"
@@ -66,6 +69,7 @@ func DefaultParams() RunParams {
 		Tier:               1,
 		Difficulty:         1,
 		MaxRooms:           8,
+		Runs:               1,
 		MainDPSSlot:        0,
 		PreferredCardIndex: 0,
 		RouteStrategy:      "balanced",

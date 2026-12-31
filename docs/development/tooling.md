@@ -132,3 +132,24 @@ uv run python scripts/render_release_notes.py --version 1.1.0 --dist-dir dist/re
 - `--version`：必填版本号；`--channel`：默认 `dev`；
 - `--out-dir`：产物目录（默认 `dist/release`）；`--cache-dir`：上游组件缓存目录；
 - `--prebuilt-native-dir`：复用 CI 或本地预编译好的 `sp_native` 动态库目录。
+
+---
+
+## 6. 实机截图 Fixture
+
+原始截图保存在本地 `docs/captures/`。目录按玩法分类，时序采集保留帧编号和对应的元数据。失败截图放在 `on_error_archive/<功能>/`，调试裁图放在 `diagnostic_crops/<功能>/`。
+
+```bash
+# 查看新增、变更和移除数量
+go run ./tools/capturesync -dry-run
+
+# 增量脱敏并生成分类 ZIP 与索引
+go run ./tools/capturesync
+
+# 上传至 fixtures-captures-v1，校验 SHA-256 后清理旧归档
+go run ./tools/capturesync -upload
+```
+
+分类包输出到 `dist/fixtures/`，索引为 `FIXTURES_INDEX.json`。战斗时序裁图按帧分包，保留同帧的小地图与 QTE 裁图。下载所需分类包后解压到仓库根目录即可。
+
+上传需要已登录的 GitHub CLI。脚本会按内容复用未变化的归档，校验远端摘要后移除已过期的同名分类包和旧总包。新增裁图需先核对是否包含账号信息，并在脱敏规则中登记尺寸和遮盖区域。

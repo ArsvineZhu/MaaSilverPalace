@@ -136,6 +136,8 @@ type CameraServo struct {
 	damping      *ServoDamping
 }
 
+const screenTrackingDeadbandPx = 24
+
 func (cs *CameraServo) ResetTracking() {
 	cs.pitchAccumPx, cs.fracPx, cs.behindLatch = 0, 0, 0
 	cs.history.Reset()
@@ -216,11 +218,11 @@ func (cs *CameraServo) TurnByDeg(sess *platform.Session, deg float64) error {
 	if dx == 0 {
 		return nil
 	}
-	return cs.rotateTracked(sess, dx, 0)
+	return cs.rotateTracked(sess, dx)
 }
 
-func (cs *CameraServo) rotateTracked(sess *platform.Session, dx, dy int) error {
-	start, end, err := cs.act.rotateCameraTimed(sess, dx, dy)
+func (cs *CameraServo) rotateTracked(sess *platform.Session, dx int) error {
+	start, end, err := cs.act.rotateCameraTimed(sess, dx, 0)
 	if !end.IsZero() {
 		cs.history.Record(start, end, float64(dx)*cs.degPerPx)
 	}
@@ -262,7 +264,7 @@ func (cs *CameraServo) RotateToYaw(sess *platform.Session, targetYawDeg float64)
 			continue
 		}
 		dx := clampStep(int(math.Round((remaining/max(cs.degPerPx, 0.008))*cs.cfg.ServoGain)), maxStep)
-		if cs.rotateTracked(sess, dx, 0) != nil {
+		if cs.rotateTracked(sess, dx) != nil {
 			return false
 		}
 	}
@@ -291,7 +293,7 @@ func (cs *CameraServo) StepScreenTrackingWithDist(
 	}
 	errPx := float64(targetPt.X) - aimX
 	// Forward movement requires the observed marker to be close to the aim line.
-	deadband := 12.0 * float64(w) / 1280.0
+	deadband := float64(screenTrackingDeadbandPx) * float64(w) / 1280.0
 	fx := cs.FocalPx(h)
 	errDeg := math.Atan2(errPx, fx) * 180.0 / math.Pi
 
@@ -349,7 +351,7 @@ func (cs *CameraServo) StepScreenTrackingWithDist(
 	if dx == 0 {
 		return aligned, nil
 	}
-	return aligned, cs.rotateTracked(sess, dx, 0)
+	return aligned, cs.rotateTracked(sess, dx)
 }
 
 // ComputeDeltaXFromDeg 按当前标定增益与亚像素误差累积，将偏航角度换算为整数鼠标位移。

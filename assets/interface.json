@@ -9,7 +9,7 @@
   "mirrorchyan_rid": "MaaSilverPalace",
   "mirrorchyan_multiplatform": true,
   "github": "https://github.com/ArsvineZhu/MaaSilverPalace",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "contact": "$project.contact",
   "license": "[AGPL-3.0](https://github.com/ArsvineZhu/MaaSilverPalace/blob/main/LICENSE)",
   "welcome": [
@@ -179,8 +179,8 @@
     "tasks/Coffeehouse.json",
     "tasks/CombatStamina.json",
     "tasks/RunBounties.json",
-    "tasks/RunHilbert.json",
     "tasks/ClaimTodo.json",
+    "tasks/RunHilbert.json",
     "tasks/CloseGame.json",
     "tasks/ClaimEvents.json",
     "tasks/ReturnMainWorld.json",
