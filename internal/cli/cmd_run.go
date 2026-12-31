@@ -156,13 +156,17 @@ func runMinigameNoun(args []string, stdout, stderr io.Writer) int {
 		runs := fs.Int("runs", 1, "number of runs")
 		progMode := fs.String("progression-mode", scarletgambit.ProgressionClimbAllCharacters, "single | climb_difficulties | climb_all_characters")
 		skipCleared := fs.Bool("skip-cleared", true, "skip cleared stages in progression modes")
-		maxRetries := fs.Int("max-retries", 3, "max consecutive retries on defeat")
+		maxRetries := fs.Int("max-retries", 0, "max consecutive retries on defeat (0, 1, 2, or 3)")
 		claim := fs.Bool("claim-rewards", false, "claim rewards (consumes Free Time)")
 		allowFT := fs.Bool("allow-free-time", false, "authorize Free Time expenditure")
 		dryRun := fs.Bool("dry-run", false, "dry run")
 		asJSON := fs.Bool("json", false, "output JSON envelope")
 		if err := fs.Parse(rest); err != nil {
 			return contract.ExitUsage
+		}
+		if *maxRetries < 0 || *maxRetries > 3 {
+			return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "minigame.scarlet-gambit", nil,
+				contract.NewFault(contract.ErrConfigInvalid, "max-retries must be 0, 1, 2, or 3"))
 		}
 		if *claim && !*allowFT && !*dryRun {
 			return emitResult(pickOut(*asJSON, stdout, stderr), *asJSON, "minigame.scarlet-gambit", nil,
@@ -182,7 +186,7 @@ func runMinigameNoun(args []string, stdout, stderr io.Writer) int {
 				"SG_Runs":            strconv.Itoa(*runs),
 				"SG_ProgressionMode": scarletgambit.NormalizeProgressionMode(*progMode),
 				"SG_SkipCleared":     yesNo(*skipCleared),
-				"SG_RetryOnDefeat":   strconv.Itoa(max(*maxRetries, 0)),
+				"SG_RetryOnDefeat":   strconv.Itoa(*maxRetries),
 				"SG_ClaimRewards":    yesNo(*claim),
 			}
 			req, e := ProjectTask(rt, "ScarletGambit", choices, nil)
@@ -198,7 +202,7 @@ func runMinigameNoun(args []string, stdout, stderr io.Writer) int {
 			"runs":                  *runs,
 			"progression_mode":      scarletgambit.NormalizeProgressionMode(*progMode),
 			"skip_cleared":          *skipCleared,
-			"max_retries_on_defeat": max(*maxRetries, 0),
+			"max_retries_on_defeat": *maxRetries,
 			"claim_rewards":         *claim,
 			"informants_count":      len(cat.Informants),
 			"characters_count":      len(cat.Characters),

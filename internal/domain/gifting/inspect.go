@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"image"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 
@@ -196,6 +198,8 @@ type InspectSlotRecognition struct {
 	cfg   config.Snapshot
 	paths platform.Paths
 	diag  *platform.DiagStream
+	mu    sync.Mutex
+	plan  []GiftSlotInfo
 }
 
 func NewInspectSlotRecognition(cfg config.Snapshot, paths platform.Paths, diag *platform.DiagStream) *InspectSlotRecognition {
@@ -218,23 +222,51 @@ func (r *InspectSlotRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognitio
 		paramJSON = arg.CustomRecognitionParam
 	}
 	p := decodeRunAttach(sess, paramJSON)
+	var step struct {
+		Ordinal int `json:"ordinal"`
+	}
+	if json.Unmarshal([]byte(paramJSON), &step) != nil || step.Ordinal < 1 || step.Ordinal > 3 {
+		return nil, false
+	}
 	img, err := rgbaFromRecoArg(sess, arg)
 	if err != nil || img == nil {
 		return nil, false
 	}
-	slots := ScanGiftBar(img, lay)
-	cands := SelectGiftCandidates(slots, p.Tier)
-	if len(cands) == 0 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if step.Ordinal == 1 {
+		eng := vision.NewEngine(sess, sess.Locale())
+		capacityText, _ := eng.OCRText(img, contract.RectFromArray(lay.ROIs["recipient_capacity"]), contract.AnchorRight, false)
+		capacity := giftCapacity(capacityText)
+		r.plan = nil
+		if capacity > 0 {
+			cands := SelectGiftCandidates(ScanGiftBar(img, lay), p.Tier)
+			stock := make(map[int]int, len(cands))
+			available := 0
+			for _, slot := range cands {
+				// The inventory count is at the lower right of each gift tile.
+				roi := contract.Rect{X: slot.Center[0] + 10, Y: 601, W: 17, H: 18}
+				text, _ := eng.OCRText(img, roi, contract.AnchorLeft, true)
+				n, err := strconv.Atoi(strings.TrimSpace(text))
+				if err == nil && n > 0 {
+					stock[slot.Index] = n
+					available += n
+					if available >= min(max(p.Count, 1), 3, capacity) {
+						break
+					}
+				}
+			}
+			r.plan = PlanGifts(cands, stock, min(max(p.Count, 1), 3, capacity))
+		}
+	}
+	if step.Ordinal > len(r.plan) {
 		r.diag.Emit("gifting", "inspect_slot_none", map[string]any{
-			"tier":        p.Tier,
-			"scanned":     len(slots),
-			"target":      p.Target,
-			"no_fallback": true,
+			"tier": p.Tier, "ordinal": step.Ordinal, "planned": len(r.plan),
 		})
 		return nil, false
 	}
-	best := cands[0]
-	box := maa.Rect{best.Center[0] - 20, best.Center[1] - 22, 40, 44}
+	best := r.plan[step.Ordinal-1]
+	box := maa.Rect{best.Center[0] - 3, best.Center[1] - 3, 6, 6}
 	type slotDetail struct {
 		Index      int            `json:"index"`
 		Preference GiftPreference `json:"preference"`
@@ -251,10 +283,12 @@ func (r *InspectSlotRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognitio
 		return nil, false
 	}
 	r.diag.Emit("gifting", "inspect_slot_hit", map[string]any{
-		"index": best.Index,
-		"pref":  best.Preference,
-		"rare":  best.Rarity,
-		"tier":  p.Tier,
+		"index":   best.Index,
+		"ordinal": step.Ordinal,
+		"planned": len(r.plan),
+		"pref":    best.Preference,
+		"rare":    best.Rarity,
+		"tier":    p.Tier,
 	})
 	return &maa.CustomRecognitionResult{Box: box, Detail: string(detail)}, true
 }

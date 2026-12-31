@@ -40,9 +40,6 @@
       "ClaimMilestones_ExpClickTile",
       "[JumpBack]Interface_InScene_Interrupts",
       "[JumpBack]Interface_Scene_EscMenuPage2"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "ClaimMilestones_ExpClickTile": {
@@ -134,60 +131,9 @@
     "post_delay": 0,
     "rate_limit": 0,
     "next": [
-      "ClaimMilestones_OpenDistrict",
-      "ClaimMilestones_ExitExploration"
-    ]
-  },
-  "ClaimMilestones_OpenDistrict": {
-    "desc": "点击右侧子城区卡片进入宝箱详情页（实证自 09_exploration.png「临河区/福荣区/丰草区/桥前区」）",
-    "max_hit": 1,
-    "recognition": {
-      "type": "OCR",
-      "param": {
-        "roi": [
-          260,
-          80,
-          960,
-          220
-        ],
-        "expected": "临河区|福荣区|丰草区|桥前区"
-      }
-    },
-    "pre_delay": 150,
-    "action": {
-      "type": "Click",
-      "param": {
-        "target_offset": [
-          0,
-          -55,
-          0,
-          0
-        ]
-      }
-    },
-    "anchor": {
-      "MouseMoveResetAnchor": "MouseMoveReset"
-    },
-    "post_wait_freezes": {
-      "time": 300,
-      "target": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "threshold": 0.96,
-      "rate_limit": 200,
-      "timeout": 1500
-    },
-    "post_delay": 300,
-    "timeout": 5000,
-    "rate_limit": 0,
-    "next": [
-      "[JumpBack][Anchor]MouseMoveResetAnchor",
-      "ClaimMilestones_DistrictLoadWait1"
-    ],
-    "on_error": [
+      "ClaimMilestones_SelectMog",
+      "ClaimMilestones_SelectCrowns",
+      "ClaimMilestones_SelectDayfair",
       "ClaimMilestones_ExitExploration"
     ]
   },
@@ -253,6 +199,7 @@
       "type": "DoNothing"
     },
     "post_delay": 0,
+    "timeout": 5000,
     "rate_limit": 0,
     "next": [
       "[JumpBack]Interface_InScene_Interrupts",
@@ -261,8 +208,8 @@
       "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
       "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
       "[JumpBack]Popup_Dismiss",
-      "ClaimMilestones_NextDistrict",
-      "ClaimMilestones_ExitExploration"
+      "ClaimMilestones_FinishDistrictGroup",
+      "ClaimMilestones_NextDistrict"
     ]
   },
   "ClaimMilestones_ClaimExplorationChest1": {
@@ -486,10 +433,19 @@
     }
   },
   "ClaimMilestones_NextDistrict": {
-    "desc": "无文字纯图标箭头按钮（前置已由 ClaimMilestones_DistrictPageReady 校验且 max_hit=3）：点击左下切换子城区右箭头图标 (268,555)（实证自 09b_exploration_inner.png）",
-    "max_hit": 3,
+    "desc": "切换当前大区的下一个小区",
+    "max_hit": 9,
     "recognition": {
-      "type": "DirectHit"
+      "type": "OCR",
+      "param": {
+        "roi": [
+          68,
+          530,
+          185,
+          55
+        ],
+        "expected": "临河区|福荣区|丰草区|桥前区|布客区|哨区|金融区|首冠区|公司分部|中心环塔|教堂北区|教堂南区"
+      }
     },
     "pre_delay": 0,
     "action": {
@@ -506,7 +462,7 @@
     "post_delay": 450,
     "rate_limit": 0,
     "next": [
-      "ClaimMilestones_ExplorationClaimLoop"
+      "ClaimMilestones_DistrictPageReady"
     ]
   },
   "ClaimMilestones_ExitExploration": {
@@ -528,8 +484,7 @@
       "[JumpBack]ClaimMilestones_CloseExplorationOverview"
     ],
     "on_error": [
-      "__ClaimMilestonesEscRecoverExploration",
-      "Action_ReturnFalse"
+      "__ClaimMilestonesEscRecoverExploration"
     ]
   },
   "__ClaimMilestonesEscRecoverExploration": {
@@ -561,9 +516,6 @@
     "rate_limit": 0,
     "next": [
       "ClaimMilestones_ExitExploration"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "ClaimMilestones_OpenStagePlanAfterExit": {
@@ -799,9 +751,6 @@
       "ClaimMilestones_StagePlanClickTile",
       "[JumpBack]Interface_InScene_Interrupts",
       "[JumpBack]Interface_Scene_EscMenuPage1"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "ClaimMilestones_StagePlanClickTile": {
@@ -987,8 +936,7 @@
       "[JumpBack]ClaimMilestones_CloseStagePlan"
     ],
     "on_error": [
-      "__ClaimMilestonesEscRecoverStagePlan",
-      "Action_ReturnFalse"
+      "__ClaimMilestonesEscRecoverStagePlan"
     ]
   },
   "__ClaimMilestonesEscRecoverStagePlan": {
@@ -1020,9 +968,6 @@
     "rate_limit": 0,
     "next": [
       "ClaimMilestones_ExitStagePlan"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "ClaimMilestones_OpenAchievementsAfterExit": {
@@ -1187,14 +1132,10 @@
     "timeout": 25000,
     "rate_limit": 0,
     "next": [
-      "ClaimMilestones_AchievementPageReady",
       "ClaimMilestones_AchievementOverviewReady",
       "ClaimMilestones_AchClickTile",
       "[JumpBack]Interface_InScene_Interrupts",
       "[JumpBack]Interface_Scene_EscMenuPage2"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "ClaimMilestones_AchClickTile": {
@@ -1232,7 +1173,6 @@
     "timeout": 5000,
     "rate_limit": 0,
     "next": [
-      "ClaimMilestones_AchievementPageReady",
       "ClaimMilestones_AchievementOverviewReady",
       "[JumpBack]Interface_InScene_Interrupts"
     ],
@@ -1241,7 +1181,7 @@
     ]
   },
   "ClaimMilestones_AchievementOverviewReady": {
-    "desc": "确认处于「成就」5 柱总览页（实证自 10_achievements.png「达成总数」；五柱中心 x=120/222/696/806/915, y=410）",
+    "desc": "确认成就总览页，查找右下角的「全部领取」按钮",
     "recognition": {
       "type": "And",
       "param": {
@@ -1286,163 +1226,8 @@
     "post_delay": 0,
     "rate_limit": 0,
     "next": [
-      "ClaimMilestones_OpenFirstAchievementPillar"
-    ]
-  },
-  "ClaimMilestones_OpenFirstAchievementPillar": {
-    "desc": "无横排文字纯立柱卡片（前置已由 ClaimMilestones_AchievementOverviewReady 校验且 max_hit=1）：点击第 1 柱「英雄之旅」(120,410) 进入成就列表内页（实证自 10_achievements.png）",
-    "max_hit": 1,
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "pre_delay": 150,
-    "action": {
-      "type": "Click",
-      "param": {
-        "target": [
-          110,
-          400,
-          20,
-          20
-        ]
-      }
-    },
-    "post_wait_freezes": {
-      "time": 300,
-      "target": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "threshold": 0.96,
-      "rate_limit": 200,
-      "timeout": 1500
-    },
-    "post_delay": 350,
-    "rate_limit": 0,
-    "next": [
-      "ClaimMilestones_AchievementPageReady"
-    ]
-  },
-  "ClaimMilestones_AchievementPageReady": {
-    "desc": "确认已进入「成就」列表内页（实证自 10b_achievements_inner.png 与实机日志左上白字「成就 + 英雄之旅/世界构建/…」）",
-    "recognition": {
-      "type": "And",
-      "param": {
-        "all_of": [
-          {
-            "sub_name": "achievements_header",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  40,
-                  15,
-                  160,
-                  65
-                ],
-                "expected": "成就"
-              }
-            }
-          },
-          {
-            "sub_name": "achievements_pillar_subtitle",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  40,
-                  15,
-                  180,
-                  75
-                ],
-                "expected": "英雄之旅|世界构建|插叙暗线|戏剧冲突|角色弧光"
-              }
-            }
-          }
-        ]
-      }
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "DoNothing"
-    },
-    "post_delay": 0,
-    "rate_limit": 0,
-    "next": [
-      "ClaimMilestones_AchievementClaimLoop"
-    ],
-    "focus": {
-      "Node.PipelineNode.Succeeded": "已进入「成就」列表内页"
-    }
-  },
-  "ClaimMilestones_AchievementClaimLoop": {
-    "desc": "成就领奖主循环（E 切柱已由 10c 实证启用，可领行按钮待实机取证后启用）",
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "DoNothing"
-    },
-    "post_delay": 0,
-    "rate_limit": 0,
-    "next": [
-      "[JumpBack]Interface_InScene_Interrupts",
-      "ClaimMilestones_ClaimAchievement",
-      "[JumpBack]Popup_Dismiss",
-      "ClaimMilestones_NextAchievementPillar",
+      "ClaimMilestones_ClaimAllAchievements",
       "ClaimMilestones_ExitAchievements"
-    ]
-  },
-  "ClaimMilestones_ClaimAchievement": {
-    "desc": "右侧成就列表可领行点击「领取」按钮（仅匹配独立领取按钮，点击后等待列表状态变化；参照本轮实机截图恢复启用）",
-    "enabled": true,
-    "max_hit": 16,
-    "recognition": {
-      "type": "OCR",
-      "param": {
-        "roi": [
-          1100,
-          195,
-          155,
-          490
-        ],
-        "expected": "^(领取|Claim)$"
-      }
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "Click"
-    },
-    "anchor": {
-      "MouseMoveResetAnchor": "MouseMoveReset"
-    },
-    "post_delay": 450,
-    "rate_limit": 0,
-    "next": [
-      "[JumpBack][Anchor]MouseMoveResetAnchor",
-      "ClaimMilestones_AchievementClaimLoop"
-    ]
-  },
-  "ClaimMilestones_NextAchievementPillar": {
-    "desc": "在成就内页按 E (69) 切换至下一分类柱（实证自 10c_achievements_after_E.png）",
-    "max_hit": 4,
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "ClickKey",
-      "param": {
-        "key": 69
-      }
-    },
-    "post_delay": 450,
-    "rate_limit": 0,
-    "next": [
-      "ClaimMilestones_AchievementClaimLoop"
     ]
   },
   "ClaimMilestones_ExitAchievements": {
@@ -1562,9 +1347,6 @@
     "rate_limit": 0,
     "next": [
       "Interface_Scene_MainWorld"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ],
     "focus": {
       "Node.Action.Starting": "里程碑巡检结束，正在返回大世界"
@@ -1688,6 +1470,298 @@
     ],
     "on_error": [
       "ClaimMilestones_ExitExploration"
+    ]
+  },
+  "ClaimMilestones_ClaimAllAchievements": {
+    "desc": "点击成就总览右下角的「全部领取」",
+    "max_hit": 1,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          1080,
+          630,
+          190,
+          65
+        ],
+        "expected": "^全部领取$"
+      }
+    },
+    "pre_delay": 0,
+    "action": {
+      "type": "Click"
+    },
+    "anchor": {
+      "MouseMoveResetAnchor": "MouseMoveReset"
+    },
+    "post_delay": 450,
+    "rate_limit": 0,
+    "next": [
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_AchievementOverviewReady"
+    ]
+  },
+  "ClaimMilestones_SelectMog": {
+    "desc": "选择城区探索的莫戈街",
+    "max_hit": 1,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          30,
+          80,
+          220,
+          560
+        ],
+        "expected": "莫戈街"
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 450,
+    "rate_limit": 0,
+    "next": [
+      "ClaimMilestones_OpenMogFirstDistrict"
+    ]
+  },
+  "ClaimMilestones_OpenMogFirstDistrict": {
+    "desc": "进入莫戈街的第一个小区",
+    "max_hit": 1,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          260,
+          80,
+          960,
+          220
+        ],
+        "expected": "临河区"
+      }
+    },
+    "pre_delay": 150,
+    "action": {
+      "type": "Click",
+      "param": {
+        "target_offset": [
+          0,
+          -55,
+          0,
+          0
+        ]
+      }
+    },
+    "anchor": {
+      "MouseMoveResetAnchor": "MouseMoveReset"
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 300,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "[JumpBack][Anchor]MouseMoveResetAnchor",
+      "ClaimMilestones_DistrictLoadWait1"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExitExploration"
+    ]
+  },
+  "ClaimMilestones_SelectCrowns": {
+    "desc": "选择城区探索的四冠街",
+    "max_hit": 1,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          30,
+          80,
+          220,
+          560
+        ],
+        "expected": "四冠街"
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 450,
+    "rate_limit": 0,
+    "next": [
+      "ClaimMilestones_OpenCrownsFirstDistrict"
+    ]
+  },
+  "ClaimMilestones_OpenCrownsFirstDistrict": {
+    "desc": "进入四冠街的第一个小区",
+    "max_hit": 1,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          260,
+          80,
+          960,
+          220
+        ],
+        "expected": "布客区"
+      }
+    },
+    "pre_delay": 150,
+    "action": {
+      "type": "Click",
+      "param": {
+        "target_offset": [
+          0,
+          -55,
+          0,
+          0
+        ]
+      }
+    },
+    "anchor": {
+      "MouseMoveResetAnchor": "MouseMoveReset"
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 300,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "[JumpBack][Anchor]MouseMoveResetAnchor",
+      "ClaimMilestones_DistrictLoadWait1"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExitExploration"
+    ]
+  },
+  "ClaimMilestones_SelectDayfair": {
+    "desc": "选择城区探索的白日大道",
+    "max_hit": 1,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          30,
+          80,
+          220,
+          560
+        ],
+        "expected": "白日大道"
+      }
+    },
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 450,
+    "rate_limit": 0,
+    "next": [
+      "ClaimMilestones_OpenDayfairFirstDistrict"
+    ]
+  },
+  "ClaimMilestones_OpenDayfairFirstDistrict": {
+    "desc": "进入白日大道的第一个小区",
+    "max_hit": 1,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          260,
+          80,
+          960,
+          220
+        ],
+        "expected": "教堂北区"
+      }
+    },
+    "pre_delay": 150,
+    "action": {
+      "type": "Click",
+      "param": {
+        "target_offset": [
+          0,
+          -55,
+          0,
+          0
+        ]
+      }
+    },
+    "anchor": {
+      "MouseMoveResetAnchor": "MouseMoveReset"
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 300,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "[JumpBack][Anchor]MouseMoveResetAnchor",
+      "ClaimMilestones_DistrictLoadWait1"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExitExploration"
+    ]
+  },
+  "ClaimMilestones_FinishDistrictGroup": {
+    "desc": "当前大区最后一个小区已检查，关闭详情返回大区总览",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          68,
+          530,
+          185,
+          55
+        ],
+        "expected": "桥前区|中心环塔|教堂南区"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          1222,
+          33,
+          16,
+          16
+        ]
+      }
+    },
+    "post_delay": 350,
+    "timeout": 5000,
+    "rate_limit": 0,
+    "next": [
+      "ClaimMilestones_ExplorationOverviewReady"
     ]
   }
 }

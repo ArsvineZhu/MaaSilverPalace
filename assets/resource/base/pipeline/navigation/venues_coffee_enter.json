@@ -20,9 +20,6 @@
       "[JumpBack]Interface_InScene_Interrupts",
       "[JumpBack]Interface_Scene_EscMenuPage1"
     ],
-    "on_error": [
-      "Action_ReturnFalse"
-    ],
     "focus": {
       "Node.Action.Starting": "开始导航至「咖啡工坊」大厅"
     }

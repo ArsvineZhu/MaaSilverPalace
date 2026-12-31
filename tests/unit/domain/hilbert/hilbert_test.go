@@ -9,6 +9,29 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/domain/hilbert"
 )
 
+func TestContinuousRunsRequireCompletedRoomQuota(t *testing.T) {
+	tracker := hilbert.NewRuntimeTracker()
+	p := hilbert.DefaultParams()
+	p.MaxRooms, p.Continuous, p.Runs = 2, true, 2
+	tracker.Start(p)
+	tracker.RecordRoomCleared("combat")
+	if _, again := tracker.FinishRun(); again {
+		t.Fatal("an interrupted run must not restart")
+	}
+	tracker.Start(p)
+	for run := 1; run <= 2; run++ {
+		tracker.RecordRoomCleared("combat")
+		tracker.RecordRoomCleared("event")
+		done, again := tracker.FinishRun()
+		if done != run || again != (run < 2) {
+			t.Fatalf("run %d: completed=%d continue=%v", run, done, again)
+		}
+		if again && !tracker.BeginNextRun() {
+			t.Fatal("expected next run to begin")
+		}
+	}
+}
+
 func TestLoadHilbertLayoutAndDefaultDryRun(t *testing.T) {
 	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "..", "data"))
 	lay, err := hilbert.LoadLayout(dataDir)

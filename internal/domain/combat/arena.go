@@ -437,10 +437,7 @@ func (a *ArenaRewardHomingAction) Run(ctx *maa.Context, arg *maa.CustomActionArg
 			a.diag.Emit("combat", "reward_homing_finished", map[string]any{"homed": true, "attempts": attempt + 1})
 			return true
 		}
-		if err := sess.SleepInterruptible(500 * time.Millisecond); err != nil {
-			span.End("stopped")
-			return false
-		}
+		break
 	}
 	span.End("exhausted")
 	a.diag.Emit("combat", "reward_homing_finished", map[string]any{"homed": false})

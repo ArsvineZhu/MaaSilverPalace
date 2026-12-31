@@ -7,8 +7,7 @@
     "next": [
       "Camera_Calibrate",
       "[JumpBack]Interface_Scene_MainWorld"
-    ],
-    "on_error": ["Action_ReturnFalse"]
+    ]
   },
   "Camera_Calibrate": {
     "desc": "手动重新测定当前游戏的镜头灵敏度",

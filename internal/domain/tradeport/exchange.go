@@ -175,6 +175,9 @@ func (a *ExchangeAction) processTab(
 	prevSig := ""
 
 	for scroll := 0; scroll <= maxScrolls; scroll++ {
+		if boughtCount >= maxBuys || (p.MaxSpend > 0 && spentSoFar >= p.MaxSpend) {
+			return spentSoFar, boughtCount, true
+		}
 		if scroll > 0 {
 			_ = a.bus.DragRef(sess, 640, 560, 640, 190, contract.AnchorCenter, 500*time.Millisecond, 0, false)
 			_ = sess.SleepInterruptible(550 * time.Millisecond)
@@ -183,6 +186,18 @@ func (a *ExchangeAction) processTab(
 		for !sess.Stopping() && boughtCount < maxBuys && (p.MaxSpend <= 0 || spentSoFar < p.MaxSpend) {
 			img, err := sess.Capture()
 			if err != nil || img == nil {
+				return spentSoFar, boughtCount, true
+			}
+			balanceText, balanceErr := eng.OCRText(img, contract.RectFromArray(lay.ROIs["silver_balance"]), contract.AnchorRight, false)
+			balance, balanceOK := ParsePositiveInt(balanceText)
+			if balanceErr != nil || !balanceOK {
+				a.diag.Emit("tradeport", "balance_unreadable", map[string]any{"tab": tab})
+				return spentSoFar, boughtCount, true
+			}
+			if balance <= max(p.MinSilverReserve, 0) {
+				a.diag.Emit("tradeport", "reserve_reached", map[string]any{
+					"balance": balance, "reserve": p.MinSilverReserve, "spent": spentSoFar,
+				})
 				return spentSoFar, boughtCount, true
 			}
 			lines, err := eng.OCR(img, contract.RectFromArray(gridROI), contract.AnchorCenter, false)

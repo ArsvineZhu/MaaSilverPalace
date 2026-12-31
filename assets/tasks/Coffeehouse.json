@@ -300,7 +300,6 @@
       "cases": [
         {
           "name": "No",
-          "label": "$case.Coffee_ClaimRewards.No.label",
           "pipeline_override": {
             "Coffeehouse_PlayMatch": {
               "attach": {
@@ -311,7 +310,6 @@
         },
         {
           "name": "Yes",
-          "label": "$case.Coffee_ClaimRewards.Yes.label",
           "option": [
             "Coffee_FreeTimeRefill"
           ],
@@ -333,7 +331,6 @@
       "cases": [
         {
           "name": "No",
-          "label": "$case.Coffee_FreeTimeRefill.No.label",
           "pipeline_override": {
             "Coffeehouse_PlayMatch": {
               "attach": {
@@ -350,7 +347,6 @@
         },
         {
           "name": "Yes",
-          "label": "$case.Coffee_FreeTimeRefill.Yes.label",
           "pipeline_override": {
             "Coffeehouse_PlayMatch": {
               "attach": {
@@ -374,12 +370,10 @@
       "description": "$option.Coffee_Advanced.description",
       "cases": [
         {
-          "name": "No",
-          "label": "$case.Coffee_Advanced.No.label"
+          "name": "No"
         },
         {
           "name": "Yes",
-          "label": "$case.Coffee_Advanced.Yes.label",
           "option": [
             "Coffee_AutoNavigate"
           ]

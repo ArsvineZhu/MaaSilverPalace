@@ -13,7 +13,6 @@
       "CombatStamina_EnsureCamera",
       "[JumpBack]Interface_Scene_MainWorld"
     ],
-    "on_error": ["Action_ReturnFalse"],
     "focus": {
       "Node.Action.Starting": "开始执行「历练清体力」"
     }
@@ -31,8 +30,7 @@
     },
     "post_delay": 0,
     "rate_limit": 0,
-    "next": ["CombatStamina_EnterTrialsLoop"],
-    "on_error": ["Action_ReturnFalse"]
+    "next": ["CombatStamina_EnterTrialsLoop"]
   },
   "CombatStamina_EnterTrialsLoop": {
     "desc": "确保通过公共场景接口打开待办事项并切换至「历练」顶层页签",
@@ -487,9 +485,6 @@
       "CombatStamina_WaitRestore",
       "[JumpBack]Interface_Scene_MainWorld"
     ],
-    "on_error": [
-      "Action_ReturnFalse"
-    ],
     "focus": {
       "Node.Action.Starting": "历练流程结束，正在复位返回大世界 /world/idle"
     }
@@ -499,7 +494,6 @@
     "recognition": {"type": "Or", "param": {"any_of": ["Scene_AnyEnterWorld"]}},
     "action": {"type": "DoNothing"},
     "timeout": 25000,
-    "next": ["CombatStamina_RestoreCombatSettings"],
-    "on_error": ["Action_ReturnFalse"]
+    "next": ["CombatStamina_RestoreCombatSettings"]
   }
 }

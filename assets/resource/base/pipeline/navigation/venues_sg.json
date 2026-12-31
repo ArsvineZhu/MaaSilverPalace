@@ -19,9 +19,6 @@
       "[JumpBack]Interface_InScene_Interrupts",
       "[JumpBack]Interface_Scene_EscMenuPage1"
     ],
-    "on_error": [
-      "Action_ReturnFalse"
-    ],
     "focus": {
       "Node.Action.Starting": "开始导航至「红藤秘弈」大厅"
     }
@@ -219,9 +216,6 @@
       "ScarletGambit_InteractPrompt",
       "ScarletGambit_WalkToTable",
       "ScarletGambit_PostTeleportWalk"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "ScarletGambit_PostTeleportWalk": {
@@ -486,9 +480,6 @@
       "ScarletGambit_ClickExitX",
       "[JumpBack]Wait_LoadingExit",
       "Interface_Scene_MainWorld"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ],
     "focus": {
       "Node.Action.Starting": "准备退出「红藤秘弈」返回大世界"

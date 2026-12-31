@@ -12,7 +12,6 @@
     "stage_plan_cta_strip": [40, 520, 1200, 75],
     "stage_plan_banner": [560, 70, 350, 95],
     "achievements_title": [40, 15, 160, 52],
-    "achievements_claim_col": [1110, 140, 145, 540],
     "overlay_dismiss": [360, 220, 560, 460]
   },
   "exploration_boxes": [
@@ -24,12 +23,9 @@
   "box_glow_half_px": 15,
   "box_glow_mean_v_min": 145.0,
   "max_districts": 6,
-  "achievement_pillar_count": 5,
-  "max_claims_per_page": 8,
   "click_points": {
     "district_next": [268, 555],
     "district_prev": [46, 555],
-    "achievement_first_pillar": [120, 410],
     "close_x": [1231, 40],
     "home_exit": [1180, 42],
     "overlay_dismiss": [640, 620]
@@ -51,10 +47,6 @@
     "achievements_title": {
       "zh_cn": ["成就"],
       "en_us": ["Achievements"]
-    },
-    "claim_exact": {
-      "zh_cn": ["领取", "一键领取"],
-      "en_us": ["Claim", "Claim All"]
     },
     "forbid_goto": {
       "zh_cn": ["前往", "购买", "充值", "商城"],

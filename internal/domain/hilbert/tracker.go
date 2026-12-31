@@ -1,8 +1,10 @@
 package hilbert
 
 import (
+	"encoding/json"
 	"image"
 	"sync"
+	"time"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 
@@ -22,6 +24,11 @@ type RuntimeTracker struct {
 	curRoomCleared   bool
 	sawActiveRoomObj bool
 	activeRoomType   string
+	started          time.Time
+	completedRuns    int
+	targetRuns       int
+	maxMinutes       int
+	canContinue      bool
 	nav              NavState
 }
 
@@ -37,6 +44,15 @@ func (rt *RuntimeTracker) Reset(maxRooms int) {
 	}
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
+	rt.resetRooms(maxRooms)
+	rt.started = time.Now()
+	rt.completedRuns = 0
+	rt.targetRuns = 1
+	rt.maxMinutes = 0
+	rt.canContinue = false
+}
+
+func (rt *RuntimeTracker) resetRooms(maxRooms int) {
 	rt.maxRooms = maxRooms
 	rt.roomsCleared = 0
 	rt.lastRoomNum = 0
@@ -44,6 +60,47 @@ func (rt *RuntimeTracker) Reset(maxRooms int) {
 	rt.sawActiveRoomObj = false
 	rt.activeRoomType = ""
 	rt.nav.Reset()
+}
+
+func (rt *RuntimeTracker) Start(p RunParams) {
+	rt.Reset(p.MaxRooms)
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if p.Continuous {
+		rt.targetRuns = min(max(p.Runs, 1), 20)
+		rt.maxMinutes = max(p.MaxMinutes, 0)
+	}
+}
+
+// FinishRun is called after returning to the world. An interrupted run never repeats.
+func (rt *RuntimeTracker) FinishRun() (int, bool) {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.maxRooms <= 0 || rt.roomsCleared < rt.maxRooms {
+		rt.canContinue = false
+		return rt.completedRuns, false
+	}
+	rt.completedRuns++
+	rt.canContinue = rt.completedRuns < rt.targetRuns &&
+		(rt.maxMinutes == 0 || time.Since(rt.started) < time.Duration(rt.maxMinutes)*time.Minute)
+	return rt.completedRuns, rt.canContinue
+}
+
+func (rt *RuntimeTracker) BeginNextRun() bool {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if !rt.canContinue {
+		return false
+	}
+	rt.canContinue = false
+	rt.resetRooms(rt.maxRooms)
+	return true
+}
+
+func (rt *RuntimeTracker) CanContinue() bool {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.canContinue
 }
 
 // RecordRoomCleared 记录一间已完成房间并复位室内寻路状态。
@@ -207,7 +264,24 @@ func (a *InitAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		return false
 	}
 	p := decodeRunAttach(sess, arg)
-	a.tracker.Reset(p.MaxRooms)
+	var mode struct {
+		Mode string `json:"mode"`
+	}
+	if arg != nil {
+		_ = json.Unmarshal([]byte(arg.CustomActionParam), &mode)
+	}
+	if mode.Mode == "cycle" {
+		if a.tracker.CanContinue() && !a.tracker.BeginNextRun() {
+			return false
+		}
+		if _, err := sess.RunTask("RunHilbert_SelectStage"); err != nil {
+			return false
+		}
+		completed, again := a.tracker.FinishRun()
+		a.diag.Emit("hilbert", "run_finished", map[string]any{"completed_runs": completed, "continue": again})
+		return true
+	}
+	a.tracker.Start(p)
 	a.diag.Emit("hilbert", "session_init", map[string]any{
 		"tier":       p.Tier,
 		"difficulty": p.Difficulty,
@@ -234,6 +308,15 @@ func NewCheckQuotaRecognition(cfg config.Snapshot, paths platform.Paths, diag *p
 var _ maa.CustomRecognitionRunner = (*CheckQuotaRecognition)(nil)
 
 func (r *CheckQuotaRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
+	var mode struct {
+		Mode string `json:"mode"`
+	}
+	if arg != nil {
+		_ = json.Unmarshal([]byte(arg.CustomRecognitionParam), &mode)
+	}
+	if mode.Mode == "repeat" {
+		return &maa.CustomRecognitionResult{Box: maa.Rect{0, 0, 1, 1}}, r.tracker.CanContinue()
+	}
 	reached, cleared, maxRooms := r.tracker.QuotaReached()
 	pendingComplete := !reached && r.tracker.HasPendingQuotaCompletion()
 	if !reached && !pendingComplete {

@@ -9,9 +9,6 @@
     },
     "next": [
       "Scene_MainWorld"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "Interface_Scene_EscMenuPage1": {
@@ -31,9 +28,6 @@
     },
     "next": [
       "Scene_MenuPage1"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "Interface_Scene_EscMenuPage2": {
@@ -53,9 +47,6 @@
     },
     "next": [
       "Scene_MenuPage2"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "Interface_Scene_Todo": {
@@ -76,9 +67,6 @@
     },
     "next": [
       "Scene_TodoMenu"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   }
 }

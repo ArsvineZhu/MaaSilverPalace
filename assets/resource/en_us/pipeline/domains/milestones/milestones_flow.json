@@ -51,14 +51,6 @@
       }
     }
   },
-  "ClaimMilestones_OpenDistrict": {
-    "recognition": {
-      "type": "OCR",
-      "param": {
-        "expected": "(?i)Riverside|Felix|Meadow|Bridgehead"
-      }
-    }
-  },
   "ClaimMilestones_DistrictPageReady": {
     "recognition": {
       "type": "And",
@@ -393,56 +385,6 @@
       }
     }
   },
-  "ClaimMilestones_AchievementPageReady": {
-    "recognition": {
-      "type": "And",
-      "param": {
-        "all_of": [
-          {
-            "sub_name": "achievements_header",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  40,
-                  15,
-                  160,
-                  65
-                ],
-                "expected": "(?i)Achievements"
-              }
-            }
-          },
-          {
-            "sub_name": "achievements_pillar_subtitle",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  40,
-                  15,
-                  180,
-                  75
-                ],
-                "expected": "(?i)Hero.?s\\s*Journey|World.?Building|Flashbacks\\s*&\\s*Subplots|Subplots|Dramatic\\s*Conflict|Character\\s*Arc"
-              }
-            }
-          }
-        ]
-      }
-    },
-    "focus": {
-      "Node.PipelineNode.Succeeded": "Entered Achievements list view"
-    }
-  },
-  "ClaimMilestones_ClaimAchievement": {
-    "recognition": {
-      "type": "OCR",
-      "param": {
-        "expected": "(?i)^Claim$"
-      }
-    }
-  },
   "ClaimMilestones_ReturnHomeFromAchievements": {
     "recognition": {
       "type": "OCR",
@@ -482,6 +424,78 @@
   "ClaimMilestones_ClaimExplorationChest4": {
     "focus": {
       "Node.Action.Succeeded": "Claimed exploration district chest #4 (red dot detected)"
+    }
+  },
+  "ClaimMilestones_ClaimAllAchievements": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "(?i)^Claim\\s*All$"
+      }
+    }
+  },
+  "ClaimMilestones_SelectMog": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "(?i)Morgue\\s*Street"
+      }
+    }
+  },
+  "ClaimMilestones_OpenMogFirstDistrict": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "(?i)Riverside"
+      }
+    }
+  },
+  "ClaimMilestones_SelectCrowns": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "(?i)Four\\s*Crowns\\s*Street"
+      }
+    }
+  },
+  "ClaimMilestones_OpenCrownsFirstDistrict": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "(?i)Boutique"
+      }
+    }
+  },
+  "ClaimMilestones_SelectDayfair": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "(?i)Dayfair\\s*Way"
+      }
+    }
+  },
+  "ClaimMilestones_OpenDayfairFirstDistrict": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "(?i)North\\s*Church\\s*Quarter"
+      }
+    }
+  },
+  "ClaimMilestones_FinishDistrictGroup": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "(?i)Bridgehead|Central\\s*Toroid|South\\s*Church\\s*Quarter"
+      }
+    }
+  },
+  "ClaimMilestones_NextDistrict": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "(?i)Riverside|Felix|Meadow|Bridgehead|Boutique|Sentinel|Finance\\s*Quarter|First\\s*Crown|UMI\\s*Branch|Central\\s*Toroid|North\\s*Church\\s*Quarter|South\\s*Church\\s*Quarter"
+      }
     }
   }
 }

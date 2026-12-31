@@ -17,9 +17,6 @@
       "[JumpBack]Interface_InScene_Interrupts",
       "[JumpBack]Interface_Scene_EscMenuPage2"
     ],
-    "on_error": [
-      "Action_ReturnFalse"
-    ],
     "focus": {
       "Node.Action.Starting": "开始执行「每日发报」"
     }
@@ -551,9 +548,6 @@
     "rate_limit": 0,
     "next": [
       "Interface_Scene_MainWorld"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ],
     "focus": {
       "Node.Action.Starting": "发报流程结束，正在返回大世界"

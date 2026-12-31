@@ -17,9 +17,6 @@
       "[JumpBack]Interface_InScene_Interrupts",
       "[JumpBack]Interface_Scene_EscMenuPage2"
     ],
-    "on_error": [
-      "Action_ReturnFalse"
-    ],
     "focus": {
       "Node.Action.Starting": "开始执行「悬赏缉录」"
     }
@@ -197,9 +194,6 @@
       "RunBounties_ExitAfterScopeComplete",
       "RunBounties_WalkToCommissionBoardFromMarker",
       "RunBounties_NavigateAndFightBounty"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "RunBounties_MajorBountyComplete": {
@@ -483,9 +477,6 @@
       "RunBounties_WalkToCommissionBoardFromMarker",
       "RunBounties_NavigateAndFightBounty",
       "RunBounties_FastTravel"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "RunBounties_TrackBountyFromPanel": {
@@ -583,9 +574,6 @@
       "RunBounties_FastTravelToCommissionBoard",
       "RunBounties_WalkToCommissionBoardFromMarker",
       "[JumpBack]RunBounties_RetryIfStillInRecords"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "RunBounties_FastTravelToCommissionBoard": {
@@ -664,9 +652,6 @@
       "RunBounties_SelectPoster3",
       "RunBounties_WalkToCommissionBoardAfterLanding",
       "RunBounties_FastTravelToCommissionBoard"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "RunBounties_WalkToCommissionBoardAfterLanding": {
@@ -1428,9 +1413,6 @@
     "rate_limit": 0,
     "next": [
       "Interface_Scene_MainWorld"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ],
     "focus": {
       "Node.Action.Starting": "悬赏流程结束，正在返回大世界"

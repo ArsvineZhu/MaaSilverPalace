@@ -6,36 +6,141 @@
     "height": 720
   },
   "rois": {
-    "accomplices_header": [40, 15, 140, 40],
-    "char_name_large": [165, 192, 220, 50],
-    "char_name_header": [50, 38, 160, 34],
-    "gift_entry_btn": [510, 155, 72, 65],
-    "teleport_modal": [420, 320, 440, 70],
-    "agency_interact": [660, 330, 220, 110],
-    "talk_menu": [920, 350, 220, 150],
-    "gift_drawer_title": [40, 15, 160, 52],
-    "daily_quota": [1070, 460, 195, 110],
-    "gift_cta": [1085, 645, 165, 42],
-    "paid_guard": [300, 150, 680, 420],
-    "overlay_dismiss": [520, 520, 240, 90]
+    "accomplices_header": [
+      40,
+      15,
+      140,
+      40
+    ],
+    "char_name_large": [
+      165,
+      192,
+      220,
+      50
+    ],
+    "char_name_header": [
+      50,
+      38,
+      160,
+      34
+    ],
+    "gift_entry_btn": [
+      510,
+      155,
+      72,
+      65
+    ],
+    "teleport_modal": [
+      420,
+      320,
+      440,
+      70
+    ],
+    "agency_interact": [
+      660,
+      330,
+      220,
+      110
+    ],
+    "talk_menu": [
+      920,
+      350,
+      220,
+      150
+    ],
+    "gift_drawer_title": [
+      40,
+      15,
+      160,
+      52
+    ],
+    "daily_quota": [
+      1070,
+      460,
+      195,
+      110
+    ],
+    "gift_cta": [
+      1085,
+      645,
+      165,
+      42
+    ],
+    "paid_guard": [
+      300,
+      150,
+      680,
+      420
+    ],
+    "overlay_dismiss": [
+      520,
+      520,
+      240,
+      90
+    ],
+    "recipient_capacity": [
+      1140,
+      488,
+      115,
+      50
+    ]
   },
   "click_points": {
-    "gift_entry_btn": [544, 195],
-    "teleport_confirm": [754, 428],
-    "teleport_cancel": [524, 428],
-    "talk_gift_option": [1010, 374],
-    "talk_leave_option": [1010, 475],
-    "send_gift_btn": [1168, 666],
-    "clear_gift_btn": [990, 666],
-    "home_exit": [1180, 42],
-    "close_x": [1231, 40],
-    "overlay_dismiss": [640, 620]
+    "gift_entry_btn": [
+      544,
+      195
+    ],
+    "teleport_confirm": [
+      754,
+      428
+    ],
+    "teleport_cancel": [
+      524,
+      428
+    ],
+    "talk_gift_option": [
+      1010,
+      374
+    ],
+    "talk_leave_option": [
+      1010,
+      475
+    ],
+    "send_gift_btn": [
+      1168,
+      666
+    ],
+    "clear_gift_btn": [
+      990,
+      666
+    ],
+    "home_exit": [
+      1180,
+      42
+    ],
+    "close_x": [
+      1231,
+      40
+    ],
+    "overlay_dismiss": [
+      640,
+      620
+    ]
   },
   "top_strip": {
     "cy": 42,
     "radius": 24,
     "halo_radius": 30,
-    "cx_list": [326, 406, 487, 568, 649, 730, 810, 880],
+    "cx_list": [
+      326,
+      406,
+      487,
+      568,
+      649,
+      730,
+      810,
+      880
+    ],
     "gold_halo_hsv": {
       "h_min": 15,
       "h_max": 35,
@@ -106,11 +211,20 @@
   },
   "ocr_keywords": {
     "accomplices": {
-      "zh_cn": ["侧写", "同谋"],
-      "en_us": ["Acquaintances", "Profile"]
+      "zh_cn": [
+        "侧写",
+        "同谋"
+      ],
+      "en_us": [
+        "Acquaintances",
+        "Profile"
+      ]
     },
     "teleport_modal": {
-      "zh_cn": ["是否返回事务所", "赠送礼物"],
+      "zh_cn": [
+        "是否返回事务所",
+        "赠送礼物"
+      ],
       "en_us": [
         "Return to the Detective's Office",
         "Go to the Detective's Office entrance",
@@ -119,42 +233,113 @@
       ]
     },
     "interact_talk": {
-      "zh_cn": ["对话"],
-      "en_us": ["Talk"]
+      "zh_cn": [
+        "对话"
+      ],
+      "en_us": [
+        "Talk"
+      ]
     },
     "interact_action": {
-      "zh_cn": ["互动动作", "互动", "同行"],
-      "en_us": ["Interact", "Interaction"]
+      "zh_cn": [
+        "互动动作",
+        "互动",
+        "同行"
+      ],
+      "en_us": [
+        "Interact",
+        "Interaction"
+      ]
     },
     "talk_gift": {
-      "zh_cn": ["赠送礼物"],
-      "en_us": ["Give Gift", "Gift"]
+      "zh_cn": [
+        "赠送礼物"
+      ],
+      "en_us": [
+        "Give Gift",
+        "Gift"
+      ]
     },
     "gift_drawer": {
-      "zh_cn": ["赠送礼物"],
-      "en_us": ["Give Gift"]
+      "zh_cn": [
+        "赠送礼物"
+      ],
+      "en_us": [
+        "Give Gift"
+      ]
     },
     "quota_exhausted": {
-      "common": ["0/3"],
-      "zh_cn": ["今日可赠送:0", "今日可赠送：0"],
-      "en_us": ["0/3", "can accept 0/3", "0 gifts today", "Remaining: 0"]
+      "common": [
+        "0/3"
+      ],
+      "zh_cn": [
+        "今日可赠送:0",
+        "今日可赠送：0"
+      ],
+      "en_us": [
+        "0/3",
+        "can accept 0/3",
+        "0 gifts today",
+        "Remaining: 0"
+      ]
     },
     "select_prompt": {
-      "zh_cn": ["请选择要赠送的礼物", "请选择"],
-      "en_us": ["Select a present to be gifted", "Select a gift", "Select"]
+      "zh_cn": [
+        "请选择要赠送的礼物",
+        "请选择"
+      ],
+      "en_us": [
+        "Select a present to be gifted",
+        "Select a gift",
+        "Select"
+      ]
     },
     "send_cta": {
-      "zh_cn": ["赠送"],
-      "en_us": ["Give Gift", "Give", "Send"]
+      "zh_cn": [
+        "赠送"
+      ],
+      "en_us": [
+        "Give Gift",
+        "Give",
+        "Send"
+      ]
     },
     "paid_or_buy_guard": {
-      "common": ["¥", "￥", "$"],
-      "zh_cn": ["购买", "获取途径", "前往商城", "商城", "礼包中心", "充值", "哲人石", "哲石炼取"],
-      "en_us": ["Purchase", "Buy", "Curated Bundles", "Philosophy Shop", "Mind Shard Exchange", "Philosopher's Stone", "Top Up", "Recharge", "Revelation"]
+      "common": [
+        "¥",
+        "￥",
+        "$"
+      ],
+      "zh_cn": [
+        "购买",
+        "获取途径",
+        "前往商城",
+        "商城",
+        "礼包中心",
+        "充值",
+        "哲人石",
+        "哲石炼取"
+      ],
+      "en_us": [
+        "Purchase",
+        "Buy",
+        "Curated Bundles",
+        "Philosophy Shop",
+        "Mind Shard Exchange",
+        "Philosopher's Stone",
+        "Top Up",
+        "Recharge",
+        "Revelation"
+      ]
     },
     "reward_overlay": {
-      "zh_cn": ["点击空白区域关闭"],
-      "en_us": ["Tap to continue", "Press anywhere to close"]
+      "zh_cn": [
+        "点击空白区域关闭"
+      ],
+      "en_us": [
+        "Tap to continue",
+        "Press anywhere to close"
+      ]
     }
   }
 }

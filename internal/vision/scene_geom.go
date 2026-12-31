@@ -103,6 +103,7 @@ type OffscreenEllipseSpec struct {
 	RyDown  float64
 	BandMin float64
 	BandMax float64
+	Exclude []contract.Rect
 }
 
 // DefaultOffscreenEllipseSpec 返回默认非对称屏外路标椭圆规格。
@@ -136,7 +137,9 @@ func DetectOffscreenIndicator(img *image.RGBA, spec OffscreenEllipseSpec) Offscr
 		return OffscreenIndicator{}
 	}
 	if spec.Rx <= 0 {
-		spec = DefaultOffscreenEllipseSpec()
+		defaults := DefaultOffscreenEllipseSpec()
+		defaults.Exclude = spec.Exclude
+		spec = defaults
 	}
 	scale := float64(h) / 720.0
 	cx := float64(w) * float64(spec.CenterX) / 1280.0
@@ -168,6 +171,9 @@ func DetectOffscreenIndicator(img *image.RGBA, spec OffscreenEllipseSpec) Offscr
 			continue
 		}
 		for x := xMin; x < xMax; x += step {
+			if isExcluded(x, y, spec.Exclude) {
+				continue
+			}
 			if x < w*230/1280 && y < h*220/720 {
 				continue
 			}
@@ -235,7 +241,7 @@ func DetectOffscreenIndicator(img *image.RGBA, spec OffscreenEllipseSpec) Offscr
 		uy /= uLen
 		inX := int(math.Round(chX - ux*16.0*scale))
 		inY := int(math.Round(chY - uy*16.0*scale))
-		if inX < 4 || inX >= w-4 || inY < 4 || inY >= h-4 {
+		if inX < 4 || inX >= w-4 || inY < 4 || inY >= h-4 || isExcluded(inX, inY, spec.Exclude) {
 			continue
 		}
 		iconDog := samplePatchMaxDoG(img, inX, inY, max(int(math.Round(8.0*scale)), 4), blurR)

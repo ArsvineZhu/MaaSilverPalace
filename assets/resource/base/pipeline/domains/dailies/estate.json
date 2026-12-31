@@ -32,9 +32,6 @@
       "[JumpBack]StartGame_ClickToStart",
       "[JumpBack]StartGame_TitleIdleWake",
       "[JumpBack]Interface_Scene_EscMenuPage1"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "ClaimEstate_EnterFromMenu": {
@@ -503,9 +500,6 @@
     },
     "next": [
       "Interface_Scene_MainWorld"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ],
     "focus": {
       "Node.Action.Starting": "城市地产检查完成，正在返回大世界"

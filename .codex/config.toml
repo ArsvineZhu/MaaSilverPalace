@@ -1,0 +1,5 @@
+# BEGIN EVERYTHING-MAA MCP
+[mcp_servers.maa-mcp]
+command = "uvx"
+args = ["--upgrade", "--from", "maa-mcp", "maa-mcp"]
+# END EVERYTHING-MAA MCP

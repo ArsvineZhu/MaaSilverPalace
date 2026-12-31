@@ -79,6 +79,7 @@ func (rt *Runtime) buildComponentRegistry() {
 		"InSceneInterruptGate":             ariadne.NewInterruptGateRecognition(rt.Cfg, rt.Paths, rt.Diag),
 		"GiftAccomplices_InspectSlot":      gifting.NewInspectSlotRecognition(rt.Cfg, rt.Paths, rt.Diag),
 		"GiftAccomplices_MatchCharacter":   gifting.NewMatchCharRecognition(rt.Cfg, rt.Paths, rt.Diag),
+		"GiftAccomplices_OfficeTarget":     gifting.NewOfficeRecognition(rt.Cfg, rt.Paths, rt.Diag),
 		"CombatStamina_CheckBudget":        combat.NewCheckBudgetRecognition(rt.Cfg, rt.Paths, rt.Diag, rt.staminaTracker),
 		"CombatStamina_CanRestoreSettings": combat.NewCanRestoreSettingsRecognition(rt.Cfg, rt.Paths, rt.Diag),
 		"RunBounties_SelectNode":           bounties.NewSelectNodeRecognition(rt.Cfg, rt.Paths, rt.Diag, rt.bountyTracker),

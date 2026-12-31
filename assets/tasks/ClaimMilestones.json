@@ -85,7 +85,6 @@
       ],
       "default_case": [
         "reputation",
-        "exploration",
         "stage_plan",
         "achievements"
       ]

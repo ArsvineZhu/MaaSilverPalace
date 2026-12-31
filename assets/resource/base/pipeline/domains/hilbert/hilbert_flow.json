@@ -41,7 +41,10 @@
       "use_shop": true,
       "use_settings_guard": true,
       "restore_settings_on_exit": true,
-      "dry_run": false
+      "dry_run": false,
+      "continuous": false,
+      "runs": 1,
+      "max_minutes": 0
     }
   },
   "RunHilbert_Init": {
@@ -59,7 +62,7 @@
     "post_delay": 0,
     "rate_limit": 0,
     "next": [
-      "RunHilbert_SelectStage"
+      "RunHilbert_Cycle"
     ]
   },
   "RunHilbert_SelectStage": {
@@ -183,9 +186,6 @@
       "RunHilbert_SelectHotelCard",
       "RunHilbert_OpenTodoTab",
       "[JumpBack]Interface_Scene_Todo"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "RunHilbert_EnterHotelFromWorld": {
@@ -877,15 +877,12 @@
       "RunHilbert_LeaveSettlement",
       "RunHilbert_SettleDefeatAndStop",
       "RunHilbert_ConfirmSettlementExit",
-      "RunHilbert_PauseAndKeepProgress",
+      "RunHilbert_PauseAndSettle",
       "RunHilbert_ChooseCardOrShop",
       "RunHilbert_CombatNode",
       "RunHilbert_ExitAtRoomQuota",
       "RunHilbert_NavigateThroughDoor",
       "RunHilbert_HotelExitedToWorld"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "RunHilbert_FreeTimeRefillGuard": {
@@ -979,7 +976,7 @@
     ]
   },
   "RunHilbert_ExitAtRoomQuota": {
-    "desc": "达到本次 Hilbert_MaxRooms 配额且已完成战后选卡、处于脱战室内态时，按 ESC (vk=27) 唤起暂停菜单进入阶段 3 保留进度离店",
+    "desc": "达到房间配额且已脱战后按 ESC，进入结算流程",
     "max_hit": 3,
     "recognition": {
       "type": "Custom",
@@ -997,11 +994,11 @@
     "post_delay": 700,
     "rate_limit": 0,
     "next": [
-      "RunHilbert_SaveAndExit"
+      "RunHilbert_SettleAndExit"
     ],
     "focus": {
       "Node.Action.Succeeded": {
-        "content": "已达成目标推进房间数，正在按 ESC 保留进度并安全离店",
+        "content": "已达成目标房间数，正在结算并离店",
         "display": [
           "log",
           "toast"
@@ -1060,82 +1057,65 @@
       "RunHilbert_ReturnWorld"
     ]
   },
-  "RunHilbert_SaveAndExit": {
-    "desc": "阶段 3（配额达标保存退出）：在暂停菜单点击「保留进度」安全离店，不破坏玩家楼层进度",
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "DoNothing"
-    },
-    "post_delay": 0,
-    "timeout": 20000,
-    "rate_limit": 0,
-    "next": [
-      "[JumpBack]Wait_LoadingExit",
-      "Scene_AnyEnterWorld",
-      "RunHilbert_PauseAndKeepProgress",
-      "RunHilbert_LeaveSettlement",
-      "RunHilbert_ConfirmProgressSave",
-      "RunHilbert_CloseLobbyAndReturn"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
-    ]
-  },
-  "RunHilbert_PauseAndKeepProgress": {
-    "desc": "在旅馆暂停菜单点击「保留进度」(118,598)（实证自 hilbert/14_hilbert_esc.png，严禁误点下方「退出战斗」放弃进度）",
-    "max_hit": 3,
-    "recognition": {
-      "type": "OCR",
-      "param": {
-        "roi": [
-          40,
-          560,
-          200,
-          75
-        ],
-        "expected": "保留进度"
-      }
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "Click"
-    },
-    "post_delay": 1000,
-    "rate_limit": 0,
-    "next": [
-      "RunHilbert_SaveAndExit"
-    ],
-    "focus": {
-      "Node.Action.Succeeded": "已点击「保留进度」，正在安全离开希尔伯特旅馆"
-    }
-  },
-  "RunHilbert_ConfirmProgressSave": {
-    "desc": "点击「保留进度」若弹出二次确认弹窗时点击「确认」按钮",
+  "RunHilbert_CloseTierLobby": {
+    "desc": "结算后返回层级详情页时，识别登记入住或续订客房并点击右上返回图标",
     "max_hit": 2,
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "roi": [
-          640,
-          390,
-          240,
-          150
-        ],
-        "expected": "确认"
+        "all_of": [
+          {
+            "sub_name": "tier_heading",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  40,
+                  15,
+                  260,
+                  60
+                ],
+                "expected": "辉煌岁月层级|窃语与秘辛层级|摩登时代层级"
+              }
+            }
+          },
+          {
+            "sub_name": "renew_room",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  980,
+                  620,
+                  240,
+                  80
+                ],
+                "expected": "登记入住|续订客房"
+              }
+            }
+          }
+        ]
       }
     },
-    "pre_delay": 0,
     "action": {
-      "type": "Click"
+      "type": "Click",
+      "param": {
+        "target": [
+          1220,
+          32,
+          20,
+          20
+        ]
+      }
     },
-    "post_delay": 1000,
+    "post_delay": 700,
     "rate_limit": 0,
     "next": [
       "RunHilbert_ReturnWorld"
-    ]
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已从旅馆层级页返回"
+    }
   },
   "RunHilbert_CloseLobbyAndReturn": {
     "desc": "无文字纯图标按钮：若保留进度后退回旅馆大厅（会员特权/每周报酬），点击右上角关闭 X 图标 (1230,42) 返回大世界",
@@ -1261,9 +1241,6 @@
       "[JumpBack]Wait_LoadingExit",
       "RunHilbert_LeaveSettlement",
       "Scene_AnyEnterWorld"
-    ],
-    "on_error": [
-      "Action_ReturnFalse"
     ]
   },
   "RunHilbert_LeaveSettlement": {
@@ -1333,7 +1310,7 @@
     }
   },
   "RunHilbert_ReturnWorld": {
-    "desc": "阶段 4（返回大世界）：先处理旅馆专用退场中断（结算页、客房寻珍确认、暂停保留进度、大厅 X），随后统一交棒公共场景接口 Interface_Scene_MainWorld 复位返回大世界",
+    "desc": "处理旅馆结算和层级详情页，确认返回大世界后结束",
     "recognition": {
       "type": "DirectHit"
     },
@@ -1345,17 +1322,115 @@
     "timeout": 30000,
     "rate_limit": 0,
     "next": [
+      "[JumpBack]Wait_LoadingExit",
       "RunHilbert_LeaveSettlement",
       "RunHilbert_ConfirmSettlementExit",
-      "RunHilbert_PauseAndKeepProgress",
+      "RunHilbert_PauseAndSettle",
+      "RunHilbert_CloseTierLobby",
       "RunHilbert_CloseLobbyAndReturn",
-      "Interface_Scene_MainWorld"
+      "Scene_AnyEnterWorld"
     ],
     "on_error": [
-      "Action_ReturnFalse"
+      "Interface_Scene_MainWorld"
     ],
     "focus": {
       "Node.Action.Starting": "希尔伯特旅馆流程结束，正在返回大世界"
     }
+  },
+  "RunHilbert_Cycle": {
+    "desc": "执行一轮旅馆并在返回大世界后记录完成次数",
+    "max_hit": 20,
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "RunHilbert_Init",
+        "custom_action_param": {
+          "mode": "cycle"
+        }
+      }
+    },
+    "next": [
+      "RunHilbert_Repeat",
+      "RunHilbert_End"
+    ]
+  },
+  "RunHilbert_Repeat": {
+    "desc": "本轮完成且次数与时间允许时开始下一轮",
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "RunHilbert_CheckQuota",
+        "custom_recognition_param": {
+          "mode": "repeat"
+        }
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "next": [
+      "RunHilbert_Cycle"
+    ]
+  },
+  "RunHilbert_End": {
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "action": {
+      "type": "DoNothing"
+    }
+  },
+  "RunHilbert_PauseAndSettle": {
+    "desc": "配额达标后在暂停菜单选择「退出战斗」，确认结算本轮奖励（14_hilbert_esc.png、17_settlement_summary.png）",
+    "max_hit": 3,
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          40,
+          630,
+          200,
+          55
+        ],
+        "expected": "退出战斗"
+      }
+    },
+    "pre_delay": 0,
+    "action": {
+      "type": "Click"
+    },
+    "post_delay": 1000,
+    "rate_limit": 0,
+    "next": [
+      "RunHilbert_SettleAndExit"
+    ],
+    "focus": {
+      "Node.Action.Succeeded": "已选择退出战斗，准备结算本轮奖励"
+    }
+  },
+  "RunHilbert_SettleAndExit": {
+    "desc": "等待结算确认与结算页，领取本轮奖励并返回大世界",
+    "recognition": {
+      "type": "DirectHit"
+    },
+    "pre_delay": 0,
+    "action": {
+      "type": "DoNothing"
+    },
+    "post_delay": 0,
+    "timeout": 20000,
+    "rate_limit": 0,
+    "next": [
+      "[JumpBack]Wait_LoadingExit",
+      "Scene_AnyEnterWorld",
+      "RunHilbert_PauseAndSettle",
+      "RunHilbert_ConfirmSettlementExit",
+      "RunHilbert_LeaveSettlement",
+      "RunHilbert_CloseTierLobby",
+      "RunHilbert_CloseLobbyAndReturn"
+    ]
   }
 }

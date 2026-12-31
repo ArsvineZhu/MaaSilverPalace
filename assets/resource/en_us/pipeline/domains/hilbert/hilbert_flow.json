@@ -293,23 +293,46 @@
       }
     }
   },
-  "RunHilbert_PauseAndKeepProgress": {
+  "RunHilbert_CloseTierLobby": {
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "(?i)Save\\s*Progress"
+        "all_of": [
+          {
+            "sub_name": "tier_heading",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  40,
+                  15,
+                  260,
+                  60
+                ],
+                "expected": "(?i)Tiers\\s*of\\s*(Glory|Hardship|Modernity)"
+              }
+            }
+          },
+          {
+            "sub_name": "renew_room",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  1090,
+                  630,
+                  145,
+                  60
+                ],
+                "expected": "(?i)Check\\s*In|Renew\\s*Room"
+              }
+            }
+          }
+        ]
       }
     },
     "focus": {
-      "Node.Action.Succeeded": "Clicked Save Progress to exit Hilbert's Hotel safely"
-    }
-  },
-  "RunHilbert_ConfirmProgressSave": {
-    "recognition": {
-      "type": "OCR",
-      "param": {
-        "expected": "(?i)Confirm"
-      }
+      "Node.Action.Succeeded": "Closed the hotel tier page"
     }
   },
   "RunHilbert_CloseLobbyAndReturn": {
@@ -336,7 +359,7 @@
                   220,
                   60
                 ],
-                "expected": "(?i)Room\\s*Treasure|Guest\\s*Treasure|Check\\s*Out"
+                "expected": "(?i)Stay\\s*Summary"
               }
             }
           },
@@ -414,6 +437,17 @@
   "RunHilbert_ReturnWorld": {
     "focus": {
       "Node.Action.Starting": "Hilbert's Hotel finished; returning to world"
+    }
+  },
+  "RunHilbert_PauseAndSettle": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": "(?i)Exit\\s*Battle"
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Selected Exit Battle to settle the run"
     }
   }
 }

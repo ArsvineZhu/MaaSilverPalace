@@ -339,14 +339,13 @@ func TestFeatureCLITaskProjectionAndRemovedCompileInterface(t *testing.T) {
 		t.Fatalf("ResolveTask(PublishNewspaper) failed: entry=%q err=%v", entry, err)
 	}
 
-	gChoices, gPatch := cli.BuildGiftingChoicesAndPatch(2, "high_only", "ashley")
+	gChoices := cli.BuildGiftingChoices(2, "high_only", "ashley")
 	gEntry, _, gOv, err := doc.ResolveTask("GiftAccomplices", "Win32-Background", "CN", gChoices)
 	if err != nil || gEntry != "GiftAccomplices_Start" {
 		t.Fatalf("ResolveTask(GiftAccomplices) failed: entry=%q err=%v", gEntry, err)
 	}
-	catalog.MergeOverrides(gOv, gPatch)
-	if gOv["GiftAccomplices_Run"].(map[string]any)["attach"].(map[string]any)["count"] != 2 {
-		t.Fatalf("expected custom gifting count=2 override, got %+v", gOv["GiftAccomplices_Run"])
+	if gOv["GiftAccomplices_Run"].(map[string]any)["attach"].(map[string]any)["count"] != float64(2) {
+		t.Fatalf("expected gifting count=2 override, got %+v", gOv["GiftAccomplices_Run"])
 	}
 
 	mChoices := cli.BuildMilestonesChoices(false, true, false, true)
