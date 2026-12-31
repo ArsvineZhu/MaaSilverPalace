@@ -469,7 +469,7 @@
     "on_error": ["CombatStamina_Abort"]
   },
   "CombatStamina_ReturnWorld": {
-    "desc": "历练结束或异常退场：优先处理战斗暂停退出确认中断，随后统一交棒公共场景接口 Interface_Scene_MainWorld 复位返回大世界",
+    "desc": "历练结束或异常退场：仍在战斗中时先打开暂停并退出战斗，随后统一交棒公共场景接口 Interface_Scene_MainWorld 复位返回大世界",
     "recognition": {
       "type": "DirectHit"
     },
@@ -481,6 +481,8 @@
       "CombatStamina_RestoreCombatSettings",
       "CombatStamina_ClaimAbandonConfirm",
       "CombatStamina_PauseConfirmExit",
+      "CombatStamina_FailedCombat_ExitPause",
+      "CombatStamina_FailedCombat_OpenPause",
       "CombatStamina_Exit",
       "CombatStamina_WaitRestore",
       "[JumpBack]Interface_Scene_MainWorld"
