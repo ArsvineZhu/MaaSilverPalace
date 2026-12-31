@@ -12,7 +12,7 @@ L0  internal/contract, internal/config, internal/platform  (<- native/sp_native 
  <- L2  internal/ariadne
  <- L3  internal/domain/*
  <- L4  internal/catalog, internal/host, internal/cli
- <- L5  cmd/maasp, cmd/launcher, tools/{archgate, validate_schema.py, capturesync}
+ <- L5  cmd/maasp, cmd/setup, tools/{archgate, validate_schema.py, capturesync}
 ```
 
 - **单向依赖与域隔离**：下层严禁导入上层；L3 各 `internal/domain/*` 之间零横向导入，跨域编排只允许出现在 L4 或声明式 Pipeline。
@@ -28,7 +28,7 @@ L0  internal/contract, internal/config, internal/platform  (<- native/sp_native 
 | 规则编号  | 强制约束                                                                                                                  | 修复方式                                              |
 | :-------- | :------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------- |
 | **AG-01** | 严格五层单向依赖 DAG；L3 兄弟域与 `cmd/*` 之间禁止横向导入；生产代码禁止导入 `tests/` 或 `tools/`                         | 共享能力下沉至 L1/L2，跨域编排放到 L4 或 Pipeline     |
-| **AG-02** | `syscall`、`unsafe`、`os/exec` 与 `golang.org/x/sys/*` 仅限 `internal/platform`、`cmd/launcher`、`tools/`                 | 系统调用与进程拉起封装进 `internal/platform`          |
+| **AG-02** | `syscall`、`unsafe`、`os/exec` 与 `golang.org/x/sys/*` 仅限 `internal/platform`、`internal/setup`、`cmd/setup`、`tools/` | 系统调用与进程拉起封装进对应边界 |
 | **AG-03** | `maa.Init`/`maa.AgentServer*` 仅限 `internal/host`；`GetController()`/`GetResource()` 仅限 `internal/platform/session.go` | 在回调入口构造 `platform.NewSession(...)` 向下传参    |
 | **AG-04** | `vision`、`c3`、`ariadne`、`domain/*` 严禁裸起 `go func()` 并发访问会话                                                   | 改为在当前回调线程内串行执行                          |
 | **AG-06** | `internal/` 非 CLI 生产代码禁止 `fmt.Print*` / `log.*`                                                                    | 统一调用 `diag.Emit`（`DiagStream`）写入 `diag.jsonl` |

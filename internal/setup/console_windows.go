@@ -1,6 +1,6 @@
 //go:build windows
 
-package launcher
+package setup
 
 import "golang.org/x/sys/windows"
 
@@ -28,7 +28,6 @@ func initConsole() bool {
 	return true
 }
 
-// isInteractiveStdin 判断当前标准输入是否连接到交互式控制台。
 func isInteractiveStdin() bool {
 	stdin := windows.Handle(windows.Stdin)
 	var mode uint32

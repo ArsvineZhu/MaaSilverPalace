@@ -8,7 +8,7 @@
 
 | 平台                       | 下载链接                             |                体积 |
 | -------------------------- | ------------------------------------ | ------------------: |
-| **Windows 轻量版**（推荐） | [Windows 轻量版]({{WIN_ONLINE_URL}}) | {{WIN_ONLINE_SIZE}} |
+| **Windows 在线包**（推荐） | [Windows 在线包]({{WIN_ONLINE_URL}}) | {{WIN_ONLINE_SIZE}} |
 | **Windows 完整版**         | [Windows 完整版]({{WIN_FULL_URL}})   |   {{WIN_FULL_SIZE}} |
 | **Linux x86_64**           | [Linux 完整版]({{LINUX_FULL_URL}})   | {{LINUX_FULL_SIZE}} |
 

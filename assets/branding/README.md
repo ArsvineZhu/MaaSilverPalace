@@ -2,7 +2,7 @@
 
 ## 目录说明
 
-- `logo-512.png` / `logo.ico`：MaaSilverPalace 通用项目 Logo 与 Windows 多分辨率图标（配套应用图标位于 `assets/locales/logo.png` 与 `cmd/launcher/rsrc_windows_amd64.syso`）。
+- `logo-512.png` / `logo.ico`：MaaSilverPalace 通用项目 Logo 与 Windows 多分辨率图标。打包时通过 rcedit 将图标写入 MXU 主程序，界面图标位于 `assets/locales/logo.png`。
 - `badges/`：用于标识对应时期游戏版本的纪念徽章（如 `ashley.png`）。
 
 ## 权利保留声明

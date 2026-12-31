@@ -18,7 +18,7 @@
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](./LICENSE)
 [![Stars](https://img.shields.io/github/stars/ArsvineZhu/MaaSilverPalace?style=flat)](https://github.com/ArsvineZhu/MaaSilverPalace/stargazers)
 
-**[Mirror酱高速下载](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)** · **[GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases)** · **[项目官网](https://maasp.arsvine.com)**
+**[Mirror 酱高速下载](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)** · **[GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases)** · **[项目官网](https://maasp.arsvine.com)**
 
 简体中文 | [English](./README.en.md)
 
@@ -37,8 +37,8 @@
 
 | 下载渠道                                                                           | 推荐版本                   | 说明                                                                      |
 | :--------------------------------------------------------------------------------- | :------------------------- | :------------------------------------------------------------------------ |
-| **[GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases)**      | 轻量版 / 离线完整包        | 免费直下，无需 CDK；轻量版约 6 MB（首次打开自动补齐组件），离线包解压即用 |
-| **[Mirror酱 · 高速下载](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)** | Win / Linux / macOS 完整版 | **需要 Mirror酱 CDK**；国内高速节点，支持软件内一键自动增量更新           |
+| **[GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases)**      | 在线安装包 / 离线完整包    | 免费直下，无需 CDK。在线包运行 `MaaSilverPalace-Setup.exe` 下载同版完整包，安装后自动启动 |
+| **[Mirror 酱 · 高速下载](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)** | Win / Linux / macOS 完整版 | **需要 Mirror酱 CDK**；国内高速节点，支持软件内一键自动增量更新           |
 
 > [!TIP]
 > **玩家交流与反馈 QQ 群：`1125166753`** — 挂机遇到卡顿、识别偏差或需要适配新玩法，直接进群发截图或 `debug/` 日志响应最快。

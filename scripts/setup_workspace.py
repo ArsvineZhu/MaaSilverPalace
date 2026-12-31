@@ -27,10 +27,10 @@ from scripts.bundle_release import (
     PlatformID,
     TargetSpec,
     _compile_go_binaries,
-    _extract_archive_filtered,
     _extract_zip_filtered,
     _mirror_urls,
     _ocr_urls,
+    install_mxu,
 )
 
 DEFAULT_WORKSPACE_DIR = ROOT / "install"
@@ -135,13 +135,7 @@ def _write_state(path: Path, state: dict[str, str]) -> None:
 
 
 def _mxu_present(workspace: Path, target: TargetSpec) -> bool:
-    if target.goos == "windows":
-        candidates = ("mxu.exe", "MXU.exe")
-    elif target.goos == "darwin":
-        candidates = ("mxu.app/Contents/MacOS/mxu", "MXU.app/Contents/MacOS/MXU", "mxu", "MXU")
-    else:
-        candidates = ("mxu", "MXU")
-    return any((workspace / rel).is_file() for rel in candidates)
+    return (workspace / f"MaaSilverPalace{target.exe_ext}").is_file()
 
 
 def _maafw_present(workspace: Path, target: TargetSpec) -> bool:
@@ -269,14 +263,28 @@ def _ensure_mxu(
     force: bool,
     no_mirror: bool,
 ) -> bool:
-    if not force and state.get("mxu_tag") == MXU_TAG and _mxu_present(workspace, target):
+    entry = f"MaaSilverPalace{target.exe_ext}"
+    if (
+        not force
+        and state.get("mxu_tag") == MXU_TAG
+        and state.get("mxu_entry") == entry
+        and _mxu_present(workspace, target)
+    ):
         print(f"[skip] MXU {MXU_TAG} 已就绪。")
         return False
     upstream = f"https://github.com/MaaXYZ/MXU/releases/download/{MXU_TAG}/{target.mxu_asset}"
     print(f"[mxu] 准备 {target.mxu_asset} ...", flush=True)
     archive = _download_checked(_resolve_urls(upstream, no_mirror=no_mirror), cache_dir / target.mxu_asset)
-    _extract_archive_filtered(archive, workspace, exclude_names=frozenset({"LICENSE", "README.md"}))
+    install_mxu(archive, workspace, target, ROOT, cache_dir, no_mirror=no_mirror)
+    if state.get("mxu_tag") and not state.get("mxu_entry"):
+        for old in ("mxu.exe", "mxu", "mxu.app"):
+            path = workspace / old
+            if path.is_file():
+                path.unlink()
+            elif path.is_dir() and old == "mxu.app":
+                _remove_path(path)
     state["mxu_tag"] = MXU_TAG
+    state["mxu_entry"] = entry
     print(f"[mxu] 已解压至 {workspace}")
     return True
 
@@ -419,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
         _ensure_ocr_models(root, cache_dir, no_mirror=bool(args.no_mirror))
         _link_source_assets(root, workspace)
 
-        # Go 编译放在 MXU 解压之后，避免归档中的同名文件覆盖启动器
+        # Go 编译独立 Agent 与原生库。
         if not args.skip_build:
             _build_go_runtime(root, target, str(args.version), workspace)
             state["version"] = str(args.version)
@@ -434,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
 
     launcher = workspace / f"MaaSilverPalace{target.exe_ext}"
     print(f"\n[ready] 本地 GUI 工作区已就绪：{workspace}")
-    print(f"        启动器路径：{launcher}")
+    print(f"        主程序路径：{launcher}")
     if target.goos == "windows":
         print("        提示：Windows 下请以管理员身份运行 MaaSilverPalace.exe。")
 

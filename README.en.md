@@ -36,7 +36,7 @@ Extract to a short path (such as `D:\MaaSilverPalace`) and run:
 
 | Channel                                                                       | Package                  | Notes                                                                              |
 | :---------------------------------------------------------------------------- | :----------------------- | :--------------------------------------------------------------------------------- |
-| **[GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases)** | Online & Full Offline    | Free direct download, no CDK required; ~6 MB online bundle or full offline archive |
+| **[GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases)** | Setup & Full Offline    | Free direct download, no CDK required. Run `MaaSilverPalace-Setup.exe` to install the matching full archive |
 | **[MirrorChyan](https://mirrorchyan.com/en/projects?rid=MaaSilverPalace)**    | Win / Linux / macOS Full | **MirrorChyan CDK required**; high-speed mirror with one-click in-app updates      |
 
 > [!TIP]

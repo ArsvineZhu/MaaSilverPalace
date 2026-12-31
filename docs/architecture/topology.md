@@ -11,7 +11,7 @@ flowchart TB
     subgraph L45["L4–L5 入口、宿主与工具链"]
         UI_GUI["通用 MaaFW GUI 宿主\n(MXU / MFAAvalonia / MaaPiCli)"]
         UI_PI["assets/interface.json & assets/tasks/"]
-        UI_CLI["maasp CLI & Launcher\n(cmd/maasp, cmd/launcher, internal/{catalog,host,cli})"]
+        UI_CLI["maasp CLI 与在线安装器\n(cmd/maasp, cmd/setup, internal/{catalog,host,cli,setup})"]
         UI_RES["Pipeline & 资产\nassets/resource/{base,zh_cn,en_us,resource_adb}"]
     end
 
