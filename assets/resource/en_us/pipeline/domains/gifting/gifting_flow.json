@@ -1,4 +1,25 @@
 {
+  "GiftAccomplices_BusyAuto": {
+    "enabled": false,
+    "focus": {
+      "Node.Action.Starting": "This character is busy with a quest. Trying the next character"
+    }
+  },
+  "GiftAccomplices_BusyFixed": {
+    "recognition": {
+      "type": "OCR",
+      "param": {"expected": "(?i)busy\\s*with\\s*a\\s*quest|cancel\\s*quest\\s*tracking"}
+    },
+    "focus": {
+      "Node.Action.Starting": "The selected character is busy with a quest. Stop tracking the quest to send a gift"
+    }
+  },
+  "GiftAccomplices_BusyToastCleared": {
+    "recognition": {
+      "type": "OCR",
+      "param": {"expected": "(?i)busy\\s*with\\s*a\\s*quest|cancel\\s*quest\\s*tracking"}
+    }
+  },
   "GiftAccomplices_Start": {
     "focus": {
       "Node.Action.Starting": "Starting Acquaintance Gifting"

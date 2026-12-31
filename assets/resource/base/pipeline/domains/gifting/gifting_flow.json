@@ -209,6 +209,8 @@
     "timeout": 25000,
     "rate_limit": 0,
     "next": [
+      "GiftAccomplices_BusyAuto",
+      "GiftAccomplices_BusyFixed",
       "GiftAccomplices_GiftDrawerReady",
       "GiftAccomplices_BlockPaidAction",
       "[Anchor]OfficeDirect",
@@ -224,6 +226,48 @@
     "on_error": [
       "GiftAccomplices_CommitTimeoutAbort"
     ]
+  },
+  "GiftAccomplices_BusyAuto": {
+    "desc": "自动选角遇到任务占用时切换下一位，最多遍历角色列表一次",
+    "enabled": false,
+    "max_hit": 24,
+    "recognition": {"type": "Or", "param": {"any_of": ["GiftAccomplices_BusyFixed"]}},
+    "action": {"type": "ClickKey", "param": {"key": 69}},
+    "post_delay": 450,
+    "timeout": 10000,
+    "next": ["GiftAccomplices_BusyToastCleared"],
+    "on_error": ["GiftAccomplices_ReturnWorld"],
+    "focus": {"Node.Action.Starting": "当前角色被任务占用，尝试下一位"}
+  },
+  "GiftAccomplices_BusyToastCleared": {
+    "desc": "等待占用提示消失再选择下一角色",
+    "recognition": {
+      "type": "OCR",
+      "param": {"roi": [
+          470,
+          85,
+          340,
+          40
+        ], "expected": "被任务占用"}
+    },
+    "inverse": true,
+    "action": {"type": "DoNothing"},
+    "next": ["GiftAccomplices_SelectTargetLoop"]
+  },
+  "GiftAccomplices_BusyFixed": {
+    "desc": "识别角色被任务占用的游戏提示，并退出赠礼",
+    "recognition": {
+      "type": "OCR",
+      "param": {"roi": [
+          470,
+          85,
+          340,
+          40
+        ], "expected": "被任务占用"}
+    },
+    "action": {"type": "DoNothing"},
+    "next": ["GiftAccomplices_ReturnWorld"],
+    "focus": {"Node.Action.Starting": "目标角色被任务占用，跳过本次赠礼，请取消任务追踪后重试"}
   },
   "GiftAccomplices_ConfirmTravel": {
     "desc": "点击「赠礼」后弹出「是否返回事务所赠送礼物」提示，通过 box_index=1 继承 OCR「确认」按钮区域点击（实证自 06c_gift_modal.png）",

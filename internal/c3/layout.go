@@ -183,7 +183,12 @@ var (
 func DefaultLayout() Layout {
 	layoutOnce.Do(func() {
 		_ = json.Unmarshal(embeddedLayoutJSON, &cachedLay)
-		sum := sha256.Sum256(embeddedLayoutJSON)
+		// 按解析后的布局计算摘要，避免换行格式使同一布局的标定失效。
+		canonical, err := json.Marshal(cachedLay)
+		if err != nil {
+			panic(err)
+		}
+		sum := sha256.Sum256(canonical)
 		cachedLay.Digest = hex.EncodeToString(sum[:8])
 	})
 	return cachedLay

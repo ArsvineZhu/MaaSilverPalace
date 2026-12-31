@@ -19,6 +19,7 @@
         "any_of": [
           "Scene_AnyEnterWorld",
           "Scene_Page1Ready",
+          "__ScenePrivateCloseStarX",
           "__ScenePrivatePreviousMenuPage"
         ]
       }
@@ -38,6 +39,7 @@
         "any_of": [
           "Scene_AnyEnterWorld",
           "Scene_Page1Ready",
+          "__ScenePrivateCloseStarX",
           "__ScenePrivateMenuPage2Ready"
         ]
       }
@@ -57,6 +59,7 @@
         "any_of": [
           "Scene_AnyEnterWorld",
           "Scene_Page1Ready",
+          "__ScenePrivateCloseStarX",
           "__ScenePrivateMenuPage2Ready",
           "__ScenePrivateTodoReady"
         ]

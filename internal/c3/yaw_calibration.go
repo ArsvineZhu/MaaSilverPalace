@@ -2,6 +2,7 @@ package c3
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -14,6 +15,8 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
+
+var errYawTooSmall = errors.New("小地图转角不足")
 
 // YawCalibrationDue 按本地日历和游戏进程判断是否需要重新标定。
 func YawCalibrationDue(policy string, measured time.Time, previousSession, session string, now time.Time) bool {
@@ -84,16 +87,25 @@ func (p *yawProbe) saveFailure(before, after image.Image) {
 	}
 }
 
+// move 使用与镜头控制相同的相对输入节奏，整次转动结束后统一等待稳定。
+func (p *yawProbe) move(dx int, sent *int) error {
+	if err := p.act.RotateCamera(p.sess, dx, 0); err != nil {
+		return err
+	}
+	*sent += dx
+	return nil
+}
+
 func (p *yawProbe) leg(dx int, sent *int) (float64, error) {
 	before, err := p.read()
 	if err != nil {
 		return 0, err
 	}
-	if err := p.act.RotateCamera(p.sess, dx, 0); err != nil {
+	if err := p.move(dx, sent); err != nil {
 		return 0, err
 	}
-	*sent += dx
-	if err := p.sess.SleepInterruptible(250 * time.Millisecond); err != nil {
+	// 等待镜头惯性和小地图渲染完成，避免双向探针读到不同阶段。
+	if err := p.sess.SleepInterruptible(900 * time.Millisecond); err != nil {
 		return 0, err
 	}
 	after, err := p.read()
@@ -104,7 +116,11 @@ func (p *yawProbe) leg(dx int, sent *int) (float64, error) {
 	p.sess.Diag().Emit("camera", "calibration_leg", map[string]any{
 		"dx": dx, "delta": delta, "confidence": confidence,
 	})
-	if !valid || delta*float64(dx) <= 0 || math.Abs(delta) < 3 || math.Abs(delta) > 165 {
+	if !valid || math.Abs(delta) < 3 {
+		p.saveFailure(before, after)
+		return 0, fmt.Errorf("%w %.2f°", errYawTooSmall, delta)
+	}
+	if delta*float64(dx) <= 0 || math.Abs(delta) > 165 {
 		p.saveFailure(before, after)
 		return 0, fmt.Errorf("小地图未测得有效转角 %.2f°", delta)
 	}
@@ -126,26 +142,119 @@ func (p *yawProbe) pair(probe int, direction int, sent *int, maxAsym float64) ([
 	return rates, nil
 }
 
+// checkYawAngle 复测发生分歧时补测一组，取最接近的双向均值。
+func checkYawAngle(probe int, maxAsym float64, measurePair func(int, int) ([2]float64, error)) (float64, error) {
+	var angles [3]float64
+	for i := range angles {
+		pair, err := measurePair(probe, 1-2*(i%2))
+		if err != nil {
+			return 0, err
+		}
+		angles[i] = (pair[0] + pair[1]) / 2 * float64(probe)
+		if i == 1 {
+			mean := (angles[0] + angles[1]) / 2
+			if math.Abs(angles[0]-angles[1]) <= max(3, mean*maxAsym) {
+				return mean, nil
+			}
+		}
+	}
+	sort.Float64s(angles[:])
+	a, b := angles[0], angles[1]
+	if angles[2]-angles[1] < b-a {
+		a, b = angles[1], angles[2]
+	}
+	mean := (a + b) / 2
+	if b-a > max(3, mean*maxAsym) {
+		return 0, fmt.Errorf("复测转角不稳定 %.2f° / %.2f° / %.2f°", angles[0], angles[1], angles[2])
+	}
+	return mean, nil
+}
+
 func (p *yawProbe) measure(probe, pairs int, maxAsym float64) (float64, error) {
 	sent := 0
 	defer func() {
 		if sent != 0 {
 			if _, err := p.read(); err == nil {
-				_ = p.act.RotateCamera(p.sess, -sent, 0)
+				_ = p.move(-sent, &sent)
 			}
 		}
 	}()
-	samples := make([]float64, 0, pairs*2)
+	// 低灵敏度时扩大探针，直到小地图有足够的转角可供测量。
+	initial := min(probe, 800)
+	var initialRates [2]float64
+	var err error
+	for range 8 {
+		initialRates, err = p.pair(initial, 1, &sent, maxAsym)
+		if err == nil {
+			break
+		}
+		if sent != 0 {
+			if _, readErr := p.read(); readErr != nil {
+				return 0, err
+			}
+			if restoreErr := p.move(-sent, &sent); restoreErr != nil {
+				return 0, restoreErr
+			}
+			sent = 0
+			if sleepErr := p.sess.SleepInterruptible(900 * time.Millisecond); sleepErr != nil {
+				return 0, sleepErr
+			}
+		}
+		// 转角较小时增加位移，降低输入启动阶段和读数误差的影响。
+		weakPair := initialRates[0] > 0 &&
+			max(initialRates[0], initialRates[1])*float64(initial) < 75
+		if errors.Is(err, errYawTooSmall) || weakPair {
+			if initial >= probe {
+				break
+			}
+			initial = min(probe, initial*2)
+		} else {
+			initial /= 2
+		}
+		if initial < 1 {
+			break
+		}
+	}
+	if err != nil {
+		return 0, err
+	}
+	initialRate := (initialRates[0] + initialRates[1]) / 2
+	probe = min(probe, max(2, int(45/initialRate)))
+	// 每组保留双向均值。单组受帧率或输入合并影响时重新测量该组。
+	measurePair := func(dx, direction int) ([2]float64, error) {
+		var rates [2]float64
+		var pairErr error
+		for range 4 {
+			rates, pairErr = p.pair(dx, direction, &sent, maxAsym)
+			if pairErr == nil {
+				return rates, nil
+			}
+			if sent != 0 {
+				if _, readErr := p.read(); readErr != nil {
+					return rates, pairErr
+				}
+				if restoreErr := p.move(-sent, &sent); restoreErr != nil {
+					return rates, restoreErr
+				}
+				sent = 0
+				if sleepErr := p.sess.SleepInterruptible(900 * time.Millisecond); sleepErr != nil {
+					return rates, sleepErr
+				}
+			}
+		}
+		return rates, pairErr
+	}
+	samples := make([]float64, 0, pairs)
 	for i := range pairs {
 		direction := 1
 		if i%2 != 0 {
 			direction = -1
 		}
-		rates, err := p.pair(probe, direction, &sent, maxAsym)
+		rates, err := measurePair(probe, direction)
 		if err != nil {
 			return 0, err
 		}
-		samples = append(samples, rates[:]...)
+		samples = append(samples, (rates[0]+rates[1])/2)
 	}
 	lo, hi := samples[0], samples[0]
 	for _, v := range samples {
@@ -156,19 +265,20 @@ func (p *yawProbe) measure(probe, pairs int, maxAsym float64) (float64, error) {
 		return 0, fmt.Errorf("双向标定偏差过大 %.3f", asym)
 	}
 	sort.Float64s(samples)
-	rate := (samples[(len(samples)-1)/2] + samples[len(samples)/2]) / 2
-	if rate <= 0.005 || rate >= 2 {
-		return 0, fmt.Errorf("标定结果超出有效范围 %.5f", rate)
-	}
-	// 半程复测用于排除小角度视锥误匹配，复用同一双向探针。
-	check, err := p.pair(probe/2, 1, &sent, maxAsym)
+	longAngle := (samples[(len(samples)-1)/2] + samples[len(samples)/2]) / 2 * float64(probe)
+	// 每次启动转动都有输入响应延迟。用两种较大位移的转角差消除这部分偏移。
+	checkProbe := max(1, probe*2/3)
+	shortAngle, err := checkYawAngle(checkProbe, maxAsym, measurePair)
 	if err != nil {
 		return 0, err
 	}
-	checkRate := (check[0] + check[1]) / 2
-	if math.Abs(checkRate-rate)/max(checkRate, rate) > maxAsym {
-		return 0, fmt.Errorf("不同位移的标定系数不一致 %.5f / %.5f", rate, checkRate)
+	rate := (longAngle - shortAngle) / float64(probe-checkProbe)
+	if rate <= 0.005 || rate >= 2 {
+		return 0, fmt.Errorf("标定结果超出有效范围 %.5f", rate)
 	}
+	p.sess.Diag().Emit("camera", "calibration_fit", map[string]any{
+		"long_px": probe, "long_deg": longAngle, "short_px": checkProbe, "short_deg": shortAngle, "yaw_deg_per_px": rate,
+	})
 	return rate, nil
 }
 

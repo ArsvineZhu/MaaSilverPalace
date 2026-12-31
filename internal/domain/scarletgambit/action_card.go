@@ -71,8 +71,10 @@ func (a *CardAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 
 	dec := ChooseBestTurnAction(cards, rc, cat)
 	ranks := make([]int, len(cards))
+	clickPoints := make([][2]int, len(cards))
 	for i, c := range cards {
 		ranks[i] = c.Rank
+		clickPoints[i] = [2]int{c.ClickXY.X, c.ClickXY.Y}
 	}
 	a.diag.Emit("scarletgambit", "turn_decision", map[string]any{
 		"round":         rc.RoundNum,
@@ -80,6 +82,7 @@ func (a *CardAction) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 		"discards_left": rc.DiscardsLeft,
 		"hand_len":      len(cards),
 		"ranks":         ranks,
+		"click_points":  clickPoints,
 		"action":        string(dec.Kind),
 		"indices":       dec.Indices,
 		"hand_type":     string(dec.Breakdown.HandType),

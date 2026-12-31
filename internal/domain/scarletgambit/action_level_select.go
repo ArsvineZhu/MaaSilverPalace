@@ -202,17 +202,29 @@ func IsDifficultyLockedText(eng *vision.Engine, barTxt string) bool {
 	return locked
 }
 
-func (a *NavigationAction) handleDefeatActions(sess *platform.Session, cat *Catalog, scfg SessionConfig, clickBtn func(string, bool)) {
+func (a *NavigationAction) handleDefeatActions(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, clickBtn func(string, bool)) {
 	// 失败自动重试：未超过单关重试上限时直接点「再来一局」，不计入完成局数也不切走当前难度。
-	if ok, attempt := a.tracker.TryConsumeDefeatRetry(); ok {
-		a.diag.Emit("scarletgambit", "defeat_auto_retry", map[string]any{
-			"attempt":     attempt,
-			"max_retries": scfg.MaxRetriesOnDefeat,
-			"difficulty":  a.tracker.CurrentTargetDifficulty(),
-		})
-		a.tracker.ResetRun(cat)
-		clickBtn("defeat_try_again", false)
-		_ = sess.SleepInterruptible(600 * time.Millisecond)
+	img, err := sess.Capture()
+	retryVisible := false
+	if err == nil {
+		_, _, retryVisible = eng.MatchKeywords(img, contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"]),
+			contract.AnchorCenter, platform.LocaleTermsMap("scarletgambit.try_again"))
+	}
+	if retryVisible {
+		if ok, attempt := a.tracker.TryConsumeDefeatRetry(); ok {
+			a.diag.Emit("scarletgambit", "defeat_auto_retry", map[string]any{
+				"attempt":     attempt,
+				"max_retries": scfg.MaxRetriesOnDefeat,
+				"difficulty":  a.tracker.CurrentTargetDifficulty(),
+			})
+			a.tracker.ResetRun(cat)
+			a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.try_again", "defeat_try_again")
+			_ = sess.SleepInterruptible(600 * time.Millisecond)
+			return
+		}
+	}
+	if scfg.ClaimRewards && !a.tracker.IsRefillBlocked() &&
+		a.tryClaimRewardWithRefill(sess, eng, cat, scfg, clickBtn) {
 		return
 	}
 	if scfg.ProgressionMode != ProgressionSingle {
@@ -222,16 +234,16 @@ func (a *NavigationAction) handleDefeatActions(sess *platform.Session, cat *Cata
 			"next_character": a.tracker.CurrentTargetCharacter(),
 			"has_more":       hasMore,
 		})
-		clickBtn("defeat_exit", false)
+		a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.exit_run", "defeat_exit")
 		_ = sess.SleepInterruptible(600 * time.Millisecond)
 		return
 	}
 	nowDone := a.tracker.IncrementRunOnce()
 	if nowDone < scfg.Runs {
 		a.tracker.ResetRun(cat)
-		clickBtn("defeat_try_again", false)
+		a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.try_again", "defeat_try_again")
 	} else {
-		clickBtn("defeat_exit", false)
+		a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.exit_run", "defeat_exit")
 	}
 	_ = sess.SleepInterruptible(600 * time.Millisecond)
 }

@@ -135,8 +135,12 @@ func (cs *CompassSensor) ReadYawMode(img *image.RGBA, vp interface {
 		return 0, 0, false
 	}
 	if cs.decoder != nil {
-		if mr := cs.decoder.Decode(img, vp, arena); mr.HasCameraYaw && mr.Mode != MinimapAbsent {
+		mr := cs.decoder.Decode(img, vp, arena)
+		if mr.HasCameraYaw && mr.Mode != MinimapAbsent {
 			return mr.CameraYawDeg, mr.Confidence, true
+		}
+		if mr.Mode == MinimapCameraLocked {
+			return 0, 0, false
 		}
 	}
 	b := img.Bounds()

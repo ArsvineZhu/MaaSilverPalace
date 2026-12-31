@@ -135,6 +135,9 @@
               "attach": {
                 "target": "any_liked"
               }
+            },
+            "GiftAccomplices_BusyAuto": {
+              "enabled": true
             }
           }
         },

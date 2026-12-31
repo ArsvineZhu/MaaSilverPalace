@@ -1,6 +1,7 @@
 package c3_test
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"math"
@@ -38,6 +39,25 @@ func TestYawCalibrationDue(t *testing.T) {
 	}
 	if !c3.YawCalibrationDue("once", time.Time{}, "", "game:1", measured) {
 		t.Fatal("首次使用应执行标定")
+	}
+}
+
+func TestMotionCalibratorRebuildsOldProfileInPlace(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config", "c3_calibration.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"yaw_deg_per_px":0.045,"calibrated":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mc := c3.NewMotionCalibrator(dir, config.Default().C3.Calibration)
+	if mc.Profile().Calibrated || !mc.Profile().YawMeasuredAt.IsZero() {
+		t.Fatal("旧标定不应被加载")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || !bytes.Contains(raw, []byte(`"yaw_measured_at"`)) {
+		t.Fatalf("旧标定未在原路径重建: %s, %v", raw, err)
 	}
 }
 

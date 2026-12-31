@@ -7,8 +7,8 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 )
 
-// MinimapYawDelta 从两帧小地图的视锥差分估计有符号转角。
-// 静止底图在相减时消失，正负残差分别对应新旧视锥。
+// MinimapYawDelta 从两帧小地图估计有符号转角。
+// 旋转地图对齐底图，固定地图使用视锥差分。
 func (cs *CompassSensor) MinimapYawDelta(before, after *image.RGBA, vp interface {
 	MapPoint(contract.Point, int, int, contract.AnchorMode) contract.Point
 }) (float64, float64, bool) {
@@ -23,6 +23,14 @@ func (cs *CompassSensor) MinimapYawDelta(before, after *image.RGBA, vp interface
 	scale := float64(b.Dy()) / 720
 	if scale <= 0 {
 		return 0, 0, false
+	}
+	// 旋转地图的方位字母随底图转动，直接比较两帧北向可测量超过纹理搜索范围的转角。
+	bezelRadius := cs.layout.Minimap.BezelRadiusPx * scale
+	if isRotatingMinimap(before, after, center, bezelRadius) {
+		return rotatingMinimapDelta(before, after, center, bezelRadius, scale)
+	}
+	if delta, confidence, ok := matchRotatedMinimap(before, after, center, scale); ok {
+		return delta, confidence, true
 	}
 	f := cs.layout.Minimap.Frustum
 	radius := float64(cs.layout.Minimap.CropRadius) - 1.5
@@ -133,4 +141,24 @@ func (cs *CompassSensor) MinimapYawDelta(before, after *image.RGBA, vp interface
 	}
 	conf := min(max(quality, 0), 1)
 	return delta, conf, conf >= 0.35 && quality-runnerUp >= 0.025
+}
+
+func isRotatingMinimap(before, after *image.RGBA, center contract.Point, radius float64) bool {
+	if radius <= 0 {
+		return false
+	}
+	beforePhase, beforePSR := detectCardinalBezel(before, center, radius)
+	afterPhase, afterPSR := detectCardinalBezel(after, center, radius)
+	rotating := false
+	if beforePSR >= 2.5 && afterPSR >= 2.5 {
+		beforeNorth, beforeOK := northFromBezel(before, center, radius, beforePhase)
+		afterNorth, afterOK := northFromBezel(after, center, radius, afterPhase)
+		if beforeOK && afterOK {
+			rotating = math.Abs(ShortestAngleDiff(0, beforeNorth)) > 4 ||
+				math.Abs(ShortestAngleDiff(0, afterNorth)) > 4
+		}
+	}
+	phaseDelta := math.Mod(afterPhase-beforePhase+405, 90) - 45
+	rotating = rotating || (beforePSR >= 2.8 && afterPSR >= 2.8 && math.Abs(phaseDelta) >= 4)
+	return rotating
 }

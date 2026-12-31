@@ -38,6 +38,7 @@
     "next": [
       "Scene_Page1Ready",
       "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]__ScenePrivateCloseStarX",
       "[JumpBack]__ScenePrivatePreviousMenuPage",
       "[JumpBack]__ScenePrivatePressEscInWorld"
     ],
@@ -60,6 +61,7 @@
     "next": [
       "__ScenePrivateMenuPage2Ready",
       "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]__ScenePrivateCloseStarX",
       "[JumpBack]__ScenePrivateNextMenuPage",
       "[JumpBack]__ScenePrivatePressEscInWorld"
     ],
@@ -82,6 +84,7 @@
     "next": [
       "__ScenePrivateTodoReady",
       "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]__ScenePrivateCloseStarX",
       "[JumpBack]__ScenePrivateOpenTodo",
       "[JumpBack]__ScenePrivatePreviousMenuPage",
       "[JumpBack]__ScenePrivatePressEscInWorld"
@@ -497,7 +500,7 @@
           220,
           60
         ],
-        "expected": "(?i)万事公契栏|Civic\\s*Commissions\\s*Board"
+        "expected": "(?i)万事公契栏|城区探索|Civic\\s*Commissions\\s*Board|City\\s*Exploration"
       }
     },
     "pre_delay": 150,

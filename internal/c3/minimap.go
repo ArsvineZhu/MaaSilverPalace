@@ -96,9 +96,14 @@ func (d *minimapDecoder) Decode(img *image.RGBA, vp interface {
 
 	switch {
 	case cardPSR >= 2.8 && meanV >= arenaVMax:
-		if math.Abs(ShortestAngleDiff(0, cardDeg)) > 4.0 {
+		north, identified := northFromBezel(img, center, bezelR*scale, cardDeg)
+		if !identified {
 			out.Mode = MinimapCameraLocked
-			out.CameraYawDeg = math.Mod(-cardDeg+360.0, 360.0)
+			return out
+		}
+		if math.Abs(ShortestAngleDiff(0, north)) > 4 {
+			out.Mode = MinimapCameraLocked
+			out.CameraYawDeg = math.Mod(-north+360.0, 360.0)
 			out.HasCameraYaw = true
 			out.Confidence = min(cardPSR/8.0, 1.0)
 			out.PSR = cardPSR
@@ -127,67 +132,73 @@ func (d *minimapDecoder) Decode(img *image.RGBA, vp interface {
 	return out
 }
 
-// detectCardinalBezel 在小地图外框定位 90 度四重对称 N/E/S/W 方位刻度相位。
+// detectCardinalBezel 在小地图外框定位每 90 度重复的圆形方位标记。
 func detectCardinalBezel(img *image.RGBA, center contract.Point, r float64) (float64, float64) {
 	b := img.Bounds()
-	w, h := b.Dx(), b.Dy()
-	var energy [180]float64
-	for i := range 180 {
-		ang := float64(i*2) * math.Pi / 180.0
-		sx := center.X + int(math.Round(r*math.Sin(ang)))
-		sy := center.Y - int(math.Round(r*math.Cos(ang)))
-		if sx < 3 || sx >= w-3 || sy < 3 || sy >= h-3 {
-			continue
+	if r <= 0 {
+		return 0, 0
+	}
+	scale := r / 55.7
+	luma := func(x, y float64) float64 {
+		p := image.Pt(int(math.Round(x)), int(math.Round(y)))
+		if !p.In(b) {
+			return 0
 		}
-		var maxL, minL float64 = 0, 255
-		for dy := -2; dy <= 2; dy++ {
-			off := (sy + dy) * img.Stride
-			for dx := -2; dx <= 2; dx++ {
-				p := off + (sx+dx)*4
-				l := 0.299*float64(img.Pix[p]) + 0.587*float64(img.Pix[p+1]) + 0.114*float64(img.Pix[p+2])
-				if l > maxL {
-					maxL = l
-				}
-				if l < minL {
-					minL = l
-				}
+		i := img.PixOffset(p.X, p.Y)
+		return 0.299*float64(img.Pix[i]) + 0.587*float64(img.Pix[i+1]) + 0.114*float64(img.Pix[i+2])
+	}
+	var scores [90]float64
+	bestIdx, bestVal := 0, -math.MaxFloat64
+	for deg := range 90 {
+		var marks [4]float64
+		for k := range 4 {
+			a := float64(deg+90*k) * math.Pi / 180
+			x, y := float64(center.X)+r*math.Sin(a), float64(center.Y)-r*math.Cos(a)
+			var rim, inner float64
+			for j := range 24 {
+				t := float64(j) * math.Pi / 12
+				s, c := math.Sin(t)*scale, math.Cos(t)*scale
+				rim += luma(x+5*s, y+5*c)
+				inner += luma(x+2*s, y+2*c)
+			}
+			marks[k] = (rim - inner) / 24
+		}
+		// 取中间两个标记，降低任务图标遮挡单个方位的影响。
+		for i := 1; i < len(marks); i++ {
+			for j := i; j > 0 && marks[j] < marks[j-1]; j-- {
+				marks[j], marks[j-1] = marks[j-1], marks[j]
 			}
 		}
-		if maxL >= 175 {
-			energy[i] = (maxL - minL) * (maxL / 255.0)
+		scores[deg] = (marks[1] + marks[2]) / 2
+		if scores[deg] > bestVal {
+			bestIdx, bestVal = deg, scores[deg]
 		}
 	}
-	var scores [180]float64
-	bestIdx := 0
-	bestVal := -1.0
-	for i := range 180 {
-		s := 0.25 * (energy[i] + energy[(i+45)%180] + energy[(i+90)%180] + energy[(i+135)%180])
-		scores[i] = s
-		if s > bestVal {
-			bestVal = s
-			bestIdx = i
-		}
-	}
-	if bestVal <= 12.0 {
+	if bestVal <= 0 {
 		return 0, 0
 	}
 	var sideSum, sideSq, sideCnt float64
-	for i := range 180 {
-		dIdx := min(absInt(i-bestIdx), 180-absInt(i-bestIdx))
-		if dIdx%45 <= 8 || 45-(dIdx%45) <= 8 {
-			continue
+	for i, v := range scores {
+		if min(absInt(i-bestIdx), 90-absInt(i-bestIdx)) > 12 {
+			sideSum += v
+			sideSq += v * v
+			sideCnt++
 		}
-		sideSum += scores[i]
-		sideSq += scores[i] * scores[i]
-		sideCnt++
-	}
-	if sideCnt < 10 {
-		return float64(bestIdx * 2), 0
 	}
 	mean := sideSum / sideCnt
 	std := math.Sqrt(max(sideSq/sideCnt-mean*mean, 1e-6))
 	psr := (bestVal - mean) / std
-	return float64(bestIdx * 2), psr
+	// 对峰顶邻域求质心，减小采样偏差。
+	var offset, weight float64
+	for d := -5; d <= 5; d++ {
+		w := max(0, scores[(bestIdx+d+90)%90]-mean)
+		offset += float64(d) * w
+		weight += w
+	}
+	if weight > 0 {
+		offset /= weight
+	}
+	return math.Mod(float64(bestIdx)+offset+90, 90), psr
 }
 
 func sampleInnerRingMeanV(img *image.RGBA, center contract.Point, rIn, rOut float64) float64 {

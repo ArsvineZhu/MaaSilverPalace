@@ -35,7 +35,7 @@
     "timeout": 25000,
     "rate_limit": 0,
     "next": [
-      "ClaimMilestones_DistrictPageReady",
+      "ClaimMilestones_ResumeOverview",
       "ClaimMilestones_ExplorationOverviewReady",
       "ClaimMilestones_ExpClickTile",
       "[JumpBack]Interface_InScene_Interrupts",
@@ -77,7 +77,7 @@
     "timeout": 5000,
     "rate_limit": 0,
     "next": [
-      "ClaimMilestones_DistrictPageReady",
+      "ClaimMilestones_ResumeOverview",
       "ClaimMilestones_ExplorationOverviewReady",
       "[JumpBack]Interface_InScene_Interrupts"
     ],
@@ -137,85 +137,25 @@
       "ClaimMilestones_ExitExploration"
     ]
   },
-  "ClaimMilestones_DistrictPageReady": {
-    "desc": "确认已进入「城区探索」子城区宝箱页（实证自 09b_exploration_inner.png「进度总览」）",
-    "recognition": {
-      "type": "And",
-      "param": {
-        "all_of": [
-          {
-            "sub_name": "exploration_header",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  40,
-                  15,
-                  160,
-                  52
-                ],
-                "expected": "城区探索"
-              }
-            }
-          },
-          {
-            "sub_name": "exploration_overview_pill",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  35,
-                  85,
-                  110,
-                  45
-                ],
-                "expected": "进度总览"
-              }
-            }
-          }
-        ]
-      }
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "DoNothing"
-    },
-    "post_delay": 0,
-    "rate_limit": 0,
-    "next": [
-      "ClaimMilestones_ExplorationClaimLoop"
-    ],
-    "focus": {
-      "Node.PipelineNode.Succeeded": "已进入「城区探索」子城区界面"
-    }
-  },
-  "ClaimMilestones_ExplorationClaimLoop": {
-    "desc": "城区探索子城区宝箱巡检主循环：仅检测并领取带右上红点的宝箱（与日常红点同一 HSV 色域），无红点切下一子城区；红点宝箱不盲点",
+  "ClaimMilestones_ExplorationInterrupted": {
+    "desc": "子城区巡检未能继续时提示并退出，避免阻断后续任务",
     "recognition": {
       "type": "DirectHit"
     },
-    "pre_delay": 0,
     "action": {
       "type": "DoNothing"
     },
-    "post_delay": 0,
-    "timeout": 5000,
-    "rate_limit": 0,
     "next": [
-      "[JumpBack]Interface_InScene_Interrupts",
-      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
-      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
-      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
-      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
-      "[JumpBack]Popup_Dismiss",
-      "ClaimMilestones_FinishDistrictGroup",
-      "ClaimMilestones_NextDistrict"
-    ]
+      "ClaimMilestones_ExitExploration"
+    ],
+    "focus": {
+      "Node.Action.Starting": "城区探索巡检中断，正在退出并继续后续任务"
+    }
   },
   "ClaimMilestones_ClaimExplorationChest1": {
     "desc": "第 1 个宝箱圆心 (136,615)：仅检测宝箱右上角红点（与日常红点同色域 HSV lower[0,150,170] upper[15,255,255]，connected count=8），命中后点击圆心 (136,615) 领取并关闭领奖遮罩；无红点不点击",
     "enabled": true,
-    "max_hit": 4,
+    "max_hit": 12,
     "recognition": {
       "type": "ColorMatch",
       "param": {
@@ -270,7 +210,7 @@
   "ClaimMilestones_ClaimExplorationChest2": {
     "desc": "第 2 个宝箱圆心 (236,615)：仅检测宝箱右上角红点（与日常红点同色域 HSV lower[0,150,170] upper[15,255,255]，connected count=8），命中后点击圆心 (236,615) 领取并关闭领奖遮罩；无红点不点击",
     "enabled": true,
-    "max_hit": 4,
+    "max_hit": 12,
     "recognition": {
       "type": "ColorMatch",
       "param": {
@@ -325,7 +265,7 @@
   "ClaimMilestones_ClaimExplorationChest3": {
     "desc": "第 3 个宝箱圆心 (336,615)：仅检测宝箱右上角红点（与日常红点同色域 HSV lower[0,150,170] upper[15,255,255]，connected count=8），命中后点击圆心 (336,615) 领取并关闭领奖遮罩；无红点不点击",
     "enabled": true,
-    "max_hit": 4,
+    "max_hit": 12,
     "recognition": {
       "type": "ColorMatch",
       "param": {
@@ -380,7 +320,7 @@
   "ClaimMilestones_ClaimExplorationChest4": {
     "desc": "第 4 个宝箱圆心 (436,615)：仅检测宝箱右上角红点（与日常红点同色域 HSV lower[0,150,170] upper[15,255,255]，connected count=8），命中后点击圆心 (436,615) 领取并关闭领奖遮罩；无红点不点击",
     "enabled": true,
-    "max_hit": 4,
+    "max_hit": 12,
     "recognition": {
       "type": "ColorMatch",
       "param": {
@@ -432,39 +372,6 @@
       "Node.Action.Succeeded": "已领取城区探索第 4 个宝箱（红点命中）"
     }
   },
-  "ClaimMilestones_NextDistrict": {
-    "desc": "切换当前大区的下一个小区",
-    "max_hit": 9,
-    "recognition": {
-      "type": "OCR",
-      "param": {
-        "roi": [
-          68,
-          530,
-          185,
-          55
-        ],
-        "expected": "临河区|福荣区|丰草区|桥前区|布客区|哨区|金融区|首冠区|公司分部|中心环塔|教堂北区|教堂南区"
-      }
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "Click",
-      "param": {
-        "target": [
-          258,
-          545,
-          20,
-          20
-        ]
-      }
-    },
-    "post_delay": 450,
-    "rate_limit": 0,
-    "next": [
-      "ClaimMilestones_DistrictPageReady"
-    ]
-  },
   "ClaimMilestones_ExitExploration": {
     "desc": "退出城区探索（识别→操作→再识别）：先关子城区内页再退街区总览，确认已离场到达大世界或 ESC 后才进入阶段计划",
     "recognition": {
@@ -475,13 +382,12 @@
       "type": "DoNothing"
     },
     "post_delay": 0,
-    "timeout": 3500,
+    "timeout": 10000,
     "rate_limit": 0,
     "next": [
       "ClaimMilestones_OpenStagePlanAfterExit",
       "[JumpBack]ClaimMilestones_CloseDistrictDetails",
-      "[JumpBack]ClaimMilestones_ReturnHomeFromExploration",
-      "[JumpBack]ClaimMilestones_CloseExplorationOverview"
+      "[JumpBack]ClaimMilestones_ReturnHomeFromExploration"
     ],
     "on_error": [
       "__ClaimMilestonesEscRecoverExploration"
@@ -585,7 +491,8 @@
     ]
   },
   "ClaimMilestones_CloseDistrictDetails": {
-    "desc": "无文字纯图标按钮：子城区宝箱页右上无主页图标，点击关闭 X 图标 (1230,40) 退回二级街区总览（实证自 09b_exploration_inner.png）",
+    "desc": "从子城区直接点击右上关闭按钮",
+    "max_hit": 3,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -598,20 +505,19 @@
         "expected": "进度总览"
       }
     },
-    "pre_delay": 150,
     "action": {
       "type": "Click",
       "param": {
         "target": [
-          1222,
-          33,
-          16,
-          16
+          1229,
+          38,
+          4,
+          4
         ]
       }
     },
     "post_wait_freezes": {
-      "time": 300,
+      "time": 400,
       "target": [
         0,
         0,
@@ -622,116 +528,9 @@
       "rate_limit": 200,
       "timeout": 1500
     },
-    "post_delay": 300,
-    "rate_limit": 0
-  },
-  "ClaimMilestones_ReturnHomeFromExploration": {
-    "desc": "无文字纯图标按钮：位于城区探索二级街区总览页时点击右上主页图标 (1180,41) 返回大世界（实证自 09_exploration.png）",
-    "max_hit": 2,
-    "recognition": {
-      "type": "And",
-      "param": {
-        "all_of": [
-          {
-            "sub_name": "exploration_header",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  40,
-                  15,
-                  160,
-                  52
-                ],
-                "expected": "城区探索"
-              }
-            }
-          },
-          {
-            "sub_name": "exploration_districts",
-            "recognition": {
-              "type": "OCR",
-              "param": {
-                "roi": [
-                  30,
-                  80,
-                  220,
-                  560
-                ],
-                "expected": "莫戈街|四冠街|白日大道"
-              }
-            }
-          }
-        ]
-      }
-    },
-    "pre_delay": 150,
-    "action": {
-      "type": "Click",
-      "param": {
-        "target": [
-          1172,
-          33,
-          16,
-          16
-        ]
-      }
-    },
-    "post_wait_freezes": {
-      "time": 300,
-      "target": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "threshold": 0.96,
-      "rate_limit": 200,
-      "timeout": 1500
-    },
-    "post_delay": 350,
-    "rate_limit": 0
-  },
-  "ClaimMilestones_CloseExplorationOverview": {
-    "desc": "无文字纯图标按钮：城区探索二级街区总览兜底退出，点击右上关闭 X 图标 (1230,40) 退回 ESC 第 2 页",
-    "recognition": {
-      "type": "OCR",
-      "param": {
-        "roi": [
-          40,
-          15,
-          160,
-          52
-        ],
-        "expected": "城区探索"
-      }
-    },
-    "pre_delay": 150,
-    "action": {
-      "type": "Click",
-      "param": {
-        "target": [
-          1222,
-          33,
-          16,
-          16
-        ]
-      }
-    },
-    "post_wait_freezes": {
-      "time": 300,
-      "target": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "threshold": 0.96,
-      "rate_limit": 200,
-      "timeout": 1500
-    },
-    "post_delay": 300,
-    "rate_limit": 0
+    "post_delay": 600,
+    "timeout": 5000,
+    "next": []
   },
   "ClaimMilestones_StagePlanEntry": {
     "desc": "阶段计划领奖入口（由 interface.json Milestones_Scopes 控制 enabled）",
@@ -1352,126 +1151,6 @@
       "Node.Action.Starting": "里程碑巡检结束，正在返回大世界"
     }
   },
-  "ClaimMilestones_DistrictLoadWait1": {
-    "desc": "城区探索子城区详情加载分段轮询，段内持续识别目标页并检查中断（第 1/6 段，5s 超时后立即进入下一段继续轮询）",
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "DoNothing"
-    },
-    "post_delay": 0,
-    "timeout": 5000,
-    "rate_limit": 500,
-    "next": [
-      "[JumpBack]Interface_InScene_Interrupts",
-      "ClaimMilestones_DistrictPageReady"
-    ],
-    "on_error": [
-      "ClaimMilestones_DistrictLoadWait2"
-    ]
-  },
-  "ClaimMilestones_DistrictLoadWait2": {
-    "desc": "城区探索子城区详情加载分段轮询，段内持续识别目标页并检查中断（第 2/6 段，5s 超时后立即进入下一段继续轮询）",
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "DoNothing"
-    },
-    "post_delay": 0,
-    "timeout": 5000,
-    "rate_limit": 500,
-    "next": [
-      "[JumpBack]Interface_InScene_Interrupts",
-      "ClaimMilestones_DistrictPageReady"
-    ],
-    "on_error": [
-      "ClaimMilestones_DistrictLoadWait3"
-    ]
-  },
-  "ClaimMilestones_DistrictLoadWait3": {
-    "desc": "城区探索子城区详情加载分段轮询，段内持续识别目标页并检查中断（第 3/6 段，5s 超时后立即进入下一段继续轮询）",
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "DoNothing"
-    },
-    "post_delay": 0,
-    "timeout": 5000,
-    "rate_limit": 500,
-    "next": [
-      "[JumpBack]Interface_InScene_Interrupts",
-      "ClaimMilestones_DistrictPageReady"
-    ],
-    "on_error": [
-      "ClaimMilestones_DistrictLoadWait4"
-    ]
-  },
-  "ClaimMilestones_DistrictLoadWait4": {
-    "desc": "城区探索子城区详情加载分段轮询，段内持续识别目标页并检查中断（第 4/6 段，5s 超时后立即进入下一段继续轮询）",
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "DoNothing"
-    },
-    "post_delay": 0,
-    "timeout": 5000,
-    "rate_limit": 500,
-    "next": [
-      "[JumpBack]Interface_InScene_Interrupts",
-      "ClaimMilestones_DistrictPageReady"
-    ],
-    "on_error": [
-      "ClaimMilestones_DistrictLoadWait5"
-    ]
-  },
-  "ClaimMilestones_DistrictLoadWait5": {
-    "desc": "城区探索子城区详情加载分段轮询，段内持续识别目标页并检查中断（第 5/6 段，5s 超时后立即进入下一段继续轮询）",
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "DoNothing"
-    },
-    "post_delay": 0,
-    "timeout": 5000,
-    "rate_limit": 500,
-    "next": [
-      "[JumpBack]Interface_InScene_Interrupts",
-      "ClaimMilestones_DistrictPageReady"
-    ],
-    "on_error": [
-      "ClaimMilestones_DistrictLoadWait6"
-    ]
-  },
-  "ClaimMilestones_DistrictLoadWait6": {
-    "desc": "城区探索子城区详情加载分段轮询，段内持续识别目标页并检查中断（第 6/6 段，5s 超时后立即进入下一段继续轮询）",
-    "recognition": {
-      "type": "DirectHit"
-    },
-    "pre_delay": 0,
-    "action": {
-      "type": "DoNothing"
-    },
-    "post_delay": 0,
-    "timeout": 5000,
-    "rate_limit": 500,
-    "next": [
-      "[JumpBack]Interface_InScene_Interrupts",
-      "ClaimMilestones_DistrictPageReady"
-    ],
-    "on_error": [
-      "ClaimMilestones_ExitExploration"
-    ]
-  },
   "ClaimMilestones_ClaimAllAchievements": {
     "desc": "点击成就总览右下角的「全部领取」",
     "max_hit": 1,
@@ -1568,11 +1247,11 @@
       "timeout": 1500
     },
     "post_delay": 300,
-    "timeout": 5000,
+    "timeout": 25000,
     "rate_limit": 0,
     "next": [
       "[JumpBack][Anchor]MouseMoveResetAnchor",
-      "ClaimMilestones_DistrictLoadWait1"
+      "ClaimMilestones_VisitMogDistrict1"
     ],
     "on_error": [
       "ClaimMilestones_ExitExploration"
@@ -1645,11 +1324,11 @@
       "timeout": 1500
     },
     "post_delay": 300,
-    "timeout": 5000,
+    "timeout": 25000,
     "rate_limit": 0,
     "next": [
       "[JumpBack][Anchor]MouseMoveResetAnchor",
-      "ClaimMilestones_DistrictLoadWait1"
+      "ClaimMilestones_VisitCrownsDistrict1"
     ],
     "on_error": [
       "ClaimMilestones_ExitExploration"
@@ -1680,7 +1359,7 @@
     ]
   },
   "ClaimMilestones_OpenDayfairFirstDistrict": {
-    "desc": "进入白日大道的第一个小区",
+    "desc": "从列表左侧进入教堂南区，再右切至教堂北区",
     "max_hit": 1,
     "recognition": {
       "type": "OCR",
@@ -1691,7 +1370,7 @@
           960,
           220
         ],
-        "expected": "教堂北区"
+        "expected": "教堂南区"
       }
     },
     "pre_delay": 150,
@@ -1722,46 +1401,991 @@
       "timeout": 1500
     },
     "post_delay": 300,
-    "timeout": 5000,
+    "timeout": 25000,
     "rate_limit": 0,
     "next": [
       "[JumpBack][Anchor]MouseMoveResetAnchor",
-      "ClaimMilestones_DistrictLoadWait1"
+      "ClaimMilestones_VisitDayfairDistrict1"
     ],
     "on_error": [
       "ClaimMilestones_ExitExploration"
     ]
   },
-  "ClaimMilestones_FinishDistrictGroup": {
-    "desc": "当前大区最后一个小区已检查，关闭详情返回大区总览",
+  "ClaimMilestones_VisitMogDistrict1": {
+    "desc": "领取Mog街第 1 个子城区奖励",
     "recognition": {
       "type": "OCR",
       "param": {
         "roi": [
-          68,
-          530,
-          185,
-          55
+          126,
+          545,
+          65,
+          25
         ],
-        "expected": "桥前区|中心环塔|教堂南区"
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_AdvanceMogDistrict1"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_AdvanceMogDistrict1": {
+    "desc": "点击右箭头切换到同街下一个子城区",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
       }
     },
     "action": {
       "type": "Click",
       "param": {
         "target": [
-          1222,
-          33,
-          16,
-          16
+          258,
+          545,
+          20,
+          20
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 600,
+    "timeout": 10000,
+    "next": [
+      "ClaimMilestones_VisitMogDistrict2"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_VisitMogDistrict2": {
+    "desc": "领取Mog街第 2 个子城区奖励",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_AdvanceMogDistrict2"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_AdvanceMogDistrict2": {
+    "desc": "点击右箭头切换到同街下一个子城区",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          258,
+          545,
+          20,
+          20
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 600,
+    "timeout": 10000,
+    "next": [
+      "ClaimMilestones_VisitMogDistrict3"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_VisitMogDistrict3": {
+    "desc": "领取Mog街第 3 个子城区奖励",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_AdvanceMogDistrict3"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_AdvanceMogDistrict3": {
+    "desc": "点击右箭头切换到同街下一个子城区",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          258,
+          545,
+          20,
+          20
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 600,
+    "timeout": 10000,
+    "next": [
+      "ClaimMilestones_VisitMogDistrict4"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_VisitMogDistrict4": {
+    "desc": "领取Mog街第 4 个子城区奖励",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_ReturnMogOverview"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_ReturnMogOverview": {
+    "desc": "本街领取结束，点击进度总览",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          35,
+          85,
+          110,
+          45
+        ],
+        "expected": "进度总览"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          75,
+          94,
+          25,
+          15
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 450,
+    "timeout": 5000,
+    "next": [
+      "ClaimMilestones_SelectCrowns"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_VisitCrownsDistrict1": {
+    "desc": "领取Crowns街第 1 个子城区奖励",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_AdvanceCrownsDistrict1"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_AdvanceCrownsDistrict1": {
+    "desc": "点击右箭头切换到同街下一个子城区",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          258,
+          545,
+          20,
+          20
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 600,
+    "timeout": 10000,
+    "next": [
+      "ClaimMilestones_VisitCrownsDistrict2"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_VisitCrownsDistrict2": {
+    "desc": "领取Crowns街第 2 个子城区奖励",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_AdvanceCrownsDistrict2"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_AdvanceCrownsDistrict2": {
+    "desc": "点击右箭头切换到同街下一个子城区",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          258,
+          545,
+          20,
+          20
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 600,
+    "timeout": 10000,
+    "next": [
+      "ClaimMilestones_VisitCrownsDistrict3"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_VisitCrownsDistrict3": {
+    "desc": "领取Crowns街第 3 个子城区奖励",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_AdvanceCrownsDistrict3"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_AdvanceCrownsDistrict3": {
+    "desc": "点击右箭头切换到同街下一个子城区",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          258,
+          545,
+          20,
+          20
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 600,
+    "timeout": 10000,
+    "next": [
+      "ClaimMilestones_VisitCrownsDistrict4"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_VisitCrownsDistrict4": {
+    "desc": "领取Crowns街第 4 个子城区奖励",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_AdvanceCrownsDistrict4"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_AdvanceCrownsDistrict4": {
+    "desc": "点击右箭头切换到同街下一个子城区",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          258,
+          545,
+          20,
+          20
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 600,
+    "timeout": 10000,
+    "next": [
+      "ClaimMilestones_VisitCrownsDistrict5"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_VisitCrownsDistrict5": {
+    "desc": "领取Crowns街第 5 个子城区奖励",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_AdvanceCrownsDistrict5"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_AdvanceCrownsDistrict5": {
+    "desc": "点击右箭头切换到同街下一个子城区",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          258,
+          545,
+          20,
+          20
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 600,
+    "timeout": 10000,
+    "next": [
+      "ClaimMilestones_VisitCrownsDistrict6"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_VisitCrownsDistrict6": {
+    "desc": "领取Crowns街第 6 个子城区奖励",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_ReturnCrownsOverview"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_ReturnCrownsOverview": {
+    "desc": "本街领取结束，点击进度总览",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          35,
+          85,
+          110,
+          45
+        ],
+        "expected": "进度总览"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          75,
+          94,
+          25,
+          15
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 450,
+    "timeout": 5000,
+    "next": [
+      "ClaimMilestones_SelectDayfair"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_VisitDayfairDistrict1": {
+    "desc": "领取Dayfair街第 1 个子城区奖励",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_AdvanceDayfairDistrict1"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_AdvanceDayfairDistrict1": {
+    "desc": "点击右箭头切换到同街下一个子城区",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          258,
+          545,
+          20,
+          20
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 600,
+    "timeout": 10000,
+    "next": [
+      "ClaimMilestones_VisitDayfairDistrict2"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_VisitDayfairDistrict2": {
+    "desc": "领取Dayfair街第 2 个子城区奖励",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          126,
+          545,
+          65,
+          25
+        ],
+        "expected": "探索进度"
+      }
+    },
+    "action": {
+      "type": "DoNothing"
+    },
+    "timeout": 10000,
+    "next": [
+      "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest1",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest2",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest3",
+      "[JumpBack]ClaimMilestones_ClaimExplorationChest4",
+      "[JumpBack]Popup_Dismiss",
+      "ClaimMilestones_ExitExploration"
+    ],
+    "on_error": [
+      "ClaimMilestones_ExplorationInterrupted"
+    ]
+  },
+  "ClaimMilestones_ResumeOverview": {
+    "desc": "点击进度总览返回城区列表",
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "roi": [
+          35,
+          85,
+          110,
+          45
+        ],
+        "expected": "进度总览"
+      }
+    },
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          75,
+          94,
+          25,
+          15
         ]
       }
     },
     "post_delay": 350,
     "timeout": 5000,
-    "rate_limit": 0,
     "next": [
       "ClaimMilestones_ExplorationOverviewReady"
     ]
+  },
+  "ClaimMilestones_ReturnHomeFromExploration": {
+    "desc": "从城区列表点击主页，直接返回大世界",
+    "max_hit": 3,
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "exploration_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  40,
+                  15,
+                  160,
+                  52
+                ],
+                "expected": "城区探索"
+              }
+            }
+          },
+          {
+            "sub_name": "exploration_districts",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [
+                  30,
+                  80,
+                  220,
+                  560
+                ],
+                "expected": "莫戈街|四冠街|白日大道"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "pre_delay": 150,
+    "action": {
+      "type": "Click",
+      "param": {
+        "target": [
+          1178,
+          40,
+          4,
+          4
+        ]
+      }
+    },
+    "post_wait_freezes": {
+      "time": 300,
+      "target": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "threshold": 0.96,
+      "rate_limit": 200,
+      "timeout": 1500
+    },
+    "post_delay": 1200,
+    "rate_limit": 0,
+    "next": []
   }
 }

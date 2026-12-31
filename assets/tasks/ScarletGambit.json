@@ -21,7 +21,6 @@
       ],
       "option": [
         "SG_ProgressionMode",
-        "SG_ClaimRewards",
         "SG_FinaleMode",
         "SG_Advanced"
       ]
@@ -83,7 +82,8 @@
           "option": [
             "SG_Character",
             "SG_Difficulty",
-            "SG_Runs"
+            "SG_Runs",
+            "SG_ClaimRewards"
           ],
           "pipeline_override": {
             "ScarletGambit_Init": {
@@ -98,7 +98,8 @@
           "label": "$case.SG_ProgressionMode.climb_difficulties.label",
           "option": [
             "SG_Character",
-            "SG_SkipCleared"
+            "SG_SkipCleared",
+            "SG_ClimbClaimRewards"
           ],
           "pipeline_override": {
             "ScarletGambit_Init": {
@@ -112,7 +113,8 @@
           "name": "climb_all_characters",
           "label": "$case.SG_ProgressionMode.climb_all_characters.label",
           "option": [
-            "SG_SkipCleared"
+            "SG_SkipCleared",
+            "SG_ClimbClaimRewards"
           ],
           "pipeline_override": {
             "ScarletGambit_Init": {
@@ -521,6 +523,31 @@
         }
       ],
       "default_case": "auto"
+    },
+    "SG_ClimbClaimRewards": {
+      "type": "switch",
+      "label": "$option.SG_ClimbClaimRewards.label",
+      "description": "$option.SG_ClimbClaimRewards.description",
+      "cases": [
+        {
+          "name": "No",
+          "pipeline_override": {
+            "ScarletGambit_Init": {"attach": {"claim_rewards": false}},
+            "ScarletGambit_StateScarletFinalePrompt": {"enabled": false},
+            "ScarletGambit_StateScarletFinaleTally": {"enabled": true}
+          }
+        },
+        {
+          "name": "Yes",
+          "option": ["SG_FreeTimeRefill"],
+          "pipeline_override": {
+            "ScarletGambit_Init": {"attach": {"claim_rewards": true}},
+            "ScarletGambit_StateScarletFinalePrompt": {"enabled": true},
+            "ScarletGambit_StateScarletFinaleTally": {"enabled": false}
+          }
+        }
+      ],
+      "default_case": "No"
     },
     "SG_ClaimRewards": {
       "type": "switch",

@@ -67,7 +67,7 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "(?i)Civic\\s*Commissions\\s*Board"
+        "expected": "(?i)Civic\\s*Commissions\\s*Board|City\\s*Exploration"
       }
     }
   }
