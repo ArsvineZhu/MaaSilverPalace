@@ -1,6 +1,7 @@
 package c3
 
 import (
+	"bytes"
 	"encoding/json"
 	"image"
 	"maps"
@@ -33,7 +34,7 @@ type MotionProfile struct {
 	ByCharacter   map[string]map[MoveMode]float64 `json:"by_character,omitempty"`
 	Samples       map[MoveMode]int                `json:"samples"`
 	Calibrated    bool                            `json:"calibrated"`
-	YawMeasuredAt time.Time                       `json:"yaw_measured_at,omitzero"`
+	YawMeasuredAt time.Time                       `json:"yaw_measured_at"`
 	YawSession    string                          `json:"yaw_session,omitempty"`
 }
 
@@ -79,8 +80,9 @@ func NewMotionCalibrator(userDataDir string, cfg config.C3CalibrationConfig) *Mo
 func (mc *MotionCalibrator) Profile() MotionProfile { return mc.profile }
 
 func (mc *MotionCalibrator) SetYawDegPerPx(degPerPx float64) {
-	if degPerPx > 0.005 && degPerPx < 2.0 {
+	if degPerPx >= 0.0008 && degPerPx < 2.0 {
 		mc.profile.YawDegPerPx, mc.profile.Calibrated = degPerPx, true
+		mc.profile.YawMeasuredAt = time.Now()
 	}
 }
 
@@ -154,10 +156,20 @@ func (mc *MotionCalibrator) load() {
 		return
 	}
 	var rec MotionProfile
-	if json.Unmarshal(raw, &rec) != nil || rec.LayoutDigest != DefaultLayout().Digest {
+	var fields map[string]json.RawMessage
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	valid := json.Unmarshal(raw, &fields) == nil
+	for _, key := range []string{"layout_digest", "yaw_deg_per_px", "speeds", "samples", "calibrated", "yaw_measured_at"} {
+		valid = valid && fields[key] != nil && !bytes.Equal(fields[key], []byte("null"))
+	}
+	if !valid || decoder.Decode(&rec) != nil || rec.LayoutDigest != DefaultLayout().Digest ||
+		(rec.Calibrated && rec.YawMeasuredAt.IsZero()) {
+		// 标定文件由当前格式重新生成，旧数据不参与加载。
+		_ = mc.Save()
 		return
 	}
-	if rec.YawDegPerPx > 0.005 && rec.YawDegPerPx < 2.0 {
+	if rec.YawDegPerPx >= 0.0008 && rec.YawDegPerPx < 2.0 {
 		mc.profile.YawDegPerPx, mc.profile.Calibrated = rec.YawDegPerPx, rec.Calibrated
 		mc.profile.YawMeasuredAt, mc.profile.YawSession = rec.YawMeasuredAt, rec.YawSession
 	}

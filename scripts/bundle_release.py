@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_RELEASE_DIR = ROOT / "dist" / "release"
 DEFAULT_CACHE_DIR = ROOT / ".cache"
 MXU_TAG = "v2.13.1"
+RCEDIT_TAG = "v2.0.0"
 MAAFW_TAG = "v6.0.0"
 OCR_COMMIT = "dabcd4681ac990dc4361de26416d986abd80e4aa"
 USER_AGENT = (
@@ -248,18 +250,16 @@ def _compile_go_binaries(
     ldflags = f"-s -w -X github.com/ArsvineZhu/MaaSilverPalace/internal/contract.Build={version}"
 
     agent_out = stage_root / "agent" / f"maasp{target.exe_ext}"
-    launcher_out = stage_root / f"MaaSilverPalace{target.exe_ext}"
     agent_out.parent.mkdir(parents=True, exist_ok=True)
 
-    for pkg, out_bin in (("./cmd/maasp", agent_out), ("./cmd/launcher", launcher_out)):
-        subprocess.run(
-            [go_bin, "build", "-trimpath", f"-ldflags={ldflags}", "-o", str(out_bin), pkg],
-            cwd=root,
-            env=env,
-            check=True,
-        )
-        if os.name != "nt":
-            out_bin.chmod(0o755)
+    subprocess.run(
+        [go_bin, "build", "-trimpath", f"-ldflags={ldflags}", "-o", str(agent_out), "./cmd/maasp"],
+        cwd=root,
+        env=env,
+        check=True,
+    )
+    if os.name != "nt":
+        agent_out.chmod(0o755)
 
     from tools.validate_schema import load_jsonc
 
@@ -353,19 +353,14 @@ def _write_build_metadata(
     )
 
 
-def _write_bootstrap_manifest(stage_root: Path, target: TargetSpec, version: str) -> None:
-    mxu_upstream = f"https://github.com/MaaXYZ/MXU/releases/download/{MXU_TAG}/{target.mxu_asset}"
-    maa_upstream = (
-        f"https://github.com/MaaXYZ/MaaFramework/releases/download/{MAAFW_TAG}/{target.maafw_asset}"
-    )
+def _write_bootstrap_manifest(stage_root: Path, full_archive: Path, version: str) -> None:
+    full_name = full_archive.name
+    upstream = f"https://github.com/ArsvineZhu/MaaSilverPalace/releases/download/{version}/{full_name}"
     manifest = {
         "version": version,
-        "artifacts": [
-            {"name": target.mxu_asset, "dest": "root", "urls": _mirror_urls(mxu_upstream)},
-            {"name": target.maafw_asset, "dest": "maafw", "urls": _mirror_urls(maa_upstream)},
-            {"name": "det.onnx", "dest": "ocr", "urls": _ocr_urls("det.onnx")},
-            {"name": "rec.onnx", "dest": "ocr", "urls": _ocr_urls("rec.onnx")},
-        ],
+        "name": full_name,
+        "sha256": _sha256_file(full_archive),
+        "urls": _mirror_urls(upstream),
     }
     setup_dir = stage_root / "setup"
     setup_dir.mkdir(parents=True, exist_ok=True)
@@ -374,10 +369,64 @@ def _write_bootstrap_manifest(stage_root: Path, target: TargetSpec, version: str
     )
 
 
+def install_mxu(
+    archive_path: Path,
+    stage_root: Path,
+    target: TargetSpec,
+    root: Path,
+    cache_dir: Path,
+    *,
+    no_mirror: bool = False,
+) -> Path:
+    """将固定版本 MXU 的平台入口安装为项目主程序。"""
+    entry = {"windows": "mxu.exe", "linux": "mxu", "darwin": "mxu.app/Contents/MacOS/mxu"}[target.goos]
+    destination = stage_root / f"MaaSilverPalace{target.exe_ext}"
+    stage_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="maasp-mxu-") as tmp:
+        extracted = Path(tmp)
+        _extract_archive_filtered(archive_path, extracted, exclude_names=frozenset({"LICENSE", "README.md"}))
+        source = extracted / entry
+        if not source.is_file():
+            raise RuntimeError(f"MXU archive missing expected entry: {entry}")
+        if target.goos == "windows":
+            if os.name != "nt":
+                raise RuntimeError("Windows MXU icon editing requires a Windows build host")
+            tool_name = "rcedit-x64.exe"
+            tool_url = f"https://github.com/electron/rcedit/releases/download/{RCEDIT_TAG}/{tool_name}"
+            urls = [tool_url] if no_mirror else _mirror_urls(tool_url)
+            tool = _download_first(urls, cache_dir / f"rcedit-{RCEDIT_TAG}" / tool_name)
+            subprocess.run(
+                [str(tool), str(source), "--set-icon", str(root / "assets/branding/logo.ico")], check=True
+            )
+        shutil.copy2(source, destination)
+        if target.goos != "windows":
+            destination.chmod(0o755)
+    return destination
+
+
+def _compile_setup(root: Path, target: TargetSpec, version: str, stage_root: Path) -> None:
+    env = {**_toolchain_env(root), "GOOS": target.goos, "GOARCH": target.goarch, "CGO_ENABLED": "0"}
+    go_bin = shutil.which("go", path=env.get("PATH")) or "go"
+    subprocess.run(
+        [
+            go_bin,
+            "build",
+            "-trimpath",
+            f"-ldflags=-s -w -X github.com/ArsvineZhu/MaaSilverPalace/internal/contract.Build={version}",
+            "-o",
+            str(stage_root / "MaaSilverPalace-Setup.exe"),
+            "./cmd/setup",
+        ],
+        cwd=root,
+        env=env,
+        check=True,
+    )
+
+
 def _populate_full_runtime(root: Path, stage_root: Path, target: TargetSpec, cache_dir: Path) -> None:
     mxu_upstream = f"https://github.com/MaaXYZ/MXU/releases/download/{MXU_TAG}/{target.mxu_asset}"
     mxu_zip = _download_first(_mirror_urls(mxu_upstream), cache_dir / target.mxu_asset)
-    _extract_archive_filtered(mxu_zip, stage_root, exclude_names=frozenset({"LICENSE", "README.md"}))
+    install_mxu(mxu_zip, stage_root, target, root, cache_dir)
 
     local_maafw = root.parent / ".toolchains" / f"maafw-{target.platform_id}"
     if local_maafw.is_dir():
@@ -430,33 +479,34 @@ def build_bundles(
     prebuilt_native_dir: Path | None = None,
 ) -> list[Path]:
     target = TARGETS[platform_id]
+    if mode != "full" and target.goos != "windows":
+        raise ValueError("Online setup is available only for Windows")
     modes: tuple[Literal["full", "online"], ...] = ("full", "online") if mode == "both" else (mode,)
     work_dir = out_dir / "_staging"
     created: list[Path] = []
 
     for cur_mode in modes:
-        suffix = "-online" if cur_mode == "online" else ""
-        pkg_name = f"MaaSilverPalace-{target.platform_id}-{version}{suffix}"
+        prefix = "MaaSilverPalace-Setup" if cur_mode == "online" else "MaaSilverPalace"
+        pkg_name = f"{prefix}-{target.platform_id}-{version}"
         stage_root = work_dir / pkg_name
         if stage_root.exists():
             shutil.rmtree(stage_root)
         stage_root.mkdir(parents=True, exist_ok=True)
 
-        _copy_project_payload(root, stage_root, include_ocr_onnx=(cur_mode == "full"))
         if cur_mode == "full":
+            _copy_project_payload(root, stage_root, include_ocr_onnx=True)
             _populate_full_runtime(root, stage_root, target, cache_dir)
+            _compile_go_binaries(root, target, version, stage_root, prebuilt_native_dir=prebuilt_native_dir)
         else:
-            _write_bootstrap_manifest(stage_root, target, version)
-
-        # Compile Go binaries AFTER MXU extraction so MaaSilverPalace(.exe) launcher is authoritative at root.
-        _compile_go_binaries(
-            root,
-            target,
-            version,
-            stage_root,
-            prebuilt_native_dir=prebuilt_native_dir,
-        )
-        _write_build_metadata(stage_root, target, version, channel, cur_mode)
+            full_archive = out_dir / f"MaaSilverPalace-{target.platform_id}-{version}.zip"
+            if not full_archive.is_file():
+                raise FileNotFoundError(f"Build the matching full archive first: {full_archive}")
+            _write_bootstrap_manifest(stage_root, full_archive, version)
+            _compile_setup(root, target, version, stage_root)
+            for src, dest in ((root / "LICENSE", "LICENSE"), (root / "docs/QUICKSTART.txt", "使用必看.txt")):
+                shutil.copy2(src, stage_root / dest)
+        if cur_mode == "full":
+            _write_build_metadata(stage_root, target, version, channel, cur_mode)
 
         archive = out_dir / f"{pkg_name}.zip"
         _zip_directory(stage_root, archive, unix_exec=(target.goos != "windows"))

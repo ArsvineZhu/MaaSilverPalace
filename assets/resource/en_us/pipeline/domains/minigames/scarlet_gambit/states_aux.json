@@ -1,4 +1,7 @@
 {
+  "ScarletGambit_StateItemDetails": {
+    "recognition": {"type": "OCR", "param": {"expected": "(?i)Item\\s*Details"}}
+  },
   "ScarletGambit_StateDefeatSummary": {
     "recognition": {
       "type": "OCR",
@@ -53,7 +56,7 @@
                   600,
                   82
                 ],
-                "expected": "(?i)Try\\s*Again"
+                "expected": "(?i)Try\\s*Again|Claim\\s*Rewards"
               }
             }
           },

@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           cd release
           test -f "MaaSilverPalace-win-x86_64-$VERSION.zip"
-          test -f "MaaSilverPalace-win-x86_64-$VERSION-online.zip"
+          test -f "MaaSilverPalace-Setup-win-x86_64-$VERSION.zip"
           test -f "MaaSilverPalace-linux-x86_64-$VERSION.zip"
           test -f RELEASE_NOTES.md
           if [[ "$INCLUDE_MACOS" == true ]]; then

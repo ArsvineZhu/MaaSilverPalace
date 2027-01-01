@@ -34,7 +34,7 @@
 - 靠硬加 `post_delay`、盲目重试或 `max_hit` 掩盖识别根因的补丁
 - 复杂度远超收益的大规模重写，或作者自己讲不清楚的 AI 自动生成 PR
 
-> **协议与 AI 标注说明**：本项目采用 [AGPL-3.0](LICENSE) 协议，不接受来自 Anthropic 或由 Claude 系列模型参与生成的提交。使用其他 AI 工具（如 Gemini、GPT、Codex 等）辅助时，请在 PR 描述末尾注明模型与推理强度（如 `Assisted by: Gemini 4 Neon (high)`），对 Review 意见的回复请由你本人撰写。
+> **协议与 AI 标注说明**：本项目采用 [AGPL-3.0](LICENSE) 协议。使用 AI 工具（如 Gemini、GPT、Codex 等）辅助时，请在 PR 描述末尾注明模型与推理强度（如 `Assisted by: Gemini 4 Neon (high)`），对 Review 意见的回复请由你本人撰写。
 
 ## 提交规范（中文 Conventional Commits）
 

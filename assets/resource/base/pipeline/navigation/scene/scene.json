@@ -38,6 +38,7 @@
     "next": [
       "Scene_Page1Ready",
       "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]__ScenePrivateCloseStarX",
       "[JumpBack]__ScenePrivatePreviousMenuPage",
       "[JumpBack]__ScenePrivatePressEscInWorld"
     ],
@@ -60,6 +61,7 @@
     "next": [
       "__ScenePrivateMenuPage2Ready",
       "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]__ScenePrivateCloseStarX",
       "[JumpBack]__ScenePrivateNextMenuPage",
       "[JumpBack]__ScenePrivatePressEscInWorld"
     ],
@@ -82,6 +84,7 @@
     "next": [
       "__ScenePrivateTodoReady",
       "[JumpBack]Interface_InScene_Interrupts",
+      "[JumpBack]__ScenePrivateCloseStarX",
       "[JumpBack]__ScenePrivateOpenTodo",
       "[JumpBack]__ScenePrivatePreviousMenuPage",
       "[JumpBack]__ScenePrivatePressEscInWorld"
@@ -93,15 +96,19 @@
   "__ScenePrivateMenuPage2Ready": {
     "desc": "私有判定：确认当前处于 ESC 第 2 页（实证自 02_esc_p2.png）",
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
         "roi": [
-          170,
-          290,
-          920,
-          220
+          199,
+          269,
+          50,
+          51
         ],
-        "expected": "合成|悬赏缉录|侦探联盟|教程百科|成就|发报"
+        "template": [
+          "menu/craft.png"
+        ],
+        "threshold": 0.62,
+        "green_mask": true
       }
     },
     "pre_delay": 0,
@@ -114,15 +121,19 @@
   "__ScenePrivateNextMenuPage": {
     "desc": "私有翻页：无文字纯图标按钮——位于 ESC 第 1 页时点击右侧箭头图标 (1125,348) 前往第 2 页（实证自 01_esc_p1.png）",
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
         "roi": [
-          240,
-          295,
-          110,
-          45
+          196,
+          269,
+          63,
+          59
         ],
-        "expected": "城中大事"
+        "template": [
+          "menu/city_events.png"
+        ],
+        "threshold": 0.68,
+        "green_mask": true
       }
     },
     "pre_delay": 120,
@@ -155,15 +166,19 @@
   "__ScenePrivatePreviousMenuPage": {
     "desc": "私有翻页：无文字纯图标按钮——位于 ESC 第 2 页时点击左侧箭头图标 (155,348) 返回第 1 页（实证自 02_esc_p2.png）",
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
         "roi": [
-          170,
-          290,
-          920,
-          130
+          199,
+          269,
+          50,
+          51
         ],
-        "expected": "合成|悬赏缉录|侦探联盟|教程百科|成就"
+        "template": [
+          "menu/craft.png"
+        ],
+        "threshold": 0.62,
+        "green_mask": true
       }
     },
     "pre_delay": 120,
@@ -232,15 +247,19 @@
   "__ScenePrivateOpenTodo": {
     "desc": "私有菜单点击：在 ESC 第 1 页直接继承 OCR「待办事项」区域点击（收紧至文字行避免命中上方图标或「新」角标，实证自 01_esc_p1.png）",
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
         "roi": [
-          320,
-          298,
-          105,
-          42
+          346,
+          270,
+          50,
+          51
         ],
-        "expected": "待办事项"
+        "template": [
+          "menu/agenda.png"
+        ],
+        "threshold": 0.55,
+        "green_mask": true
       }
     },
     "pre_delay": 120,
@@ -284,18 +303,10 @@
     "rate_limit": 0
   },
   "__ScenePrivateExitMenuToWorld": {
-    "desc": "私有复位：位于 ESC 菜单时按 ESC 直返大世界（实证自 01_esc_p1.png「脱离卡死」）",
+    "desc": "确认 ESC 菜单任一页后按 ESC 返回大世界",
     "recognition": {
-      "type": "OCR",
-      "param": {
-        "roi": [
-          980,
-          420,
-          130,
-          50
-        ],
-        "expected": "脱离卡死"
-      }
+      "type": "Or",
+      "param": {"any_of": ["Scene_Page1Ready", "__ScenePrivateMenuPage2Ready"]}
     },
     "pre_delay": 0,
     "action": {
@@ -497,7 +508,7 @@
           220,
           60
         ],
-        "expected": "(?i)万事公契栏|Civic\\s*Commissions\\s*Board"
+        "expected": "(?i)万事公契栏|城区探索|Civic\\s*Commissions\\s*Board|City\\s*Exploration"
       }
     },
     "pre_delay": 150,

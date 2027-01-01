@@ -96,7 +96,12 @@ func (a *ArenaSettingsAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bo
 	}
 
 	simplified := p.WantsSimplifiedGameMode()
-	snap, applyErr := guard.Apply(eng, s.bus, p.MinimapLockNorth, simplified, p.CombatMode)
+	var snap ariadne.SettingsSnapshot
+	applyErr := s.bus.WithForegroundLease(sess, func() error {
+		var err error
+		snap, err = guard.Apply(eng, s.bus, p.MinimapLockNorth, simplified, p.CombatMode)
+		return err
+	})
 	if snap.Captured {
 		s.guard = guard
 		s.snap = snap
@@ -130,7 +135,10 @@ func (s *ArenaSettings) restoreLocked(sess *platform.Session, eng *vision.Engine
 		return false
 	}
 	if s.params.RestoreSettingsOnExit && s.guard != nil {
-		if err := s.guard.Restore(eng, s.bus, s.snap, s.params.MinimapLockNorth, s.params.WantsSimplifiedGameMode()); err != nil {
+		err := s.bus.WithForegroundLease(sess, func() error {
+			return s.guard.Restore(eng, s.bus, s.snap, s.params.MinimapLockNorth, s.params.WantsSimplifiedGameMode())
+		})
+		if err != nil {
 			s.diag.Emit("combat", "settings_restore_failed", map[string]any{"err": err.Error()})
 			return false
 		}

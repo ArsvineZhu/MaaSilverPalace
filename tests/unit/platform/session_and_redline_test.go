@@ -39,7 +39,8 @@ func TestDiscoverPathsReadWriteSplitAndLocaleEnv(t *testing.T) {
 	installDir := t.TempDir()
 	userDir := t.TempDir()
 	t.Setenv("PI_USER_DATA_DIR", userDir)
-	t.Setenv("PI_RESOURCE", `{"name":"Global-EN"}`)
+	t.Setenv("PI_RESOURCE", `{"name":"Global-EN","path":["./resource/base","./resource/en_us"]}`)
+	t.Setenv("PI_CLIENT_LANGUAGE", "zh_cn")
 	t.Setenv("PI_CONTROLLER", `{"name":"Linux-Gamescope","type":"Linux"}`)
 
 	paths := platform.DiscoverPaths(installDir, "")
@@ -51,6 +52,15 @@ func TestDiscoverPathsReadWriteSplitAndLocaleEnv(t *testing.T) {
 	}
 	if paths.ActiveLocale() != contract.LocaleENUS {
 		t.Fatalf("ActiveLocale() = %q, want en_us", paths.ActiveLocale())
+	}
+	if paths.ClientLocale() != contract.LocaleZHCN {
+		t.Fatalf("ClientLocale() = %q, want zh_cn", paths.ClientLocale())
+	}
+	t.Setenv("PI_RESOURCE", `{"name":"CN","path":["./resource/base"]}`)
+	t.Setenv("PI_CLIENT_LANGUAGE", "en_us")
+	paths = platform.DiscoverPaths(installDir, "")
+	if paths.ActiveLocale() != contract.LocaleZHCN || paths.ClientLocale() != contract.LocaleENUS {
+		t.Fatalf("resource and client locales should be independent: game=%q UI=%q", paths.ActiveLocale(), paths.ClientLocale())
 	}
 	if paths.ControllerKind() != contract.ControllerLinux {
 		t.Fatalf("ControllerKind() = %q, want linux", paths.ControllerKind())

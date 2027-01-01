@@ -5,11 +5,12 @@
     "en_us": "locales/interface/en_us.json"
   },
   "name": "MaaSilverPalace",
+  "label": "$project.label",
   "icon": "locales/logo.png",
   "mirrorchyan_rid": "MaaSilverPalace",
   "mirrorchyan_multiplatform": true,
   "github": "https://github.com/ArsvineZhu/MaaSilverPalace",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "contact": "$project.contact",
   "license": "[AGPL-3.0](https://github.com/ArsvineZhu/MaaSilverPalace/blob/main/LICENSE)",
   "welcome": [

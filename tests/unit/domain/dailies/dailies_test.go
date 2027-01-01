@@ -30,8 +30,8 @@ func TestLookupTaskAliasesAndDefaultProfile(t *testing.T) {
 		t.Fatalf("CompilePlan(DefaultProfile, allowStamina=true) failed: steps=%d err=%v", len(steps), err)
 	}
 	last := steps[len(steps)-1]
-	if last.Entry != "Interface_Scene_MainWorld" {
-		t.Fatalf("expected trailing return_world step Interface_Scene_MainWorld, got %+v", last)
+	if last.TaskName != "CloseGame" || last.Entry != "CloseGame_Start" {
+		t.Fatalf("expected the enabled close-game task to finish the daily plan, got %+v", last)
 	}
 }
 

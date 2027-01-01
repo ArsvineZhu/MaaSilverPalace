@@ -84,9 +84,7 @@
         }
       ],
       "default_case": [
-        "reputation",
-        "stage_plan",
-        "achievements"
+        "reputation"
       ]
     }
   }

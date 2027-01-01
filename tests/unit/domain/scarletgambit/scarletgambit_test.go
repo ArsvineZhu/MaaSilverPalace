@@ -606,6 +606,12 @@ func TestScarletGambitPrecheckSkipAndSessionRefillBlocked(t *testing.T) {
 			t.Errorf("%s: ShouldSkipScarletEntry = (%v,%q), want %v", tc.name, gotSkip, reason, tc.wantSkip)
 		}
 	}
+	for _, mode := range []string{scarletgambit.ProgressionClimbDifficulties, scarletgambit.ProgressionClimbAllCharacters} {
+		cfg := scarletgambit.SessionConfig{ProgressionMode: mode, ClaimRewards: true, FreeTimeRefill: "none"}
+		if skip, reason := scarletgambit.ShouldSkipScarletEntry(cfg, 0, true, true); skip {
+			t.Errorf("%s should continue without claiming rewards, got %q", mode, reason)
+		}
+	}
 
 	// 验证 refillBlocked 在同一会话的 ResetRun 后保持生效，仅在新任务 Configure 时复位。
 	rt := scarletgambit.NewRuntimeTracker()

@@ -10,20 +10,28 @@ import (
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
 )
 
-func (a *NavigationAction) clickBottomBarBtn(sess *platform.Session, eng *vision.Engine, img *image.RGBA, cat *Catalog, termKey, fallbackBtn string, clickBtn func(string, bool)) {
+func (a *NavigationAction) clickBottomBarBtn(sess *platform.Session, eng *vision.Engine, cat *Catalog, termKey, fallbackBtn string) bool {
+	// 结算识别与点击之间可能弹出详情窗口，点击前重新取帧。
+	fresh, err := sess.Capture()
+	if err != nil {
+		return false
+	}
+	img := fresh
 	if img != nil {
 		barROI := contract.RectFromArray(cat.UI.ROIs["state_bottom_bar"])
 		if line, _, ok := eng.MatchKeywords(img, barROI, contract.AnchorCenter, platform.LocaleTermsMap(termKey)); ok {
 			c := line.Box.Center()
-			_ = sess.ClickActual(c.X, c.Y, false)
-			return
+			return sess.ClickActual(c.X, c.Y, false) == nil
 		}
 	}
-	clickBtn(fallbackBtn, false)
+	a.diag.Emit("scarletgambit", "settlement_button_unverified", map[string]any{"button": fallbackBtn, "term": termKey})
+	return false
 }
 
-func (a *NavigationAction) tryClaimRewardWithRefill(sess *platform.Session, eng *vision.Engine, img *image.RGBA, cat *Catalog, scfg SessionConfig, clickBtn func(string, bool)) bool {
-	a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.claim_rewards", "reward_claim", clickBtn)
+func (a *NavigationAction) tryClaimRewardWithRefill(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, clickBtn func(string, bool)) bool {
+	if !a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.claim_rewards", "reward_claim") {
+		return false
+	}
 	_ = sess.SleepInterruptible(750 * time.Millisecond)
 	postImg, pErr := sess.Capture()
 	if pErr != nil || !IsRefillModalVisible(eng, postImg, cat) {
@@ -32,7 +40,9 @@ func (a *NavigationAction) tryClaimRewardWithRefill(sess *platform.Session, eng 
 	if !a.handleRefillModal(sess, eng, cat, scfg, clickBtn) {
 		return false
 	}
-	a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.claim_rewards", "reward_claim", clickBtn)
+	if !a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.claim_rewards", "reward_claim") {
+		return false
+	}
 	_ = sess.SleepInterruptible(750 * time.Millisecond)
 	if againImg, aErr := sess.Capture(); aErr == nil && IsRefillModalVisible(eng, againImg, cat) {
 		a.tracker.MarkRefillBlocked()
@@ -59,7 +69,7 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 
 	// 连续推图模式胜利后推进难度/角色游标，并统一退出本局回到关卡选择页/大厅切换下一关。
 	if scfg.ProgressionMode != ProgressionSingle {
-		if wantClaim && a.tryClaimRewardWithRefill(sess, eng, img, cat, scfg, clickBtn) {
+		if wantClaim && a.tryClaimRewardWithRefill(sess, eng, cat, scfg, clickBtn) {
 			hasMore := a.tracker.OnProgressionVictory()
 			a.diag.Emit("scarletgambit", "progression_victory", map[string]any{
 				"claimed":         true,
@@ -71,12 +81,8 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 		}
 		if wantClaim {
 			a.tracker.MarkRefillBlocked()
-			a.tracker.StopProgression()
 		}
-		hasMore := false
-		if !scfg.ClaimRewards || !a.tracker.IsRefillBlocked() {
-			hasMore = a.tracker.OnProgressionVictory()
-		}
+		hasMore := a.tracker.OnProgressionVictory()
 		a.diag.Emit("scarletgambit", "progression_victory", map[string]any{
 			"claimed":         false,
 			"refill_blocked":  a.tracker.IsRefillBlocked(),
@@ -85,9 +91,9 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 			"has_more":        hasMore,
 		})
 		if hasClaim {
-			a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.skip_rewards", "reward_skip_and_exit", clickBtn)
+			a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.skip_rewards", "reward_skip_and_exit")
 		} else {
-			a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.exit_run", "defeat_exit", clickBtn)
+			a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.exit_run", "defeat_exit")
 		}
 		_ = sess.SleepInterruptible(600 * time.Millisecond)
 		return
@@ -95,16 +101,16 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 
 	switch {
 	case wantClaim:
-		if !a.tryClaimRewardWithRefill(sess, eng, img, cat, scfg, clickBtn) {
+		if !a.tryClaimRewardWithRefill(sess, eng, cat, scfg, clickBtn) {
 			a.tracker.MarkRefillBlocked()
-			a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.skip_rewards", "reward_skip_and_exit", clickBtn)
+			a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.skip_rewards", "reward_skip_and_exit")
 			_ = sess.SleepInterruptible(600 * time.Millisecond)
 		}
 	case scfg.ClaimRewards && a.tracker.IsRefillBlocked():
 		if hasClaim {
-			a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.skip_rewards", "reward_skip_and_exit", clickBtn)
+			a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.skip_rewards", "reward_skip_and_exit")
 		} else {
-			a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.exit_run", "defeat_exit", clickBtn)
+			a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.exit_run", "defeat_exit")
 		}
 		_ = sess.SleepInterruptible(600 * time.Millisecond)
 	case nowDone < scfg.Runs && hasTryAgain:
@@ -113,14 +119,14 @@ func (a *NavigationAction) handleRewardClaim(sess *platform.Session, eng *vision
 		if !hasClaim {
 			fallback = "defeat_try_again"
 		}
-		a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.try_again", fallback, clickBtn)
+		a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.try_again", fallback)
 		_ = sess.SleepInterruptible(600 * time.Millisecond)
 	case !hasClaim:
-		a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.exit_run", "defeat_exit", clickBtn)
+		a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.exit_run", "defeat_exit")
 		_ = sess.SleepInterruptible(600 * time.Millisecond)
 	default:
 		// 2 按钮首通领奖页且尚有剩余局数时保留 runCounted=true，点击「跳过」进入胜利操作页后再触发重开。
-		a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.skip_rewards", "reward_skip_and_exit", clickBtn)
+		a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.skip_rewards", "reward_skip_and_exit")
 		_ = sess.SleepInterruptible(600 * time.Millisecond)
 	}
 }
@@ -137,15 +143,12 @@ func ShouldReplayOnVictoryActions(scfg SessionConfig, completed int, refillBlock
 	return completed < scfg.Runs
 }
 
-func (a *NavigationAction) handleVictoryActions(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig, clickBtn func(string, bool)) {
+func (a *NavigationAction) handleVictoryActions(sess *platform.Session, eng *vision.Engine, cat *Catalog, scfg SessionConfig) {
 	a.tracker.ResetDefeatRetries()
 	nowDone := a.tracker.IncrementRunOnce()
-	img, _ := sess.Capture()
 	if scfg.ProgressionMode != ProgressionSingle {
 		hasMore := false
-		if !scfg.ClaimRewards || !a.tracker.IsRefillBlocked() {
-			hasMore = a.tracker.OnProgressionVictory()
-		}
+		hasMore = a.tracker.OnProgressionVictory()
 		a.diag.Emit("scarletgambit", "victory_actions_exit", map[string]any{
 			"mode":            scfg.ProgressionMode,
 			"next_difficulty": a.tracker.CurrentTargetDifficulty(),
@@ -153,7 +156,7 @@ func (a *NavigationAction) handleVictoryActions(sess *platform.Session, eng *vis
 			"has_more":        hasMore,
 			"refill_blocked":  a.tracker.IsRefillBlocked(),
 		})
-		a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.exit_run", "defeat_exit", clickBtn)
+		a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.exit_run", "defeat_exit")
 		_ = sess.SleepInterruptible(600 * time.Millisecond)
 		return
 	}
@@ -163,7 +166,7 @@ func (a *NavigationAction) handleVictoryActions(sess *platform.Session, eng *vis
 			"completed": nowDone,
 			"runs":      scfg.Runs,
 		})
-		a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.try_again", "defeat_try_again", clickBtn)
+		a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.try_again", "defeat_try_again")
 		_ = sess.SleepInterruptible(600 * time.Millisecond)
 		return
 	}
@@ -173,7 +176,7 @@ func (a *NavigationAction) handleVictoryActions(sess *platform.Session, eng *vis
 		"runs":           scfg.Runs,
 		"refill_blocked": a.tracker.IsRefillBlocked(),
 	})
-	a.clickBottomBarBtn(sess, eng, img, cat, "scarletgambit.exit_run", "defeat_exit", clickBtn)
+	a.clickBottomBarBtn(sess, eng, cat, "scarletgambit.exit_run", "defeat_exit")
 	_ = sess.SleepInterruptible(600 * time.Millisecond)
 }
 

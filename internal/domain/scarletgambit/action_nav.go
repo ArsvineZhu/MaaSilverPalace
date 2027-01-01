@@ -95,10 +95,10 @@ func (a *NavigationAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 		a.handleRewardClaim(sess, eng, cat, scfg, clickBtn)
 
 	case "victory_actions":
-		a.handleVictoryActions(sess, eng, cat, scfg, clickBtn)
+		a.handleVictoryActions(sess, eng, cat, scfg)
 
 	case "defeat_actions":
-		a.handleDefeatActions(sess, cat, scfg, clickBtn)
+		a.handleDefeatActions(sess, eng, cat, scfg, clickBtn)
 
 	default:
 		a.diag.Emit("scarletgambit", "unknown_nav_command", map[string]any{"command": cmdParam.Command})
@@ -162,7 +162,7 @@ const FullRewardFreeTimeCost = 20
 // ShouldSkipScarletEntry 依据领奖策略、补体策略与右上角空闲行程决定是否在进局前直接跳过红藤秘弈。
 // 启用领奖且不允许补体（或本轮道具已耗尽）时，空闲行程不足满箱（< 20）直接跳过且保留未完成残局。
 func ShouldSkipScarletEntry(scfg SessionConfig, freeTime int, hasFreeTime, refillBlocked bool) (bool, string) {
-	if !scfg.ClaimRewards {
+	if !scfg.ClaimRewards || (scfg.ProgressionMode != "" && scfg.ProgressionMode != ProgressionSingle) {
 		return false, ""
 	}
 	if refillBlocked {

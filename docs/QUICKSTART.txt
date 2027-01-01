@@ -12,7 +12,9 @@ MaaSilverPalace 上手指南
 3. 启动方式
    Windows 请右键 MaaSilverPalace.exe，选择「以管理员身份运行」。
    连接设置保持「后台窗口」并选中 SilverPalace 窗口。
-   如使用在线轻量版，首次打开会自动拉取运行组件，请等待窗口完成。
+   在线安装包解压后运行 MaaSilverPalace-Setup.exe，等待同版完整包下载并安装。
+   从 1.1.2 或更早版本切换入口时，请将新版解压至新目录并先备份原目录 config/；
+   若使用自定义 PI_USER_DATA_DIR，请同时备份该目录。之后运行新版 MaaSilverPalace.exe。
 
 4. 预设与任务选项
    - 顶部下拉框可切换预设：日常一条龙 / 小游戏专刷 / 开荒辅助。

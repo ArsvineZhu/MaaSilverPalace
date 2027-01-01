@@ -301,7 +301,7 @@ func (b *InputBus) WithKBMLease(sess *Session, fn func() error) error {
 // WithForegroundLease 获取可重入的前台窗口租约，退出或 panic 时释放自有按键并恢复原焦点。
 func (b *InputBus) WithForegroundLease(sess *Session, fn func() error) error {
 	if sess != nil && sess.Paths().Controller.Name == "Win32-Background" {
-		return contract.NewFault(contract.ErrControllerFailed, LocaleMessage(sess.Locale(), "input.foreground_required"))
+		return contract.NewFault(contract.ErrControllerFailed, LocaleMessage(sess.Paths().ClientLocale(), "input.foreground_required"))
 	}
 	b.mu.Lock()
 	firstAcquire := b.leaseDepth == 0

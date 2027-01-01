@@ -318,7 +318,7 @@ def render_release_notes(
     *,
     beta: bool = False,
 ) -> None:
-    win_online = dist_dir / f"MaaSilverPalace-win-x86_64-{version}-online.zip"
+    win_online = dist_dir / f"MaaSilverPalace-Setup-win-x86_64-{version}.zip"
     win_full = dist_dir / f"MaaSilverPalace-win-x86_64-{version}.zip"
     linux_full = dist_dir / f"MaaSilverPalace-linux-x86_64-{version}.zip"
     macos_full = dist_dir / f"MaaSilverPalace-macos-arm64-{version}.zip"

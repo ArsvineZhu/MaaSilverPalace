@@ -5,6 +5,12 @@
       "name": "Prologue",
       "label": "$preset.Prologue.label",
       "description": "$preset.Prologue.description",
+      "pretask": [
+        {
+          "name": "LaunchGamePC",
+          "enabled": true
+        }
+      ],
       "task": [
         {
           "name": "StartGame",

@@ -1,19 +1,16 @@
 package c3
 
 import (
-	"image"
+	"fmt"
 	"math"
-	"regexp"
-	"strconv"
 	"time"
 
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/config"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/contract"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/platform"
 	"github.com/ArsvineZhu/MaaSilverPalace/internal/vision"
+	"image"
 )
-
-var reDistanceMeters = regexp.MustCompile(`(\d{1,3})\s*(?:米|[mM](?:[^a-zA-Z]|$))`)
 
 // HomingOptions 配置 3D 悬浮路标趋近的模板、交互判定、步长与莫比乌斯环兜底参数。
 type HomingOptions struct {
@@ -62,52 +59,98 @@ func NewWorldMarkerHomingSkill(eng *vision.Engine, act *Actuators, servo *Camera
 	}
 }
 
-// Run 执行闭环路标趋近，到达并按下交互键后返回 true。
+// homingSteering uses a wider heading tolerance while moving. Small corrections
+// can be applied with forward held; a large heading error requires a turn first.
+func homingSteering(bearing float64, moving bool) (turn float64, advance bool) {
+	limit := 10.0
+	if moving {
+		limit = 25
+	}
+	if math.Abs(bearing) > limit {
+		if moving {
+			return 0, false
+		}
+		return clampFloat(bearing, -75, 75), false
+	}
+	if math.Abs(bearing) < 2 {
+		return 0, true
+	}
+	return clampFloat(bearing*0.65, -16, 16), true
+}
+
+// Run observes the target and minimap while steering and moving.
+//
+//nolint:gocyclo // The single loop coordinates frame age, key ownership and movement recovery.
 func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions) (bool, error) {
 	if _, err := EnsureYawCalibration(sess, h.eng, h.act, h.servo, h.calibrator, false); err != nil {
-		sess.Diag().Emit("camera", "calibration_deferred", map[string]any{"err": err.Error()})
 		return false, err
 	}
+	var tpl *vision.GrayTemplate
+	if opts.MarkerTemplateRel != "" {
+		tpl, _ = h.eng.LoadTemplate(opts.MarkerTemplateRel, 0)
+	}
+	if opts.MarkerOnly && (tpl == nil || !tpl.Valid) {
+		return false, fmt.Errorf("缺少有效的路标模板")
+	}
+	var interactionKeys []*vision.GrayTemplate
+	for _, name := range []string{"prologue/f_keycap.png", "prologue/f_interact.png", "prologue/f_interact_en.png"} {
+		if key, err := h.eng.LoadTemplate(name, 0); err == nil && key.Valid {
+			interactionKeys = append(interactionKeys, key)
+		}
+	}
+	if len(interactionKeys) == 0 {
+		return false, fmt.Errorf("缺少交互按键模板")
+	}
+	w, height := sess.FrameSize()
+	if w <= 0 || height <= 0 {
+		w, height = 1280, 720
+	}
+	exclude := HomingHUDExcludes(h.act.Layout(), w, height)
+	steps := opts.MaxSteps
+	if steps <= 0 {
+		steps = h.cfg.Locomotion.MaxApproachSteps
+	}
+	if steps <= 0 {
+		return false, fmt.Errorf("路标趋近步数无效")
+	}
+	budget := time.Duration(steps) * time.Duration(max(opts.StepHoldMs, 750)) * time.Millisecond
+	deadline := time.Now().Add(time.Duration(steps) * 4 * time.Second)
 	h.unstuck.Reset()
 	h.estimator.Reset()
-	if h.servo != nil {
-		h.servo.ResetTracking()
-	}
-	maxSteps := opts.MaxSteps
-	if maxSteps <= 0 {
-		maxSteps = h.cfg.Locomotion.MaxApproachSteps
-	}
-	stepMs := opts.StepHoldMs
-	if stepMs <= 0 {
-		stepMs = h.cfg.Locomotion.StepHoldMs
-	}
-	var markerTpl *vision.GrayTemplate
-	if opts.MarkerTemplateRel != "" {
-		markerTpl, _ = h.eng.LoadTemplate(opts.MarkerTemplateRel, 0)
-	}
-	frameW, frameH := sess.FrameSize()
-	if frameW <= 0 || frameH <= 0 {
-		frameW, frameH = 1280, 720
-	}
-	hudExcludes := HomingHUDExcludes(h.act.Layout(), frameW, frameH)
-	maxMisses := max(opts.MaxConsecutiveMisses, 6)
-	var consecutiveMisses, orbitTurns int
-	var justSteppedForward, interacted, mounted bool
-	var prevFrame *image.RGBA
-	var lastStepMode MoveMode
-	var lastStepDur time.Duration
-	var lastInteractCheck time.Time
-	prevDistM := -1
+	h.servo.ResetTracking()
 
-	loopErr := h.act.WithLease(sess, func() error {
+	var moving, reached bool
+	var started, lastSeen, movementLimit time.Time
+	var mounted, changedMount, initialized bool
+	var travel time.Duration
+	var distanceTravel time.Duration
+	lastDistance := -1
+	var moveHold *platform.TimedKeyHold
+	var flowFrame, turnFrame *image.RGBA
+	var flowAt time.Time
+	var turnDX, measuredTurns, misses, turns, rearSide int
+	stop := func() error {
+		if !moving {
+			return nil
+		}
+		moving = false
+		elapsed := min(time.Since(started), movementLimit.Sub(started))
+		travel += elapsed
+		distanceTravel += elapsed
+		return moveHold.End()
+	}
+	err := h.act.WithLease(sess, func() error {
 		defer func() {
-			if mounted {
+			_ = stop()
+			if changedMount {
 				_ = h.act.ToggleMount(sess)
 			}
 			_ = h.calibrator.Save()
 		}()
-		// Alignment and search frames do not consume the forward movement budget.
-		for tick, step := 0, 0; tick < maxSteps*4; tick++ {
+		for time.Now().Before(deadline) && travel < budget {
+			if moving && travel+time.Since(started) >= budget {
+				break
+			}
 			if sess.Stopping() {
 				return contract.NewFault(contract.ErrCancelled, "homing cancelled")
 			}
@@ -115,153 +158,233 @@ func (h *WorldMarkerHomingSkill) Run(sess *platform.Session, opts HomingOptions)
 			if err != nil {
 				return err
 			}
-			captureAt := time.Now()
-			if tick == 0 {
-				walking, isMounted := DetectWalkAndMount(h.eng, img, h.act.Layout())
-				mounted = isMounted
-				if walking {
-					_ = h.act.ToggleWalk(sess)
+			now := time.Now()
+			if moving && moveHold.Expired() {
+				if err := stop(); err != nil {
+					return err
+				}
+				flowFrame = nil
+				h.estimator.Reset()
+			}
+			if moving && !h.act.bus.VerifyForeground() {
+				return contract.NewFault(contract.ErrControllerFailed, "游戏窗口失去焦点")
+			}
+			if !initialized {
+				walk, mount := DetectWalkAndMount(h.eng, img, h.act.Layout())
+				mounted, initialized = mount, true
+				if walk {
+					if err := h.act.ToggleWalk(sess); err != nil {
+						return err
+					}
 				}
 			}
-
-			targetPt, distM, found, clampedOrbit := h.locateHomingTarget(sess, img, markerTpl, opts, hudExcludes)
-			if hit, err := h.tryHomingInteraction(sess, img, opts, targetPt, found, frameW, &lastInteractCheck, step >= maxSteps); hit || err != nil {
-				interacted = hit
-				return err
+			// Interaction takes priority even if the marker is no longer centered.
+			if interactionKeyVisible(img, sess, interactionKeys) {
+				if err := stop(); err != nil {
+					return err
+				}
+				if _, _, hit := h.eng.MatchKeywords(img, opts.InteractROI, opts.InteractAnchor, opts.InteractTerms); hit {
+					reached = true
+					return h.act.TapInteract(sess)
+				}
 			}
-			if step >= maxSteps {
-				return nil
+			if turnFrame != nil {
+				h.updateHomingTurn(sess, turnFrame, img, turnDX)
+				turnFrame = nil
 			}
+			obs := h.observeHoming(sess, img, tpl, opts, exclude, now, !moving)
+			pt, found, orbit, azimuth := obs.target, obs.found, obs.orbit, obs.azimuth
 			if !found {
-				consecutiveMisses++
-				justSteppedForward, prevFrame, prevDistM = false, nil, -1
-				done, searchErr := h.handleMissSearch(sess, opts, consecutiveMisses, maxMisses)
-				if searchErr != nil {
-					return searchErr
+				misses++
+				if moving && !lastSeen.IsZero() && now.Sub(lastSeen) < 350*time.Millisecond {
+					if err := sess.SleepInterruptible(70 * time.Millisecond); err != nil {
+						return err
+					}
+					continue
+				}
+				if err := stop(); err != nil {
+					return err
+				}
+				flowFrame = nil
+				lastDistance, distanceTravel = -1, 0
+				done, err := h.handleMissSearch(sess, opts, misses, max(opts.MaxConsecutiveMisses, 6))
+				if err != nil {
+					return err
 				}
 				if done {
-					return nil
+					return fmt.Errorf("未找到可确认的路标")
 				}
 				continue
 			}
-			consecutiveMisses = 0
-
-			if clampedOrbit {
-				justSteppedForward, prevFrame, prevDistM = false, nil, -1
-				done, err := h.trackHomingOrbit(sess, targetPt, frameW, frameH, captureAt, opts.MarkerOnly, &orbitTurns)
-				if done || err != nil {
+			misses, lastSeen = 0, now
+			if !moving && obs.distance >= 0 {
+				if lastDistance >= 0 && distanceTravel >= 200*time.Millisecond {
+					mode := MoveRun
+					if mounted {
+						mode = MoveMountTrot
+					}
+					progress := float64(lastDistance - obs.distance)
+					if progress > 0.5 && progress <= h.calibrator.SpeedFor(mode)*distanceTravel.Seconds()*1.5+2 {
+						h.calibrator.RecordLeg(mode, progress, distanceTravel)
+					}
+				}
+				lastDistance, distanceTravel = obs.distance, 0
+			}
+			bearing := azimuth
+			if !orbit {
+				bearing = math.Atan2(float64(pt.X)-float64(w)/2, h.servo.FocalPx(height)) * 180 / math.Pi
+			}
+			// At the rear pole, keep the chosen turn direction across frames.
+			if math.Abs(bearing) >= 150 {
+				if rearSide == 0 {
+					rearSide = 1
+					if bearing < 0 {
+						rearSide = -1
+					}
+				}
+				bearing = math.Abs(bearing) * float64(rearSide)
+			} else if math.Abs(bearing) < 120 {
+				rearSide = 0
+			}
+			wasMoving := moving
+			turn, advance := homingSteering(bearing, moving)
+			if orbit {
+				advance = false
+				turn = math.Copysign(30, bearing)
+			}
+			if !advance && moving {
+				if err := stop(); err != nil {
+					return err
+				}
+				turn, _ = homingSteering(bearing, false)
+				if orbit {
+					turn = math.Copysign(30, bearing)
+				}
+			}
+			if !advance {
+				turns++
+				if turns > 16 {
+					return fmt.Errorf("路标转向后仍未对准")
+				}
+				dx := h.servo.PxForDeg(turn)
+				if !wasMoving && measuredTurns < 2 && math.Abs(turn) >= 12 && dx != 0 {
+					turnFrame, turnDX = vision.CloneRGBA(img), dx
+					measuredTurns++
+				}
+				if err := h.servo.rotateTracked(sess, dx); err != nil {
+					return err
+				}
+				flowFrame = nil
+				h.estimator.Reset()
+				continue
+			}
+			turns = 0
+			if moving && !movementLimit.IsZero() && now.After(movementLimit) {
+				if err := stop(); err != nil {
 					return err
 				}
 				continue
 			}
-			orbitTurns = 0
-
-			if h.maybeReverseOnDistIncrease(sess, targetPt, frameW, frameH, distM, prevDistM, justSteppedForward) {
-				justSteppedForward, prevFrame, prevDistM = false, nil, -1
-				continue
-			}
-			if justSteppedForward && prevFrame != nil {
-				yaw, _, _ := h.servo.compass.ReadYawMode(img, sess.Viewport(), false)
-				flowStuck := h.estimator.Observe(prevFrame, img, float64(distM), distM >= 0, yaw, lastStepMode, lastStepDur).Stuck
-				if flowStuck {
-					act, recErr := h.unstuck.TriggerRecovery(sess, opts.DisableVault)
-					if recErr != nil || act == UnstuckEscalateTeleport {
-						return recErr
+			if opts.AllowMount && obs.distance >= 0 {
+				wantMount := float64(obs.distance) >= nonZeroOr(h.cfg.Calibration.MountThresholdM, 40)
+				wantDismount := float64(obs.distance) <= nonZeroOr(h.cfg.Calibration.DismountThresholdM, 12)
+				if (!mounted && wantMount) || (mounted && wantDismount) {
+					if err := stop(); err != nil {
+						return err
 					}
-					h.estimator.Reset()
-				} else if act, recErr := h.unstuck.ObserveAndRecoverMode(sess, targetPt, opts.DisableVault); recErr != nil || act == UnstuckEscalateTeleport {
-					return recErr
+					if err := h.act.ToggleMount(sess); err != nil {
+						return err
+					}
+					mounted = !mounted
+					changedMount = !changedMount
+					if err := sess.SleepInterruptible(700 * time.Millisecond); err != nil {
+						return err
+					}
+					continue
 				}
 			}
-			if aligned, err := h.alignHomingTarget(sess, opts, targetPt, distM, frameW, frameH, captureAt, &justSteppedForward); err != nil {
+			if !moving {
+				started = time.Now()
+				// Bound a run so expensive OCR cannot carry the character indefinitely.
+				duration := 1200 * time.Millisecond
+				if obs.distance < 0 {
+					duration = 500 * time.Millisecond
+				} else {
+					mode := MoveRun
+					if mounted {
+						mode = MoveMountTrot
+					}
+					duration = time.Duration(h.calibrator.HoldMsForDistance(mode, float64(obs.distance)-2, 150, 1200)) * time.Millisecond
+				}
+				movementLimit = started.Add(duration)
+				var err error
+				moveHold, err = h.act.bus.BeginTimedHold(sess, h.act.Layout().Keymap.Forward, duration)
+				if err != nil {
+					return err
+				}
+				moving = true
+				sess.Diag().Emit("homing", "forward_started", map[string]any{"bearing": bearing})
+			}
+			if turn != 0 {
+				if err := h.servo.TurnByDeg(sess, clampFloat(turn, -3, 3)); err != nil {
+					return err
+				}
+			}
+			// Sample progress over a useful interval, leaving forward held during capture.
+			if flowFrame == nil || now.Sub(flowAt) >= 900*time.Millisecond {
+				distance := obs.distance
+				yaw := math.NaN()
+				if obs.hasYaw {
+					yaw = obs.yaw
+				}
+				mode := MoveRun
+				if mounted {
+					mode = MoveMountTrot
+				}
+				if flowFrame != nil {
+					est := h.estimator.Observe(flowFrame, img, float64(distance), distance >= 0, yaw, mode, now.Sub(flowAt))
+					if est.Stuck {
+						if err := stop(); err != nil {
+							return err
+						}
+						action, err := h.unstuck.TriggerRecovery(sess, opts.DisableVault)
+						if err != nil {
+							return err
+						}
+						if action == UnstuckEscalateTeleport {
+							return fmt.Errorf("路标趋近受阻，脱困次数已用尽")
+						}
+						flowFrame = nil
+						h.estimator.Reset()
+						continue
+					}
+				} else {
+					h.estimator.Observe(nil, img, float64(distance), distance >= 0, yaw, mode, 0)
+				}
+				flowFrame, flowAt = vision.CloneRGBA(img), now
+			}
+			if err := sess.SleepInterruptible(70 * time.Millisecond); err != nil {
 				return err
-			} else if !aligned {
-				justSteppedForward, prevFrame, prevDistM = false, nil, -1
-				continue
 			}
-			if opts.AllowMount && h.handleAutoMount(sess, distM, &mounted) {
-				continue
-			}
-			prevFrame, prevDistM = vision.CloneRGBA(img), distM
-			mode, moveMs := h.pickStep(stepMs, distM, targetPt.Y, frameH, mounted)
-			if err := h.execMoveStep(sess, mode, moveMs); err != nil {
-				return err
-			}
-			lastStepMode, lastStepDur, justSteppedForward = mode, time.Duration(moveMs)*time.Millisecond, true
-			step++
 		}
-		return nil
+		return fmt.Errorf("未在移动预算内找到交互提示")
 	})
-	return interacted, loopErr
+	return reached, err
 }
 
-func (h *WorldMarkerHomingSkill) tryHomingInteraction(sess *platform.Session, img *image.RGBA, opts HomingOptions, target contract.Point, found bool, width int, last *time.Time, final bool) (bool, error) {
-	if !final && opts.CenterTarget && found && absInt(target.X-width/2) > width*screenTrackingDeadbandPx/1280 {
-		return false, nil
+// updateHomingTurn compares two stationary frames and adjusts the shared turn rate.
+func (h *WorldMarkerHomingSkill) updateHomingTurn(sess *platform.Session, before, after *image.RGBA, dx int) {
+	delta, confidence, valid := h.servo.compass.MinimapYawDelta(before, after, sess.Viewport())
+	if !valid || confidence < 0.35 || math.Abs(delta) < 3 || delta*float64(dx) <= 0 {
+		return
 	}
-	if !final && !last.IsZero() && time.Since(*last) < time.Second {
-		return false, nil
+	rate, old := delta/float64(dx), h.servo.DegPerPx()
+	if rate < 0.0008 || rate > 0.2 || rate < old*0.5 || rate > old*2 {
+		return
 	}
-	*last = time.Now()
-	if _, _, hit := h.eng.MatchKeywords(img, opts.InteractROI, opts.InteractAnchor, opts.InteractTerms); hit {
-		return true, h.act.TapInteract(sess)
-	}
-	return false, nil
-}
-
-func (h *WorldMarkerHomingSkill) trackHomingOrbit(sess *platform.Session, target contract.Point, w, height int, captured time.Time, markerOnly bool, turns *int) (bool, error) {
-	if !markerOnly {
-		_, err := h.servo.StepScreenTrackingWithDist(sess, target, contract.Point{X: w / 2, Y: height / 2}, -1, true, captured, h.cfg.Calibration)
-		return false, err
-	}
-	// Orbit arrows can also be background highlights. Require the actual
-	// marker to reappear within a bounded number of turns.
-	if *turns >= 3 {
-		sess.Diag().Emit("homing", "orbit_unconfirmed", map[string]any{"turns": *turns})
-		return true, nil
-	}
-	*turns++
-	yaw := math.Atan2(float64(target.X-w/2), float64(height/2-target.Y)) * 180 / math.Pi
-	if err := h.servo.TurnByDeg(sess, clampFloat(yaw, -60, 60)); err != nil {
-		return false, err
-	}
-	return false, sess.SleepInterruptible(160 * time.Millisecond)
-}
-
-func (h *WorldMarkerHomingSkill) alignHomingTarget(sess *platform.Session, opts HomingOptions, target contract.Point, distM, w, height int, captured time.Time, stepped *bool) (bool, error) {
-	if !opts.CenterTarget {
-		if handled, err := h.handleEdgeOrOvershoot(sess, target, w, height, opts.SearchYawOnMiss, stepped); err != nil || handled {
-			return false, err
-		}
-	}
-	aim := contract.Point{X: w * 610 / 1280, Y: height * 310 / 720}
-	aimDist := float64(distM)
-	if opts.CenterTarget {
-		aim.X, aimDist = w/2, -1
-	}
-	return h.servo.StepScreenTrackingWithDist(sess, target, aim, aimDist, false, captured, h.cfg.Calibration)
-}
-
-func (h *WorldMarkerHomingSkill) maybeReverseOnDistIncrease(sess *platform.Session, pt contract.Point, w, fh, distM, prevDistM int, stepped bool) bool {
-	if !stepped || distM <= 0 || prevDistM <= 0 || distM < prevDistM+1 {
-		return false
-	}
-	if h.servo != nil && (pt.Y < fh*220/720 || pt.Y > fh*490/720) {
-		_ = h.servo.LevelPitch(sess, signedTurn(fh/2, pt.Y, 260), h.cfg.Calibration)
-	}
-	_ = h.servo.rotateTracked(sess, signedTurn(pt.X, w/2, h.turnPx(165)))
-	return true
-}
-
-func (h *WorldMarkerHomingSkill) execMoveStep(sess *platform.Session, mode MoveMode, moveMs int) error {
-	if mode == MoveSprint || mode == MoveMountGallop {
-		return h.act.SprintForward(sess, moveMs)
-	}
-	return h.act.StepMove(sess, MoveForward, moveMs)
-}
-
-func (h *WorldMarkerHomingSkill) turnPx(deg float64) int {
-	return max(absInt(h.servo.PxForDeg(deg)), 300)
+	rate = old*0.8 + rate*0.2
+	h.servo.SetDegPerPx(rate)
+	h.calibrator.SetYawDegPerPx(rate)
 }
 
 func (h *WorldMarkerHomingSkill) handleMissSearch(sess *platform.Session, opts HomingOptions, misses, maxMisses int) (bool, error) {
@@ -283,74 +406,6 @@ func (h *WorldMarkerHomingSkill) handleMissSearch(sess *platform.Session, opts H
 	return false, sess.SleepInterruptible(160 * time.Millisecond)
 }
 
-func (h *WorldMarkerHomingSkill) handleEdgeOrOvershoot(sess *platform.Session, targetPt contract.Point, frameW, frameH int, allowTopBehind bool, justStepped *bool) (bool, error) {
-	if targetPt.X < frameW*180/1280 || targetPt.X > frameW*1100/1280 {
-		*justStepped = false
-		return true, h.servo.rotateTracked(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(82)))
-	}
-	if allowTopBehind && targetPt.Y < frameH*92/720 {
-		*justStepped = false
-		if h.servo != nil {
-			_ = h.servo.LevelPitch(sess, 260, h.cfg.Calibration)
-		}
-		return true, h.servo.rotateTracked(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(125)))
-	}
-	if targetPt.Y > frameH*545/720 {
-		if *justStepped {
-			*justStepped = false
-			if err := h.act.StepMove(sess, MoveBackward, 240); err != nil {
-				return true, err
-			}
-			return true, sess.SleepInterruptible(120 * time.Millisecond)
-		}
-		if h.servo != nil {
-			_ = h.servo.LevelPitch(sess, -260, h.cfg.Calibration)
-		}
-		return true, h.servo.rotateTracked(sess, signedTurn(targetPt.X, frameW/2, h.turnPx(125)))
-	}
-	return false, nil
-}
-
-func (h *WorldMarkerHomingSkill) handleAutoMount(sess *platform.Session, distM int, mounted *bool) bool {
-	if distM < 0 {
-		return false
-	}
-	if !*mounted && float64(distM) >= nonZeroOr(h.cfg.Calibration.MountThresholdM, 40.0) && h.act.ToggleMount(sess) == nil {
-		*mounted = true
-		_ = sess.SleepInterruptible(1500 * time.Millisecond)
-		return true
-	}
-	if *mounted && float64(distM) <= nonZeroOr(h.cfg.Calibration.DismountThresholdM, 12.0) {
-		_ = h.act.ToggleMount(sess)
-		*mounted = false
-		_ = sess.SleepInterruptible(400 * time.Millisecond)
-	}
-	return false
-}
-
-func (h *WorldMarkerHomingSkill) pickStep(baseMs, distM, targetY, frameH int, mounted bool) (MoveMode, int) {
-	if distM < 0 {
-		return MoveRun, AdaptiveApproachHoldMs(baseMs, distM, targetY, frameH)
-	}
-	if mounted {
-		return MoveMountGallop, h.calibrator.HoldMsForDistance(MoveMountGallop, float64(distM)-8.0, 600, 1400)
-	}
-	if distM >= 14 {
-		return MoveSprint, h.calibrator.HoldMsForDistance(MoveSprint, float64(distM)-3.0, 650, 1100)
-	}
-	if distM >= 6 {
-		return MoveRun, h.calibrator.HoldMsForDistance(MoveRun, float64(distM)-2.0, 500, 950)
-	}
-	return MoveRun, h.calibrator.HoldMsForDistance(MoveRun, float64(distM)-1.0, 320, 500)
-}
-
-func signedTurn(x, mid, mag int) int {
-	if x < mid {
-		return -mag
-	}
-	return mag
-}
-
 // AdaptiveApproachHoldMs 根据目标距离与屏幕高度自适应选择单步前行按键时长。
 func AdaptiveApproachHoldMs(baseMs, distM, targetY, frameH int) int {
 	switch {
@@ -365,124 +420,4 @@ func AdaptiveApproachHoldMs(baseMs, distM, targetY, frameH int) int {
 	default:
 		return max(baseMs, 450)
 	}
-}
-
-// HomingHUDExcludes 返回路标搜索阶段需要排除的固定 HUD 掩码区域列表。
-func HomingHUDExcludes(lay Layout, w, h int) []contract.Rect {
-	sx, sy := func(v int) int { return v * w / 1280 }, func(v int) int { return v * h / 720 }
-	mm := contract.RectFromArray(lay.Minimap.MaskRect)
-	return []contract.Rect{
-		{X: sx(mm.X), Y: sy(mm.Y), W: sx(max(mm.W, 230)), H: sy(max(mm.H, 250))},
-		{X: sx(1140), Y: 0, W: sx(140), H: sy(120)}, {X: 0, Y: sy(480), W: sx(250), H: sy(240)},
-		{X: sx(1090), Y: sy(470), W: sx(190), H: sy(250)}, {X: 0, Y: 0, W: w, H: sy(45)}, {X: 0, Y: sy(680), W: w, H: h - sy(680)},
-	}
-}
-
-func (h *WorldMarkerHomingSkill) locateHomingTarget(sess *platform.Session, img *image.RGBA, markerTpl *vision.GrayTemplate, opts HomingOptions, exclude []contract.Rect) (contract.Point, int, bool, bool) {
-	searchROI := opts.FloatingROI
-	if searchROI.Empty() {
-		b := img.Bounds()
-		searchROI = contract.Rect{X: 0, Y: 0, W: b.Dx(), H: b.Dy()}
-	}
-	if markerTpl != nil && markerTpl.Valid {
-		// A two-pixel search grid can miss the narrow marker at odd pixel
-		// positions. The resulting false miss would trigger a blind turn.
-		res := vision.MatchTemplateNCC(img, searchROI, markerTpl, h.cfg.Camera.MarkerMinConfidence, exclude, 1)
-		if opts.MarkerOnly {
-			sess.Diag().Emit("homing", "marker_match", map[string]any{
-				"hit": res.Hit, "score": res.Score, "x": res.Center.X, "y": res.Center.Y,
-			})
-		}
-		if res.Hit {
-			if !opts.RequireGoldRing || countGoldPixels(img, res.Center, 28) >= 6 {
-				distM := -1
-				if !opts.MarkerOnly {
-					if d, _, ok := h.ocrDistanceMarkerExcluding(img, contract.Rect{X: res.Center.X - 45, Y: res.Center.Y + 6, W: 90, H: 34}, 60, nil); ok {
-						distM = d
-						if distM <= 4 && opts.EngageAttackClose {
-							_ = h.act.TapAttack(sess, h.cfg.Combat.BurstClickHoldMs)
-						}
-					}
-				}
-				return res.Center, distM, true, false
-			}
-			return res.Center, -1, true, true
-		}
-	}
-	el := h.act.Layout().OffscreenEllipse
-	if off := vision.DetectOffscreenIndicator(img, vision.OffscreenEllipseSpec{
-		CenterX: el.Center[0], CenterY: el.Center[1],
-		Rx: el.Rx, RyUp: el.RyUp, RyDown: el.RyDown,
-		BandMin: el.BandMin, BandMax: el.BandMax, Exclude: exclude,
-	}); off.Hit {
-		if opts.MarkerOnly {
-			sess.Diag().Emit("homing", "offscreen_indicator", map[string]any{
-				"x": off.Center.X, "y": off.Center.Y, "azimuth": off.AzimuthDeg, "score": off.Score,
-			})
-		}
-		return off.Center, -1, true, true
-	}
-	if opts.MarkerOnly {
-		return contract.Point{}, -1, false, false
-	}
-	if distM, pt, ok := h.ocrDistanceMarkerExcluding(img, searchROI, 60, exclude); ok {
-		if distM <= 4 && opts.EngageAttackClose {
-			_ = h.act.TapAttack(sess, h.cfg.Combat.BurstClickHoldMs)
-		}
-		return pt, distM, true, false
-	}
-	if len(opts.InteractTerms) > 0 {
-		if ln, _, ok := h.eng.MatchKeywords(img, searchROI, contract.AnchorCenter, opts.InteractTerms); ok {
-			return ln.Box.Center(), 0, true, false
-		}
-	}
-	return contract.Point{}, -1, false, false
-}
-
-func (h *WorldMarkerHomingSkill) ocrDistanceMarkerExcluding(img *image.RGBA, roi contract.Rect, maxMeters int, exclude []contract.Rect) (int, contract.Point, bool) {
-	lines, err := h.eng.OCR(img, roi, contract.AnchorCenter, false)
-	if err != nil {
-		return 0, contract.Point{}, false
-	}
-	for _, ln := range lines {
-		m := reDistanceMeters.FindStringSubmatch(ln.Text)
-		if len(m) != 2 {
-			continue
-		}
-		val, convErr := strconv.Atoi(m[1])
-		if convErr != nil || (maxMeters > 0 && val > maxMeters) {
-			continue
-		}
-		pt := ln.Box.Center()
-		if !pointInRects(pt, exclude) {
-			return val, pt, true
-		}
-	}
-	return 0, contract.Point{}, false
-}
-
-func pointInRects(pt contract.Point, rects []contract.Rect) bool {
-	for _, ex := range rects {
-		if pt.X >= ex.X && pt.X <= ex.X+ex.W && pt.Y >= ex.Y && pt.Y <= ex.Y+ex.H {
-			return true
-		}
-	}
-	return false
-}
-
-func countGoldPixels(img *image.RGBA, center contract.Point, half int) int {
-	b := img.Bounds()
-	x0, y0 := max(center.X-half, 0), max(center.Y-half, 0)
-	x1, y1 := min(center.X+half, b.Dx()), min(center.Y+half, b.Dy())
-	var count int
-	for y := y0; y < y1; y++ {
-		off := y * img.Stride
-		for x := x0; x < x1; x++ {
-			p := off + x*4
-			if h, s, v := vision.RGBToHSV(img.Pix[p], img.Pix[p+1], img.Pix[p+2]); h >= 14 && h <= 38 && s >= 110 && v >= 165 {
-				count++
-			}
-		}
-	}
-	return count
 }

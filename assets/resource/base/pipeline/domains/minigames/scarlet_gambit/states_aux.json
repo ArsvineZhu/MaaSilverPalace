@@ -1,4 +1,21 @@
 {
+  "ScarletGambit_StateItemDetails": {
+    "desc": "关闭道具详情窗口，返回红藤秘弈状态识别",
+    "recognition": {"type": "OCR", "param": {"roi": [
+          300,
+          175,
+          160,
+          40
+        ], "expected": "道具详情"}},
+    "action": {"type": "Click", "param": {"target": [
+          956,
+          185,
+          20,
+          20
+        ]}},
+    "post_delay": 350,
+    "next": ["ScarletGambit_StateLoop"]
+  },
   "ScarletGambit_StateDefeatSummary": {
     "desc": "原生失败总览页：识别顶部「竞秘失败」后点击画面中央 (640,360) 进入操作页（无独立按钮）",
     "recognition": {
@@ -85,7 +102,7 @@
                   600,
                   82
                 ],
-                "expected": "重新挑战"
+                "expected": "重新挑战|领取奖励"
               }
             }
           },

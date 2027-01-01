@@ -244,6 +244,11 @@ func (rt *Runtime) RunLiveTask(req LiveTaskRequest) (LiveTaskResult, error) {
 	}
 	rt.Paths.Controller.Type = "Win32"
 	rt.Paths.ClientLanguage = req.Locale
+	resourceName := "CN"
+	if contract.NormalizeLocale(req.Locale) == contract.LocaleENUS {
+		resourceName = "Global-EN"
+	}
+	rt.Paths.Resource = platform.PIResourceInfo{Name: resourceName, Path: bundles}
 	rt.buildComponentRegistry()
 	if err := rt.BindResource(res); err != nil {
 		return LiveTaskResult{}, err

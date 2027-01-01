@@ -63,12 +63,16 @@ func (me *MovementEstimator) Observe(
 	}
 
 	yawScale := 1.0
-	if me.hasPrevYaw {
+	if me.hasPrevYaw && !math.IsNaN(yawDeg) {
 		dYaw := math.Abs(ShortestAngleDiff(me.prevYaw, yawDeg))
 		yawScale = math.Max(0.2, math.Cos(dYaw*math.Pi/180.0))
 	}
-	me.prevYaw = yawDeg
-	me.hasPrevYaw = true
+	if !math.IsNaN(yawDeg) {
+		me.prevYaw = yawDeg
+		me.hasPrevYaw = true
+	} else {
+		me.hasPrevYaw = false
+	}
 
 	var predProgress float64
 	if me.cal != nil && dt > 0 {
@@ -76,31 +80,46 @@ func (me *MovementEstimator) Observe(
 	}
 
 	distProgress := 0.0
-	if hasDist && me.hasPrevDist {
+	hadDistance := me.hasPrevDist
+	if hasDist && hadDistance && math.Abs(me.prevDist-distMeters) > max(3, predProgress*1.5+2) {
+		// Reject a jump until the next real reading confirms it.
+		hasDist = false
+		est.HasDist = false
+	}
+	if hasDist && hadDistance {
 		distProgress = me.prevDist - distMeters
-		if distProgress > 0.5 && me.cal != nil {
+		if distProgress > 0.5 && me.cal != nil && dt > 0 {
 			me.cal.RecordLeg(mode, distProgress, dt)
 		}
-	} else if !hasDist && me.hasPrevDist && est.FlowConf >= 0.25 && est.FlowMag >= 2.5 {
-		// Dead-reckon distance drop while OCR is momentarily occluded.
+	} else if !hasDist && hadDistance && est.FlowConf >= 0.25 && est.FlowMag >= 2.5 {
 		est.DistMeters = max(me.prevDist-predProgress, 0)
 		est.HasDist = true
 		distProgress = predProgress
 	}
-
-	if est.HasDist {
-		me.prevDist = est.DistMeters
+	// Predicted distances never become the reference for speed calibration.
+	if hasDist {
+		me.prevDist = distMeters
 		me.hasPrevDist = true
+	} else {
+		me.hasPrevDist = false
 	}
 	est.ProgressM = distProgress
 
 	// Gated stuck detection: require BOTH low visual flow AND non-decreasing distance.
 	movingVisually := est.FlowConf >= 0.20 && est.FlowMag >= 2.2
 	closingDist := distProgress >= 0.35
-	if movingVisually || closingDist {
+	knownStill := est.FlowConf >= 0.20 && est.FlowMag < 2.2
+	knownNoProgress := hasDist && hadDistance && distProgress < 0.35
+	switch {
+	case movingVisually || closingDist:
 		me.stuckStreak = 0
-	} else {
+	case knownStill && knownNoProgress:
 		me.stuckStreak++
+	case knownStill && !hasDist:
+		me.stuckStreak++
+	default:
+		// Missing texture or a first distance sample cannot establish a stall.
+		me.stuckStreak = 0
 	}
 	est.StuckStreak = me.stuckStreak
 	est.Stuck = me.stuckStreak >= me.stuckLimit

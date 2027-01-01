@@ -237,6 +237,6 @@ func ButtonPoint(m map[string]any, key string) (contract.Point, bool) {
 func (a *MatchAction) finishSpending(sess *platform.Session, completed, remaining, cost int) {
 	a.diag.Emit("coffeehouse", "runs_finished", map[string]any{"completed": completed, "remaining": remaining, "next_cost": cost, "reason": "insufficient_freetime"})
 	const node = "Coffeehouse_SpendingResult"
-	msg := platform.LocaleMessage(sess.Locale(), "coffeehouse.session_summary", completed, remaining, cost)
+	msg := platform.LocaleMessage(sess.Paths().ClientLocale(), "coffeehouse.session_summary", completed, remaining, cost)
 	_, _ = sess.RunTask(node, map[string]any{node: map[string]any{"focus": map[string]any{"Node.Action.Succeeded": msg}}})
 }

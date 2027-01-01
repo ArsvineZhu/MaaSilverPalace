@@ -5,10 +5,19 @@
       "name": "DailyRoutine",
       "label": "$preset.DailyRoutine.label",
       "description": "$preset.DailyRoutine.description",
+      "pretask": [
+        {
+          "name": "LaunchGamePC",
+          "enabled": true
+        }
+      ],
       "task": [
         {
           "name": "StartGame",
-          "enabled": true
+          "enabled": true,
+          "option": {
+            "StartGame_Channel": "official_cn"
+          }
         },
         {
           "name": "ClaimEvents",
@@ -44,44 +53,53 @@
           "name": "ScarletGambit",
           "enabled": false,
           "option": {
-            "SG_ProgressionMode": "single",
-            "SG_Character": "auto",
-            "SG_Difficulty": "auto_max",
-            "SG_Runs": "1",
-            "SG_FinaleMode": "tally",
+            "SG_Advanced": "Yes",
+            "SG_AutoNavigate": "auto_enter_exit",
+            "SG_Character": "02_alf",
             "SG_ClaimRewards": "Yes",
+            "SG_ClimbClaimRewards": "No",
+            "SG_Difficulty": "auto_max",
+            "SG_FinaleMode": "tally",
             "SG_FreeTimeRefill": "No",
-            "SG_Advanced": "No"
+            "SG_ProgressionMode": "single",
+            "SG_RetryOnDefeat": "1",
+            "SG_Runs": "1",
+            "SG_SkipCleared": "Yes"
           }
         },
         {
           "name": "Coffeehouse",
           "enabled": true,
           "option": {
-            "Coffee_Mode": "peak",
-            "Coffee_Stage": "auto_max",
-            "Coffee_Runs": "spend_remaining",
+            "Coffee_Advanced": "No",
+            "Coffee_AutoNavigate": "auto_enter_exit",
             "Coffee_ClaimRewards": "Yes",
             "Coffee_FreeTimeRefill": "No",
-            "Coffee_Advanced": "No"
+            "Coffee_Mode": "peak",
+            "Coffee_Runs": "spend_remaining",
+            "Coffee_Stage": "auto_max"
           }
         },
         {
           "name": "CombatStamina",
           "enabled": true,
           "option": {
-            "Stamina_Category": "daily_prep",
-            "Stamina_Stage_DailyPrep": "auto",
+            "Combat_OverrideMainDpsSlot": "auto",
+            "Combat_OverrideMode": "simplified_assist",
+            "Combat_OverrideSettingsGuard": "auto_restore",
+            "Combat_TaskOverride": "No",
+            "Stamina_Category": "build_target",
             "Stamina_MaxRuns": "all",
-            "Stamina_RewardMultiplier": "x2_60",
             "Stamina_MinReserve": "0",
             "Stamina_RefillPolicy": "No",
-            "Combat_TaskOverride": "No"
+            "Stamina_RewardMultiplier": "x2_60",
+            "Stamina_Stage_DailyPrep": "auto",
+            "Stamina_Stage_Equipment": "wolf_king_hunt"
           }
         },
         {
           "name": "RunBounties",
-          "enabled": true,
+          "enabled": false,
           "option": {
             "Bounty_Scope": "all"
           }
@@ -90,43 +108,76 @@
           "name": "ClaimTodo",
           "enabled": true,
           "option": {
+            "ClaimPass_Toggle": "Yes",
             "Todo_Actions": [
-              "claim_tasks",
-              "claim_milestones"
-            ],
-            "ClaimPass_Toggle": "Yes"
-          }
-        },
-        {
-          "name": "ClaimMilestones",
-          "enabled": false,
-          "option": {
-            "Milestones_Scopes": [
-              "reputation",
-              "stage_plan",
-              "achievements"
+              "claim_milestones",
+              "claim_tasks"
             ]
           }
         },
         {
+          "name": "ClaimMilestones",
+          "enabled": true,
+          "option": {
+            "Milestones_Scopes": [
+              "reputation"
+            ]
+          }
+        },
+        {
+          "name": "TradePortBuy",
+          "enabled": true,
+          "option": {
+            "TradePort_Blacklist": {
+              "blacklist": "小红帽之谜, 白雪公主之谜, 小飞侠之谜, 灰姑娘之谜, 睡美人之谜, 小美人鱼之谜"
+            },
+            "TradePort_BuyCategories": [
+              "crystals",
+              "keys",
+              "gifts"
+            ],
+            "TradePort_BuyFirst": {
+              "buy_first": "孪生银河, 启迪的金钥匙, 洞彻的银钥匙, 初识的铜钥匙"
+            },
+            "TradePort_MaxSpend": {
+              "max_spend": "100000"
+            },
+            "TradePort_MinSilverReserve": {
+              "min_silver_reserve": "325000"
+            }
+          }
+        },
+        {
           "name": "GiftAccomplices",
-          "enabled": false
+          "enabled": true,
+          "option": {
+            "Gifting_Count": "3",
+            "Gifting_Target": "any_liked",
+            "Gifting_Tier": "prefer_liked"
+          }
         },
         {
           "name": "PublishNewspaper",
           "enabled": false
         },
         {
-          "name": "TradePortBuy",
-          "enabled": false
-        },
-        {
           "name": "RunHilbert",
-          "enabled": false
+          "enabled": true,
+          "option": {
+            "Hilbert_Continuous": "Yes",
+            "Hilbert_Difficulty": "4",
+            "Hilbert_MaxMinutes": "120",
+            "Hilbert_MaxRooms": "1",
+            "Hilbert_Runs": "20",
+            "Hilbert_Tier": "1"
+          }
         },
         {
           "name": "CloseGame",
-          "enabled": false
+          "enabled": true,
+          "option": {
+            "CloseGameCloseLauncher": "Yes"
+          }
         }
       ]
     }

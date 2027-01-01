@@ -106,7 +106,7 @@
           }
         }
       ],
-      "default_case": "daily"
+      "default_case": "peak"
     },
     "Coffee_Stage": {
       "type": "select",
@@ -291,7 +291,7 @@
           }
         }
       ],
-      "default_case": "1"
+      "default_case": "spend_remaining"
     },
     "Coffee_ClaimRewards": {
       "type": "switch",

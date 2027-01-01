@@ -1,6 +1,7 @@
 package c3_test
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"math"
@@ -38,6 +39,25 @@ func TestYawCalibrationDue(t *testing.T) {
 	}
 	if !c3.YawCalibrationDue("once", time.Time{}, "", "game:1", measured) {
 		t.Fatal("首次使用应执行标定")
+	}
+}
+
+func TestMotionCalibratorRebuildsOldProfileInPlace(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config", "c3_calibration.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"yaw_deg_per_px":0.045,"calibrated":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mc := c3.NewMotionCalibrator(dir, config.Default().C3.Calibration)
+	if mc.Profile().Calibrated || !mc.Profile().YawMeasuredAt.IsZero() {
+		t.Fatal("旧标定不应被加载")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || !bytes.Contains(raw, []byte(`"yaw_measured_at"`)) {
+		t.Fatalf("旧标定未在原路径重建: %s, %v", raw, err)
 	}
 }
 
@@ -141,6 +161,36 @@ func TestMovementEstimator_StraightRunNotStuck(t *testing.T) {
 	}
 	if !stalled.Stuck {
 		t.Fatalf("真实撞墙停滞应触发 Stuck=true，实际: %+v", stalled)
+	}
+}
+
+func TestLowSensitivityCalibrationReload(t *testing.T) {
+	dir := t.TempDir()
+	cfg := config.Default()
+	cal := c3.NewMotionCalibrator(dir, cfg.C3.Calibration)
+	cal.SetYawDegPerPx(0.006)
+	if err := cal.Save(); err != nil {
+		t.Fatal(err)
+	}
+	act := c3.NewActuators(platform.NewInputBus(cfg.Input, "", ""), cfg.C3, c3.DefaultLayout())
+	servo := c3.NewCameraServo(act, c3.NewCompassSensor(c3.DefaultLayout()), cfg.C3.Camera, dir)
+	if !servo.Calibrated() || math.Abs(servo.DegPerPx()-0.006) > 1e-6 {
+		t.Fatalf("标定重载错误: %.5f", servo.DegPerPx())
+	}
+	if got := servo.PxForDeg(6); got != 1000 {
+		t.Fatalf("6 度对应 %d 鼠标单位，期望 1000", got)
+	}
+}
+
+func TestMovementEstimatorRejectsDistanceJump(t *testing.T) {
+	cfg := config.Default().C3
+	cal := c3.NewMotionCalibrator(t.TempDir(), cfg.Calibration)
+	est := c3.NewMovementEstimator(cal, 3)
+	base := cal.SpeedFor(c3.MoveRun)
+	est.Observe(nil, nil, 20, true, math.NaN(), c3.MoveRun, 0)
+	jump := est.Observe(nil, nil, 3, true, math.NaN(), c3.MoveRun, time.Second)
+	if jump.HasDist || cal.SpeedFor(c3.MoveRun) != base {
+		t.Fatalf("异常距离影响状态或速度: %+v", jump)
 	}
 }
 
