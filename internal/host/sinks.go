@@ -61,7 +61,7 @@ func (s *PreflightTaskerSink) OnTaskerTask(tasker *maa.Tasker, event maa.EventSt
 					"width":  win.Width,
 					"height": win.Height,
 					"iconic": true,
-					"hint":   platform.LocaleMessage(s.paths.ActiveLocale(), "window.minimized"),
+					"hint":   platform.LocaleMessage(s.paths.ClientLocale(), "window.minimized"),
 				})
 			} else if win.Width > 0 && win.Height > 0 {
 				ratio := float64(win.Width) / float64(win.Height)
@@ -70,7 +70,7 @@ func (s *PreflightTaskerSink) OnTaskerTask(tasker *maa.Tasker, event maa.EventSt
 						"width":  win.Width,
 						"height": win.Height,
 						"ratio":  ratio,
-						"hint":   platform.LocaleMessage(s.paths.ActiveLocale(), "window.non_16_9"),
+						"hint":   platform.LocaleMessage(s.paths.ClientLocale(), "window.non_16_9"),
 					})
 				}
 			}

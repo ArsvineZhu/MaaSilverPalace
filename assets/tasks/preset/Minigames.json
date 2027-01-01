@@ -5,6 +5,12 @@
       "name": "Minigames",
       "label": "$preset.Minigames.label",
       "description": "$preset.Minigames.description",
+      "pretask": [
+        {
+          "name": "LaunchGamePC",
+          "enabled": true
+        }
+      ],
       "task": [
         {
           "name": "StartGame",

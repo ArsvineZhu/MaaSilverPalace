@@ -113,10 +113,8 @@ func (p Paths) DataPath(elem ...string) string {
 	return filepath.Join(append([]string{p.InstallDir, "data"}, elem...)...)
 }
 
+// ActiveLocale returns the language of the selected game resources.
 func (p Paths) ActiveLocale() contract.LocaleCode {
-	if p.ClientLanguage != "" {
-		return contract.NormalizeLocale(p.ClientLanguage)
-	}
 	for _, v := range slices.Backward(p.Resource.Path) {
 		seg := strings.TrimSpace(filepath.Base(filepath.FromSlash(v)))
 		if seg != "" && seg != "." && seg != "base" {
@@ -126,7 +124,15 @@ func (p Paths) ActiveLocale() contract.LocaleCode {
 	if p.Resource.Name != "" {
 		return contract.NormalizeLocale(p.Resource.Name)
 	}
-	return contract.NormalizeLocale("")
+	return contract.NormalizeLocale(p.ClientLanguage)
+}
+
+// ClientLocale returns the language used for messages shown to the player.
+func (p Paths) ClientLocale() contract.LocaleCode {
+	if p.ClientLanguage != "" {
+		return contract.NormalizeLocale(p.ClientLanguage)
+	}
+	return p.ActiveLocale()
 }
 
 func (p Paths) ControllerKind() contract.ControllerKind {

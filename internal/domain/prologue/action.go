@@ -143,7 +143,7 @@ func (r *assist) loop() error {
 		if b := img.Bounds(); b.Dy() != r.layout.ReferenceResolution[1] ||
 			b.Dx() < r.layout.ReferenceResolution[0] ||
 			((r.opts.Grapple || r.opts.Interact || r.opts.Combat) && b.Dx() != r.layout.ReferenceResolution[0]) {
-			return contract.NewFault(contract.ErrConfigInvalid, platform.LocaleMessage(r.sess.Locale(), "prologue.aspect_ratio_invalid"))
+			return contract.NewFault(contract.ErrConfigInvalid, platform.LocaleMessage(r.sess.Paths().ClientLocale(), "prologue.aspect_ratio_invalid"))
 		}
 		delay, err := r.step(img, time.Now())
 		if err != nil {

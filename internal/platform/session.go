@@ -197,7 +197,7 @@ func (s *Session) AssertTextSafe(text string, allowMonthlyCardClaim bool) error 
 	}
 	return contract.NewFault(
 		contract.ErrSafetyRedlineBlocked,
-		LocaleMessage(s.paths.ActiveLocale(), "safety.redline_blocked", match.Category, match.Keyword),
+		LocaleMessage(s.paths.ClientLocale(), "safety.redline_blocked", match.Category, match.Keyword),
 	)
 }
 
