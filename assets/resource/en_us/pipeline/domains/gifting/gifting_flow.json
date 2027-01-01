@@ -27,9 +27,19 @@
   },
   "GiftAccomplices_ClickEscTile": {
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
-        "expected": "(?i)Acquaintances"
+        "roi": [
+          730,
+          349,
+          54,
+          55
+        ],
+        "template": [
+          "menu/partners.png"
+        ],
+        "threshold": 0.58,
+        "green_mask": true
       }
     }
   },
@@ -131,7 +141,7 @@
                 "template": [
                   "gifting/office_interact_key.png"
                 ],
-                "threshold": 0.8
+                "threshold": 0.7
               }
             }
           }
@@ -173,7 +183,7 @@
                 "template": [
                   "gifting/office_interact_key.png"
                 ],
-                "threshold": 0.8
+                "threshold": 0.7
               }
             }
           }

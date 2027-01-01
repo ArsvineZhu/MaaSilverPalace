@@ -11,9 +11,31 @@
   },
   "ClaimMilestones_ExpClickTile": {
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "(?i)City\\s*Exploration"
+        "all_of": [
+          {
+            "sub_name": "menu_tile",
+            "recognition": {
+              "type": "TemplateMatch",
+              "param": {
+                "roi": [
+                  420,
+                  269,
+                  52,
+                  52
+                ],
+                "template": [
+                  "menu/exploration.png"
+                ],
+                "threshold": 0.5,
+                "green_mask": true
+              }
+            }
+          },
+          "__ScenePrivateMenuPage2Ready"
+        ],
+        "box_index": 0
       }
     }
   },
@@ -120,9 +142,19 @@
   },
   "ClaimMilestones_StagePlanClickTile": {
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
-        "expected": "(?i)Phase\\s*Plan"
+        "roi": [
+          490,
+          347,
+          59,
+          60
+        ],
+        "template": [
+          "menu/phase_plan.png"
+        ],
+        "threshold": 0.6,
+        "green_mask": true
       }
     }
   },
@@ -256,9 +288,31 @@
   },
   "ClaimMilestones_AchClickTile": {
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "(?i)Achievements"
+        "all_of": [
+          {
+            "sub_name": "menu_tile",
+            "recognition": {
+              "type": "TemplateMatch",
+              "param": {
+                "roi": [
+                  952,
+                  269,
+                  53,
+                  52
+                ],
+                "template": [
+                  "menu/achievements.png"
+                ],
+                "threshold": 0.5,
+                "green_mask": true
+              }
+            }
+          },
+          "__ScenePrivateMenuPage2Ready"
+        ],
+        "box_index": 0
       }
     }
   },

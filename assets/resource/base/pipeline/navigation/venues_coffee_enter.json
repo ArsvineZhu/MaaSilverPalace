@@ -238,15 +238,19 @@
     "desc": "在 ESC 第 1 页继承 OCR「城中动向」区域点击进入，并等待页面过渡静止（限次 3 次重试防误吞，超时回退 Scene_GotoCoffeehouse）",
     "max_hit": 3,
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
         "roi": [
-          220,
-          365,
-          150,
-          65
+          196,
+          348,
+          63,
+          66
         ],
-        "expected": "城中动向"
+        "template": [
+          "menu/city_affairs.png"
+        ],
+        "threshold": 0.68,
+        "green_mask": true
       }
     },
     "action": {

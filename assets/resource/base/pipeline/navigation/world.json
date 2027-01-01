@@ -51,15 +51,19 @@
   "Scene_Page1Ready": {
     "desc": "ESC 主菜单第 1 页锚点判定：识别「城中大事」",
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
         "roi": [
-          240,
-          295,
-          110,
-          45
+          196,
+          269,
+          63,
+          59
         ],
-        "expected": "城中大事"
+        "template": [
+          "menu/city_events.png"
+        ],
+        "threshold": 0.68,
+        "green_mask": true
       }
     },
     "action": {

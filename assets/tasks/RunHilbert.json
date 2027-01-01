@@ -194,7 +194,7 @@
           }
         }
       ],
-      "default_case": "1"
+      "default_case": "4"
     },
     "Hilbert_MaxRooms": {
       "type": "select",
@@ -278,7 +278,7 @@
           }
         }
       ],
-      "default_case": "No"
+      "default_case": "Yes"
     },
     "Hilbert_Runs": {
       "type": "select",
@@ -341,7 +341,7 @@
           }
         }
       ],
-      "default_case": "2"
+      "default_case": "20"
     },
     "Hilbert_MaxMinutes": {
       "type": "select",
@@ -404,7 +404,7 @@
           }
         }
       ],
-      "default_case": "0"
+      "default_case": "120"
     }
   }
 }

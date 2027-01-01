@@ -7,7 +7,7 @@
 
 # MaaSilverPalace
 
-《白银之城》免费开源挂机助手 — 下载解压即用，一站托管日常、红藤、咖啡、清体力与开荒
+《白银之城》免费开源自动化助手，支持日常一条龙、小游戏推图、历练清体力、悬赏缉录、旅馆周常与开荒辅助。下载解压即可使用。
 
 [![MirrorChyan](https://img.shields.io/badge/Mirror酱-高速下载与更新-5B6CF9)](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)
 [![Release](https://img.shields.io/github/v/release/ArsvineZhu/MaaSilverPalace?label=release)](https://github.com/ArsvineZhu/MaaSilverPalace/releases/latest)
@@ -35,10 +35,10 @@
 
 任选下方渠道下载，解压到不含中文的路径（如 `D:\MaaSilverPalace`）即可直接使用：
 
-| 下载渠道                                                                           | 推荐版本                   | 说明                                                                      |
-| :--------------------------------------------------------------------------------- | :------------------------- | :------------------------------------------------------------------------ |
-| **[GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases)**      | 在线安装包 / 离线完整包    | 免费直下，无需 CDK。在线包运行 `MaaSilverPalace-Setup.exe` 下载同版完整包，安装后自动启动 |
-| **[Mirror 酱 · 高速下载](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)** | Win / Linux / macOS 完整版 | **需要 Mirror酱 CDK**；国内高速节点，支持软件内一键自动增量更新           |
+| 下载渠道                                                                            | 推荐版本                   | 说明                                                                                      |
+| :---------------------------------------------------------------------------------- | :------------------------- | :---------------------------------------------------------------------------------------- |
+| **[GitHub Releases](https://github.com/ArsvineZhu/MaaSilverPalace/releases)**       | 在线安装包 / 离线完整包    | 免费直下，无需 CDK。在线包运行 `MaaSilverPalace-Setup.exe` 下载同版完整包，安装后自动启动 |
+| **[Mirror 酱 · 高速下载](https://mirrorchyan.com/zh/projects?rid=MaaSilverPalace)** | Win / Linux / macOS 完整版 | **需要 Mirror酱 CDK**；国内高速节点，支持软件内一键自动增量更新                           |
 
 > [!TIP]
 > **玩家交流与反馈 QQ 群：`1125166753`** — 挂机遇到卡顿、识别偏差或需要适配新玩法，直接进群发截图或 `debug/` 日志响应最快。
@@ -70,16 +70,16 @@
 
 内置三套开箱预设（**日常一条龙** / **小游戏专刷** / **开荒辅助**），所有花体力、花空闲行程或花银币的项目都可独立开关并设保留下限：
 
-| 模块                   | 能帮你做什么                                                                                                                                                  |  当前状态  |
-| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------: |
-| **进游与日常一条龙**   | 自动接管或拉起官服·B 服·国际服、B 服扫码登录暂停等待、领首登月卡、活动签到、邮件、产业收益、城中漫游 20–100、侦探行令免费档位、探索与成就领奖、跑完自动关游戏 | 已实机验证 |
-| **发报 · 赠礼 · 商港** | 每日发报填版领免费银币；自动给同谋送红心喜欢礼物；按白名单用免费银币换银河商港素材（默认关闭，可设银币保底）                                                  | 已实机验证 |
-| **红藤秘弈**           | 自动选牌与商店构筑，完整支持难度 I–VIII、6 名角色与红藤之末；支持**自动最高难度**与**全角色连续推图**，可选不领奖只刷活跃                                     | 已实机验证 |
-| **咖啡工坊**           | 支持**日常营业**（自动选最高已解锁关卡）与**峰值营业**，自动配料、控火候与打奶泡，可选不领奖或仅用背包计划表补体                                              | 已实机验证 |
-| **历练清体力**         | 覆盖全部 24 座副本与「培养目标」；自动简化战斗、可设保留体力与双倍自动降单倍，打完自动还原原有游戏设置                                                        | 已实机验证 |
-| **悬赏缉录**           | 公契栏自动接单、清前置战斗与线索观察小游戏、打完大悬赏领奖返回                                                                                                | 已实机验证 |
-| **一键开荒辅助**       | 中英文自动跳过剧情与翻页教程（电脑与手机端均可用）；Windows 端额外支持自动钩索、按 F 交互与战斗辅助                                                           | 已实机验证 |
-| **希尔伯特旅馆**       | 零体力肉鸽周常：自动入馆清房、选催化剂与礼宾卡，打满设定房间数后自动「保留进度」安全离开                                                                      | 持续打磨中 |
+| 模块                    | 能帮你做什么                                                                                                                                              | 当前状态 |
+| :---------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :------: |
+| **🚀 进游与日常一条龙** | 自动接管或拉起官服、B 服与国际服，等待 B 服扫码登录，领取首登月卡、活动签到、邮件、产业收益、城中漫游、侦探行令免费档位、探索与成就奖励，跑完可自动关游戏 |    ✅    |
+| **🎁 发报、赠礼与商港** | 自动填写每日发报，按角色喜好和礼物品质赠送 1–3 份，支持恢复事务所邀请位置。商港按白名单购买，可设置银币保留额与购买上限                                   |    ✅    |
+| **🃏 红藤秘弈**         | 自动选牌与商店构筑，支持难度 I–VIII、6 名角色与红藤之末。可自动选择最高难度、连续推进全部角色，设置失败重试或跳过奖励刷活跃                               |    ✅    |
+| **☕ 咖啡工坊**         | 支持日常营业与峰值营业，自动选择已解锁关卡、配料、控火候和打奶泡。可跳过奖励，补体仅使用背包计划表                                                        |    ✅    |
+| **⚔️ 历练清体力**       | 覆盖全部 24 座副本与培养目标，支持简化战斗、体力保留、双倍降单倍与战后自动寻路领奖，结束后还原游戏设置                                                    |    ✅    |
+| **📜 悬赏缉录**         | 自动接取悬赏、完成前置战斗与线索观察，寻路至大悬赏并领取奖励后返回                                                                                        |    ✅    |
+| **🧭 一键开荒辅助**     | 中英文自动跳过剧情与翻页教程，支持电脑与手机端。Windows 额外支持自动钩索、F 键交互与战斗辅助                                                              |    ✅    |
+| **🏨 希尔伯特旅馆**     | 自动入馆清房、选择催化剂与礼宾卡。支持连续刷等级、设置次数与运行时间，达到目标后结算并离店                                                                |    ✅    |
 
 ## 三步开始挂机
 
@@ -119,22 +119,25 @@
 ## 反馈与参与贡献
 
 - **玩家反馈**：遇到卡住、没点上、B 服/国际服界面差异或想要新功能，欢迎进 QQ 群 **`1125166753`** 或提 [GitHub Issues](https://github.com/ArsvineZhu/MaaSilverPalace/issues/new/choose)，随手附张截图和 `debug/` 日志就能帮上大忙。
-- **开发者贡献**：日常开发默认在 **`dev`** 分支进行，欢迎提交 PR 到 `base: dev`（含 AI 辅助开发 / Vibe Coding，只需在 PR 末尾注明所用模型与推理强度，如 `Assisted by: Gemini 4 Neon (high)`；仓库采用 `AGPL-3.0`，不接受 Anthropic / Claude 相关方参与生成的提交）。
+- **开发者贡献**：日常开发默认在 **`dev`** 分支进行，欢迎提交 PR 到 `base: dev`（含 AI 辅助开发 / Vibe Coding，只需在 PR 末尾注明所用模型与推理强度，如 `Assisted by: Gemini 4 Neon (high)`。
 
-**开发者与工程文档**
+<details>
+<summary>开发者与工程文档</summary>
 
-- **更新日志与贡献指南**：[CHANGELOG.md](./CHANGELOG.md) · [CONTRIBUTING.md](./CONTRIBUTING.md)
-- **模块化游戏交互拓扑（Ariadne 系统）**：[docs/domains/topology/README.md](./docs/domains/topology/README.md)
-- **工具链与 VS Code MSE 联调手册**：[docs/development/tooling.md](./docs/development/tooling.md) · [docs/development/cli-and-agent.md](./docs/development/cli-and-agent.md)
-- **架构决策与工程避坑手册**：[docs/architecture/design-decisions.md](./docs/architecture/design-decisions.md) · [docs/development/playbook.md](./docs/development/playbook.md)
-- **文档索引与协作规范**：[docs/README.md](./docs/README.md) · [AGENTS.md](./AGENTS.md) · [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
+- **更新日志与贡献指南**：[CHANGELOG.md](./CHANGELOG.md)、[CONTRIBUTING.md](./CONTRIBUTING.md)
+- **模块化游戏交互层级**：[docs/domains/topology/README.md](./docs/domains/topology/README.md)
+- **工具链与 MSE 手册**：[docs/development/tooling.md](./docs/development/tooling.md)、[docs/development/cli-and-agent.md](./docs/development/cli-and-agent.md)
+- **架构决策与工程手册**：[docs/architecture/design-decisions.md](./docs/architecture/design-decisions.md)、[docs/development/playbook.md](./docs/development/playbook.md)
+- **文档索引与协作规范**：[docs/README.md](./docs/README.md)、[AGENTS.md](./AGENTS.md)、[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
+
+</details>
 
 ## 声明与致谢
 
-- 本软件代码基于 [AGPL-3.0](./LICENSE) 开源（不接受 Anthropic 与 Claude 相关方参与贡献）；上游组件遵循各自许可协议，详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+- 本软件代码基于 [AGPL-3.0](./LICENSE) 开源；上游组件遵循各自许可协议，详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
 - 本软件 logo（由 [SodaCodeSave](https://github.com/SodaCodeSave) 授权提供）及版本徽章（`assets/branding/`、`assets/locales/logo.png`）并未使用 AGPL-3.0 协议开源，原作者及软件全体开发者保留所有权利。不得以 AGPL-3.0 协议已授权为由在未经授权的情况下使用本软件 logo 及徽章，不得在未经授权的情况下将其用于任何商业用途。
 - 基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)、[maa-framework-go](https://github.com/MaaXYZ/maa-framework-go) 与 [MXU](https://github.com/MaaXYZ/MXU) 构建，感谢 MAA 开源社区生态。
 
 ---
 
-[![Contributors](https://contrib.rocks/image?repo=ArsvineZhu/MaaSilverPalace&max=100)](https://github.com/ArsvineZhu/MaaSilverPalace/graphs/contributors)
+[![Contributors](https://contrib.rocks/image?repo=ArsvineZhu/MaaSilverPalace&max=100&v=2)](https://github.com/ArsvineZhu/MaaSilverPalace/graphs/contributors)

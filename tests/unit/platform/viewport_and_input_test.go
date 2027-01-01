@@ -165,6 +165,43 @@ func TestInputBusReleaseOwnedOnlyReleasesHeldKeys(t *testing.T) {
 	}
 }
 
+func TestTimedKeyHoldExpiresAndEndsOnce(t *testing.T) {
+	t.Setenv("MAASP_DISABLE_OS_INPUT", "0")
+	bus := platform.NewInputBus(config.Default().Input, "^UnrealWindow$", "^SilverPalace$")
+	released := make(chan int, 2)
+	bus.SetHooks(platform.InputBusHooks{
+		Foreground: func() bool { return true },
+		AcquireFG:  func(_, _ string, _ time.Duration) func() { return func() {} },
+		KeyDown:    func(int) bool { return true },
+		KeyUp:      func(vk int) bool { released <- vk; return true },
+	})
+	if err := bus.WithForegroundLease(nil, func() error {
+		hold, err := bus.BeginTimedHold(nil, platform.VKW, 20*time.Millisecond)
+		if err != nil {
+			return err
+		}
+		select {
+		case vk := <-released:
+			if vk != platform.VKW {
+				t.Fatalf("released unexpected key %d", vk)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("timed key was not released")
+		}
+		if err := hold.End(); err != nil {
+			return err
+		}
+		select {
+		case vk := <-released:
+			t.Fatalf("released key twice: %d", vk)
+		default:
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestInputBusHeldKeyCleanupOnPanic 校验 WithKBMLease 发生 panic 时自动释放已持有按键。
 func TestInputBusHeldKeyCleanupOnPanic(t *testing.T) {
 	t.Setenv("MAASP_DISABLE_OS_INPUT", "0")

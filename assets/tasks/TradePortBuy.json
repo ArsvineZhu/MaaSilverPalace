@@ -167,7 +167,8 @@
       ],
       "default_case": [
         "crystals",
-        "keys"
+        "keys",
+        "gifts"
       ]
     },
     "TradePort_MinSilverReserve": {
@@ -178,7 +179,7 @@
         {
           "name": "min_silver_reserve",
           "label": "$input.TradePort_MinSilverReserve.min_silver_reserve.label",
-          "default": "100000",
+          "default": "325000",
           "pipeline_type": "int",
           "verify": "^\\d+$"
         }
@@ -199,7 +200,7 @@
         {
           "name": "max_spend",
           "label": "$input.TradePort_MaxSpend.max_spend.label",
-          "default": "0",
+          "default": "100000",
           "pipeline_type": "int",
           "verify": "^\\d+$"
         }

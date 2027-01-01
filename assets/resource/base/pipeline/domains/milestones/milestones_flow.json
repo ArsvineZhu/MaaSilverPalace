@@ -46,15 +46,31 @@
     "desc": "在 ESC 第 2 页点击「城区探索」瓷砖（实证自 02_esc_p2.png）",
     "max_hit": 4,
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "roi": [
-          140,
-          260,
-          1020,
-          260
+        "all_of": [
+          {
+            "sub_name": "menu_tile",
+            "recognition": {
+              "type": "TemplateMatch",
+              "param": {
+                "roi": [
+                  420,
+                  269,
+                  52,
+                  52
+                ],
+                "template": [
+                  "menu/exploration.png"
+                ],
+                "threshold": 0.5,
+                "green_mask": true
+              }
+            }
+          },
+          "__ScenePrivateMenuPage2Ready"
         ],
-        "expected": "城区探索"
+        "box_index": 0
       }
     },
     "pre_delay": 150,
@@ -556,15 +572,19 @@
     "desc": "在 ESC 第 1 页点击「阶段计划」瓷砖（实证自 01_esc_p1.png）",
     "max_hit": 4,
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
         "roi": [
-          140,
-          260,
-          1020,
-          260
+          490,
+          347,
+          59,
+          60
         ],
-        "expected": "阶段计划"
+        "template": [
+          "menu/phase_plan.png"
+        ],
+        "threshold": 0.6,
+        "green_mask": true
       }
     },
     "pre_delay": 150,
@@ -941,15 +961,31 @@
     "desc": "在 ESC 第 2 页点击「成就」瓷砖（实证自 02_esc_p2.png）",
     "max_hit": 4,
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "roi": [
-          140,
-          260,
-          1020,
-          260
+        "all_of": [
+          {
+            "sub_name": "menu_tile",
+            "recognition": {
+              "type": "TemplateMatch",
+              "param": {
+                "roi": [
+                  952,
+                  269,
+                  53,
+                  52
+                ],
+                "template": [
+                  "menu/achievements.png"
+                ],
+                "threshold": 0.5,
+                "green_mask": true
+              }
+            }
+          },
+          "__ScenePrivateMenuPage2Ready"
         ],
-        "expected": "成就"
+        "box_index": 0
       }
     },
     "pre_delay": 150,

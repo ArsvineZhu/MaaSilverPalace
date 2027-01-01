@@ -198,14 +198,14 @@ func (cs *CameraServo) Calibrated() bool  { return cs.calibrated }
 func (cs *CameraServo) PitchAccumPx() int { return cs.pitchAccumPx }
 
 func (cs *CameraServo) SetDegPerPx(rate float64) {
-	if rate > 0.005 && rate < 2.0 {
+	if rate >= 0.0008 && rate < 2.0 {
 		cs.degPerPx, cs.calibrated = rate, true
 	}
 }
 
 // PxForDeg converts a desired yaw angle in degrees into calibrated OS mouse counts.
 func (cs *CameraServo) PxForDeg(deg float64) int {
-	rate := max(cs.degPerPx, 0.008)
+	rate := max(cs.degPerPx, 0.0008)
 	return clampStep(int(math.Round(deg/rate)), 3600)
 }
 
@@ -227,16 +227,6 @@ func (cs *CameraServo) rotateTracked(sess *platform.Session, dx int) error {
 		cs.history.Record(start, end, float64(dx)*cs.degPerPx)
 	}
 	return err
-}
-
-// LevelPitch gently nudges camera pitch toward neutral when recovering from top/bottom edge-pinned markers.
-func (cs *CameraServo) LevelPitch(sess *platform.Session, rawDy int, cal config.C3CalibrationConfig) error {
-	dy := cs.clampPitchStep(rawDy, cal)
-	if dy == 0 || sess == nil {
-		return nil
-	}
-	cs.pitchAccumPx += dy
-	return cs.act.RotateCamera(sess, 0, dy)
 }
 
 func (cs *CameraServo) RotateToYaw(sess *platform.Session, targetYawDeg float64) bool {
@@ -263,7 +253,7 @@ func (cs *CameraServo) RotateToYaw(sess *platform.Session, targetYawDeg float64)
 			}
 			continue
 		}
-		dx := clampStep(int(math.Round((remaining/max(cs.degPerPx, 0.008))*cs.cfg.ServoGain)), maxStep)
+		dx := clampStep(int(math.Round((remaining/max(cs.degPerPx, 0.0008))*cs.cfg.ServoGain)), maxStep)
 		if cs.rotateTracked(sess, dx) != nil {
 			return false
 		}
@@ -357,14 +347,10 @@ func (cs *CameraServo) StepScreenTrackingWithDist(
 // ComputeDeltaXFromDeg 按当前标定增益与亚像素误差累积，将偏航角度换算为整数鼠标位移。
 func (cs *CameraServo) ComputeDeltaXFromDeg(deg float64) int {
 	maxStep := max(max(cs.cfg.ServoMaxStepDx, 1200), int(math.Abs(float64(cs.PxForDeg(115)))))
-	raw := deg/max(cs.degPerPx, 0.008) + cs.fracPx
+	raw := deg/max(cs.degPerPx, 0.0008) + cs.fracPx
 	step := int(math.Round(raw))
 	cs.fracPx = raw - float64(step)
 	return clampStep(step, maxStep)
-}
-
-func (cs *CameraServo) clampPitchStep(rawDy int, cal config.C3CalibrationConfig) int {
-	return ClampPitchDelta(cs.pitchAccumPx, rawDy, cs.cfg.ServoMaxStepDx, cal)
 }
 
 // ClampPitchDelta 按非对称俯仰限幅区间裁剪单步垂直位移，防止抬头/低头越界漂移。
@@ -390,7 +376,7 @@ func (cs *CameraServo) loadCached(userDataDir string) {
 		calCfg = cs.act.cfg.Calibration
 	}
 	prof := NewMotionCalibrator(userDataDir, calCfg).Profile()
-	if prof.Calibrated && prof.YawDegPerPx > 0.005 && prof.YawDegPerPx < 2.0 {
+	if prof.Calibrated && prof.YawDegPerPx >= 0.0008 && prof.YawDegPerPx < 2.0 {
 		cs.degPerPx, cs.calibrated = prof.YawDegPerPx, true
 	}
 }

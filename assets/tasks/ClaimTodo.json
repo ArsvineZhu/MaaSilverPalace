@@ -64,8 +64,8 @@
         }
       ],
       "default_case": [
-        "claim_tasks",
-        "claim_milestones"
+        "claim_milestones",
+        "claim_tasks"
       ]
     },
     "ClaimPass_Toggle": {

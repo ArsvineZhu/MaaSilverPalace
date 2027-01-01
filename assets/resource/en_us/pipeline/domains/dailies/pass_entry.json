@@ -6,9 +6,19 @@
   },
   "ClaimPass_EnterFromMenu": {
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
-        "expected": "(?i)Truthfinder.?s\\s*Warrant"
+        "roi": [
+          952,
+          269,
+          52,
+          52
+        ],
+        "template": [
+          "menu/warrant.png"
+        ],
+        "threshold": 0.6,
+        "green_mask": true
       }
     }
   },

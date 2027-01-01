@@ -48,9 +48,31 @@
   },
   "RunBounties_ClickEscTile": {
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "(?i)Bounty\\s*Registry"
+        "all_of": [
+          {
+            "sub_name": "menu_tile",
+            "recognition": {
+              "type": "TemplateMatch",
+              "param": {
+                "roi": [
+                  272,
+                  269,
+                  52,
+                  52
+                ],
+                "template": [
+                  "menu/bounties.png"
+                ],
+                "threshold": 0.55,
+                "green_mask": true
+              }
+            }
+          },
+          "__ScenePrivateMenuPage2Ready"
+        ],
+        "box_index": 0
       }
     }
   },

@@ -143,9 +143,19 @@
   },
   "Coffeehouse_MenuClickCityTrends": {
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
-        "expected": "(?i)City\\s*Affairs"
+        "roi": [
+          196,
+          348,
+          63,
+          66
+        ],
+        "template": [
+          "menu/city_affairs.png"
+        ],
+        "threshold": 0.68,
+        "green_mask": true
       }
     }
   },

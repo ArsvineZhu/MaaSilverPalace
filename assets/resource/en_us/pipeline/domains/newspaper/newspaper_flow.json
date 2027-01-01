@@ -6,9 +6,31 @@
   },
   "PublishNewspaper_ClickEscTile": {
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "(?i)Publish"
+        "all_of": [
+          {
+            "sub_name": "menu_tile",
+            "recognition": {
+              "type": "TemplateMatch",
+              "param": {
+                "roi": [
+                  199,
+                  348,
+                  51,
+                  52
+                ],
+                "template": [
+                  "menu/publish.png"
+                ],
+                "threshold": 0.55,
+                "green_mask": true
+              }
+            }
+          },
+          "__ScenePrivateMenuPage2Ready"
+        ],
+        "box_index": 0
       }
     }
   },

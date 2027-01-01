@@ -246,7 +246,7 @@
           }
         }
       ],
-      "default_case": "daily_prep"
+      "default_case": "build_target"
     },
     "Stamina_Stage_DailyPrep": {
       "type": "select",
@@ -593,7 +593,7 @@
           }
         }
       ],
-      "default_case": "auto"
+      "default_case": "wolf_king_hunt"
     },
     "Stamina_Stage_Skill": {
       "type": "select",
@@ -855,7 +855,7 @@
           }
         }
       ],
-      "default_case": "1"
+      "default_case": "all"
     },
     "Stamina_RewardMultiplier": {
       "type": "select",
@@ -950,7 +950,7 @@
           }
         }
       ],
-      "default_case": "x1_30"
+      "default_case": "x2_60"
     },
     "Stamina_MinReserve": {
       "type": "select",

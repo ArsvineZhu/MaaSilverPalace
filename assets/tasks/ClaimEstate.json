@@ -72,7 +72,9 @@
         }
       ],
       "default_case": [
-        "normal_income"
+        "normal_income",
+        "assist_dispatch",
+        "stage_plan"
       ]
     }
   }

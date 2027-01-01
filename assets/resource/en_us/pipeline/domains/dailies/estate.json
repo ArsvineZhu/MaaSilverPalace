@@ -6,9 +6,31 @@
   },
   "ClaimEstate_EnterFromMenu": {
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "(?i)Property"
+        "all_of": [
+          {
+            "sub_name": "menu_tile",
+            "recognition": {
+              "type": "TemplateMatch",
+              "param": {
+                "roi": [
+                  879,
+                  348,
+                  51,
+                  55
+                ],
+                "template": [
+                  "menu/property.png"
+                ],
+                "threshold": 0.35,
+                "green_mask": true
+              }
+            }
+          },
+          "Scene_Page1Ready"
+        ],
+        "box_index": 0
       }
     }
   },

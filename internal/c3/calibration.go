@@ -80,7 +80,7 @@ func NewMotionCalibrator(userDataDir string, cfg config.C3CalibrationConfig) *Mo
 func (mc *MotionCalibrator) Profile() MotionProfile { return mc.profile }
 
 func (mc *MotionCalibrator) SetYawDegPerPx(degPerPx float64) {
-	if degPerPx > 0.005 && degPerPx < 2.0 {
+	if degPerPx >= 0.0008 && degPerPx < 2.0 {
 		mc.profile.YawDegPerPx, mc.profile.Calibrated = degPerPx, true
 		mc.profile.YawMeasuredAt = time.Now()
 	}
@@ -169,7 +169,7 @@ func (mc *MotionCalibrator) load() {
 		_ = mc.Save()
 		return
 	}
-	if rec.YawDegPerPx > 0.005 && rec.YawDegPerPx < 2.0 {
+	if rec.YawDegPerPx >= 0.0008 && rec.YawDegPerPx < 2.0 {
 		mc.profile.YawDegPerPx, mc.profile.Calibrated = rec.YawDegPerPx, rec.Calibrated
 		mc.profile.YawMeasuredAt, mc.profile.YawSession = rec.YawMeasuredAt, rec.YawSession
 	}

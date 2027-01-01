@@ -37,15 +37,19 @@
     "desc": "在 ESC 第 1 页继承 OCR「城中大事」区域点击进入活动页",
     "max_hit": 4,
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
         "roi": [
-          200,
-          260,
-          160,
-          90
+          196,
+          269,
+          63,
+          59
         ],
-        "expected": "城中大事"
+        "template": [
+          "menu/city_events.png"
+        ],
+        "threshold": 0.68,
+        "green_mask": true
       }
     },
     "pre_delay": 150,

@@ -89,15 +89,6 @@ func (a *Actuators) StepChord(sess *platform.Session, dirs []MoveDir, holdMs int
 	})
 }
 
-func (a *Actuators) SprintForward(sess *platform.Session, holdMs int) error {
-	if holdMs <= 0 {
-		holdMs = a.cfg.Locomotion.StepHoldMs
-	}
-	return a.bus.WithForegroundLease(sess, func() error {
-		return a.bus.HoldChord(sess, a.layout.Keymap.Forward, a.layout.Keymap.Sprint, time.Duration(holdMs)*time.Millisecond)
-	})
-}
-
 func (a *Actuators) Vault(sess *platform.Session) error {
 	hold, jumpDelay := time.Duration(a.cfg.Locomotion.VaultHoldMs)*time.Millisecond, time.Duration(a.layout.Timing.VaultJumpDelayMs)*time.Millisecond
 	return a.bus.WithForegroundLease(sess, func() error {

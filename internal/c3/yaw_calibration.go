@@ -273,7 +273,7 @@ func (p *yawProbe) measure(probe, pairs int, maxAsym float64) (float64, error) {
 		return 0, err
 	}
 	rate := (longAngle - shortAngle) / float64(probe-checkProbe)
-	if rate <= 0.005 || rate >= 2 {
+	if rate < 0.0008 || rate >= 2 {
 		return 0, fmt.Errorf("标定结果超出有效范围 %.5f", rate)
 	}
 	p.sess.Diag().Emit("camera", "calibration_fit", map[string]any{

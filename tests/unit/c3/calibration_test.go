@@ -164,6 +164,36 @@ func TestMovementEstimator_StraightRunNotStuck(t *testing.T) {
 	}
 }
 
+func TestLowSensitivityCalibrationReload(t *testing.T) {
+	dir := t.TempDir()
+	cfg := config.Default()
+	cal := c3.NewMotionCalibrator(dir, cfg.C3.Calibration)
+	cal.SetYawDegPerPx(0.006)
+	if err := cal.Save(); err != nil {
+		t.Fatal(err)
+	}
+	act := c3.NewActuators(platform.NewInputBus(cfg.Input, "", ""), cfg.C3, c3.DefaultLayout())
+	servo := c3.NewCameraServo(act, c3.NewCompassSensor(c3.DefaultLayout()), cfg.C3.Camera, dir)
+	if !servo.Calibrated() || math.Abs(servo.DegPerPx()-0.006) > 1e-6 {
+		t.Fatalf("标定重载错误: %.5f", servo.DegPerPx())
+	}
+	if got := servo.PxForDeg(6); got != 1000 {
+		t.Fatalf("6 度对应 %d 鼠标单位，期望 1000", got)
+	}
+}
+
+func TestMovementEstimatorRejectsDistanceJump(t *testing.T) {
+	cfg := config.Default().C3
+	cal := c3.NewMotionCalibrator(t.TempDir(), cfg.Calibration)
+	est := c3.NewMovementEstimator(cal, 3)
+	base := cal.SpeedFor(c3.MoveRun)
+	est.Observe(nil, nil, 20, true, math.NaN(), c3.MoveRun, 0)
+	jump := est.Observe(nil, nil, 3, true, math.NaN(), c3.MoveRun, time.Second)
+	if jump.HasDist || cal.SpeedFor(c3.MoveRun) != base {
+		t.Fatalf("异常距离影响状态或速度: %+v", jump)
+	}
+}
+
 func TestCompassSensor_DualMinimapCenter(t *testing.T) {
 	lay := c3.DefaultLayout()
 	if lay.Minimap.Center != [2]int{127, 95} {

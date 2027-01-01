@@ -1,25 +1,55 @@
 {
   "__ScenePrivateMenuPage2Ready": {
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
-        "expected": "(?i)Craft|Bounty\\s*Registry|Detective\\s*Circle|Tutorials|Achievements|Publish"
+        "roi": [
+          199,
+          269,
+          50,
+          51
+        ],
+        "template": [
+          "menu/craft.png"
+        ],
+        "threshold": 0.62,
+        "green_mask": true
       }
     }
   },
   "__ScenePrivateNextMenuPage": {
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
-        "expected": "(?i)City\\s*Events"
+        "roi": [
+          196,
+          269,
+          63,
+          59
+        ],
+        "template": [
+          "menu/city_events.png"
+        ],
+        "threshold": 0.68,
+        "green_mask": true
       }
     }
   },
   "__ScenePrivatePreviousMenuPage": {
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
-        "expected": "(?i)Craft|Bounty\\s*Registry|Detective\\s*Circle|Tutorials|Achievements"
+        "roi": [
+          199,
+          269,
+          50,
+          51
+        ],
+        "template": [
+          "menu/craft.png"
+        ],
+        "threshold": 0.62,
+        "green_mask": true
       }
     }
   },
@@ -33,9 +63,19 @@
   },
   "__ScenePrivateOpenTodo": {
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
-        "expected": "(?i)Agenda"
+        "roi": [
+          346,
+          270,
+          50,
+          51
+        ],
+        "template": [
+          "menu/agenda.png"
+        ],
+        "threshold": 0.55,
+        "green_mask": true
       }
     }
   },
@@ -49,10 +89,8 @@
   },
   "__ScenePrivateExitMenuToWorld": {
     "recognition": {
-      "type": "OCR",
-      "param": {
-        "expected": "(?i)Unstuck"
-      }
+      "type": "Or",
+      "param": {"any_of": ["Scene_Page1Ready", "__ScenePrivateMenuPage2Ready"]}
     }
   },
   "__ScenePrivateReturnHome": {

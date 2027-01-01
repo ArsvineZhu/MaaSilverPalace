@@ -37,15 +37,19 @@
     "desc": "在 ESC 第 1 页继承 OCR「侦探行令」区域点击进入",
     "max_hit": 4,
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
         "roi": [
-          925,
-          265,
-          110,
-          80
+          952,
+          269,
+          52,
+          52
         ],
-        "expected": "侦探行令"
+        "template": [
+          "menu/warrant.png"
+        ],
+        "threshold": 0.6,
+        "green_mask": true
       }
     },
     "pre_delay": 150,

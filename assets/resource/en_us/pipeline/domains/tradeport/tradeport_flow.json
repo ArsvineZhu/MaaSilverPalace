@@ -6,9 +6,31 @@
   },
   "TradePortBuy_ClickEscTile": {
     "recognition": {
-      "type": "OCR",
+      "type": "And",
       "param": {
-        "expected": "(?i)Argent\\s*Port"
+        "all_of": [
+          {
+            "sub_name": "menu_tile",
+            "recognition": {
+              "type": "TemplateMatch",
+              "param": {
+                "roi": [
+                  953,
+                  349,
+                  51,
+                  56
+                ],
+                "template": [
+                  "menu/argent_port.png"
+                ],
+                "threshold": 0.5,
+                "green_mask": true
+              }
+            }
+          },
+          "Scene_Page1Ready"
+        ],
+        "box_index": 0
       }
     }
   },

@@ -32,15 +32,19 @@
     "desc": "在 ESC 第 1 页点击「同谋」瓷砖（实证自 01_esc_p1.png）",
     "max_hit": 4,
     "recognition": {
-      "type": "OCR",
+      "type": "TemplateMatch",
       "param": {
         "roi": [
-          140,
-          260,
-          1020,
-          300
+          730,
+          349,
+          54,
+          55
         ],
-        "expected": "同谋"
+        "template": [
+          "menu/partners.png"
+        ],
+        "threshold": 0.58,
+        "green_mask": true
       }
     },
     "pre_delay": 150,
@@ -380,7 +384,7 @@
                 "template": [
                   "gifting/office_interact_key.png"
                 ],
-                "threshold": 0.8
+                "threshold": 0.7
               }
             }
           }
@@ -432,7 +436,7 @@
                 "template": [
                   "gifting/office_interact_key.png"
                 ],
-                "threshold": 0.8
+                "threshold": 0.7
               }
             }
           }
