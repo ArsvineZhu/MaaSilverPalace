@@ -67,6 +67,8 @@ Extract to a short path (such as `D:\MaaSilverPalace`) and run:
 
 ## Features & Status
 
+For third-party scheduling, OKM uses `MaaSilverPalace.exe --autostart --quit-after-run` from the full package. In AUTO-MAS, create an MFW managed script and import the extracted full package. Select the Windows foreground controller, game resource language, and task preset; configure the launch pre-task for your server channel.
+
 Includes 3 ready-to-run presets (**Daily Routine** / **Minigames** / **Prologue Assist**) with individual toggles and reserve limits for stamina, Free Time, and Silver Coins:
 
 | Module                                 | What It Does                                                                                                                                                                                                          | Status |

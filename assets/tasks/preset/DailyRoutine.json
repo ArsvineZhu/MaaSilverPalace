@@ -5,6 +5,12 @@
       "name": "DailyRoutine",
       "label": "$preset.DailyRoutine.label",
       "description": "$preset.DailyRoutine.description",
+      "pretask": [
+        {
+          "name": "LaunchGamePC",
+          "enabled": true
+        }
+      ],
       "task": [
         {
           "name": "StartGame",

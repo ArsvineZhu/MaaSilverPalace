@@ -5,6 +5,7 @@
     "en_us": "locales/interface/en_us.json"
   },
   "name": "MaaSilverPalace",
+  "label": "$project.label",
   "icon": "locales/logo.png",
   "mirrorchyan_rid": "MaaSilverPalace",
   "mirrorchyan_multiplatform": true,
