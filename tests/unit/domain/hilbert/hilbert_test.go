@@ -32,6 +32,30 @@ func TestContinuousRunsRequireCompletedRoomQuota(t *testing.T) {
 	}
 }
 
+func TestSettlementRetryOnlyWithinRunBudget(t *testing.T) {
+	tracker := hilbert.NewRuntimeTracker()
+	p := hilbert.DefaultParams()
+	p.MaxRooms, p.Continuous, p.Runs = 2, true, 3
+	tracker.Start(p)
+	if tracker.CanRepeatAfterCurrentRun() {
+		t.Fatal("an incomplete run must not be retried")
+	}
+	for run := 1; run <= 3; run++ {
+		tracker.RecordRoomCleared("combat")
+		tracker.RecordRoomCleared("combat")
+		if got := tracker.CanRepeatAfterCurrentRun(); got != (run < 3) {
+			t.Fatalf("run %d: retry = %v", run, got)
+		}
+		completed, again := tracker.FinishRun()
+		if completed != run || again != (run < 3) {
+			t.Fatalf("run %d: completed = %d, continue = %v", run, completed, again)
+		}
+		if again && !tracker.BeginNextRun() {
+			t.Fatal("expected next run to begin")
+		}
+	}
+}
+
 func TestLoadHilbertLayoutAndDefaultDryRun(t *testing.T) {
 	dataDir := filepath.Clean(filepath.Join("..", "..", "..", "..", "data"))
 	lay, err := hilbert.LoadLayout(dataDir)

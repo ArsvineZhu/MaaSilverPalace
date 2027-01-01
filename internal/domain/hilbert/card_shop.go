@@ -42,18 +42,22 @@ func IsCardConfirmActive(img *image.RGBA, lay Layout) bool {
 	return count > 0 && sumLuma/count >= 145
 }
 
-func handleSmartCardPick(sess *platform.Session, bus *platform.InputBus, eng *vision.Engine, img *image.RGBA, lay Layout, p RunParams, carry CharacterSynergy, isCatalyst bool) bool {
+func handleSmartCardPick(sess *platform.Session, bus *platform.InputBus, eng *vision.Engine, img *image.RGBA, lay Layout, p RunParams, carry CharacterSynergy, isCatalyst bool) {
 	evals := EvaluateCards(eng, img, lay, carry, isCatalyst)
 	best := BestCard(evals, p.PreferredCardIndex)
-	if isCatalyst && p.UseCatalystRefresh {
-		metaTxt, _ := eng.OCRText(img, contract.RectFromArray(lay.ROIs["refresh_meta"]), contract.AnchorRight, false)
+	if isCatalyst && p.UseCatalystRefresh && !best.IsUpgrade && best.Score < 36 {
 		btnTxt, _ := eng.OCRText(img, contract.RectFromArray(lay.ROIs["refresh_btn"]), contract.AnchorRight, false)
-		tkTxt, _ := eng.OCRText(img, contract.RectFromArray(lay.ROIs["modal_tickets"]), contract.AnchorRight, false)
-		if cost, rem, ok := ParseRefreshInfo(metaTxt, btnTxt, lay.Keywords("refresh_btn")); ok && ShouldRefreshCatalyst(best, ParseTickets(tkTxt), cost, rem) {
-			refXY := lay.ClickPoints["card_refresh"]
-			_ = bus.ClickRef(sess, refXY[0], refXY[1], contract.AnchorRight, false)
-			_ = sess.SleepInterruptible(900 * time.Millisecond)
-			return false
+		if _, visible := vision.ContainsAnyNormalized(btnTxt, lay.Keywords("refresh_btn")); visible {
+			metaTxt, _ := eng.OCRText(img, contract.RectFromArray(lay.ROIs["refresh_meta"]), contract.AnchorRight, false)
+			if cost, rem, ok := ParseRefreshInfo(metaTxt, btnTxt, lay.Keywords("refresh_btn")); ok {
+				tkTxt, _ := eng.OCRText(img, contract.RectFromArray(lay.ROIs["modal_tickets"]), contract.AnchorRight, false)
+				if ShouldRefreshCatalyst(best, ParseTickets(tkTxt), cost, rem) {
+					refXY := lay.ClickPoints["card_refresh"]
+					_ = bus.ClickRef(sess, refXY[0], refXY[1], contract.AnchorRight, false)
+					_ = sess.SleepInterruptible(900 * time.Millisecond)
+					return
+				}
+			}
 		}
 	}
 	if len(lay.CardPositions) > 0 {
@@ -81,9 +85,7 @@ func handleSmartCardPick(sess *platform.Session, bus *platform.InputBus, eng *vi
 		confirmXY := lay.ClickPoints["card_confirm"]
 		_ = bus.ClickRef(sess, confirmXY[0], confirmXY[1], contract.AnchorRight, false)
 		_ = sess.SleepInterruptible(800 * time.Millisecond)
-		return true
 	}
-	return false
 }
 
 func handleShopModal(sess *platform.Session, bus *platform.InputBus, eng *vision.Engine, lay Layout, carry CharacterSynergy) {
@@ -160,16 +162,13 @@ func (a *SelectCardAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool 
 		return true
 	case matchKW(eng, img, lay.ROIs["modal_title"], lay.Keywords("catalyst_pick")):
 		a.tracker.ResetNav()
-		if handleSmartCardPick(sess, a.bus, eng, img, lay, p, carry, true) {
-			a.tracker.RecordCurrentRoomClearedOnce("catalyst")
-		}
+		// 入馆特权也会赠送催化剂，选卡本身不代表通关房间。
+		handleSmartCardPick(sess, a.bus, eng, img, lay, p, carry, true)
 		return true
 	case matchKW(eng, img, lay.ROIs["modal_title"], lay.Keywords("courtesy_pick")) ||
 		matchKW(eng, img, lay.ROIs["modal_title"], lay.Keywords("souvenir_pick")):
 		a.tracker.ResetNav()
-		if handleSmartCardPick(sess, a.bus, eng, img, lay, p, carry, false) {
-			a.tracker.RecordCurrentRoomClearedOnce("support")
-		}
+		handleSmartCardPick(sess, a.bus, eng, img, lay, p, carry, false)
 		return true
 	}
 	// The pipeline recognized the card screen before this action captured

@@ -40,6 +40,18 @@
             }
           },
           {
+            "sub_name": "in_room_card_icon",
+            "recognition": {
+              "type": "TemplateMatch",
+              "param": {
+                "roi": [24, 18, 52, 49],
+                "template": ["hilbert/card_header.png"],
+                "threshold": 0.85,
+                "green_mask": true
+              }
+            }
+          },
+          {
             "sub_name": "in_room_modal",
             "recognition": {
               "type": "OCR",
@@ -65,7 +77,7 @@
                   440,
                   80
                 ],
-                "expected": "(?i)Stay\\s*Interrupted|Stay\\s*Complete|Exploration\\s*Summary|Exploration\\s*Complete"
+                "expected": "(?i)Cancel\\s*Room|Stay\\s*Complete|Exploration\\s*Summary|Exploration\\s*Complete"
               }
             }
           }
@@ -175,11 +187,11 @@
     "recognition": {
       "type": "OCR",
       "param": {
-        "expected": "(?i)Renew\\s*Room|Resume\\s*Stay"
+        "expected": "(?i)Extend\\s*Stay"
       }
     },
     "focus": {
-      "Node.Action.Succeeded": "Detected saved Hilbert's Hotel run; clicking Renew Room to continue"
+      "Node.Action.Succeeded": "Detected saved Hilbert's Hotel run; clicking Extend Stay to continue"
     }
   },
   "RunHilbert_SelectDifficulty": {
@@ -324,7 +336,7 @@
                   145,
                   60
                 ],
-                "expected": "(?i)Check\\s*In|Renew\\s*Room"
+                "expected": "(?i)Check\\s*In|Extend\\s*Stay"
               }
             }
           }
@@ -391,6 +403,49 @@
       }
     }
   },
+  "RunHilbert_RetrySettlement": {
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "can_repeat",
+            "recognition": {
+              "type": "Custom",
+              "param": {
+                "custom_recognition": "RunHilbert_CheckQuota",
+                "custom_recognition_param": { "mode": "retry" }
+              }
+            }
+          },
+          {
+            "sub_name": "settlement_top_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [420, 15, 440, 80],
+                "expected": "(?i)Cancel\\s*Room|Stay\\s*Complete|Exploration\\s*Summary|Exploration\\s*Complete"
+              }
+            }
+          },
+          {
+            "sub_name": "settlement_retry_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [650, 610, 220, 90],
+                "expected": "(?i)Try\\s*Again"
+              }
+            }
+          }
+        ],
+        "box_index": 2
+      }
+    },
+    "focus": {
+      "Node.Action.Succeeded": "Selected Retry for the next hotel run"
+    }
+  },
   "RunHilbert_LeaveSettlement": {
     "recognition": {
       "type": "And",
@@ -407,7 +462,7 @@
                   440,
                   80
                 ],
-                "expected": "(?i)Stay\\s*Interrupted|Stay\\s*Complete|Exploration\\s*Summary|Exploration\\s*Complete"
+                "expected": "(?i)Cancel\\s*Room|Stay\\s*Complete|Exploration\\s*Summary|Exploration\\s*Complete"
               }
             }
           },
@@ -431,12 +486,12 @@
       }
     },
     "focus": {
-      "Node.Action.Succeeded": "Clicked Exit on hotel settlement screen; returning to world"
+      "Node.Action.Succeeded": "Clicked Exit on the hotel settlement screen"
     }
   },
   "RunHilbert_ReturnWorld": {
     "focus": {
-      "Node.Action.Starting": "Hilbert's Hotel finished; returning to world"
+      "Node.Action.Starting": "Processing the hotel settlement exit"
     }
   },
   "RunHilbert_PauseAndSettle": {

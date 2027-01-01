@@ -119,6 +119,18 @@
             }
           },
           {
+            "sub_name": "in_room_card_icon",
+            "recognition": {
+              "type": "TemplateMatch",
+              "param": {
+                "roi": [24, 18, 52, 49],
+                "template": ["hilbert/card_header.png"],
+                "threshold": 0.85,
+                "green_mask": true
+              }
+            }
+          },
+          {
             "sub_name": "in_room_modal",
             "recognition": {
               "type": "OCR",
@@ -190,7 +202,6 @@
   },
   "RunHilbert_EnterHotelFromWorld": {
     "desc": "希尔伯特旅馆传送落地后已在马车交互范围内，无需移动；识别大世界 HUD + [F] 希尔伯特旅馆（实证自 hilbert/04_hilbert_loaded.png [560,320,340,100]）后直接按 F (vk=70) 入馆",
-    "max_hit": 3,
     "recognition": {
       "type": "And",
       "param": {
@@ -298,7 +309,6 @@
   },
   "RunHilbert_SelectHotelCard": {
     "desc": "在希尔伯特旅馆待办页仅匹配卡片主标题「希尔伯特旅馆」并向上偏移 -70px 点击门扉卡面（避免误点左上「每周积分」角标）",
-    "max_hit": 4,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -376,8 +386,7 @@
     ]
   },
   "RunHilbert_FastTravel": {
-    "desc": "地图标点页等待按钮稳定后继承 OCR「快速移动」区域点击前往希尔伯特旅馆入口（限次 4 次防吞点击）",
-    "max_hit": 4,
+    "desc": "地图标点页等待按钮稳定后继承 OCR「快速移动」区域点击前往希尔伯特旅馆入口",
     "recognition": {
       "type": "OCR",
       "param": {
@@ -624,7 +633,6 @@
   },
   "RunHilbert_SelectDifficulty": {
     "desc": "在登记入住页识别「登记入住」后按已启用难度节点（难度 I–IV）OCR 点击目标难度",
-    "max_hit": 1,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -874,14 +882,16 @@
     "next": [
       "[JumpBack]Wait_LoadingExit",
       "RunHilbert_FreeTimeRefillGuard",
+      "RunHilbert_RetrySettlement",
       "RunHilbert_LeaveSettlement",
       "RunHilbert_SettleDefeatAndStop",
       "RunHilbert_ConfirmSettlementExit",
       "RunHilbert_PauseAndSettle",
-      "RunHilbert_ChooseCardOrShop",
+      "RunHilbert_ChooseCard",
       "RunHilbert_CombatNode",
       "RunHilbert_ExitAtRoomQuota",
       "RunHilbert_NavigateThroughDoor",
+      "RunHilbert_ChooseCardOrShop",
       "RunHilbert_HotelExitedToWorld"
     ]
   },
@@ -920,6 +930,24 @@
         ]
       }
     }
+  },
+  "RunHilbert_ChooseCard": {
+    "desc": "通过选卡页标题图标识别催化剂和礼宾卡界面",
+    "recognition": {
+      "type": "TemplateMatch",
+      "param": {
+        "roi": [24, 18, 52, 49],
+        "template": ["hilbert/card_header.png"],
+        "threshold": 0.85,
+        "green_mask": true
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": { "custom_action": "RunHilbert_SelectCard" }
+    },
+    "post_delay": 250,
+    "next": ["RunHilbert_RoomLoop"]
   },
   "RunHilbert_ChooseCardOrShop": {
     "desc": "催化剂选择 / 礼宾卡选择 / 纪念品选择 / 补给商店界面委派 RunHilbert_SelectCard（优先在保存离店前领完战后奖励）",
@@ -977,7 +1005,6 @@
   },
   "RunHilbert_ExitAtRoomQuota": {
     "desc": "达到房间配额且已脱战后按 ESC，进入结算流程",
-    "max_hit": 3,
     "recognition": {
       "type": "Custom",
       "param": {
@@ -1059,7 +1086,6 @@
   },
   "RunHilbert_CloseTierLobby": {
     "desc": "结算后返回层级详情页时，识别登记入住或续订客房并点击右上返回图标",
-    "max_hit": 2,
     "recognition": {
       "type": "And",
       "param": {
@@ -1119,7 +1145,6 @@
   },
   "RunHilbert_CloseLobbyAndReturn": {
     "desc": "无文字纯图标按钮：若保留进度后退回旅馆大厅（会员特权/每周报酬），点击右上角关闭 X 图标 (1230,42) 返回大世界",
-    "max_hit": 2,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -1152,7 +1177,6 @@
   },
   "RunHilbert_ConfirmSettlementExit": {
     "desc": "「客房寻珍」确认结算弹窗通过 box_index=1 继承 OCR「确认」按钮区域点击，随后等待「住宿中止」结算页",
-    "max_hit": 3,
     "recognition": {
       "type": "And",
       "param": {
@@ -1239,13 +1263,86 @@
     "rate_limit": 0,
     "next": [
       "[JumpBack]Wait_LoadingExit",
+      "RunHilbert_RetrySettlement",
       "RunHilbert_LeaveSettlement",
       "Scene_AnyEnterWorld"
     ]
   },
+  "RunHilbert_RetrySettlement": {
+    "desc": "达到房间配额且仍需连续运行时，在结算页选择重新挑战，保留当前层级与难度",
+    "recognition": {
+      "type": "And",
+      "param": {
+        "all_of": [
+          {
+            "sub_name": "can_repeat",
+            "recognition": {
+              "type": "Custom",
+              "param": {
+                "custom_recognition": "RunHilbert_CheckQuota",
+                "custom_recognition_param": { "mode": "retry" }
+              }
+            }
+          },
+          {
+            "sub_name": "settlement_top_header",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [420, 15, 440, 80],
+                "expected": "住宿中止|住宿完成|探索结算|探索完成"
+              }
+            }
+          },
+          {
+            "sub_name": "settlement_retry_btn",
+            "recognition": {
+              "type": "OCR",
+              "param": {
+                "roi": [650, 610, 220, 90],
+                "expected": "重新挑战"
+              }
+            }
+          }
+        ],
+        "box_index": 2
+      }
+    },
+    "action": { "type": "Click" },
+    "post_delay": 400,
+    "next": ["RunHilbert_CommitRetry"],
+    "focus": {
+      "Node.Action.Succeeded": "已选择重新挑战，准备下一轮旅馆"
+    }
+  },
+  "RunHilbert_CommitRetry": {
+    "desc": "记录已结算的一轮并重置下一轮房间计数",
+    "recognition": { "type": "DirectHit" },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "RunHilbert_Init",
+        "custom_action_param": { "mode": "retry" }
+      }
+    },
+    "next": ["RunHilbert_WaitForRetry"]
+  },
+  "RunHilbert_WaitForRetry": {
+    "desc": "等待重新挑战进入房间，或在层级页继续登记入住",
+    "recognition": { "type": "DirectHit" },
+    "action": { "type": "DoNothing" },
+    "timeout": 30000,
+    "next": [
+      "[JumpBack]Wait_LoadingExit",
+      "RunHilbert_FreeTimeRefillGuard",
+      "RunHilbert_DetectRoomEntry",
+      "RunHilbert_SelectDifficulty",
+      "RunHilbert_ConfirmCheckIn",
+      "RunHilbert_ZoneLobby"
+    ]
+  },
   "RunHilbert_LeaveSettlement": {
-    "desc": "旅馆「住宿中止 / 住宿完成 / 探索结算」页（实证自实机截图）点击左下「退出」(527,657) 离店返回大世界",
-    "max_hit": 3,
+    "desc": "旅馆结算页点击左下「退出」，随后处理层级页或大世界",
     "recognition": {
       "type": "And",
       "param": {
@@ -1306,11 +1403,11 @@
       "RunHilbert_ReturnWorld"
     ],
     "focus": {
-      "Node.Action.Succeeded": "已在旅馆结算页点击「退出」，正在返回大世界"
+      "Node.Action.Succeeded": "已在旅馆结算页点击「退出」"
     }
   },
   "RunHilbert_ReturnWorld": {
-    "desc": "处理旅馆结算和层级详情页，确认返回大世界后结束",
+    "desc": "处理旅馆结算后的页面，连续运行时优先选择重新挑战",
     "recognition": {
       "type": "DirectHit"
     },
@@ -1323,6 +1420,7 @@
     "rate_limit": 0,
     "next": [
       "[JumpBack]Wait_LoadingExit",
+      "RunHilbert_RetrySettlement",
       "RunHilbert_LeaveSettlement",
       "RunHilbert_ConfirmSettlementExit",
       "RunHilbert_PauseAndSettle",
@@ -1334,12 +1432,11 @@
       "Interface_Scene_MainWorld"
     ],
     "focus": {
-      "Node.Action.Starting": "希尔伯特旅馆流程结束，正在返回大世界"
+      "Node.Action.Starting": "正在处理旅馆结算后的页面"
     }
   },
   "RunHilbert_Cycle": {
     "desc": "执行一轮旅馆并在返回大世界后记录完成次数",
-    "max_hit": 20,
     "recognition": {
       "type": "DirectHit"
     },
@@ -1385,7 +1482,6 @@
   },
   "RunHilbert_PauseAndSettle": {
     "desc": "配额达标后在暂停菜单选择「退出战斗」，确认结算本轮奖励（14_hilbert_esc.png、17_settlement_summary.png）",
-    "max_hit": 3,
     "recognition": {
       "type": "OCR",
       "param": {
@@ -1412,7 +1508,7 @@
     }
   },
   "RunHilbert_SettleAndExit": {
-    "desc": "等待结算确认与结算页，领取本轮奖励并返回大世界",
+    "desc": "等待结算确认与结算页，领取本轮奖励后处理层级页或大世界",
     "recognition": {
       "type": "DirectHit"
     },
@@ -1428,6 +1524,7 @@
       "Scene_AnyEnterWorld",
       "RunHilbert_PauseAndSettle",
       "RunHilbert_ConfirmSettlementExit",
+      "RunHilbert_RetrySettlement",
       "RunHilbert_LeaveSettlement",
       "RunHilbert_CloseTierLobby",
       "RunHilbert_CloseLobbyAndReturn"

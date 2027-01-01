@@ -72,7 +72,7 @@ func (rt *RuntimeTracker) Start(p RunParams) {
 	}
 }
 
-// FinishRun is called after returning to the world. An interrupted run never repeats.
+// FinishRun 记录完成的一轮，决定是否继续运行。
 func (rt *RuntimeTracker) FinishRun() (int, bool) {
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
@@ -81,9 +81,20 @@ func (rt *RuntimeTracker) FinishRun() (int, bool) {
 		return rt.completedRuns, false
 	}
 	rt.completedRuns++
-	rt.canContinue = rt.completedRuns < rt.targetRuns &&
-		(rt.maxMinutes == 0 || time.Since(rt.started) < time.Duration(rt.maxMinutes)*time.Minute)
+	rt.canContinue = rt.withinRunBudget(rt.completedRuns)
 	return rt.completedRuns, rt.canContinue
+}
+
+func (rt *RuntimeTracker) withinRunBudget(completed int) bool {
+	return completed < rt.targetRuns &&
+		(rt.maxMinutes == 0 || time.Since(rt.started) < time.Duration(rt.maxMinutes)*time.Minute)
+}
+
+// CanRepeatAfterCurrentRun 判断结算页是否可以直接开始下一轮。
+func (rt *RuntimeTracker) CanRepeatAfterCurrentRun() bool {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.maxRooms > 0 && rt.roomsCleared >= rt.maxRooms && rt.withinRunBudget(rt.completedRuns+1)
 }
 
 func (rt *RuntimeTracker) BeginNextRun() bool {
@@ -270,6 +281,14 @@ func (a *InitAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	if arg != nil {
 		_ = json.Unmarshal([]byte(arg.CustomActionParam), &mode)
 	}
+	if mode.Mode == "retry" {
+		completed, again := a.tracker.FinishRun()
+		if !again || !a.tracker.BeginNextRun() {
+			return false
+		}
+		a.diag.Emit("hilbert", "run_finished", map[string]any{"completed_runs": completed, "continue": true, "via": "retry"})
+		return true
+	}
 	if mode.Mode == "cycle" {
 		if a.tracker.CanContinue() && !a.tracker.BeginNextRun() {
 			return false
@@ -316,6 +335,9 @@ func (r *CheckQuotaRecognition) Run(ctx *maa.Context, arg *maa.CustomRecognition
 	}
 	if mode.Mode == "repeat" {
 		return &maa.CustomRecognitionResult{Box: maa.Rect{0, 0, 1, 1}}, r.tracker.CanContinue()
+	}
+	if mode.Mode == "retry" {
+		return &maa.CustomRecognitionResult{Box: maa.Rect{0, 0, 1, 1}}, r.tracker.CanRepeatAfterCurrentRun()
 	}
 	reached, cleared, maxRooms := r.tracker.QuotaReached()
 	pendingComplete := !reached && r.tracker.HasPendingQuotaCompletion()

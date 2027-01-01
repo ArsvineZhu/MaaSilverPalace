@@ -256,6 +256,7 @@ func (a *ArenaCombatKernelAction) BindSettings(settings *ArenaSettings) {
 var _ maa.CustomActionRunner = (*ArenaCombatKernelAction)(nil)
 
 // 胜利开启新一轮结算，限次节点在轮内保留重试预算。
+// CombatStamina_Retry 的 max_hit 限制整次任务的总挑战次数，必须跨轮次累计。
 var arenaRoundHitCounts = [...]string{
 	"CombatStamina_ApproachBeacon",
 	"CombatStamina_StartInteract_SelectWhenRewardListed",
@@ -266,7 +267,6 @@ var arenaRoundHitCounts = [...]string{
 	"CombatStamina_RewardInteract",
 	"CombatStamina_CloseEscMenu",
 	"CombatStamina_WeeklyCompletedFallbackEsc",
-	"CombatStamina_Retry",
 }
 
 func resetArenaRoundHitCounts(ctx *maa.Context) error {

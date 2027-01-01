@@ -111,6 +111,26 @@ func matchKWAt(eng *vision.Engine, img *image.RGBA, roi [4]int, anchor contract.
 	return hit
 }
 
+// 入馆赠卡和战后选卡共用界面。战斗结束须同时观察到战斗与后续界面。
+func hilbertCombatEnded(eng *vision.Engine, img *image.RGBA, lay Layout, sawCombat *bool) bool {
+	if matchKWAt(eng, img, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.Keywords("combat_active")) {
+		*sawCombat = true
+		return false
+	}
+	if !*sawCombat {
+		return false
+	}
+	for _, key := range []string{"catalyst_pick", "courtesy_pick", "souvenir_pick"} {
+		if matchKW(eng, img, lay.ROIs["modal_title"], lay.Keywords(key)) {
+			return true
+		}
+	}
+	return matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.Keywords("room_transition")) ||
+		matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.Keywords("room_idle")) ||
+		matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.Keywords("room_event")) ||
+		matchKWAt(eng, img, lay.ROIs["room_objective"], contract.AnchorLeft, lay.Keywords("room_checkout"))
+}
+
 // RoomNavAction 实现 RunHilbert_NavigateRoom CustomAction 原子动作：
 // 复用已冻结的 navigation.go 契约完成室内无小地图 3D 寻门、钩索、补给点与事件/退房桌趋近。
 type RoomNavAction struct {
@@ -242,6 +262,7 @@ func (a *CombatKernelAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) boo
 	if cue != nil {
 		defer cue.Close()
 	}
+	sawCombat := matchKWAt(eng, img, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.Keywords("combat_active"))
 	out, kErr := kernel.Run(sess, c3.CombatKernelConfig{
 		Timeout:         time.Duration(max(p.CombatTimeoutS, 20.0) * float64(time.Second)),
 		Mode:            c3.CombatModeSimplifiedAssist,
@@ -254,7 +275,7 @@ func (a *CombatKernelAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) boo
 		IncludeUltimate: true,
 		SilverCue:       cue,
 		CheckTerminal: func(f *image.RGBA, _ int) (c3.CombatOutcome, bool) {
-			if !matchKWAt(eng, f, lay.ROIs["combat_objective"], contract.AnchorLeft, lay.Keywords("combat_active")) {
+			if hilbertCombatEnded(eng, f, lay, &sawCombat) {
 				return c3.CombatVictory, true
 			}
 			return "", false
